@@ -1,0 +1,272 @@
+"""
+Tuples written in a rule, as sugar for the function building them and for
+the ones taking them apart.
+
+The front-ends write ``(y, 'b')`` as `tuple_literal` ``(y, 'b')``, which
+`DesugarTuples` replaces before the program sees the rule. A tuple whose
+variables are bound is built, ``x == as_tuple(y, 'b')``; if one is not, the
+tuple is a pattern, and the term it is equal to is taken apart:
+``has_length(x, 2), y == element(x, 0), 'b' == element(x, 1)``. A tuple in
+an atom or in a head is first named by a variable: ``t((y, 'b'))`` is
+``t(w), w == (y, 'b')``.
+"""
+from collections.abc import Hashable, Set
+from operator import contains, eq, floordiv
+from typing import Any
+
+from nl_core.datalog.constraints_representation import RightImplication
+from nl_core.datalog.range_restriction import bound_variables
+from nl_expr.exceptions import (
+    ForbiddenExpressionError,
+    UnsupportedProgramError,
+)
+from nl_expr.expression_walker import (
+    ExpressionWalker,
+    PatternWalker,
+    ReplaceExpressionWalker,
+    add_match,
+    expression_iterator,
+)
+from nl_expr.expressions import Constant, FunctionApplication, Symbol
+from nl_expr.logic import (
+    Conjunction,
+    Disjunction,
+    ExistentialPredicate,
+    Implication,
+    Negation,
+)
+from nl_expr.logic.expression_processing import extract_logic_free_variables
+from nl_expr.utils.various import as_tuple
+
+EQ = Constant(eq)
+CONTAINS = Constant(contains)
+
+
+def tuple_literal(*elements):
+    """The tuple of *elements*, as it is written in a rule."""
+    return elements
+
+
+def has_length(value, length):
+    """Whether *value* is a tuple of *length* elements."""
+    if not isinstance(value, Hashable):
+        # the values of a relation are hashable: it did not keep the tuple
+        raise UnsupportedProgramError(
+            "The relational algebra backend in use does not store tuples: "
+            "they cannot be taken apart"
+        )
+    return isinstance(value, tuple) and len(value) == length
+
+
+def element(value, index):
+    """
+    The element at *index* of the tuple *value*, or None: it can be
+    computed before the rows that `has_length` refuses are dropped.
+    """
+    if isinstance(value, tuple) and index < len(value):
+        return value[index]
+    return None
+
+
+BUILD_TUPLES = ReplaceExpressionWalker(
+    {Constant(tuple_literal): Constant(as_tuple)}
+)
+
+
+def tuple_term(elements):
+    """The term of the tuple of the expressions *elements*: a constant, or
+    a `tuple_literal` if one of them is not."""
+    if all(isinstance(e, Constant) for e in elements):
+        return Constant(tuple(elements))
+    return Constant(tuple_literal)(*elements)
+
+
+def is_literal(term):
+    """Whether *term* is a tuple as it is written in a rule."""
+    return (
+        isinstance(term, FunctionApplication)
+        and isinstance(term.functor, Constant)
+        and term.functor.value is tuple_literal
+    )
+
+
+def holds_literals(expression):
+    """Whether *expression* holds tuples as they are written in a rule."""
+    return any(is_literal(e) for _, e in expression_iterator(expression))
+
+
+def is_value(value):
+    """Whether *value*, of a symbol, is a constant other than a relation."""
+    return isinstance(value, Constant) and not isinstance(value.value, Set)
+
+
+def session_values(expression, symbol_table):
+    """The values of the free symbols of *expression* that are neither a
+    relation nor a function: they are not variables."""
+    values = {}
+    for symbol in extract_logic_free_variables(expression):
+        value = symbol_table.get(symbol)
+        if is_value(value) and not callable(value.value):
+            values[symbol] = value
+    return values
+
+
+class DesugarTuples(ExpressionWalker):
+    """Rewrite the tuples written in a rule, see the module."""
+
+    def __init__(self, symbol_table):
+        self.symbol_table = symbol_table
+
+    @add_match(FunctionApplication(Constant, ...), holds_literals)
+    def literal_in_operator(self, application):
+        return BUILD_TUPLES.walk(application)
+
+    @add_match(
+        Implication(
+            ..., FunctionApplication(Constant[Any](floordiv), ...)
+        )
+    )
+    def conditional_rule(self, rule):
+        # rewritten when it is walked by the program, as a `Condition`
+        return rule
+
+    @add_match(Implication, lambda rule: holds_literals(rule.consequent))
+    def literal_in_head(self, rule):
+        names = {}
+        head = NameLiterals(names).walk(rule.consequent)
+        return self.walk(rule.apply(
+            head, Conjunction((rule.antecedent, *equalities(names)))
+        ))
+
+    @add_match(Implication, holds_literals)
+    def literal_in_rule(self, rule):
+        return rule.apply(rule.consequent, self.walk(rule.antecedent))
+
+    @add_match(FunctionApplication(Symbol, ...), holds_literals)
+    def literal_in_atom(self, atom):
+        return self.walk(Conjunction((atom,)))
+
+    @add_match(Negation, holds_literals)
+    def negation(self, negation):
+        return Negation(self._quantified(negation.formula))
+
+    @add_match(Disjunction, holds_literals)
+    def disjunction(self, disjunction):
+        return Disjunction(tuple(
+            map(self._quantified, disjunction.formulas)
+        ))
+
+    @add_match(Conjunction, holds_literals)
+    def conjunction(self, conjunction):
+        formulas = ()
+        for formula in conjunction.formulas:
+            formulas += self._named(formula)
+        # a variable can have the name of a relation
+        symbols = {
+            symbol: value for symbol, value in self.symbol_table.items()
+            if is_value(value)
+        }
+        patterns = True
+        while patterns:
+            bound = bound_variables(Conjunction(formulas), symbols)
+            patterns = tuple(f for f in formulas if is_pattern(f, bound))
+            # first, to drop the other values before they are used
+            formulas = sum(map(taken_apart, patterns), ()) + tuple(
+                f for f in formulas if f not in patterns
+            )
+        return Conjunction(self.walk(formulas))
+
+    def _named(self, formula):
+        """The conjuncts of *formula*, the tuples of an atom named."""
+        if not (
+            isinstance(formula, FunctionApplication)
+            and isinstance(formula.functor, Symbol)
+        ):
+            return (formula,)
+        names = {}
+        return (NameLiterals(names).walk(formula), *equalities(names))
+
+    def _quantified(self, formula):
+        """*formula* rewritten, the variables this adds quantified in it."""
+        # else they are variables that nothing binds in *formula*
+        formula = ReplaceExpressionWalker(
+            session_values(formula, self.symbol_table)
+        ).walk(formula)
+        walked = self.walk(formula)
+        for variable in extract_logic_free_variables(
+            walked
+        ) - extract_logic_free_variables(formula):
+            walked = ExistentialPredicate(variable, walked)
+        return walked
+
+
+class NameLiterals(ExpressionWalker):
+    """Replace each tuple by a variable, given in *names*."""
+
+    def __init__(self, names):
+        self.names = names
+
+    @add_match(FunctionApplication, is_literal)
+    def literal(self, literal):
+        return self.names.setdefault(literal, Symbol.fresh())
+
+
+def equalities(names):
+    """The equality of each variable with the tuple it names."""
+    return tuple(EQ(name, literal) for literal, name in names.items())
+
+
+def sides(formula):
+    """The (term, tuple) that *formula*, an equality or a ``contains`` of a
+    tuple as it is written, relates; None if it is not one."""
+    if not (
+        isinstance(formula, FunctionApplication)
+        and formula.functor in (EQ, CONTAINS)
+    ):
+        return None
+    term, literal = formula.args
+    if formula.functor == EQ and is_literal(term):
+        term, literal = literal, term
+    return (term, literal) if is_literal(literal) else None
+
+
+def is_pattern(formula, bound):
+    """Whether *formula* relates a term of the *bound* variables to a tuple
+    with others, which it gives a value."""
+    related = sides(formula)
+    if related is None:
+        return False
+    term, literal = map(extract_logic_free_variables, related)
+    return term <= bound and not literal <= bound
+
+
+def taken_apart(formula):
+    """The formulas that hold when *formula*, a pattern, does."""
+    term, literal = sides(formula)
+    formulas = ()
+    if formula.functor == CONTAINS:
+        name = Symbol.fresh()
+        formulas += (CONTAINS(term, name),)
+        term = name
+    return formulas + (
+        Constant(has_length)(term, Constant(len(literal.args))),
+        *(
+            EQ(item, Constant(element)(term, Constant(index)))
+            for index, item in enumerate(literal.args)
+        ),
+    )
+
+
+class DesugarTuplesMixin(PatternWalker):
+    """`DesugarTuples` on the rules added to a program."""
+
+    @add_match(Implication, holds_literals)
+    def desugar_tuples(self, rule):
+        return self.walk(DesugarTuples(self.symbol_table).walk(rule))
+
+    @add_match(RightImplication, holds_literals)
+    def refuse_tuples_in_constraint(self, constraint):
+        raise ForbiddenExpressionError(
+            "A tuple holding variables is not supported in a constraint: "
+            "it is rewritten in rules and queries"
+        )

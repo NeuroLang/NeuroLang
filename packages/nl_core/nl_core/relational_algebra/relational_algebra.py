@@ -23,6 +23,7 @@ from nl_expr.expressions import (
     sure_is_not_pattern,
 )
 from nl_expr.utils.orderedset import OrderedSet
+from nl_expr.utils.various import as_tuple
 from ..utils.relational_algebra_set import (
     ColumnwiseFunction,
     NamedRelationalAlgebraFrozenSet,
@@ -913,6 +914,13 @@ class ReplaceConstantColumnStrBySymbol(ew.ExpressionWalker):
     def column_int(self, expression):
         raise NeuroLangPatternMatchingNoMatch()
 
+    @ew.add_match(Constant[Tuple])
+    def tuple_of_constants(self, expression):
+        # built for each row: a frame takes a tuple as the values of its rows
+        # wrapped by the constant, its value may hold raw elements
+        elements = Constant(expression.value).value
+        return Constant(as_tuple)(*self.walk(elements))
+
 
 class ReplaceColumns(ew.ReplaceExpressionWalker):
     """Replace the columns of an expression, mapping columns to
@@ -1219,7 +1227,7 @@ class RelationalAlgebraSolver(
         return self._build_relation_constant(result)
 
     def _compile_function_application_to_sql_fun_exp(self, fun_exp):
-        if isinstance(fun_exp, FunctionApplication):
+        if isinstance(fun_exp, (FunctionApplication, Constant[Tuple])):
             if any(
                 isinstance(expression, Constant[ColumnInt])
                 for _, expression in ew.expression_iterator(fun_exp)
@@ -1231,7 +1239,8 @@ class RelationalAlgebraSolver(
             try:
                 return self._saw.walk(fun_exp).value
             except NeuroLangPatternMatchingNoMatch:
-                fun, args = self._fa_2_lambda.walk(self._rccsbs.walk(fun_exp))
+                fun_exp = self._rccsbs.walk(fun_exp)
+                fun, args = self._fa_2_lambda.walk(fun_exp)
                 if is_columnwise(fun_exp):
                     # once on the columns, not once a row: euclidean over
                     # the 508 000 peaks of Neurosynth, 14 s a row at a time

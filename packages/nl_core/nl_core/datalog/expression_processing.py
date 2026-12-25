@@ -1543,8 +1543,8 @@ def _is_atom(formula):
 def inlineable_equalities(implication):
     """Map ``x`` to ``c`` for each ``eq(x, c)`` body conjunct that can be
     inlined: ``x`` has no other such equality, and it occurs elsewhere
-    only in non-builtin body atoms or as a head argument, where ``c``
-    replaces it.
+    only as an argument of non-builtin body atoms or of the head, where
+    ``c`` replaces it.
     """
     formulas = implication.antecedent.formulas
     equalities = [f for f in formulas if is_inlineable_equality(f)]
@@ -1557,7 +1557,8 @@ def inlineable_equalities(implication):
         ),
         *(
             extract_logic_free_variables(arg)
-            for arg in implication.consequent.args
+            for f in (implication.consequent, *filter(_is_atom, formulas))
+            for arg in f.args
             if not isinstance(arg, Symbol)
         ),
     )

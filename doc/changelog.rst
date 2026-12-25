@@ -52,6 +52,11 @@ Unreleased
   rules.
 - A predicate defined with a repeated head variable, as ``p(y, y)``, beside
   another rule could lose rows.
+- A tuple of constants was compared element by element with the rows of a
+  relation, so that ``(y == ('z', 'w'))`` could keep every row of ``y``, and
+  was refused or gave wrong values in other queries.
+- A tuple holding variables, as ``x == (y, 'b')`` or ``t((y, 'b'))``, never
+  matched, or raised.
 - A negated formula whose variables an equality binds, as in
   ``~bad(x), (x == 1)``, was refused, also with ``PROB``, and so was a
   negated group of negations, as ``i(x), ~(~a(x), ~b(x))``.
@@ -74,6 +79,12 @@ Unreleased
 
 **New features:**
 
+- Tuple patterns: ``t((y, z))``, and ``x == (y, z)`` with ``x`` bound, give
+  ``y`` and ``z`` the elements of the pairs; other values do not match. With
+  its variables bound, a tuple is built, also in the head of a rule. In a
+  constraint it is refused, as is, in the query builder, one with a variable
+  local to ``|`` or ``exists``. With the polars backend, which stores tuples
+  as lists, they are neither taken apart nor compared.
 - ``PROB[COUNT(x) >= k | ...]`` of values listed in the program, as one rule
   per value (``v('a') :- ...``, ``v('b') :- ...``) or a disjunction
   (``g == 'a' | g == 'b'``), is lifted; a disjunction of values is no longer

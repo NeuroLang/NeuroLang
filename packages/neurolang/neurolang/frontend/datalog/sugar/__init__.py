@@ -697,11 +697,10 @@ def probability_rules(probability, outside):
     event, known = probability.event, probability.known
     if isinstance(event, Conjunction) and len(event.formulas) == 1:
         event = event.formulas[0]
-    if isinstance(event, FunctionApplication):
-        variables = event.args
-    elif isinstance(
-        event, (Conjunction, Disjunction, Negation, ExistentialPredicate)
-    ):
+    if isinstance(event, (
+        FunctionApplication, Conjunction, Disjunction, Negation,
+        ExistentialPredicate,
+    )):
         variables = tuple(extract_logic_free_variables(event))
     else:
         raise NeuroLangFrontendException(

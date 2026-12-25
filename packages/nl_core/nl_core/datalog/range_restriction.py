@@ -190,6 +190,15 @@ def unbound_variables_error(
     return _error(literals, unbound, rule, query)
 
 
+def bound_variables(body, symbol_table):
+    """The variables that *body* binds, see :func:`unbound_variables_error`."""
+    literals = tuple(
+        (literal, _classify(literal, symbol_table))
+        for literal in _literals(body)
+    )
+    return _bound_variables(literals, symbol_table, ())
+
+
 def _negated_only_variables(literals):
     """Return the variables only occurring in negated *literals*."""
     negated, other = set(), set()

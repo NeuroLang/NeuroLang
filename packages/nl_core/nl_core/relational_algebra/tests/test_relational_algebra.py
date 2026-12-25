@@ -1040,3 +1040,24 @@ def test_a_column_of_values_of_several_types(operation):
         ("x", "p"), expected
     )
     assert result.type == AbstractSet[Tuple[Unknown, float]]
+
+
+def test_a_constant_tuple_is_one_value():
+    """Not the values of as many rows as it has elements."""
+    x, y = C_(ColumnStr("x")), C_(ColumnStr("y"))
+    pair = C_(("a", "b"))
+    relation = C_[AbstractSet[Tuple[str]]](
+        NamedRelationalAlgebraFrozenSet(("x",), [("a",), ("b",)])
+    )
+    solver = RelationalAlgebraSolver()
+
+    selected = solver.walk(Selection(relation, C_(operator.eq)(x, pair)))
+    extended = solver.walk(ExtendedProjection(relation, (
+        FunctionApplicationListMember(x, x),
+        FunctionApplicationListMember(pair, y),
+    )))
+
+    assert selected.value.is_empty()
+    assert set(map(tuple, extended.value)) == {
+        ("a", ("a", "b")), ("b", ("a", "b"))
+    }
