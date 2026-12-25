@@ -177,6 +177,35 @@ def test_syntax_error_names_what_is_written(code, message, expected):
         assert internal not in formatted
 
 
+@pytest.mark.parametrize("code, word", [
+    ("st(x) :- d(x)", "st"),
+    ("ans(st) :- d(st)", "st"),
+    ("ans(x) :- d(x), st(x)", "st"),
+    ("exists(x) :- d(x)", "exists"),
+    ("ans(x) :- d(x), exists(x, y)", "exists"),
+    ("ans(x) :- exists(y, d(y))", "exists"),
+    ("ans(x) :- d(exists)", "exists"),
+    ("ans(x) :- d(x), ans(x)", "ans"),
+    ("ans(AGGREGATE) :- d(AGGREGATE)", "AGGREGATE"),
+])
+def test_a_reserved_word_used_as_a_name_is_said_to_be_one(code, word):
+    with pytest.raises(ParserError) as error:
+        datalog_parser(code)
+    message = f"{word} is a reserved word"
+    assert message in str(error.value)
+    assert message in format_error(error.value, code)
+
+
+@pytest.mark.parametrize("code", [
+    "ans(x) :- d(x", "ans(x) :- d(x), exists(z", "ans(x) :- d(x) and k(x)",
+    "ans(x) :- d(x), )",
+])
+def test_no_reserved_word_is_named_in_another_syntax_error(code):
+    with pytest.raises(ParserError) as error:
+        datalog_parser(code)
+    assert "reserved word" not in str(error.value)
+
+
 def test_each_terminal_of_the_grammar_has_a_readable_name():
     grammar = compiled_grammar()
     for terminal in grammar.terminals:
