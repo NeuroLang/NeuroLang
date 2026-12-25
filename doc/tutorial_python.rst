@@ -305,6 +305,7 @@ quantified. Every person has a parent, even if the data does not name it,
 
 The antecedent may have comparisons and negated atoms:
 ``nl.add_constraint(e.age[e.x, e.y] & (e.y >= 18), e.adult[e.x])``.
+Constraints need ``NeurolangPDL``.
 
 
 The REPL's commands in Python

@@ -152,6 +152,8 @@ Unreleased
   rows. With a negation and an existential variable, it raised an
   ``AttributeError``, as did a query on a probabilistic predicate outside
   ``PROB`` when a rule or constraint it uses has a comparison.
+- ``NeurolangDL`` refuses a constraint, which it ignored; ``NeurolangPDL``
+  applies them.
 - A tuple of constants was compared element by element with the rows of a
   relation, so that ``(y == ('z', 'w'))`` could keep every row of ``y``, and
   was refused or gave wrong values in other queries.

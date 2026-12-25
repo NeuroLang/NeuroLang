@@ -12,6 +12,7 @@ from typing import AbstractSet, Any, Callable, DefaultDict
 
 from nl_expr import expression_walker as ew
 from nl_expr import expressions as ir
+from nl_core.datalog.constraints_representation import RightImplication
 from nl_core.datalog.expression_processing import (
     conjunct_formulas,
     conjunction_needs_reordering,
@@ -457,7 +458,8 @@ class RefuseExpectationMixin(ew.PatternWalker):
     """
     Refuse an ``EXPECT``, a ``PROB`` or a ``MARG`` in the rules of an
     engine without a probabilistic layer, which has no relation to take an
-    expectation or a probability of.
+    expectation or a probability of, and a constraint, which it would
+    ignore.
     """
 
     @ew.add_match(
@@ -480,6 +482,14 @@ class RefuseExpectationMixin(ew.PatternWalker):
         raise ForbiddenExpressionError(
             "PROB, MARG and REL_RISK need probabilistic relations and this "
             "engine has none, so a probability cannot be computed here."
+        )
+
+    @ew.add_match(RightImplication)
+    def refuse_constraint(self, constraint):
+        raise ForbiddenExpressionError(
+            "NeurolangDL does not apply constraints. Use NeurolangPDL, or, "
+            "if all the variables of the consequent are in the antecedent, "
+            "write a rule."
         )
 
 
