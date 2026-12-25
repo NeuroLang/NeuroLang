@@ -24,6 +24,7 @@ from ..expression_processing import (
     add_to_union,
     build_probabilistic_fact_set,
     check_probabilistic_choice_set_probabilities_sum_to_one,
+    check_probabilities,
     get_within_language_prob_query_prob_term,
     group_probabilistic_facts_by_pred_symb,
     is_probabilistic_choice_fact,
@@ -108,7 +109,9 @@ class CPLogicMixin(PatternWalker):
             | self.pchoice_pred_symbs
         )
 
-    def add_probabilistic_facts_from_tuples(self, symbol, iterable):
+    def add_probabilistic_facts_from_tuples(
+        self, symbol, iterable, check=True
+    ):
         """
         Add probabilistic facts from tuples whose first element
         contains the probability label attached to that tuple.
@@ -126,17 +129,20 @@ class CPLogicMixin(PatternWalker):
             P(a) : 0.9  <-  T
             P(b) : 0.8  <-  T
 
-        to the program.
+        to the program. Their probabilities are checked, which reads them
+        all, unless `check` is false: they were already.
 
         """
-        self._register_prob_pred_symb_set_symb(
-            symbol, self.pfact_pred_symb_set_symb
-        )
         type_, iterable = self.infer_iterable_type(iterable)
         if not hasattr(iterable, '__len__') or len(iterable) > 0:
             self._check_iterable_prob_type(type_)
         constant = Constant[typing.AbstractSet[type_]](
             self.new_set(iterable), auto_infer_type=False, verify_type=False
+        )
+        if check:
+            check_probabilities(symbol, constant.value)
+        self._register_prob_pred_symb_set_symb(
+            symbol, self.pfact_pred_symb_set_symb
         )
         symbol = symbol.cast(constant.type)
         self.symbol_table[symbol] = constant
@@ -163,9 +169,6 @@ class CPLogicMixin(PatternWalker):
         to the program.
 
         """
-        self._register_prob_pred_symb_set_symb(
-            symbol, self.pchoice_pred_symb_set_symb
-        )
         type_, iterable = self.infer_iterable_type(iterable)
         # The set of a query-based choice whose rule's body is empty, or
         # was not computed since the query does not use the choice, is
@@ -183,7 +186,11 @@ class CPLogicMixin(PatternWalker):
             self.new_set(iterable), auto_infer_type=False, verify_type=False
         )
         if not is_empty:
+            check_probabilities(symbol, ra_set.value)
             check_probabilistic_choice_set_probabilities_sum_to_one(ra_set)
+        self._register_prob_pred_symb_set_symb(
+            symbol, self.pchoice_pred_symb_set_symb
+        )
         self.symbol_table[symbol.cast(typing.AbstractSet[ra_set.value.row_type])] = ra_set
 
     @staticmethod
@@ -202,13 +209,15 @@ class CPLogicMixin(PatternWalker):
             code
         )
         for pred_symb, pfacts in pfacts.items():
-            self._register_prob_pred_symb_set_symb(
-                pred_symb, self.pfact_pred_symb_set_symb
-            )
             if len(pfacts) > 1:
-                self.symbol_table[pred_symb] = build_probabilistic_fact_set(
-                    pred_symb, pfacts
+                constant = build_probabilistic_fact_set(pred_symb, pfacts)
+                # probabilities can be symbols, not evaluated yet
+                if constant.value.row_type.__args__[0] is float:
+                    check_probabilities(pred_symb, constant.value)
+                self._register_prob_pred_symb_set_symb(
+                    pred_symb, self.pfact_pred_symb_set_symb
                 )
+                self.symbol_table[pred_symb] = constant
             else:
                 self.walk(list(pfacts)[0])
         self.walk(Union(other_expressions))
@@ -246,6 +255,11 @@ class CPLogicMixin(PatternWalker):
         head = expression.consequent.body
         check_head_is_a_predicate(head, head, self.symbol_table)
         pred_symb = head.functor
+        if isinstance(expression.consequent.probability, Constant[float]):
+            check_probabilities(
+                pred_symb,
+                build_probabilistic_fact_set(pred_symb, [expression]).value
+            )
         self._register_prob_pred_symb_set_symb(
             pred_symb, self.pfact_pred_symb_set_symb
         )

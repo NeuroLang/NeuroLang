@@ -74,6 +74,10 @@ Unreleased
   value where ``b`` is impossible: it now has no row.  When ``b`` has a
   negation, it is impossible up to a probability of
   ``min_condition_probability`` in ``[PROBABILISTIC_SOLVER]``.
+- A probability outside of [0, 1], or a NaN, in a probabilistic fact, rule or
+  choice, as ``1.5::p('a')`` or ``h(x) :: w :- b(x, w)``, raises a
+  *MalformedProbabilisticTupleError* naming the predicate and the value; it
+  was used as it was, or its tuple dropped.
 - A query with a negation alone as a disjunct, as ``~r('a') | r('b')``,
   failed with an ``AttributeError``.
 - A session symbol in the body of a rule with aggregates or ``PROB`` is now
