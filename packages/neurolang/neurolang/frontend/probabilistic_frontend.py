@@ -2414,8 +2414,8 @@ class NeurolangPDL(QueryBuilderDatalog):
         syntax, ``EXPECT_NORM`` when *normalised*.
 
         The variables of *event* that occur elsewhere in the rule, in its
-        head or in another atom, are grouped, one expectation per group;
-        the others are summed. *result* is a column only if the head
+        head or free in another conjunct, are grouped, one expectation per
+        group; the others are summed. *result* is a column only if the head
         lists it.
 
         Parameters

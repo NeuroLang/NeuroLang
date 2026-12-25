@@ -46,6 +46,10 @@ Unreleased
   Python: ``-x ** 2`` is ``-(x ** 2)``, not ``(-x) ** 2``, and ``x ** 3 ** 2``
   is ``x ** (3 ** 2)``. A minus may precede parentheses and functions, as in
   ``-(x + 1)``.
+- ``MARG[h(x)] :- p(x)``, ``SUCC[h(x)] :- p(x)`` and
+  ``PROB[h(x) // q(x)] :- p(x)`` are refused: the first failed with an
+  ``AttributeError``, the second was ignored and the last ignored its body.
+  Write ``PROB[h(x)] :- p(x)`` or ``PROB[h(x)] :- p(x) // q(x)``.
 
 **Bug fixes:**
 
@@ -59,8 +63,16 @@ Unreleased
 - The Datalog printer writes ``PROB``, ``PROB[COUNT(x) >= k // ...]`` and
   ``REL_RISK`` of a rule body as Datalog, and ``COUNT(x)`` of an ``EXPECT``:
   it wrote their internal representation.
+- A variable that ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM`` or
+  ``REL_RISK`` shares with a disjunction, an ``exists``, a negation or an
+  expression of the body, as in ``ans(w) :- PROB[p(x)] = w, (m(x) | k(x))``,
+  now groups; it was projected, which gave a wrong value or an error.
 - ``PROB[COUNT(x) θ k // a(x)]`` without a group variable gave no row when
   ``a`` had no possible row; the count is then 0.
+- ``PROB[2 <= COUNT(x) // a(x)]`` is ``PROB[COUNT(x) >= 2 // a(x)]``, for
+  any comparison: it failed with a *NeuroLangPatternMatchingNoMatch*. The
+  aggregate ``count`` in its place, which failed with a ``TypeError``, is
+  refused with an error that says to write ``COUNT``.
 - A query with an aggregate in its head and ``PROB`` in its body, as
   ``ans(count(x)) :- PROB[a(x)] = p``, failed with
   *WrongArgumentsInPredicateError*.
@@ -152,11 +164,17 @@ Unreleased
   conditions such as ``(1 == 2)`` could be ignored or drop a relation.
 - A constant in the head of a query, as ``ans('found', x) :- d('a', x)``,
   failed with an ``AttributeError``: the answer has a column with it.
+- A constant beside ``PROB`` in the head of a rule or a query, as
+  ``ans('a', PROB) :- p('a')``, was refused.
 - A probabilistic query true in every possible world, as
   ``ans(PROB) :- kn(1)`` over a deterministic ``kn``, failed.
 
 **New features:**
 
+- A variable that several ``PROB``, ``MARG``, ``EXPECT`` or ``REL_RISK`` of one
+  rule project, each its own, and that the rule has nowhere else, is warned
+  of, as ``x`` in ``ans(u, v) :- PROB[p(x)] = u, PROB[q(x)] = v``; the answer
+  is the same. Statistics of one event, as those of a variance, are not.
 - ``PROB[COUNT(x) θ k // a(x) // COUNT(x) θ' k' // a(x)]``: the probability
   of a count knowing a comparison of the count of the same event.
 - A comparison in a rule body needs no parentheses: ``a(x, y), x - y > 1``.
