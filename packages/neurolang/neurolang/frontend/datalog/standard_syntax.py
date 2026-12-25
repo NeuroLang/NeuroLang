@@ -25,7 +25,10 @@ from nl_expr.exceptions import NeuroLangFrontendException, ParserError
 from nl_expr.expression_pattern_matching import add_match
 from nl_expr.expression_walker import PatternWalker
 from nl_expr.logic import TRUE, Disjunction, ExistentialPredicate
-from nl_expr.logic.expression_processing import extract_logic_free_variables
+from nl_expr.logic.expression_processing import (
+    extract_logic_atoms,
+    extract_logic_free_variables,
+)
 from nl_core.probabilistic.expressions import (
     PROB,
     Condition,
@@ -40,6 +43,7 @@ from nl_core.probabilistic.expressions import (
     ProbabilityOfCount,
     RelativeRisk,
 )
+from nl_core.probabilistic.shattering import SWAPPED
 from ...utils.interactive_parsing import LarkCompleter
 from ..resampling import RESAMPLE_MARKER
 from .keywords import AGGREGATION_FUNCS, COUNT
@@ -171,6 +175,7 @@ prob_body_predicate : "PROB" "[" bracketed_conjunction "]" "=" argument
                     | "PROB" "[" bracketed_conjunction PROB_SEP counted_event "]" "=" argument -> count_after_event
                     | "PROB" "[" counted_event [PROB_SEP (bracketed_conjunction | counted_event)] "]" "=" argument -> count_body_predicate
 counted_event : count_function COMPARISON_OPERATOR argument PROB_SEP bracketed_conjunction
+              | argument COMPARISON_OPERATOR count_function PROB_SEP bracketed_conjunction -> swapped_counted_event
 
 // EXPECT[f // event] = e  —  the expected value of f summed over the answers
 // of the event, EXPECT[f // event // knowing] = e conditioned as PROB is;
@@ -641,6 +646,21 @@ class DatalogTransformer(Transformer):
                 "rule."
             )
 
+    @staticmethod
+    def _refuse_aggregate_count_in_prob(*events):
+        if any(
+            isinstance(arg, FunctionApplication)
+            and arg.functor == Symbol("count")
+            for event in events if event is not None
+            for atom in extract_logic_atoms(event)
+            for arg in atom.args
+        ):
+            raise NeuroLangFrontendException(
+                "count is the aggregate of a rule head: for the number of "
+                "values of x for which an event holds, write COUNT(x), as "
+                "in PROB[COUNT(x) >= 2 // a(x)] = p"
+            )
+
     def bare_disjunction(self, ast):
         raise ParserError(
             "a disjunction inside PROB, MARG, EXPECT, EXPECT_NORM or REL_RISK "
@@ -662,6 +682,7 @@ class DatalogTransformer(Transformer):
             cond_body = None
             result_var = ast[1]
         self._refuse_expectation_in_prob(pred, cond_body)
+        self._refuse_aggregate_count_in_prob(pred, cond_body)
         return Probability(
             pred, TRUE if cond_body is None else cond_body, result_var
         )
@@ -688,10 +709,19 @@ class DatalogTransformer(Transformer):
         count, comparison, k, _, event = ast
         return Condition(Constant(OPERATOR[comparison.value])(count, k), event)
 
+    def swapped_counted_event(self, ast):
+        # k θ COUNT(x) // event → [k, θ, COUNT(x), SEP, event]
+        k, comparison, count, _, event = ast
+        comparison = Constant(OPERATOR[comparison.value])
+        return Condition(
+            SWAPPED.get(comparison, comparison)(count, k), event
+        )
+
     def count_body_predicate(self, ast):
         # PROB[counted // known] = p → [counted, SEP, known, p], SEP and
         # known None without the second "//"
         counted, _, known, result = ast
+        self._refuse_aggregate_count_in_prob(counted.conditioning, known)
         return ProbabilityOfCount(
             *counted.unapply(), TRUE if known is None else known, result
         )

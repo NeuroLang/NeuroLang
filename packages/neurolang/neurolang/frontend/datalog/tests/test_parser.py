@@ -1252,6 +1252,21 @@ def test_events_pretty_printer_round_trip(body):
     assert parser(printed) == program
 
 
+@pytest.mark.parametrize("comparison, swapped", [
+    ("<", ">"), ("<=", ">="), (">", "<"), (">=", "<="), ("==", "=="),
+    ("!=", "!="),
+])
+@pytest.mark.parametrize("body", [
+    "PROB[{} // a(x)] = p",
+    "PROB[{} // a(x), b(x) // c(y)] = p",
+    "PROB[COUNT(x) >= 2 // a(x) // {} // a(x)] = p",
+])
+def test_count_on_either_side_of_the_comparison(body, comparison, swapped):
+    assert parser("q(p) :- " + body.format(f"2 {comparison} COUNT(x)")) == (
+        parser("q(p) :- " + body.format(f"COUNT(x) {swapped} 2"))
+    )
+
+
 @pytest.mark.parametrize("term, printed", [
     ("x * (x - 1)", "x \u00d7 (x \u2212 1)"),
     ("x - (x - 1) - 1", "x \u2212 (x \u2212 1) \u2212 1"),

@@ -65,6 +65,10 @@ Unreleased
   now groups; it was projected, which gave a wrong value or an error.
 - ``PROB[COUNT(x) θ k // a(x)]`` without a group variable gave no row when
   ``a`` had no possible row; the count is then 0.
+- ``PROB[2 <= COUNT(x) // a(x)]`` is ``PROB[COUNT(x) >= 2 // a(x)]``, for
+  any comparison: it failed with a *NeuroLangPatternMatchingNoMatch*. The
+  aggregate ``count`` in its place, which failed with a ``TypeError``, is
+  refused with an error that says to write ``COUNT``.
 - A query with an aggregate in its head and ``PROB`` in its body, as
   ``ans(count(x)) :- PROB[a(x)] = p``, failed with
   *WrongArgumentsInPredicateError*.
