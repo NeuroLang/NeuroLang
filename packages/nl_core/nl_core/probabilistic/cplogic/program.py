@@ -147,7 +147,9 @@ class CPLogicMixin(PatternWalker):
         symbol = symbol.cast(constant.type)
         self.symbol_table[symbol] = constant
 
-    def add_probabilistic_choice_from_tuples(self, symbol, iterable):
+    def add_probabilistic_choice_from_tuples(
+        self, symbol, iterable, check=True
+    ):
         """
         Add a probabilistic choice from a predicate symbol and a set of
         tuples where the first element is the probability label
@@ -166,7 +168,8 @@ class CPLogicMixin(PatternWalker):
 
             P(a) : 0.2  v  P(b) : 0.8  <-  T
 
-        to the program.
+        to the program. `check` is that of
+        `add_probabilistic_facts_from_tuples`.
 
         """
         type_, iterable = self.infer_iterable_type(iterable)
@@ -186,7 +189,8 @@ class CPLogicMixin(PatternWalker):
             self.new_set(iterable), auto_infer_type=False, verify_type=False
         )
         if not is_empty:
-            check_probabilities(symbol, ra_set.value)
+            if check:
+                check_probabilities(symbol, ra_set.value)
             check_probabilistic_choice_set_probabilities_sum_to_one(ra_set)
         self._register_prob_pred_symb_set_symb(
             symbol, self.pchoice_pred_symb_set_symb

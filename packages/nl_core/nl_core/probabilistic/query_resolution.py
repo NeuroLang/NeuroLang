@@ -551,7 +551,9 @@ def build_probabilistic_program(
         (pfact_db, partial(
             cpl.add_probabilistic_facts_from_tuples, check=False
         )),
-        (pchoice_edb, cpl.add_probabilistic_choice_from_tuples),
+        (pchoice_edb, partial(
+            cpl.add_probabilistic_choice_from_tuples, check=False
+        )),
     ]
     for database, add_fun in db_to_add_fun:
         for pred_symb, expr in database.items():

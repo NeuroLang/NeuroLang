@@ -218,7 +218,10 @@ def check_probabilities(pred_symb, ra_set):
 
     """
     values = numpy.asarray(ra_set.unique_values(0), dtype=float)
-    invalid = values[~numpy.isclose(values, numpy.clip(values, 0, 1))]
+    # 1 + p, as the tolerance is relative and none is left around p = 0
+    invalid = values[
+        ~numpy.isclose(1 + values, 1 + numpy.clip(values, 0, 1))
+    ]
     if len(invalid) > 0:
         raise MalformedProbabilisticTupleError(
             f"`{pred_symb.name}` has a tuple of probability {invalid[0]}: "

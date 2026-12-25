@@ -3373,6 +3373,17 @@ def test_probability_out_of_range_of_a_fact_is_not_kept():
     )
 
 
+def test_probability_below_zero_by_rounding():
+    """1 - 1 of single-precision numbers is a 0, as 1 + 1e-9 is a 1."""
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples(
+        [(-float(np.finfo(np.float32).eps), "a"), (.5, "b")], name="p"
+    )
+    assert_almost_equal(
+        nl.execute_datalog_program("ans(x, PROB) :- p(x)."), {("b", .5)}
+    )
+
+
 def _indications():
     """`succeeds(d, m)` probabilistic and `indication(k, d, m)`
     deterministic: m3 has no indication, m4 no probability, and the
