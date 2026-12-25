@@ -8,7 +8,8 @@ a term with a value is a pattern, and the term is taken apart, to work on its
 elements: ``has_length(x, 2), y == element(x, 0), 'b' == element(x, 1)``. Only
 if ``x`` has no other value is it built, ``x == as_tuple(y, 'b')``. A tuple in
 an atom or in a head is first named by a variable: ``t((y, 'b'))`` is
-``t(w), w == (y, 'b')``.
+``t(w), w == (y, 'b')``. So is any expression in an atom of a relation:
+``n(x, x + 1)`` is ``n(x, w), w == x + 1``.
 """
 from collections.abc import Hashable, Set
 from functools import wraps
@@ -36,7 +37,10 @@ from nl_expr.logic import (
     Implication,
     Negation,
 )
-from nl_expr.logic.expression_processing import extract_logic_free_variables
+from nl_expr.logic.expression_processing import (
+    ExtractRelationalAtoms,
+    extract_logic_free_variables,
+)
 from nl_expr.utils.various import as_tuple
 
 EQ = Constant(eq)
@@ -118,6 +122,15 @@ def holds_literals(expression):
     return any(is_literal(e) for _, e in expression_iterator(expression))
 
 
+def is_sugared(formula):
+    """Whether *formula* holds such tuples, or an atom an expression."""
+    return holds_literals(formula) or any(
+        isinstance(arg, FunctionApplication)
+        for atom in ExtractRelationalAtoms().walk(formula)
+        for arg in atom.args
+    )
+
+
 def is_value(value):
     """Whether *value*, of a symbol, is a constant other than a relation."""
     return isinstance(value, Constant) and not isinstance(value.value, Set)
@@ -135,7 +148,7 @@ def session_values(expression, symbol_table):
 
 
 class DesugarTuples(ExpressionWalker):
-    """Rewrite the tuples written in a rule, see the module."""
+    """Rewrite the tuples and the expressions of a rule, see the module."""
 
     def __init__(self, symbol_table):
         self.symbol_table = symbol_table
@@ -143,6 +156,11 @@ class DesugarTuples(ExpressionWalker):
     @add_match(FunctionApplication(Constant, ...), holds_literals)
     def literal_in_operator(self, application):
         return BUILD_TUPLES.walk(application)
+
+    @add_match(FunctionApplication(Constant, ...))
+    def operator(self, application):
+        # what it holds is computed, as `f(x + 1)`: it has no atoms
+        return application
 
     @add_match(
         Implication(
@@ -161,25 +179,25 @@ class DesugarTuples(ExpressionWalker):
             head, Conjunction((rule.antecedent, *equalities(names)))
         ))
 
-    @add_match(Implication, holds_literals)
+    @add_match(Implication)
     def literal_in_rule(self, rule):
         return rule.apply(rule.consequent, self.walk(rule.antecedent))
 
-    @add_match(FunctionApplication(Symbol, ...), holds_literals)
+    @add_match(FunctionApplication(Symbol, ...), is_sugared)
     def literal_in_atom(self, atom):
         return self.walk(Conjunction((atom,)))
 
-    @add_match(Negation, holds_literals)
+    @add_match(Negation, is_sugared)
     def negation(self, negation):
         return Negation(self._quantified(negation.formula))
 
-    @add_match(Disjunction, holds_literals)
+    @add_match(Disjunction, is_sugared)
     def disjunction(self, disjunction):
         return Disjunction(tuple(
             map(self._quantified, disjunction.formulas)
         ))
 
-    @add_match(Conjunction, holds_literals)
+    @add_match(Conjunction, is_sugared)
     def conjunction(self, conjunction):
         formulas = ()
         for formula in conjunction.formulas:
@@ -199,14 +217,19 @@ class DesugarTuples(ExpressionWalker):
         return Conjunction(self.walk(formulas))
 
     def _named(self, formula):
-        """The conjuncts of *formula*, the tuples of an atom named."""
+        """The conjuncts of *formula*, the expressions in an atom named. A
+        function is applied to them instead."""
         if not (
             isinstance(formula, FunctionApplication)
             and isinstance(formula.functor, Symbol)
         ):
             return (formula,)
+        value = self.symbol_table.get(formula.functor)
+        if is_value(value):
+            return (value(*formula.args),)
         names = {}
-        return (NameLiterals(names).walk(formula), *equalities(names))
+        args = NameExpressions(names).walk(formula.args)
+        return (formula.functor(*args), *equalities(names))
 
     def _quantified(self, formula):
         """*formula* rewritten, the variables this adds quantified in it."""
@@ -233,9 +256,17 @@ class NameLiterals(ExpressionWalker):
         return self.names.setdefault(literal, Symbol.fresh())
 
 
+class NameExpressions(NameLiterals):
+    """Replace each expression, a tuple too, by a variable."""
+
+    @add_match(FunctionApplication)
+    def expression(self, expression):
+        return self.names.setdefault(expression, Symbol.fresh())
+
+
 def equalities(names):
-    """The equality of each variable with the tuple it names."""
-    return tuple(EQ(name, literal) for literal, name in names.items())
+    """The equality of each variable with the expression it names."""
+    return tuple(EQ(name, value) for value, name in names.items())
 
 
 def sides(formula):
@@ -291,7 +322,10 @@ def taken_apart(formula):
 class DesugarTuplesMixin(PatternWalker):
     """`DesugarTuples` on the rules added to a program."""
 
-    @add_match(Implication, holds_literals)
+    @add_match(
+        Implication,
+        lambda rule: holds_literals(rule) or is_sugared(rule.antecedent),
+    )
     def desugar_tuples(self, rule):
         return self.walk(DesugarTuples(self.symbol_table).walk(rule))
 

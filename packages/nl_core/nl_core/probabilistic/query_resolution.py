@@ -183,12 +183,16 @@ def empty_succ_answer(query):
 
 
 def certain_succ_answer():
-    """The SUCC answer of a query whose body always holds: probability 1."""
+    """The SUCC answer of a query true in every possible world: the empty
+    tuple, with probability 1."""
+    probability_column = Symbol.fresh().name
     return ProvenanceAlgebraSet(
         Constant[AbstractSet](
-            NamedRelationalAlgebraFrozenSet(("_p_",), [(1.0,)])
+            NamedRelationalAlgebraFrozenSet(
+                (probability_column,), [(1.0,)]
+            )
         ),
-        str2columnstr_constant("_p_"),
+        str2columnstr_constant(probability_column),
     )
 
 
