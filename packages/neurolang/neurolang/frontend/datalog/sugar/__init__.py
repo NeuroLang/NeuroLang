@@ -23,6 +23,9 @@ from nl_core.datalog.expressions import (
     AdornedSymbol,
     AggregationApplication,
 )
+from nl_core.probabilistic.expression_processing import (
+    is_within_language_prob_query,
+)
 from nl_expr.exceptions import (
     ForbiddenExpressionError,
     NeuroLangFrontendException,
@@ -536,20 +539,16 @@ def translate_body_nodes(walker, implication, node_class, rules_of):
     The rules of *implication* whose body has conjuncts of *node_class*
     (``EXPECT``, ``PROB``...): for each, the rules ``rules_of`` gives it,
     knowing the variables that occur outside of it (in the head, its
-    aggregations included, in the atoms of the body and as the result of
-    a statistic), and the rule with the atom ``rules_of`` gives in its
-    place; walked by *walker*.
+    aggregations included, free in a conjunct of the body that is not a
+    statistic, and as the result of one), and the rule with the atom
+    ``rules_of`` gives in its place; walked by *walker*.
     """
     head = implication.consequent
     formulas = implication.antecedent.formulas
     others = tuple(f for f in formulas if not isinstance(f, node_class))
-    outside = set(extract_logic_free_variables(head)) | {
-        arg
-        for atom in others
-        if isinstance(atom, FunctionApplication)
-        for arg in atom.args
-        if isinstance(arg, Symbol)
-    } | {
+    outside = set(extract_logic_free_variables(Conjunction((head,) + tuple(
+        f for f in others if not isinstance(f, EventStatistic)
+    )))) | {
         f.result
         for f in formulas
         if isinstance(f, EventStatistic) and isinstance(f.result, Symbol)
@@ -1147,6 +1146,37 @@ class TranslateProbabilisticQueryMixin(ew.PatternWalker):
             csqt_args += (arg,)
         consequent = implication.consequent.functor(*csqt_args)
         return self.walk(Implication(consequent, implication.antecedent))
+
+    @ew.add_match(
+        Implication(FunctionApplication, ...),
+        lambda implication: is_within_language_prob_query(implication)
+        and any(
+            isinstance(arg, Constant) for arg in implication.consequent.args
+        ),
+    )
+    def probability_beside_a_constant(self, implication):
+        """
+        Translate ``P('a', x, PROB(x)) :- Q(x)``, whose constant is no
+        variable of the event, to the equivalent
+
+            F(x, PROB(x)) :- Q(x)
+            P('a', x, p) :- F(x, p)
+        """
+        head = implication.consequent
+        variables = Symbol.fresh()(*(
+            ProbabilisticQuery(PROB, tuple(
+                v for v in arg.args if not isinstance(v, Constant)
+            )) if isinstance(arg, ProbabilisticQuery) else arg
+            for arg in head.args if not isinstance(arg, Constant)
+        ))
+        p = Symbol.fresh()
+        return (
+            self.walk(Implication(variables, implication.antecedent)),
+            self.walk(Implication(
+                self._replace_prob_query_arg_by_var(head, p),
+                self._replace_prob_query_arg_by_var(variables, p),
+            )),
+        )
 
     @ew.add_match(
         Implication(..., Condition),

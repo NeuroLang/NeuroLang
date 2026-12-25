@@ -42,6 +42,10 @@ Unreleased
   ``PROB[COUNT(x) >= k // a]``, each conditioned by a second ``//``. The
   ``|`` that 0.1a25 and earlier wrote after ``f`` and after
   ``COUNT(x) >= k`` is refused.
+- ``MARG[h(x)] :- p(x)``, ``SUCC[h(x)] :- p(x)`` and
+  ``PROB[h(x) // q(x)] :- p(x)`` are refused: the first failed with an
+  ``AttributeError``, the second was ignored and the last ignored its body.
+  Write ``PROB[h(x)] :- p(x)`` or ``PROB[h(x)] :- p(x) // q(x)``.
 
 **Bug fixes:**
 
@@ -55,6 +59,10 @@ Unreleased
 - The Datalog printer writes ``PROB``, ``PROB[COUNT(x) >= k // ...]`` and
   ``REL_RISK`` of a rule body as Datalog, and ``COUNT(x)`` of an ``EXPECT``:
   it wrote their internal representation.
+- A variable that ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM`` or
+  ``REL_RISK`` shares with a disjunction, an ``exists``, a negation or an
+  expression of the body, as in ``ans(w) :- PROB[p(x)] = w, (m(x) | k(x))``,
+  now groups; it was projected, which gave a wrong value or an error.
 - ``PROB[COUNT(x) θ k // a(x)]`` without a group variable gave no row when
   ``a`` had no possible row; the count is then 0.
 - ``PROB[2 <= COUNT(x) // a(x)]`` is ``PROB[COUNT(x) >= 2 // a(x)]``, for
@@ -105,6 +113,12 @@ Unreleased
 - A quantified name used again outside its quantifier could give wrong
   rows, and ``~exists`` over a non-empty relation was ignored in ``PROB``
   rules.
+- ``AGGREGATE[g](body @ f(x)) = n`` groups by ``g`` also when the head does
+  not have it, and a constant result, as ``= 3``, selects the groups; both
+  were ignored. A variable of the brackets that the body does not bind is
+  refused, as is one of the head that is neither in the brackets nor the
+  result, which was added to the groups, and a computed result, as
+  ``= n + 1``.
 - A predicate defined with a repeated head variable, as ``p(y, y)``, beside
   another rule could lose rows.
 - A tuple of constants was compared element by element with the rows of a
@@ -137,9 +151,15 @@ Unreleased
 
 - A condition on ``log(x, 2)`` was computed as one on ``log(x)``, and one on a
   text with a new line failed.
+- A ``%`` in a name in backticks, as ```a%b`(1)``, was read as the start of
+  a comment, and the program did not parse.
 
 - Equalities between variables, two equalities of one variable and false
   conditions such as ``(1 == 2)`` could be ignored or drop a relation.
+- A constant in the head of a query, as ``ans('found', x) :- d('a', x)``,
+  failed with an ``AttributeError``: the answer has a column with it.
+- A constant beside ``PROB`` in the head of a rule or a query, as
+  ``ans('a', PROB) :- p('a')``, was refused.
 - A probabilistic query true in every possible world, as
   ``ans(PROB) :- kn(1)`` over a deterministic ``kn``, failed.
 

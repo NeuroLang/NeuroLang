@@ -16,7 +16,10 @@ from nl_core.probabilistic.expressions import (
     ProbabilityOfCount,
     RelativeRisk,
 )
-from nl_expr.exceptions import ForbiddenExpressionError
+from nl_expr.exceptions import (
+    ForbiddenExpressionError,
+    NeuroLangFrontendException,
+)
 from ...frontend import NeurolangDL, NeurolangPDL
 from .test_count_threshold import LIFTED_ONLY
 
@@ -30,6 +33,7 @@ def test_the_nodes_of_a_body_share_their_ancestors():
 
 
 FACTS = {1: 0.3, 2: 0.6, 3: 0.5}
+PB = {1: 0.4, 2: 0.7, 3: 0.2}
 
 
 def worlds():
@@ -124,7 +128,7 @@ def _builder(**solvers):
         [(p, x) for x, p in FACTS.items()], name="pa"
     )
     nl.add_probabilistic_facts_from_tuples(
-        [(0.4, 1), (0.7, 2), (0.2, 3)], name="pb"
+        [(p, x) for x, p in PB.items()], name="pb"
     )
     nl.add_tuple_set([(1,), (2,), (3,)], name="a")
     return nl
@@ -298,3 +302,53 @@ def test_the_builder_groups_a_result_read_by_another_event():
             & nl.prob(e.w[e.y, e.n] & e.pa[e.y], e.m)
         )
         assert _solved(nl, "q") == _rounded([(FACTS[1],)])
+
+
+STATISTICS = {
+    "PROB[pa(x)]": lambda x: FACTS[x],
+    "MARG[pa(x)]": lambda x: FACTS[x],
+    "PROB[COUNT(y) >= 2 // pa(x), pa(y)]": lambda x: probability(
+        lambda w: x in w and len(w) >= 2
+    ),
+    "EXPECT[x // pa(x)]": lambda x: x * FACTS[x],
+    # P(a | b) = 1 and P(a | ~b) = P(pb(x)), independent of pa(x)
+    "REL_RISK[(pa(x) | pb(x)) // pa(x)]": lambda x: 1 / PB[x],
+}
+
+
+@pytest.mark.parametrize("statistic", STATISTICS)
+@pytest.mark.parametrize("conjunct, values", [
+    ("(m(x) | k(x))", {1, 3}),
+    ("exists(z; r(x, z))", {1}),
+    ("~m(x)", {2, 3}),
+    ("~exists(z; r(x, z))", {2, 3}),
+    ("(x + 1 < 4)", {1, 2}),
+    ("m(z), (z == x - 1)", {2}),
+    ("(m(z), z == x - 1 | k(x))", {2, 3}),
+    ("t((x, 'b'))", {2}),
+])
+def test_a_variable_free_in_another_conjunct_groups(
+    statistic, conjunct, values
+):
+    """x is shared with any conjunct it is free in, not with the plain
+    arguments of atoms only: a value per x that the conjunct lets through."""
+    assert rows(
+        "m(1)\nk(3)\nr(1, 7)\nt((2, 'b'))\n"
+        f"ans(w) :- {statistic} = w, {conjunct}"
+    ) == {(round(STATISTICS[statistic](x), 9),) for x in values}
+
+
+def test_a_variable_bound_in_another_conjunct_does_not_group():
+    assert rows("ans(w) :- PROB[pa(x)] = w, exists(x; a(x))") == {
+        (round(AT_LEAST_ONE, 9),)
+    }
+
+
+@pytest.mark.parametrize("statistic", [
+    "PROB[COUNT(x) >= 1 // pa(x)]", "EXPECT[COUNT(x) // pa(x)]",
+])
+def test_a_counted_variable_is_not_free_in_another_conjunct(statistic):
+    with pytest.raises(
+        NeuroLangFrontendException, match="does not occur elsewhere"
+    ):
+        rows(f"m(1)\nk(3)\nans(w) :- {statistic} = w, (m(x) | k(x))")

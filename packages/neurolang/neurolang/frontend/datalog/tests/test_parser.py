@@ -1322,57 +1322,29 @@ def test_body_conditional_in_parentheses(operator):
         assert res.formulas[0].antecedent == bare.formulas[0].antecedent
 
 
-def test_marg_head_rule_conditional_in_parentheses():
-    """MARG[(a, b) // (c, d)] :- e is MARG[a, b // c, d] :- e."""
-    assert parser("MARG[(a(x), b(x)) // (c(x), d(x))]:-e(x)") == parser(
-        "MARG[a(x), b(x) // c(x), d(x)]:-e(x)"
-    )
+@pytest.mark.parametrize("head", [
+    "MARG[h(x)]",
+    "MARG[h(x), g(x)]",
+    "MARG[h(x) // q(x)]",
+    "MARG[(h(x), g(x)) // (q(x), r(x))]",
+    "PROB[h(x) // q(x)]",
+    "SUCC[h(x)]",
+])
+@pytest.mark.parametrize("body", ["p(x)", "p(x) // q(x)"])
+def test_marg_succ_and_a_condition_are_refused_in_a_head(head, body):
+    """The error says what to write, at the // of the head or its :-."""
+    rule = f"{head} :- {body}"
+    with pytest.raises(ParserError) as error:
+        parser(f"a(x) :- b(x)\n{rule}")
+    assert "PROB[h(x)] :- p(x)" in str(error.value)
+    assert "h(x, PROB(x)) :- p(x) // q(x)" in str(error.value)
+    column = rule.index("//" if "//" in head else ":-") + 1
+    assert (error.value.line, error.value.column) == (2, column)
 
 
-# ── MARG head rule ────────────────────────────────────────────────────────────
-
-def test_marg_head_rule_simple():
-    """MARG[pred(x)] :- body(x) — MARG wraps head in Conjunction."""
-    pred = Symbol("pred")
-    body = Symbol("body")
-    x = Symbol("x")
-    res = parser("MARG[pred(x)] :- body(x)")
-    expected = Union((
-        Implication(
-            Conjunction((pred(x, FunctionApplication(PROB, (x,))),)),
-            Conjunction((body(x),)),
-        ),
-    ))
-    assert res == expected
-
-
-def test_marg_head_rule_conditional():
-    """MARG[pred(x) // cond(x)] :- body(x) — conditional marginal rule."""
-    pred = Symbol("pred")
-    cond = Symbol("cond")
-    x = Symbol("x")
-    res = parser("MARG[pred(x) // cond(x)] :- body(x)")
-    expected = Union((
-        Implication(
-            pred(x, FunctionApplication(PROB, (x,))),
-            Condition(
-                Conjunction((pred(x),)),
-                Conjunction((cond(x),)),
-            ),
-        ),
-    ))
-    assert res == expected
-
-
-# ── SUCC head rule (no-op) ────────────────────────────────────────────────────
-
-def test_succ_head_rule():
-    """SUCC[...] :- body is a no-op — returns Constant(True)."""
-    res = parser("SUCC[anything] :- body(x)")
-    expected = Union((
-        Constant(True),
-    ))
-    assert res == expected
+def test_several_atoms_in_a_head_are_refused_with_one_rule_each():
+    with pytest.raises(ParserError, match="one rule for each atom"):
+        parser("MARG[h(x), g(x)] :- p(x)")
 
 
 # ── Negation and Existential inside PROB body ─────────────────────────────────
@@ -1497,6 +1469,19 @@ def test_percent_comment_stripping():
         ),
     ))
     assert res == expected
+
+
+@pytest.mark.parametrize("comment", [
+    "", " % a comment", " % an unbalanced ` backtick", "% `c%d`(2)",
+])
+def test_percent_in_a_name_in_backticks_is_not_a_comment(comment):
+    res = parser("`a%b`(1)" + comment)
+    assert res == Union((Fact(Symbol("a%b")(Constant(1))),))
+
+
+def test_backtick_in_a_string_does_not_quote_a_percent():
+    res = parser("a('`', 1) % the ` is of no name")
+    assert res == Union((Fact(Symbol("a")(Constant("`"), Constant(1))),))
 
 
 def test_percent_comment_full_line():
