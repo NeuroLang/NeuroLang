@@ -4210,6 +4210,208 @@ def test_negated_condition_within_the_tolerance_gives_no_row(program):
     assert len(res) == 0
 
 
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        # inv(0) is not computed: the negation drops the row first
+        ("ans(x, z) :- i(x), ~bad(x), (z == inv(x))", {(1, 1.0)}),
+        ("ans(x) :- ~bad(x), (x == 1)", {(1,)}),
+        # a list cannot be in the rows a negation is subtracted from
+        ("ans(x) :- i(x), ~bad(x), (z == lst(x))", {(1,)}),
+        # nor those of the values the negation needs
+        ("ans(x) :- i(x), (y == x), ~bad(y), (z == lst(x))", {(1,)}),
+        (
+            "ans(x, z) :- i(x), (z == inv(y)), ~bad(y), (y == 0 + x)",
+            {(1, 1.0)},
+        ),
+        # the variable of the negation is an equality away
+        ("ans(x) :- i(x), ~bad(z), (z == y), (y == 0 + x)", {(1,)}),
+        # disjunctions, by De Morgan
+        ("ans(x) :- i(x), ~(~i(x), ~bad(x))", {(0,), (1,)}),
+        ("ans(x) :- ~(~bad(x), ~(x == 1))", {(0,), (1,)}),
+        # groups that need no other atom: subtracted as they are
+        (
+            "ans(x, y) :- i(x), i(y), ~(bad(y), (x > y))",
+            {(0, 0), (0, 1), (1, 1)},
+        ),
+        ("ans(x) :- i(x), ~(i(x), ~bad(x))", {(0,)}),
+        ("ans(x) :- i(x), ~bad(1), ~bad(x)", {(1,)}),
+        (
+            "ans(x) :- i(x), i(y), ~(bad(x), ~bad(1)), ~(e(x, y), ~e(x, 0))",
+            {(1,)},
+        ),
+        # inv(0) is not computed: no negation needs z
+        (
+            "ans(x, z) :- i(x), ~bad(x), (z == inv(x)), ~bad(y), (y == 0 + x)",
+            {(1, 1.0)},
+        ),
+        # y, of a disjunct, is bound by an equality out of it
+        (
+            "ans(x, y) :- i(x), (y == 1 + x), ~(bad(x), ~(y == 1))",
+            {(0, 1), (1, 2)},
+        ),
+        (
+            "ans(x, y) :- i(x), (y == 1 + x), ~(bad(x), ~bad(y))",
+            {(1, 2)},
+        ),
+        (
+            "r(x) :- bad(x)\nr(y) :- r(x), i(y), ~(bad(y), i(y))\n"
+            "ans(x) :- r(x)",
+            {(0,), (1,)},
+        ),
+    ],
+)
+def test_negation_and_equalities(program, expected):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(0,), (1,)], name="i")
+    nl.add_tuple_set([(0,)], name="bad")
+    nl.add_tuple_set([(0, 1)], name="e")
+    nl.add_symbol(lambda x: 1 / x, name="inv")
+    nl.add_symbol(lambda x: [x], name="lst")
+
+    res = nl.execute_datalog_program(program)
+
+    assert {tuple(row) for row in res} == expected
+
+
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        ("ans(x, PROB) :- ~pi(x), (x == 0)", {(0, 0.5)}),
+        ("ans(x, PROB) :- ~i(x), (x == 1)", {(1, 1.0)}),
+        ("ans(PROB) :- ~pi(x), (x == 0)", {(0.5,)}),
+        (
+            "ans(x, PROB) :- (~pi(x) & (x == 0)) | i(x)",
+            {(0, 1.0)},
+        ),
+        (
+            "ans(y, PROB) :- s(z), contains(z, y), ~pi(y)",
+            {(0, 0.5), (1, 1.0)},
+        ),
+        ("ans(y, PROB) :- s(z), contains(z, y), pi(y)", {(0, 0.5)}),
+        (
+            "ans(x, y, PROB) :- pi(x), (y == 0 + x), ~(e(x, y), i(y))",
+            {(0, 0, 0.5)},
+        ),
+        (
+            "w(x) :- pi(x)\nw(y) :- w(x), e(x, y)\n"
+            "ans(x, PROB) :- ~w(x), (x == 1)",
+            {(1, 0.5)},
+        ),
+    ],
+)
+def test_negation_from_values_true_in_every_world(program, expected):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(0,)], name="i")
+    nl.add_tuple_set([(0, 1)], name="e")
+    nl.add_tuple_set([(frozenset({0, 1}),)], name="s")
+    nl.add_probabilistic_facts_from_tuples([(0.5, 0)], name="pi")
+
+    res = nl.execute_datalog_program(program)
+
+    assert {tuple(row) for row in res} == expected
+
+
+@pytest.mark.parametrize(
+    "program",
+    [
+        "ans(x, PROB) :- i(x), ~pe(x, y)",
+        "ans(PROB) :- i(x), ~pe(x, y)",
+        "ans(x, p) :- PROB[i(x), ~pe(x, y)] = p",
+        "ans(x, p) :- PROB[i(x) // i(x), ~pe(x, y)] = p",
+        "m(x, PROB) :- i(x), ~pe(x, y)",
+        "ans(x, PROB) :- i(y), ~pe(x, y)",
+        "ans(x, p) :- PROB[~pe(x, x)] = p",
+        # a variable can have the name of a predicate
+        "ans(x, PROB) :- i(x), ~pe(x, i)",
+    ],
+)
+def test_probability_of_an_unsafe_negation_is_refused(program):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(0,), (1,)], name="i")
+    nl.add_probabilistic_facts_from_tuples([(0.5, 0, 1)], name="pe")
+
+    with pytest.raises(NegativeFormulaNotSafeRangeException, match="¬.pe"):
+        nl.execute_datalog_program(program)
+
+
+def test_head_variable_of_a_probability_bound_by_its_caller():
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(0.5, 0)], name="pi")
+
+    res = nl.execute_datalog_program(
+        "m(x, p) :- PROB[~pi(x)] = p\nans(p) :- m(0, p)"
+    )
+
+    assert {tuple(row) for row in res} == {(0.5,)}
+
+
+def test_negated_group_beside_a_probability():
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(0,), (1,)], name="i")
+    nl.add_probabilistic_facts_from_tuples([(0.5, 0), (0.25, 1)], name="pi")
+
+    res = nl.execute_datalog_program(
+        "ans(x, PROB) :- i(x), ~(pi(x), ~(x == 1))"
+    )
+
+    assert {tuple(row) for row in res} == {(0, 0.5), (1, 1.0)}
+
+
+@pytest.mark.parametrize(
+    "condition", ["g == 'A' | g > 'B'", "g > 'B' | g == 'A'"]
+)
+def test_prob_over_an_equality_or_a_comparison(condition):
+    """The disjunct ``g == 'A'`` has no atom: its tuple is certain, in the
+    union with the rows of the other disjunct."""
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples(
+        [(.5, "A"), (.4, "B"), (.8, "C")], name="t"
+    )
+
+    per_row = nl.execute_datalog_program(
+        f"ans(g, p) :- PROB[t(g), ({condition})] = p."
+    )
+    count = nl.execute_datalog_program(
+        f"ans(p) :- PROB[COUNT(g) >= 2 | t(g), ({condition})] = p."
+    )
+
+    assert sorted(g for g, _ in per_row) == ["A", "C"]
+    assert_almost_equal(per_row, {("A", .5), ("C", .8)})
+    assert_almost_equal(count, {(.4,)})
+
+
+def test_recursive_prob_over_an_equality_or_a_comparison():
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples(
+        [(.5, "a", "b"), (.5, "b", "c"), (.5, "c", "d")], name="edge"
+    )
+
+    res = nl.execute_datalog_program(
+        "reach(x) :- edge('a', x).\n"
+        "reach(y) :- reach(x), edge(x, y), (x == 'b' | x > 'b').\n"
+        "ans(y, p) :- PROB[reach(y)] = p."
+    )
+
+    assert sorted(y for y, _ in res) == ["b", "c", "d"]
+    assert_almost_equal(res, {("b", .5), ("c", .25), ("d", .125)})
+
+
+def test_count_over_a_disjunction_guarded_by_another_variable():
+    """The rule of the disjunction has a variable, ``u``, that its head
+    does not have, renamed apart in each copy that COUNT makes."""
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples(
+        [(.5, "a", "u"), (.4, "b", "u"), (.8, "c", "v")], name="rs"
+    )
+
+    res = nl.execute_datalog_program(
+        "ans(p) :- PROB[COUNT(y) >= 2 | rs(y, u), (y == 'a' | y > 'a')] = p."
+    )
+
+    assert_almost_equal(res, {(.6,)})
+
+
 def test_negation_of_a_union_of_many_conjunctions_is_answered():
     """The negation of a union of n conjunctions of two atoms has a
     disjunctive normal form of 2 ** n disjuncts, on which the lifted solver

@@ -1,15 +1,19 @@
 """Intensional predicates planned as probabilistic choices of their lifted
 marginals, when exclusive and independent of the rest of the query."""
+import pytest
+
 from nl_expr.expressions import Constant, Symbol
 from nl_expr.logic import Conjunction, Implication, Negation, Union
 
 from .. import dalvi_suciu_lift
+from ..dalvi_suciu_lift import core
 from ..cplogic.program import CPLogicProgram
 from ..exclusive_views import (
     exclusive_views,
     given_an_asserted_choice,
     is_exclusive,
     program_with_exclusive_views,
+    program_with_merged_rules,
 )
 from .test_exclusive_disjuncts import check, possible_worlds_probabilities
 from .test_lifted_negation import (
@@ -165,3 +169,40 @@ def test_no_asserted_choice():
     assert given_an_asserted_choice(
         Implication(ans(v), Conjunction((D(v), B(b)))), cpl
     ) is None
+
+
+# Rules of N which all become one, or of which one stays apart.
+WHOLE = [Implication(N(a), R(a)), Implication(N(b), R(b))]
+PARTLY = WHOLE + [Implication(N(Constant("c")), K(a)),
+                  Implication(K(v), R(v))]
+
+
+@pytest.mark.parametrize("rules, whole", [(WHOLE, True), (PARTLY, False)])
+def test_program_with_merged_rules(rules, whole):
+    cpl = program(rules)
+    merged, is_whole = program_with_merged_rules(
+        Implication(ans(), N(x)), cpl
+    )
+    assert is_whole == whole
+    assert len(merged.intensional_database()[N].formulas) == 2 - whole
+
+
+def test_no_program_with_merged_rules():
+    cpl = program([Implication(N(v), R(v))])
+    assert program_with_merged_rules(Implication(ans(), N(x)), cpl) is None
+
+
+@pytest.mark.parametrize("rules, first", [(WHOLE, 1), (PARTLY, 3)])
+def test_order_of_the_merged_program(rules, first, monkeypatch):
+    """The merged program, of one rule of N, is tried first when whole; the
+    program as written, of three, when some rules stay apart."""
+    tried = []
+    solve = core._solve_succ_query_on
+
+    def spy(query, cpl_program, run_relational_algebra_solver):
+        tried.append(len(cpl_program.intensional_database()[N].formulas))
+        return solve(query, cpl_program, run_relational_algebra_solver)
+
+    monkeypatch.setattr(core, "_solve_succ_query_on", spy)
+    dalvi_suciu_lift.solve_succ_query(Implication(ans(), N(x)), program(rules))
+    assert tried[0] == first
