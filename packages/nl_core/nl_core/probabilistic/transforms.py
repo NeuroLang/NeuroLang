@@ -7,7 +7,7 @@ from nl_expr.exceptions import NonLiftableException, UnsupportedSolverError
 from nl_expr.expression_walker import (
     ChainedWalker,
     PatternWalker,
-    ReplaceExpressionWalker,
+    ReplaceVariables,
     add_match,
 )
 from nl_expr.expressions import Constant, FunctionApplication, Symbol
@@ -507,7 +507,7 @@ def unify_existential_variables(query):
         variable: find(variable) for variable in representative
         if find(variable) != variable
     }
-    query = ReplaceExpressionWalker(substitution).walk(query)
+    query = ReplaceVariables(substitution).walk(query)
     query = add_existentials_except(query, variables_to_project)
     return query
 
