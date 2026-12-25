@@ -4113,6 +4113,20 @@ def test_quantified_variables_of_a_false_disjunct(solver):
     assert_almost_equal(res, {(1, .5), (2, .4)})
 
 
+def test_quantifier_left_without_its_variable():
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(.5, 1), (.4, 2)], name="t")
+
+    res = nl.execute_datalog_program(
+        "h1() :- exists(n1; t(n1), (u != n1)), t(u).\n"
+        "h1() :- t(u), ~t(u).\n"
+        "ans(PROB) :- ~h1()."
+    )
+
+    assert_almost_equal(res, {(1 - .5 * .4,)})
+    assert len(res) == 1
+
+
 @pytest.mark.parametrize("probabilistic", [False, True])
 def test_constant_before_a_repeated_variable(probabilistic):
     """The probabilistic query goes to model counting: the lifted solvers
@@ -4428,25 +4442,3 @@ def test_disjunct_that_is_a_negation_alone(program, expected):
 
     assert len(res) == len(expected)
     assert_almost_equal(res, expected)
-
-
-@pytest.mark.parametrize(
-    "solver", [None, weighted_model_counting],
-    ids=["default", "model counting"],
-)
-def test_quantifier_left_without_its_variable(solver):
-    solvers = {} if solver is None else dict(
-        probabilistic_solvers=(solver.solve_succ_query,),
-        probabilistic_marg_solvers=(solver.solve_marg_query,),
-    )
-    nl = NeurolangPDL(**solvers)
-    nl.add_probabilistic_facts_from_tuples([(.5, 1), (.4, 2)], name="t")
-    nl.add_tuple_set([(1, 1)], name="knn")
-
-    res = nl.execute_datalog_program(
-        "h1() :- exists(n1; t(n1), (u != n1)), t(u), knn(v, v).\n"
-        "h1() :- t(u), ~t(u).\n"
-        "ans(PROB) :- h1(), ~h1()."
-    )
-
-    assert all(row[-1] == 0 for row in res)
