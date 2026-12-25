@@ -17,6 +17,7 @@ import operator
 from functools import reduce
 from typing import Callable
 
+from .expression_processing import is_finite_set
 from .expressions import Fact
 from .negation import is_conjunctive_negation
 from .range_restriction import datalog_renderer, resolve_function
@@ -297,10 +298,11 @@ def convert_srnf_to_horn_clauses(head, expression, symbol_table=None):
     # their subqueries: an auxiliary query would then depend on itself,
     # through the negation of a subquery.
     auxiliary_heads = set()
+    converter = ConvertSRNFToHornClause()
 
     while stack:
         head, exp, restrictive_atoms = stack.pop()
-        body, remainder = ConvertSRNFToHornClause().walk(exp)
+        body, remainder = converter.walk(exp)
         body = _restrict_variables(
             head, body, restrictive_atoms, symbol_table
         )
@@ -329,13 +331,14 @@ def _to_horn_clause(head, body):
 def _restrict_variables(head, body, restrictive_atoms, symbol_table):
     # A variable no atom restricts is left to the queries of head,
     # which bind it, as magic sets do, or fail in the chase.
-    variables = extract_logic_free_variables(head) & _restricted_variables(
-        restrictive_atoms, symbol_table
-    )
+    restrictable = _restricted_variables(restrictive_atoms, symbol_table)
+    variables = extract_logic_free_variables(head) & restrictable
     while not variables <= _restricted_variables(body, symbol_table):
         uv = variables - _restricted_variables(body, symbol_table)
         new_atoms = _choose_restriction_atoms(uv, restrictive_atoms, head)
         body = new_atoms + body
+        # a definition, as `x == f(y)`, needs other variables
+        variables |= extract_logic_free_variables(new_atoms[0]) & restrictable
     return body
 
 
@@ -344,13 +347,15 @@ def _choose_restriction_atoms(unrestricted_variables, available_atoms, head):
     valid_choices = [
         (a, (extract_logic_free_variables(a) - extract_logic_free_variables(head)))
         for a in available_atoms
-        if (x in extract_logic_free_variables(a)) and (a != head)
+        if x in _atom_variables(a) and a != head
     ]
     if not valid_choices:
         raise NeuroLangTranslateToHornClauseException(
             f"No valid restriction atoms found for unrestricted variables: {unrestricted_variables}"
         )
-    valid_choices = sorted(valid_choices, key=lambda t: t[1])
+    valid_choices = sorted(
+        valid_choices, key=lambda t: (t[0].functor == operator.eq, len(t[1]))
+    )
     a, _variables_not_in_head = valid_choices[0]
     return (a,)
 
@@ -375,15 +380,18 @@ def _is_restriction(atom, symbol_table):
             return False
         if is_leq_informative(atom.functor.type, Unknown):
             return True
-        elif atom.functor == operator.eq and any(
-            isinstance(a, Constant) for a in atom.args
-        ):
-            return True
+        elif atom.functor == operator.eq:
+            return isinstance(atom.args[0], Symbol) or any(
+                isinstance(a, Constant) for a in atom.args
+            )
         return not is_leq_informative(atom.functor.type, Callable)
     return False
 
 
 def _atom_variables(atom):
+    """The variables *atom* restricts: of `x == f(y)`, only `x`."""
+    if atom.functor == operator.eq and isinstance(atom.args[0], Symbol):
+        atom = atom.args[0]
     return extract_logic_free_variables(atom)
 
 
@@ -392,8 +400,14 @@ class ConvertSRNFToHornClause(PatternWalker):
     Converts a expression in safe range normal form into the atoms of a horn
     clause and a list of auxiliary queries remaining to be processed.
 
+    Equal finite sets of values, as `x = 'a' ∨ x = 'b'` and
+    `y = 'a' ∨ y = 'b'`, have the same auxiliary predicate.
+
     See `convert_srnf_to_horn_clauses`.
     """
+
+    def __init__(self):
+        self.finite_sets = {}
 
     @add_match(Conjunction)
     def conjunction(self, exp):
@@ -407,6 +421,19 @@ class ConvertSRNFToHornClause(PatternWalker):
 
     def _negation_order(self, exp):
         return 1 if isinstance(exp, Negation) else 0
+
+    @add_match(Disjunction, is_finite_set)
+    def finite_set(self, exp):
+        constants = frozenset(
+            arg for formula in exp.formulas for arg in formula.args
+            if isinstance(arg, Constant)
+        )
+        if constants in self.finite_sets:
+            predicate = self.finite_sets[constants]
+            return (predicate(*extract_logic_free_variables(exp)),), []
+        (head,), remainder = self.disjunction(exp)
+        self.finite_sets[constants] = head.functor
+        return (head,), remainder
 
     @add_match(Disjunction)
     def disjunction(self, exp):
