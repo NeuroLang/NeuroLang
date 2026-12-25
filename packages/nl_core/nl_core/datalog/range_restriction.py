@@ -201,6 +201,11 @@ def bound_variables(body, symbol_table):
     return _bound_variables(literals, symbol_table, ())
 
 
+def binds_its_variables(body):
+    """Whether *body* binds all its variables, see `bound_variables`."""
+    return extract_logic_free_variables(body) <= bound_variables(body, {})
+
+
 def _negated_only_variables(literals):
     """Return the variables only occurring in negated *literals*."""
     negated, other = set(), set()
@@ -239,11 +244,7 @@ def is_negated_disjunction(formula):
         and isinstance(formula.formula, Conjunction)
     ):
         return False
-    literals = _classified_literals(formula.formula, {})
-    return not (
-        extract_logic_free_variables(formula.formula)
-        <= _bound_variables(literals, {}, ())
-    )
+    return not binds_its_variables(formula.formula)
 
 
 def _classified_literals(body, symbol_table):
