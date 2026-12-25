@@ -444,7 +444,8 @@ work as in a terminal; the query they write is put in the input of the page.
 The section *Assistant steps*, under the question, shows the work of the
 assistant as it happens, one line per call to the model and per tool call of
 the ReAct agent with the queries it tries and what they gave back, as the
-terminal prints them; it is closed until you open it. A step appears when its
+terminal prints them; it is open while the assistant works and folds once the
+answer arrives. A step appears when its
 model reply arrives (replies are not streamed word by word), the tool call
 before its result.
 

@@ -135,9 +135,10 @@ test("a failure is one line with an icon above its log, which wraps, and is not 
   assert.match(script, /`Failed: \$\{failureHeadline\(log\.textContent\)\}`/);
 });
 
-test("the steps of the assistant open when it starts to work, and only then", () => {
+test("the steps of the assistant open when it starts to work, and fold under its answer", () => {
   assert.equal([...script.matchAll(/live\.open = true;/g)].length, 2); // that and the no-answer button's
   assert.match(script, /data\.event === "ask"\) \{\n      live\.open = true;/);
+  assert.match(script, /data\.event === "done"\) \{\n      live\.open = false;/);
 });
 
 test("an answer is told in the conversation, whole in its last reply, and not again above the query box", () => {

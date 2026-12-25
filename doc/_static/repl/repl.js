@@ -864,6 +864,7 @@ const workerMessages = {
       showThread({ stays: true });
     }
     if (data.event === "done") {
+      live.open = false; // the steps fold under the answer
       showNoAnswer(noAnswer(data), asking?.question);
       showSummary(data, "", true);
       const turn = turns.at(-1);
