@@ -970,6 +970,8 @@ class SDDSemiring(Evaluate):
     the order of their first evaluation (see "Recursive predicates" in
     ``doc/probabilistic_lifting.rst``)."""
 
+    idempotent = True
+
     def __init__(self, choice_count=0):
         super().__init__(choice_count)
         self.facts, self.probabilities, self.ordinary = {}, {}, 0

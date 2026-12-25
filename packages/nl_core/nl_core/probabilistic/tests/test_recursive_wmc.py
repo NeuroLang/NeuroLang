@@ -4,6 +4,7 @@ import ast
 import itertools
 import operator
 import os
+import random
 import subprocess
 import sys
 
@@ -12,22 +13,20 @@ import pytest
 
 from nl_expr.exceptions import UnsupportedSolverError
 from nl_expr.expressions import Constant, Symbol
-from nl_expr.expression_walker import add_match
 from nl_expr.logic import (
-    Conjunction, Disjunction, Implication, Negation, Union
+    Conjunction, Implication, Negation, Union
 )
 
 pytest.importorskip("pysdd")
 
 from ..cplogic.program import CPLogicProgram  # noqa: E402
-from ..ground_circuit import Fact  # noqa: E402
 from ..weighted_model_counting import (  # noqa: E402
     SDDSemiring,
     deterministic_support,
     solve_succ_query,
     solve_succ_query_sdd_direct,
 )
-from .test_ground_circuit import MaxProduct  # noqa: E402
+from .test_ground_circuit import Counting, MaxProduct  # noqa: E402
 
 edge, path, odd, even, ans = (
     Symbol(n) for n in ("edge", "path", "odd", "even", "ans")
@@ -390,27 +389,14 @@ def test_recursive_predicate_without_tuples():
     assert result == {}
 
 
-class Counting(MaxProduct):
-    """The number of proofs: not idempotent."""
-
-    @add_match(Fact)
-    def fact(self, fact):
-        return 1
-
-    @add_match(Disjunction)
-    def plus(self, disjunction):
-        values = [self.walk(formula) for formula in disjunction.formulas]
-        kept = [value for value in values if value is not None]
-        return sum(kept) if kept else None
-
-
-def test_counting_semiring_on_cyclic_data_is_declined():
-    """The count of the walks never stops growing."""
+@pytest.mark.parametrize("head, body", (
+    (ans(x, y), path(x, y)), (ans(), path(Constant("a"), Constant("d"))),
+), ids=("all pairs", "ground query"))
+def test_counting_semiring_on_cyclic_data_is_declined(head, body, breaking):
+    """The count of the walks never stops growing: the fixpoint declines
+    it, as the semiring does not set `idempotent`."""
     with pytest.raises(UnsupportedSolverError):
-        solve(
-            PATH_RULES, ans(x, y), path(x, y), semiring=Counting,
-            edge=CYCLIC
-        )
+        solve(PATH_RULES, head, body, semiring=Counting, edge=CYCLIC)
 
 
 def test_recursive_query_on_certain_facts():
@@ -702,3 +688,99 @@ def test_head_with_a_function_application_is_declined():
     )
     with pytest.raises(UnsupportedSolverError):
         solve(rules, ans(x, y), d(x, y), **FACTS)
+
+
+def brute_force_path(edges, source, target):
+    """The probability that `target` is reached from `source` over the
+    `edges` that hold, by brute force over the worlds."""
+    probability = 0.
+    for kept in itertools.product((True, False), repeat=len(edges)):
+        weight, arcs = 1., []
+        for keep, (arc, p) in zip(kept, edges.items()):
+            weight *= p if keep else 1 - p
+            if keep:
+                arcs.append(arc)
+        seen, frontier = set(), [source]
+        while frontier:
+            node = frontier.pop()
+            for start, end in arcs:
+                if start == node and end not in seen:
+                    seen.add(end)
+                    frontier.append(end)
+        probability += weight * (target in seen)
+    return probability
+
+
+def random_cyclic_graph(seed, nodes=6, edges=11):
+    rng = random.Random(seed)
+    arcs = set()
+    while len(arcs) < edges:
+        arcs.add(tuple(f"n{i}" for i in rng.sample(range(nodes), 2)))
+    return {arc: round(rng.uniform(.1, .9), 3) for arc in sorted(arcs)}
+
+
+@pytest.mark.parametrize("seed", range(6))
+@pytest.mark.parametrize("rules", (PATH_RULES, NON_LINEAR, MUTUAL), ids=(
+    "linear", "non_linear", "mutual"
+))
+def test_ground_query_on_a_random_cyclic_graph(seed, rules, limit, breaking):
+    """A ground query breaks the cycles of its component: the probability
+    of the brute force over the worlds, and of the least fixpoint."""
+    edges = random_cyclic_graph(seed)
+    pair = (Constant("n0"), Constant("n5"))
+    expected = {(): pytest.approx(brute_force_path(edges, "n0", "n5"))}
+    if expected[()] == 0:
+        expected = {}
+    assert solve(rules, ans(), path(*pair), edge=edges) == expected
+    limit("max_cycle_breaking_states", 0)
+    assert solve(rules, ans(), path(*pair), edge=edges) == expected
+
+
+@pytest.mark.parametrize("node", "abcd")
+def test_ground_query_with_a_choice_on_cyclic_data(node, breaking):
+    rules = REACH_RULES + (
+        Implication(REACH(y), Conjunction((REACH(x), Symbol("step")(x, y)))),
+    )
+    result = solve(
+        rules, ans(), REACH(Constant(node)), start={("a",): 1.},
+        choices={"step": CHOICE_ARCS}, edge=CYCLE_EDGES
+    )
+    expected = brute_force_reach("a", CYCLE_EDGES, CHOICE_ARCS)
+    assert result == pytest.approx({(): expected[(node,)]})
+
+
+@pytest.mark.parametrize("node", "abcde")
+def test_ground_query_with_a_negated_choice_on_cyclic_data(node, breaking):
+    blocked = {("b",): .3, ("c",): .4, ("e",): .3}
+    rules = (
+        Implication(REACH(x), START(x)),
+        Implication(REACH(y), Conjunction((
+            REACH(x), edge(x, y), Negation(Symbol("blocked")(y))
+        ))),
+    )
+    edges = {("a", "b"): .5, ("a", "c"): .4, ("b", "a"): .2, **CYCLE_EDGES}
+    result = solve(
+        rules, ans(), REACH(Constant(node)), start={("a",): 1.},
+        choices={"blocked": blocked}, edge=edges
+    )
+    expected = brute_force_reach(
+        "a", edges, {(n,): p for (n,), p in blocked.items()}, blocking=True
+    )
+    assert result == (
+        pytest.approx({(): expected[(node,)]}) if (node,) in expected else {}
+    )
+
+
+@pytest.mark.parametrize("node", "bc")
+def test_ground_query_with_a_negated_lower_stratum(node, limit, breaking):
+    """``p`` on the cycle of `k` between b and c: p(c) needs p(b), so the
+    cycle adds no derivation."""
+    rules = STRATIFIED["of another recursive predicate"]
+    facts = {**FACTS, "k": {("b", "c"): .5, ("c", "b"): .5}}
+    expected = {"b": .5 * (1 - .5 * .5), "c": .5 * (1 - .5 * .5) * .5}
+    for allowed in (None, 0):
+        if allowed is not None:
+            limit("max_cycle_breaking_states", allowed)
+        assert solve(
+            rules, ans(), p(Constant(node)), **facts
+        ) == pytest.approx({(): expected[node]})
