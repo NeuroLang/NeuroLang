@@ -11,22 +11,22 @@ from nl_expr.logic import Conjunction, Disjunction, Implication, Negation
 from nl_expr.logic.expression_processing import (
     ExtractExistentialPrefix,
     extract_conjuncts,
+    extract_functors,
     extract_logic_free_variables,
+    have_the_same_free_variables,
 )
 from nl_expr.logic.transformations import convert_to_pnf_with_dnf_matrix
 from nl_expr.expression_walker import expression_iterator
 from ...relational_algebra import str2columnstr_constant
-from ..probabilistic_ra_utils import is_atom_a_deterministic_relation
+from ..probabilistic_ra_utils import (
+    extract_deterministic_symbols,
+    is_atom_a_deterministic_relation,
+)
 from ..transforms import add_existentials_except, unify_existential_variables
 
 from .. import dalvi_suciu_lift as _package
 from .at_least import _at_least_copies
-from .helpers import (
-    PQD,
-    _deterministic_symbols,
-    _functors,
-    _have_the_same_free_variables,
-)
+from .helpers import PQD
 from .separators import _deterministic_relation, _separates
 
 
@@ -38,7 +38,7 @@ def conjunction_sharing_rows_plan(conjunction, symbol_table):
     formulas = conjunction.formulas
     if (
         _too_many(len(formulas)) or
-        not _have_the_same_free_variables(formulas) or
+        not have_the_same_free_variables(formulas) or
         _has_negation_or_disjunction(conjunction)
     ):
         return None
@@ -165,7 +165,8 @@ def _shared_rows_plan(
     if not all(part.formulas for part in parts):
         return None
     probabilistic = Counter(chain.from_iterable(
-        _functors(part) - _deterministic_symbols(part, symbol_table)
+        extract_functors(part) -
+        extract_deterministic_symbols(part, symbol_table)
         for part in parts
     ))
     if any(count > 1 for count in probabilistic.values()):
