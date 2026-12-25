@@ -472,28 +472,18 @@ def dalvi_suciu_lift(rule, symbol_table):
 
 
 def _conjunction_plan(conjunction, symbol_table):
-    """Plan of a conjunction of clauses by inclusion-exclusion, faster on
-    many answers, or else conditioning on the rows its clauses share, or
-    None."""
-    plan = declined = None
+    """Plan of a conjunction of clauses conditioning on the rows its clauses
+    share, or else by inclusion-exclusion, which grows exponentially with
+    the clauses, or None."""
+    plan = conjunction_sharing_rows_plan(conjunction, symbol_table)
     if (
+        plan is None and
         2 ** len(conjunction.formulas) - 1 <= config.getint(
             "PROBABILISTIC_SOLVER", "max_expansion_terms"
         ) and
         have_the_same_free_variables(conjunction.formulas)
     ):
-        try:
-            plan = _package.inclusion_exclusion_conjunction(
-                conjunction, symbol_table
-            )
-        except NonLiftableException as exception:
-            declined = exception
-        else:
-            if _package.is_pure_lifted_plan(plan):
-                return plan
-    shared_rows = conjunction_sharing_rows_plan(conjunction, symbol_table)
-    if shared_rows is not None:
-        return shared_rows
-    if declined is not None:
-        raise declined
+        plan = _package.inclusion_exclusion_conjunction(
+            conjunction, symbol_table
+        )
     return plan

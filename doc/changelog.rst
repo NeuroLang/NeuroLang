@@ -138,10 +138,14 @@ Unreleased
 - A tuple of constants was compared element by element with the rows of a
   relation, so that ``(y == ('z', 'w'))`` could keep every row of ``y``, and
   was refused or gave wrong values in other queries.
+- A constraint with an expression inside an atom, as ``n(x, x + 1)``, raised
+  ``KeyError``: it is now refused with a message.
 - A tuple holding variables, as ``x == (y, 'b')`` or ``t((y, 'b'))``, never
   matched, or raised.
 - An expression inside an atom, as ``n(x, x + 1)``, raised errors or gave
   wrong rows: it is now rewritten to ``n(x, w), w == x + 1``.
+- A probabilistic query with such an expression in one disjunct only, as
+  ``q(x), (r(1, x + 1) | q(1))``, was refused.
 - A negated formula whose variables an equality binds, as in
   ``~bad(x), (x == 1)``, was refused, also with ``PROB``, and so was a
   negated group of negations, as ``i(x), ~(~a(x), ~b(x))``.
@@ -1128,10 +1132,16 @@ Unreleased
   a dataset whose reliability is uncertain (``PROB[ev('g1'), ..., ev('gn')]``,
   ``PROB[COUNT(g) >= k // chosen(g), ev(g)]``), by conditioning on these rows:
   8 of 16 genes takes 3 s, where model counting did not finish in 40 s with 4
-  genes. All of the events are still planned by inclusion–exclusion where it
-  lifts them (at most 6 events), which is faster on many answers. For at most
-  ``max_events_sharing_rows`` events (16), see
+  genes. For at most ``max_events_sharing_rows`` events (16), see
   :ref:`events sharing rows <shared-rows>`.
+
+- The probability that all of ``n`` events sharing uncertain rows hold is now
+  planned by conditioning on these rows before inclusion–exclusion, whose
+  :math:`2^n - 1` terms are slower: 1.1 s rather than 42 s for 6 events and
+  100,000 answers. Many shared rows of few events, at most
+  ``[PROBABILISTIC_SOLVER] max_events_merged_by_pairs``, are merged by array
+  operations. The probabilities are the same. With the Polars backend,
+  ``PROB[COUNT(g) >= k]`` on such events no longer raises a ``TypeError``.
 
 - Weighted model counting can minimise the sentential decision diagram while
   it compiles it (``[PROBABILISTIC_SOLVER] sdd_minimization``, off by

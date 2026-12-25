@@ -17,6 +17,7 @@ from operator import contains, eq, floordiv
 from typing import Any
 
 from nl_core.datalog.constraints_representation import RightImplication
+from nl_core.datalog.expressions import is_literal
 from nl_core.datalog.range_restriction import bound_variables
 from nl_expr.exceptions import (
     ForbiddenExpressionError,
@@ -101,15 +102,6 @@ def tuple_term(elements):
     if all(isinstance(e, Constant) for e in elements):
         return Constant(tuple(elements))
     return Constant(tuple_literal)(*elements)
-
-
-def is_literal(term):
-    """Whether *term* is a tuple as it is written in a rule."""
-    return (
-        isinstance(term, FunctionApplication)
-        and isinstance(term.functor, Constant)
-        and term.functor.value is tuple_literal
-    )
 
 
 def holds_literals(expression):
@@ -324,9 +316,19 @@ class DesugarTuplesMixin(PatternWalker):
     def desugar_tuples(self, rule):
         return self.walk(DesugarTuples(self.symbol_table).walk(rule))
 
-    @add_match(RightImplication, holds_literals)
+    @add_match(RightImplication, is_sugared)
     def refuse_tuples_in_constraint(self, constraint):
+        if not (holds_literals(constraint) or any(
+            isinstance(arg, FunctionApplication)
+            for atom in ExtractRelationalAtoms().walk(constraint)
+            # a function, as `f(x + 1)`, computes its arguments
+            if isinstance(atom.functor, Symbol)
+            and not is_value(self.symbol_table.get(atom.functor))
+            for arg in atom.args
+        )):
+            return super().add_logic_constraint(constraint)
         raise ForbiddenExpressionError(
-            "A tuple holding variables is not supported in a constraint: "
-            "it is rewritten in rules and queries"
+            "A tuple holding variables, or an expression inside an atom, is "
+            "not supported in a constraint: it is rewritten in rules and "
+            "queries"
         )
