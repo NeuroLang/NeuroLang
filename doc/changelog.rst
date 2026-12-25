@@ -57,12 +57,22 @@ Unreleased
   was refused or gave wrong values in other queries.
 - A tuple holding variables, as ``x == (y, 'b')`` or ``t((y, 'b'))``, never
   matched, or raised.
+- A negated formula whose variables an equality binds, as in
+  ``~bad(x), (x == 1)``, was refused, also with ``PROB``, and so was a
+  negated group of negations, as ``i(x), ~(~a(x), ~b(x))``.
+- ``PROB`` of a rule with ``contains`` failed.
+- A variable that only occurs in negated formulas, as ``y`` in
+  ``v(x), ~t(x, y)``, is now refused when the rule is written, not when it
+  is solved, and also with ``PROB``, that gave an answer.
 - A conditional probability ``PROB[a // b]`` gave ``nan``, ``inf`` or a
   value where ``b`` is impossible: it now has no row.  When ``b`` has a
   negation, it is impossible up to a probability of
   ``min_condition_probability`` in ``[PROBABILISTIC_SOLVER]``.
 - A session symbol in the body of a rule with aggregates or ``PROB`` is now
   replaced by its value, where ``(x == k)`` was silently ignored.
+
+- A condition on ``log(x, 2)`` was computed as one on ``log(x)``, and one on a
+  text with a new line failed.
 
 - Equalities between variables, two equalities of one variable and false
   conditions such as ``(1 == 2)`` could be ignored or drop a relation.
@@ -980,6 +990,13 @@ Unreleased
   constants makes too large, instead of expanding it for a very long time.
 
 **Performance:**
+
+- A comparison pandas computes, as ``(x < 100)``, is no longer computed row by
+  row when another condition of the rule calls a Python function, which is now
+  called only for the rows left: 8.5 s to 0.02 s on a million rows.
+- Two relations related by a value computed from each, as in ``p(a), q(b),
+  (x == f(a)), (x == g(b))``, are joined on it, where their product was made
+  first and could exhaust the memory.
 
 - The lifted solvers plan the probability that all, or at least ``k``, of
   the events that share uncertain rows hold, as the genes with evidence in

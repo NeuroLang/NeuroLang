@@ -331,13 +331,14 @@ def _to_horn_clause(head, body):
 def _restrict_variables(head, body, restrictive_atoms, symbol_table):
     # A variable no atom restricts is left to the queries of head,
     # which bind it, as magic sets do, or fail in the chase.
-    variables = extract_logic_free_variables(head) & _restricted_variables(
-        restrictive_atoms, symbol_table
-    )
+    restrictable = _restricted_variables(restrictive_atoms, symbol_table)
+    variables = extract_logic_free_variables(head) & restrictable
     while not variables <= _restricted_variables(body, symbol_table):
         uv = variables - _restricted_variables(body, symbol_table)
         new_atoms = _choose_restriction_atoms(uv, restrictive_atoms, head)
         body = new_atoms + body
+        # a definition, as `x == f(y)`, needs other variables
+        variables |= extract_logic_free_variables(new_atoms[0]) & restrictable
     return body
 
 
@@ -346,13 +347,15 @@ def _choose_restriction_atoms(unrestricted_variables, available_atoms, head):
     valid_choices = [
         (a, (extract_logic_free_variables(a) - extract_logic_free_variables(head)))
         for a in available_atoms
-        if (x in extract_logic_free_variables(a)) and (a != head)
+        if x in _atom_variables(a) and a != head
     ]
     if not valid_choices:
         raise NeuroLangTranslateToHornClauseException(
             f"No valid restriction atoms found for unrestricted variables: {unrestricted_variables}"
         )
-    valid_choices = sorted(valid_choices, key=lambda t: t[1])
+    valid_choices = sorted(
+        valid_choices, key=lambda t: (t[0].functor == operator.eq, len(t[1]))
+    )
     a, _variables_not_in_head = valid_choices[0]
     return (a,)
 
@@ -377,15 +380,18 @@ def _is_restriction(atom, symbol_table):
             return False
         if is_leq_informative(atom.functor.type, Unknown):
             return True
-        elif atom.functor == operator.eq and any(
-            isinstance(a, Constant) for a in atom.args
-        ):
-            return True
+        elif atom.functor == operator.eq:
+            return isinstance(atom.args[0], Symbol) or any(
+                isinstance(a, Constant) for a in atom.args
+            )
         return not is_leq_informative(atom.functor.type, Callable)
     return False
 
 
 def _atom_variables(atom):
+    """The variables *atom* restricts: of `x == f(y)`, only `x`."""
+    if atom.functor == operator.eq and isinstance(atom.args[0], Symbol):
+        atom = atom.args[0]
     return extract_logic_free_variables(atom)
 
 
