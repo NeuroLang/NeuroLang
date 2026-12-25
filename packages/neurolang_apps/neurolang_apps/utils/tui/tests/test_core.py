@@ -134,8 +134,24 @@ def test_a_variable_projected_in_several_brackets_is_noted_once(engine):
         app._execute_and_display(
             "ans(u, v) :- PROB[seen(x)] = u, PROB[found(x)] = v"
         )
+        app._handle_dot_command(".datalog")
     assert [w for w in caught if "each its own" in str(w.message)] == []
     assert " ".join(_output(app).split()).count("project x, each its own") == 1
+
+
+def test_each_rule_with_a_variable_projected_in_several_brackets_is_noted(
+    engine
+):
+    for name in ("seen", "found"):
+        engine.add_probabilistic_facts_from_tuples([(0.5, 1)], name=name)
+    app = _app(engine)
+    app._execute_and_display(
+        "a(u, v) :- PROB[seen(x)] = u, PROB[found(x)] = v\n"
+        "b(u, v) :- PROB[found(x)] = u, PROB[seen(x)] = v"
+    )
+    text = " ".join(_output(app).split())
+    assert "the rule for a project x" in text
+    assert "the rule for b project x" in text
 
 
 @pytest.fixture

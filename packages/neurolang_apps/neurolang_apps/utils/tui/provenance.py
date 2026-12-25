@@ -16,7 +16,6 @@ from the rules defining the others.
 """
 
 import operator
-import warnings
 from typing import NamedTuple, Optional
 
 from nl_core.datalog import Implication
@@ -24,7 +23,11 @@ from nl_expr.expressions import Constant, FunctionApplication, Query, Symbol
 from neurolang.frontend.datalog.standard_syntax import query_name
 from neurolang_apps.utils import engine_registry
 from neurolang_apps.utils.predicate_catalog import program_documentation
-from neurolang_apps.utils.cli import _body_atoms, _subformulas
+from neurolang_apps.utils.cli import (
+    _body_atoms,
+    _subformulas,
+    parse_to_look,
+)
 
 # The comparisons of a query thresholding its result, ``(lift > 2)``.
 _COMPARISONS = (operator.gt, operator.ge, operator.lt, operator.le)
@@ -162,8 +165,7 @@ def _datalog_queries(nl, program: str) -> tuple:
     program with several queries has a result by the name of each, that
     of ``ans[name](...)``, or ``ans``.
     """
-    with warnings.catch_warnings(action="ignore"):  # the run tells them
-        parsed = nl.datalog_parser(program)
+    parsed = parse_to_look(nl.datalog_parser, program)
     formulas = getattr(parsed, "formulas", (parsed,))
     rules = [f for f in formulas if isinstance(f, Implication)]
     found = [f for f in formulas if isinstance(f, Query)]

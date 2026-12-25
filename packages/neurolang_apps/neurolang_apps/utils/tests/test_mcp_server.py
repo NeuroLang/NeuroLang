@@ -1391,11 +1391,11 @@ def test_a_variable_projected_in_several_brackets_is_noted_once(tmp_path):
         return nl
 
     session = McpSession("", engine, results_dir=tmp_path)
+    query = "ans(u, v) :- PROB[seen(x)] = u, PROB[found(x)] = v"
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        text = _said(session.call(
-            "run_query",
-            query="ans(u, v) :- PROB[seen(x)] = u, PROB[found(x)] = v",
-        ))
+        text = _said(session.call("run_query", query=query))
+        session.inspect(query)
+        session.why(query, [0.5, 0.5])
     assert [w for w in caught if "each its own" in str(w.message)] == []
     assert text.count("project x, each its own") == 1

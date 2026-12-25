@@ -580,8 +580,12 @@ def translate_body_nodes(walker, implication, node_class, rules_of):
         - shared_projections(others, outside)
     )))
     if shared:
+        rule = (
+            "one rule" if head.functor.is_fresh
+            else f"the rule for {head.functor.name}"
+        )
         warnings.warn(
-            "Several PROB, MARG, EXPECT or REL_RISK of one rule project "
+            f"Several PROB, MARG, EXPECT or REL_RISK of {rule} project "
             f"{shared}, each its own: the rule has {shared} nowhere else. "
             f"Rename {shared} in one of them, or use {shared} in the head "
             "or in another atom to join them."

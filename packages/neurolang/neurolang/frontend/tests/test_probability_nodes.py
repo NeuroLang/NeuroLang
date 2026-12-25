@@ -393,6 +393,16 @@ def test_a_variable_projected_in_several_brackets_is_warned_of(head, body):
     assert f" project {SHARED[body]}, each its own" in messages[0]
 
 
+def test_the_warning_names_its_rule():
+    messages = " ".join(shared_warnings(lambda: rows(
+        "q(u, v) :- PROB[pa(x)] = u, PROB[pb(x)] = v\n"
+        "r(u, v) :- PROB[pa(x)] = u, EXPECT[x // pb(x)] = v\n"
+        "ans(u, v) :- PROB[pa(x)] = u, PROB[pb(x)] = v"
+    )))
+    for name in ("q", "r", "ans"):
+        assert messages.count(f"the rule for {name} project x") == 1
+
+
 def test_the_warned_answer_is_that_of_the_brackets_renamed_apart():
     assert rows("ans(u, v) :- PROB[pa(x)] = u, PROB[pb(x)] = v") == rows(
         "ans(u, v) :- PROB[pa(x)] = u, PROB[pb(y)] = v"
