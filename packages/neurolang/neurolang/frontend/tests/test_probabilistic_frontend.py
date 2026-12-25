@@ -293,7 +293,7 @@ def test_disjunction_with_a_constant_in_the_query(capsys):
 
 def test_probability_of_a_disjunction():
     """
-    PROB[p2(x) | p3(x)] is the probability of the disjunction, of two
+    PROB[(p2(x) | p3(x))] is the probability of the disjunction, of two
     independent facts even when they have the same probability, and
     PROB[p2(x) // p3(x)] that of p2(x) given p3(x).
     """
@@ -303,7 +303,7 @@ def test_probability_of_a_disjunction():
     nl.add_probabilistic_facts_from_tuples([(0.5, 1), (0.5, 3)], name="p3")
 
     res = nl.execute_datalog_program(
-        "ans(x, p) :- u(x), PROB[p2(x) | p3(x)] = p"
+        "ans(x, p) :- u(x), PROB[(p2(x) | p3(x))] = p"
     )
     assert dict(res.to_unnamed()) == pytest.approx({1: 0.75, 3: 0.6})
 
@@ -3544,7 +3544,7 @@ def test_query_rejected_at_translation_leaves_no_rule_of_its_program():
     nl.add_tuple_set([(1,)], name="roll")
     with pytest.raises(ForbiddenExpressionError):
         nl.execute_datalog_program(
-            "p(x) :- roll(x)\nans(e) :- ~EXPECT[x | roll(x)] = e"
+            "p(x) :- roll(x)\nans(e) :- ~EXPECT[x // roll(x)] = e"
         )
     assert "p" not in nl.symbols
 
@@ -4355,3 +4355,76 @@ def test_negated_group_beside_a_probability():
     )
 
     assert {tuple(row) for row in res} == {(0, 0.5), (1, 1.0)}
+
+
+@pytest.mark.parametrize(
+    "condition", ["g == 'A' | g > 'B'", "g > 'B' | g == 'A'"]
+)
+def test_prob_over_an_equality_or_a_comparison(condition):
+    """The disjunct ``g == 'A'`` has no atom: its tuple is certain, in the
+    union with the rows of the other disjunct."""
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples(
+        [(.5, "A"), (.4, "B"), (.8, "C")], name="t"
+    )
+
+    per_row = nl.execute_datalog_program(
+        f"ans(g, p) :- PROB[t(g), ({condition})] = p."
+    )
+    count = nl.execute_datalog_program(
+        f"ans(p) :- PROB[COUNT(g) >= 2 // t(g), ({condition})] = p."
+    )
+
+    assert sorted(g for g, _ in per_row) == ["A", "C"]
+    assert_almost_equal(per_row, {("A", .5), ("C", .8)})
+    assert_almost_equal(count, {(.4,)})
+
+
+def test_recursive_prob_over_an_equality_or_a_comparison():
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples(
+        [(.5, "a", "b"), (.5, "b", "c"), (.5, "c", "d")], name="edge"
+    )
+
+    res = nl.execute_datalog_program(
+        "reach(x) :- edge('a', x).\n"
+        "reach(y) :- reach(x), edge(x, y), (x == 'b' | x > 'b').\n"
+        "ans(y, p) :- PROB[reach(y)] = p."
+    )
+
+    assert sorted(y for y, _ in res) == ["b", "c", "d"]
+    assert_almost_equal(res, {("b", .5), ("c", .25), ("d", .125)})
+
+
+def test_count_over_a_disjunction_guarded_by_another_variable():
+    """The rule of the disjunction has a variable, ``u``, that its head
+    does not have, renamed apart in each copy that COUNT makes."""
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples(
+        [(.5, "a", "u"), (.4, "b", "u"), (.8, "c", "v")], name="rs"
+    )
+
+    res = nl.execute_datalog_program(
+        "ans(p) :- PROB[COUNT(y) >= 2 // rs(y, u), (y == 'a' | y > 'a')] = p."
+    )
+
+    assert_almost_equal(res, {(.6,)})
+
+
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        ("ans(PROB) :- (r('a') | ~r('a'))", {(1.,)}),
+        ("ans(PROB) :- ~r('a') | r('b')", {(1 - .5 * .6,)}),
+        ("ans(PROB) :- ~r('a') | ~r('b')", {(1 - .5 * .4,)}),
+        ("ans(x, PROB) :- r(x), (~r('a') | r('b'))", {("a", .2), ("b", .4)}),
+    ],
+)
+def test_disjunct_that_is_a_negation_alone(program, expected):
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(.5, "a"), (.4, "b")], name="r")
+
+    res = nl.execute_datalog_program(program)
+
+    assert len(res) == len(expected)
+    assert_almost_equal(res, expected)

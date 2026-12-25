@@ -17,10 +17,11 @@ import operator
 from functools import reduce
 from typing import Callable
 
+from ..probabilistic.expressions import PROB
 from .expression_processing import is_finite_set
 from .expressions import Fact
 from .negation import is_conjunctive_negation
-from .range_restriction import _function
+from .range_restriction import datalog_renderer, resolve_function
 from nl_expr.exceptions import NeuroLangException
 from nl_expr.expression_walker import ChainedWalker, PatternWalker, add_match
 from nl_expr.expressions import ExpressionBlock
@@ -283,12 +284,12 @@ def convert_srnf_to_horn_clauses(head, expression, symbol_table=None):
         raise NeuroLangTranslateToHornClauseException(
             "Expression is not safe range: {}. Each variable must occur "
             "in a positive atom; in a disjunction, in a positive atom of "
-            "every disjunct".format(expression)
+            "every disjunct".format(datalog_renderer()(expression))
         )
     if not extract_logic_free_variables(head) <= range_restricted_variables(expression):
         raise NeuroLangTranslateToHornClauseException(
             "Variables in head ({}) must be present in body ({})".format(
-                head, expression
+                *map(datalog_renderer(), (head, expression))
             )
         )
 
@@ -375,7 +376,7 @@ def _is_restriction(atom, symbol_table):
     if isinstance(atom, FunctionApplication):
         if (
             isinstance(atom.functor, Symbol)
-            and _function(atom.functor, symbol_table) is not None
+            and resolve_function(atom.functor, symbol_table) is not None
         ):
             return False
         if is_leq_informative(atom.functor.type, Unknown):
@@ -506,6 +507,18 @@ def fol_query_to_datalog_program(head, exp, symbol_table=None):
     """
     # a quantified variable is not the session symbol of its name
     exp = FreshenVariablesWhenQuantified(set(symbol_table or ())).walk(exp)
+    # P(x) ← φ(x, y) ≡ P(x) ← ∃y φ(x, y): written, the quantifier is pushed
+    # into the disjuncts, and y need be bound only in those that have it.
+    # An aggregate reads a value once per y, so there y is not quantified.
+    if not any(
+        isinstance(arg, FunctionApplication) and arg.functor != PROB
+        for arg in head.args
+    ):
+        for variable in (
+            extract_logic_free_variables(exp)
+            - extract_logic_free_variables(head)
+        ):
+            exp = ExistentialPredicate(variable, exp)
     exp = convert_to_srnf(exp)
     horn_clauses = convert_srnf_to_horn_clauses(head, exp, symbol_table)
     program = translate_horn_clauses_to_datalog(horn_clauses)

@@ -26,7 +26,8 @@ from nl_expr.expression_walker import (
     PatternWalker,
     ReplaceExpressionsByValues,
     ReplaceExpressionWalker,
-    add_match
+    ReplaceVariables,
+    add_match,
 )
 from nl_expr.expressions import (
     Constant,
@@ -593,7 +594,7 @@ class UnifyChoicesInNegationsMixin(PatternWalker):
                     pairs and len(substitution) == len(pairs) and
                     set(substitution) <= set(bound)
                 ):
-                    return Negation(ReplaceExpressionWalker(substitution).walk(
+                    return Negation(ReplaceVariables(substitution).walk(
                         RemoveExistentialOnVariables(set(substitution)).walk(
                             negation.formula
                         )
@@ -768,7 +769,7 @@ def _generalise(rule, position):
 
 def _rename(rule):
     """The rule with its variables named after their order in it."""
-    return ReplaceExpressionWalker({
+    return ReplaceVariables({
         variable: Symbol(str(i))
         for i, variable in enumerate(rule_variables(rule))
     }).walk(rule)

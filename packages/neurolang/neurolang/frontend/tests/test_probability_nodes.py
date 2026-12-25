@@ -1,5 +1,5 @@
 """
-``PROB[...] = p``, ``MARG[...] = p``, ``PROB[COUNT(x) θ k | ...] = p`` and
+``PROB[...] = p``, ``MARG[...] = p``, ``PROB[COUNT(x) θ k // ...] = p`` and
 ``REL_RISK[...] = r`` are nodes of the body of a rule, which the engine
 rewrites into rules: checked against the enumeration of the possible
 worlds, and refused clearly where they are not a conjunct of a rule body.
@@ -77,22 +77,22 @@ def test_prob_inside_an_aggregate_is_translated():
 @pytest.mark.parametrize("k", [1, 2, 3])
 def test_prob_of_a_count_is_that_of_the_worlds(k):
     expected = round(probability(lambda w: len(w) >= k), 9)
-    assert rows(f"ans(p) :- PROB[COUNT(x) >= {k} | pa(x)] = p") == {
+    assert rows(f"ans(p) :- PROB[COUNT(x) >= {k} // pa(x)] = p") == {
         (expected,)
     }
 
 
 def test_the_probability_of_a_count_is_not_a_sum_over_the_answers():
     """``Expectation`` is the sum over the answers of the event of f times
-    their probability, linear in them, as ``EXPECT[COUNT(x) | pa(x)]``
+    their probability, linear in them, as ``EXPECT[COUNT(x) // pa(x)]``
     is; the probability of a count is not such a sum, which is why
     ``PROB[COUNT]`` is a node of its own."""
     expected_count = sum(len(w) * weight for w, weight in worlds())
     at_least_two = probability(lambda w: len(w) >= 2)
-    assert rows("ans(n) :- EXPECT[COUNT(x) | pa(x)] = n") == {
+    assert rows("ans(n) :- EXPECT[COUNT(x) // pa(x)] = n") == {
         (round(expected_count, 9),)
     }
-    assert rows("ans(p) :- PROB[COUNT(x) >= 2 | pa(x)] = p") == {
+    assert rows("ans(p) :- PROB[COUNT(x) >= 2 // pa(x)] = p") == {
         (round(at_least_two, 9),)
     }
     assert round(expected_count, 9) != round(at_least_two, 9)
@@ -102,7 +102,7 @@ def test_the_probability_of_a_count_is_not_a_sum_over_the_answers():
     "q(x, p) :- a(x), (PROB[pa(x)] = p | a(x))",
     "q(x, p) :- a(x), ~(PROB[pa(x)] = p)",
     "q(x, p) :- a(x), ~(MARG[pa(x)] = p)",
-    "q(x, n) :- a(x), exists(y; a(y), PROB[COUNT(z) >= 1 | pa(z)] = n)",
+    "q(x, n) :- a(x), exists(y; a(y), PROB[COUNT(z) >= 1 // pa(z)] = n)",
     "ans(x, p) :- a(x), (PROB[pa(x)] = p | a(x))",
     "q(x, r) :- a(x), ~(REL_RISK[pa(x) // a(x)] = r)",
 ])
@@ -153,7 +153,7 @@ def _solved(nl, name):
         lambda nl, e: nl.prob(e.pa[e.x], e.p, known=e.pb[e.x]),
     ),
     (
-        "q(x, p) :- a(x), PROB[COUNT(y) >= 2 | pa(y), pb(y)] = p",
+        "q(x, p) :- a(x), PROB[COUNT(y) >= 2 // pa(y), pb(y)] = p",
         lambda nl, e: nl.prob_count(
             e.y, ">=", 2, e.pa[e.y] & e.pb[e.y], e.p
         ),
@@ -191,17 +191,17 @@ AT_LEAST_TWO = probability(lambda w: len(w) >= 2)
 @pytest.mark.parametrize("lifted_only", [True, False])
 @pytest.mark.parametrize("program, columns, expected", [
     (
-        "ans(p) :- PROB[COUNT(x) >= 2 | pa(x)] = q, (p == (1 - q))",
+        "ans(p) :- PROB[COUNT(x) >= 2 // pa(x)] = q, (p == (1 - q))",
         ("p",), [(1 - AT_LEAST_TWO,)],
     ),
     (
-        "ans(p) :- PROB[COUNT(x) >= 2 | pa(x)] = p, "
-        "PROB[COUNT(x) >= 1 | pa(x)] = p2",
+        "ans(p) :- PROB[COUNT(x) >= 2 // pa(x)] = p, "
+        "PROB[COUNT(x) >= 1 // pa(x)] = p2",
         ("p",), [(AT_LEAST_TWO,)],
     ),
     (
-        "ans(p) :- PROB[COUNT(x) >= 2 | pa(x)] = p1, "
-        "PROB[COUNT(x) >= 1 | pa(x)] = p2, (p == (p1 / p2))",
+        "ans(p) :- PROB[COUNT(x) >= 2 // pa(x)] = p1, "
+        "PROB[COUNT(x) >= 1 // pa(x)] = p2, (p == (p1 / p2))",
         ("p",), [(AT_LEAST_TWO / AT_LEAST_ONE,)],
     ),
     (
@@ -218,7 +218,7 @@ AT_LEAST_TWO = probability(lambda w: len(w) >= 2)
         ("x", "p"), [(x, 1 - p) for x, p in FACTS.items()],
     ),
     (
-        "ans(n) :- EXPECT[1 | pa(x)] = m, (n == (m * 10))",
+        "ans(n) :- EXPECT[1 // pa(x)] = m, (n == (m * 10))",
         ("n",), [(10 * sum(FACTS.values()),)],
     ),
     # pa and pb are independent: the relative risk is 1
@@ -271,8 +271,8 @@ def test_a_nullary_head(threshold, expected):
 
 def test_named_queries_keep_the_variables_of_their_heads():
     answers = _builder().execute_datalog_program(
-        "ans[two](p) :- PROB[COUNT(x) >= 2 | pa(x)] = q, (p == (1 - q))\n"
-        "ans[one](p) :- PROB[COUNT(x) >= 1 | pa(x)] = q, (p == (1 - q))"
+        "ans[two](p) :- PROB[COUNT(x) >= 2 // pa(x)] = q, (p == (1 - q))\n"
+        "ans[one](p) :- PROB[COUNT(x) >= 1 // pa(x)] = q, (p == (1 - q))"
     )
     for name, p in (("two", AT_LEAST_TWO), ("one", AT_LEAST_ONE)):
         assert tuple(answers[name].columns) == ("p",)

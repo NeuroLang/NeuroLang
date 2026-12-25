@@ -21,7 +21,7 @@ from nl_expr.exceptions import (
 from nl_expr.expression_walker import (
     ExpressionWalker,
     PatternWalker,
-    ReplaceExpressionWalker,
+    ReplaceVariables,
     add_match,
 )
 from nl_expr.expressions import (
@@ -83,6 +83,46 @@ def check_head_is_a_predicate(head, walked_head, symbol_table):
         )
 
 
+def facts_already_error(consequent):
+    """The error of a rule for the predicate of *consequent*, a relation."""
+    name = predicate_identity(consequent.functor)
+    variables = ", ".join(f"x{i}" for i in range(len(consequent.args)))
+    return NeuroLangException(
+        f"`{name}` already has facts, so rules cannot define it too: give "
+        "the facts another name and read them in a rule, as in "
+        f"`{name}({variables}) :- {name}_facts({variables}).`"
+    )
+
+
+def signature_error(defined, consequent):
+    """
+    The error of the heads *defined* and *consequent* of one predicate
+    with different numbers of arguments.
+    """
+    return NeuroLangException(
+        f"`{predicate_identity(consequent.functor)}` is defined with "
+        f"different signatures: {len(defined.args)} and "
+        f"{len(consequent.args)} argument(s)."
+    )
+
+
+def facts_with_rules(union):
+    """The facts of *union* whose predicate it defines by rules too."""
+    atoms = [
+        formula for formula in union.formulas
+        if isinstance(formula, Implication)
+        and isinstance(formula.consequent, FunctionApplication)
+    ]
+    ruled = {
+        formula.consequent.functor for formula in atoms
+        if not isinstance(formula, Fact)
+    }
+    return tuple(
+        formula for formula in atoms
+        if isinstance(formula, Fact) and formula.fact.functor in ruled
+    )
+
+
 class DatalogProgramMixin(TypedSymbolTableMixin, PatternWalker):
     '''
     Implementation of Datalog grammar in terms of
@@ -139,10 +179,35 @@ class DatalogProgramMixin(TypedSymbolTableMixin, PatternWalker):
                 getattr(self.symbol_table.get(variable), "value", None)
             )
         }
-        antecedent = self.walk(ReplaceExpressionWalker(kept).walk(antecedent))
-        return ReplaceExpressionWalker(
+        antecedent = self.walk(ReplaceVariables(kept).walk(antecedent))
+        return ReplaceVariables(
             {fresh: variable for variable, fresh in kept.items()}
         ).walk(antecedent)
+
+    @add_match(Union, facts_with_rules)
+    def union_with_facts_and_rules(self, union):
+        """
+        Give the facts of a predicate P defined by rules too to a fresh
+        extensional relation F, which a rule of P reads:
+        P(c), P(x) ← φ(x) ≡ ∃F: F(c), P(x) ← F(x), P(x) ← φ(x).
+        """
+        facts = facts_with_rules(union)
+        moved = set(facts)
+        relations = {fact.fact.functor: Symbol.fresh() for fact in facts}
+        rules = {}
+        for fact in facts:
+            head = fact.fact
+            args = tuple(Symbol.fresh() for _ in head.args)
+            rules.setdefault(head.functor, Implication(
+                head.functor(*args), relations[head.functor](*args)
+            ))
+        return self.walk(Union(
+            tuple(f for f in union.formulas if f not in moved)
+            + tuple(
+                Fact(relations[f.fact.functor](*f.fact.args)) for f in facts
+            )
+            + tuple(rules.values())
+        ))
 
     @add_match(Union)
     def union_of_cq(self, expression):
@@ -177,8 +242,9 @@ class DatalogProgramMixin(TypedSymbolTableMixin, PatternWalker):
 
         if isinstance(fact_set, Union):
             raise NeuroLangException(
-                f'{fact.functor} has been previously '
-                'define as intentional predicate.'
+                f"`{fact.functor.name}` is already defined by rules, so facts "
+                "cannot be added to it: write them in the program that has "
+                "the rules, or give them another name."
             )
 
         fact_set.value.add(fact.args)
@@ -238,21 +304,17 @@ class DatalogProgramMixin(TypedSymbolTableMixin, PatternWalker):
             isinstance(value, Constant) and
             is_leq_informative(value.type, AbstractSet)
         ):
-            raise NeuroLangException(
-                f'{predicate_identity(consequent.functor)} has been previously '
-                'defined as Fact or extensional database.'
-            )
+            raise facts_already_error(consequent)
         disj = self.symbol_table[symbol].formulas
 
+        # a head not an application is that of probabilistic facts
+        if not isinstance(disj[0].consequent, FunctionApplication):
+            raise facts_already_error(consequent)
         if (
-            not isinstance(disj[0].consequent, FunctionApplication) or
             len(extract_logic_free_variables(disj[0].consequent.args)) !=
             len(consequent.args)
         ):
-            raise NeuroLangException(
-                f"{predicate_identity(disj[0].consequent.functor)} is already in the IDB "
-                f"with different signature."
-            )
+            raise signature_error(disj[0].consequent, consequent)
 
         return disj
 

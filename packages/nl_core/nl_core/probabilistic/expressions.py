@@ -45,7 +45,7 @@ class ProbabilityNode(EventStatistic):
 
 class Expectation(EventStatistic):
     """
-    ``EXPECT[function | event // known] = result`` in the body of a rule:
+    ``EXPECT[function // event // known] = result`` in the body of a rule:
     the expected value of *function* summed over the answers of *event*,
     knowing *known* (``TRUE`` for none); *normalised*, a boolean constant,
     for ``EXPECT_NORM``.
@@ -63,7 +63,7 @@ class Expectation(EventStatistic):
         )
 
     def __repr__(self):
-        return "EXPECT{}[{} | {} // {}] = {}".format(
+        return "EXPECT{}[{} // {} // {}] = {}".format(
             "_NORM" if self.normalised.value else "", self.function,
             self.event, self.known, self.result,
         )
@@ -101,7 +101,7 @@ class Probability(ProbabilityNode):
 
 class ProbabilityOfCount(ProbabilityNode):
     """
-    ``PROB[COUNT(x) θ k | event // known] = result`` in the body of a rule:
+    ``PROB[COUNT(x) θ k // event // known] = result`` in the body of a rule:
     the probability that the number of values of x for which *event* holds,
     knowing *known*, compares to k; *count* is the comparison
     ``θ(COUNT(x), k)``. With *known_count*, a comparison too (``TRUE`` for
@@ -122,8 +122,8 @@ class ProbabilityOfCount(ProbabilityNode):
     def __repr__(self):
         known = self.known
         if self.known_count != TRUE:
-            known = f"{self.known_count} | {known}"
-        return f"PROB[{self.count} | {self.event} // {known}] = " \
+            known = f"{self.known_count} // {known}"
+        return f"PROB[{self.count} // {self.event} // {known}] = " \
             f"{self.result}"
 
 

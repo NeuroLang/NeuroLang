@@ -6,7 +6,7 @@ import numpy as np
 from ... import relational_algebra_provenance as rap
 from nl_expr.expression_walker import (
     ExpressionWalker,
-    ReplaceExpressionWalker,
+    ReplaceVariables,
     add_match,
 )
 from nl_expr.expressions import Constant, FunctionApplication, Symbol
@@ -206,7 +206,7 @@ class ChoiceTermsAsEqualities(ExpressionWalker):
             if substitution:
                 self.fresh -= set(substitution)
                 return RTO.walk(
-                    ReplaceExpressionWalker(substitution).walk(conjunction)
+                    ReplaceVariables(substitution).walk(conjunction)
                 )
         return conjunction
 

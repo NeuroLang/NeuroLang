@@ -55,11 +55,18 @@ class ProbFol2DatalogMixin(PatternWalker):
         condition = imp.antecedent
         results = []
         new_args = []
-        for arg in (condition.conditioned, condition.conditioning):
+        head = extract_logic_free_variables(imp.consequent)
+        for arg, other in (
+            (condition.conditioned, condition.conditioning),
+            (condition.conditioning, condition.conditioned),
+        ):
             if is_conjunctive_negation(arg):
                 new_args.append(arg)
             else:
-                fv = extract_logic_free_variables(arg)
+                # the variables of arg alone are projected
+                fv = extract_logic_free_variables(arg) & (
+                    head | extract_logic_free_variables(other)
+                )
                 fresh_head = Symbol.fresh()(*tuple(fv))
                 aux = fol_query_to_datalog_program(
                     fresh_head, arg, self.symbol_table
@@ -88,7 +95,7 @@ class ProbFol2DatalogMixin(PatternWalker):
         raise ForbiddenExpressionError(
             "EXPECT must be a conjunct of a rule body: it cannot be under "
             "a negation, a disjunction or an exists. Compute it in a rule "
-            "of its own, m(e) :- EXPECT[x | a(x)] = e, and use m in the "
+            "of its own, m(e) :- EXPECT[x // a(x)] = e, and use m in the "
             "other rule."
         )
 
