@@ -4,6 +4,7 @@ import re
 import subprocess
 import sys
 import textwrap
+import warnings
 from functools import partial
 from typing import AbstractSet, Callable, Tuple
 from unittest import mock
@@ -4343,6 +4344,115 @@ def test_head_variable_named_like_a_session_constant(name, query, expected):
 
     assert_almost_equal(res, expected)
     assert len(res) == len(expected)
+
+
+@pytest.mark.parametrize("as_rule", [False, True])
+@pytest.mark.parametrize(
+    "head, body, expected",
+    [
+        ("u, one", "PROB[pr(one)] = u", {(0.5, 1)}),
+        ("u", "PROB[pr(one)] = u, d(x, one)", {(0.5,)}),
+        ("m", "EXPECT[x * one // pr(x)] = m", {(1.1,)}),
+        ("m", "EXPECT[COUNT(x) // pe(x, one)] = m", {(1.1,)}),
+        ("u", "PROB[COUNT(x) >= one // pr(x)] = u", {(0.65,)}),
+        ("r", "REL_RISK[pr(one) // pe(one, one)] = r", {(1.0,)}),
+        ("x, u", "PROB[pr(x), (x == one)] = u", {(1, 0.5)}),
+    ],
+)
+def test_session_constant_in_the_probability_of_a_body(
+    head, body, expected, as_rule
+):
+    """`one` in PROB, EXPECT or REL_RISK is its value and no variable, as
+    in the rest of a rule."""
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1, 1), (2, 2)], name="d")
+    nl.add_probabilistic_facts_from_tuples([(0.5, 1), (0.3, 2)], name="pr")
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.7, 1, 1), (0.4, 2, 1), (0.5, 2, 2)], name="pe"
+    )
+    nl.add_symbol(1, name="one")
+    program = f"ans({head}) :- {body}"
+    if as_rule:
+        columns = head.replace("one", "o")
+        program = f"w({head}) :- {body}\nans({columns}) :- w({columns})"
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", UserWarning)
+        res = nl.execute_datalog_program(program)
+
+    assert_almost_equal(res, expected)
+    assert len(res) == len(expected)
+
+
+def test_session_constant_in_two_probabilities_is_no_shared_variable():
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(0.5, 1), (0.3, 2)], name="pr")
+    nl.add_probabilistic_facts_from_tuples([(0.4, 1), (0.7, 2)], name="ps")
+    nl.add_symbol(1, name="one")
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", UserWarning)
+        res = nl.execute_datalog_program(
+            "ans[both](u, v) :- PROB[pr(one)] = u, PROB[ps(one)] = v\n"
+            "ans[first](u, one) :- PROB[pr(one)] = u"
+        )
+
+    assert_almost_equal(res["both"], {(0.5, 0.4)})
+    assert_almost_equal(res["first"], {(0.5, 1)})
+    assert len(res["both"]) == len(res["first"]) == 1
+
+
+def test_session_constant_in_a_query_of_one_atom():
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1, "a"), (2, "b")], name="d")
+    nl.add_symbol(1, name="one")
+
+    res = nl.execute_datalog_program("h(x, y) :- d(x, y)\nans(y) :- h(one, y)")
+
+    assert set(res) == {("a",)}
+
+
+@pytest.mark.parametrize("as_rule", [False, True])
+@pytest.mark.parametrize(
+    "body, expected",
+    [
+        ("d(x), ~exists(y; e(x, y), (y > one))", {(1,), (3,)}),
+        ("d(x), ~((x == one) | (x == 3))", {(2,)}),
+        ("d(x), ~exists(one; e(x, one))", {(3,)}),
+    ],
+)
+def test_session_constant_in_first_order_logic(body, expected, as_rule):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,), (3,)], name="d")
+    nl.add_tuple_set([(1, 1), (2, 1), (2, 2)], name="e")
+    nl.add_symbol(1, name="one")
+    program = f"ans(x) :- {body}"
+    if as_rule:
+        program = f"w(x) :- {body}\nans(x) :- w(x)"
+
+    assert set(nl.execute_datalog_program(program)) == expected
+
+
+@pytest.mark.parametrize("body", ["d(x), e(x, one)", "d(x), (x > one)"])
+def test_session_constant_in_a_constraint(body):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,), (3,)], name="d")
+    nl.add_tuple_set([(2, 1), (3, 1), (1, 2)], name="e")
+    nl.add_symbol(1, name="one")
+
+    res = nl.execute_datalog_program(f"({body}) -: c(x)\nans(x) :- c(x)")
+
+    assert set(res) == {(2,), (3,)}
+
+
+def test_probability_variable_named_like_a_session_function():
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(0.5, 1), (0.3, 2)], name="pr")
+
+    res = nl.execute_datalog_program("ans(mean, u) :- PROB[pr(mean)] = u")
+
+    assert_almost_equal(res, {(1, 0.5), (2, 0.3)})
+    assert len(res) == 2
 
 
 def test_quantified_variable_named_like_a_session_constant():

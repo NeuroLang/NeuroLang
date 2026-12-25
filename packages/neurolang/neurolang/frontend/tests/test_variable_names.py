@@ -99,6 +99,16 @@ def _not_e(db):
     }
 
 
+def test_a_probability_named_like_its_predicate():
+    """The predicate is in the rule of the ``PROB``, not in the query."""
+    query = "(q) :- PROB[q('a')] = q.\n"
+    assert set(_engine().execute_datalog_program("ans" + query)) == {(.5,)}
+    answers = _engine().execute_datalog_program(
+        f"ans[one]{query}ans[two]{query}"
+    )
+    assert set(answers["one"]) == set(answers["two"]) == {(.5,)}
+
+
 @pytest.mark.parametrize("program, answers", [
     (
         "g(x) :- q(x), ~q2(x).\nans(p) :- PROB[g(q2)] = p.",

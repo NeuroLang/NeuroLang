@@ -375,6 +375,20 @@ def test_inspect_does_not_count_the_rule_of_an_aggregation_itself(session):
     assert (rule["rule"], rule["rows"]) == (1, 1)
 
 
+def test_inspect_cuts_a_query_with_a_probability(tmp_path):
+    def engine():
+        nl = _engine()
+        nl.add_probabilistic_facts_from_tuples([(.5, "bob")], name="ill")
+        return nl
+
+    result = McpSession("", engine, results_dir=tmp_path).inspect(
+        "ans(n, p) :- PROB[ill(n)] = p, person(n, 99)"
+    )
+    assert result.structured_content["rules"][-1]["empty_at"] == (
+        "person(n, 99)"
+    )
+
+
 def test_inspect_probes_with_the_rules_and_the_atoms_of_a_prefix(tmp_path):
     session = McpSession("", _pets, results_dir=tmp_path)
     result = session.inspect(
@@ -505,6 +519,7 @@ class TestWhy:
             nl.add_probabilistic_facts_from_tuples(
                 [(0.5, "alice")], name="reliable"
             )
+            nl.add_tuple_set([("alice", 3)], name="person")
             return nl
 
         session = McpSession("", engine, results_dir=tmp_path)
@@ -512,6 +527,11 @@ class TestWhy:
             "ans(n, p) :- PROB[reliable(n)] = p", ["alice", 0.5]
         )
         assert "… (probabilistic)" in _said(result)
+        result = session.why(
+            "ans(n, p) :- PROB[reliable(n)] = p, person(n, a)", ["alice", 0.5]
+        )
+        assert not result.is_error
+        assert "person('alice', 3)  fact" in _said(result)
 
 
 class TestServer:

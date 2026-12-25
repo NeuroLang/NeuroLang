@@ -33,6 +33,7 @@ from nl_core.probabilistic.expressions import (
 from ..pretty_printer import DatalogPrettyPrinter
 from .. import standard_syntax
 from ..standard_syntax import ExternalSymbol, parser
+from .test_prob_body_parser import parse_translated
 
 
 def test_rule_head_starting_with_a_constant():
@@ -832,7 +833,7 @@ def test_prob_body_simple():
     pred = Symbol("pred")
     x = Symbol("x")
     p = Symbol("p")
-    res = parser("ans(x, p):-PROB[pred(x)]=p")
+    res = parse_translated("ans(x, p):-PROB[pred(x)]=p")
 
     fresh = res.formulas[0].consequent.functor
     assert fresh.is_fresh
@@ -857,7 +858,7 @@ def test_prob_body_with_filter():
     pred = Symbol("pred")
     x = Symbol("x")
     p = Symbol("p")
-    res = parser("ans(x, p):-filter(x) & PROB[pred(x)]=p")
+    res = parse_translated("ans(x, p):-filter(x) & PROB[pred(x)]=p")
 
     fresh = res.formulas[0].consequent.functor
     assert fresh.is_fresh
@@ -882,7 +883,7 @@ def test_prob_body_conditional():
     cond = Symbol("cond")
     x = Symbol("x")
     p = Symbol("p")
-    res = parser("ans(x, p):-PROB[pred(x) // cond(x)]=p")
+    res = parse_translated("ans(x, p):-PROB[pred(x) // cond(x)]=p")
 
     fresh = res.formulas[0].consequent.functor
     assert fresh.is_fresh
@@ -908,7 +909,7 @@ def test_prob_body_conditional_with_filter():
     cond = Symbol("cond")
     x = Symbol("x")
     p = Symbol("p")
-    res = parser("ans(x, p):-filter(x) & PROB[pred(x) // cond(x)]=p")
+    res = parse_translated("ans(x, p):-filter(x) & PROB[pred(x) // cond(x)]=p")
 
     fresh = res.formulas[0].consequent.functor
     assert fresh.is_fresh
@@ -934,7 +935,7 @@ def test_marg_body_simple():
     pred = Symbol("pred")
     x = Symbol("x")
     p = Symbol("p")
-    res = parser("ans(x, p):-MARG[pred(x)]=p")
+    res = parse_translated("ans(x, p):-MARG[pred(x)]=p")
 
     fresh = res.formulas[0].consequent.functor
     assert fresh.is_fresh
@@ -960,7 +961,7 @@ def test_marg_body_conjunction():
     x = Symbol("x")
     y = Symbol("y")
     p = Symbol("p")
-    res = parser("ans(x, y, p):-MARG[pred1(x) & pred2(y)]=p")
+    res = parse_translated("ans(x, y, p):-MARG[pred1(x) & pred2(y)]=p")
 
     fresh = res.formulas[0].consequent.functor
     assert fresh.is_fresh
@@ -985,7 +986,7 @@ def test_marg_body_with_filter():
     pred = Symbol("pred")
     x = Symbol("x")
     p = Symbol("p")
-    res = parser("ans(x, p):-filter(x) & MARG[pred(x)]=p")
+    res = parse_translated("ans(x, p):-filter(x) & MARG[pred(x)]=p")
 
     fresh = res.formulas[0].consequent.functor
     assert fresh.is_fresh
@@ -1010,7 +1011,7 @@ def test_marg_body_conditional():
     cond = Symbol("cond")
     x = Symbol("x")
     p = Symbol("p")
-    res = parser("ans(x, p):-MARG[pred(x) // cond(x)]=p")
+    res = parse_translated("ans(x, p):-MARG[pred(x) // cond(x)]=p")
 
     fresh = res.formulas[0].consequent.functor
     assert fresh.is_fresh
@@ -1036,7 +1037,7 @@ def test_marg_body_conditional_with_filter():
     cond = Symbol("cond")
     x = Symbol("x")
     p = Symbol("p")
-    res = parser("ans(x, p):-filter(x) & MARG[pred(x) // cond(x)]=p")
+    res = parse_translated("ans(x, p):-filter(x) & MARG[pred(x) // cond(x)]=p")
 
     fresh = res.formulas[0].consequent.functor
     assert fresh.is_fresh
@@ -1063,7 +1064,7 @@ def test_body_pipe_is_a_disjunction_not_a_condition(operator):
     pred = Symbol("pred")
     cond = Symbol("cond")
     x = Symbol("x")
-    res = parser(f"ans(x, p):-{operator}[(pred(x) | cond(x))]=p")
+    res = parse_translated(f"ans(x, p):-{operator}[(pred(x) | cond(x))]=p")
 
     fml = res.formulas[0]
     assert isinstance(fml, Implication)
@@ -1379,7 +1380,7 @@ def test_disjunction_pretty_printer_round_trip():
 def test_body_conditional_in_parentheses(operator):
     """PROB[(a, (x < y)) // (b, c)] = p is PROB[a, (x < y) // b, c] = p, as
     (a, (x < y)) // (b, c) is a rule's condition."""
-    bare = parser(
+    bare = parse_translated(
         f"ans(x, y, p):-{operator}[a(x, s), a(y, s), (x < y) "
         "// b(s), c(s)]=p"
     )
@@ -1391,7 +1392,7 @@ def test_body_conditional_in_parentheses(operator):
         f"ans(x, y, p):-{operator}[a(x, s), a(y, s), (x < y) "
         "// (b(s), c(s))]=p",
     ):
-        res = parser(program)
+        res = parse_translated(program)
         assert res.formulas[0].antecedent == bare.formulas[0].antecedent
 
 
@@ -1428,7 +1429,7 @@ def test_prob_body_negation():
     pred = Symbol("pred")
     x = Symbol("x")
     p = Symbol("p")
-    res = parser("ans(x, p):-PROB[~pred(x)]=p")
+    res = parse_translated("ans(x, p):-PROB[~pred(x)]=p")
 
     fresh = res.formulas[0].consequent.functor
     assert fresh.is_fresh
@@ -1453,7 +1454,7 @@ def test_prob_body_negation_conditional():
     cond = Symbol("cond")
     x = Symbol("x")
     p = Symbol("p")
-    res = parser("ans(x, p):-PROB[~pred(x) // cond(x)]=p")
+    res = parse_translated("ans(x, p):-PROB[~pred(x) // cond(x)]=p")
 
     fresh = res.formulas[0].consequent.functor
     assert fresh.is_fresh
@@ -1477,7 +1478,7 @@ def test_prob_body_existential():
     pred = Symbol("pred")
     x = Symbol("x")
     p = Symbol("p")
-    res = parser("ans(x, p):-PROB[exists(Y; pred(x, Y))]=p")
+    res = parse_translated("ans(x, p):-PROB[exists(Y; pred(x, Y))]=p")
 
     fresh = res.formulas[0].consequent.functor
     assert fresh.is_fresh
