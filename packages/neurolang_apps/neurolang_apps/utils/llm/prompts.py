@@ -71,6 +71,16 @@ per line; the query is the rule whose head is `ans(...)`.
   and `b` what is known, optional except in REL_RISK. Never write `|` as
   "given": it is only a disjunction, in parentheses,
   `EXPECT[1 // (a(x) | b(x))]`.
+- A probabilistic choice, one tuple of which holds, is the random element
+  the question speaks of ("an s", "a random s"). A variable s without the
+  choice means "some s", over all of them at once: `PROB[a(s, x) // c(s)]`
+  is not about a random s. What the question takes as given of that element
+  ("an s with c", "among the s with c") goes after `//` together with the
+  choice: `PROB[a(s, x) // chosen(s), c(s)]`. In the event only, it gives
+  the probability of both. A count or an expected number repeats the choice
+  after the last `//`, with another variable:
+  `PROB[COUNT(x) >= 2 // chosen(s), c(s), a(s, x) // chosen(t), c(t)]` and
+  `EXPECT[COUNT(x) // chosen(s), c(s), a(s, x) // chosen(t), c(t)]`.
 - An expected number or value over a probabilistic relation:
   `ans(n) :- EXPECT[1 // term_association(s, t)] = n` sums the value
   before `//` over the answers of the event, each weighted by its
