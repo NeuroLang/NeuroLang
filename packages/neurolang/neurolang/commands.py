@@ -439,7 +439,7 @@ class CommandsMixin(PatternWalker):
             raise DatalogModuleError(f"Import cycle: {cycle} -> {path}")
         if str(path) in self.imported_modules():
             return
-        program = _parse_module(path)
+        program = _parse_module(path, self.symbol_table)
         before = dict(self.symbol_table._symbols)
         with self.importing_from(path):
             try:
@@ -528,7 +528,7 @@ def _unwrap_expr(expr):
     return expr.name
 
 
-def _parse_module(path):
+def _parse_module(path, symbol_table):
     """
     Return the statements of the Datalog module at *path*, refusing a
     module with a query.
@@ -536,7 +536,7 @@ def _parse_module(path):
     from .frontend.datalog.standard_syntax import parser
 
     try:
-        program = parser(path.read_text(encoding="utf-8"))
+        program = parser(path.read_text(encoding="utf-8"), symbol_table)
     except DatalogParserError as e:
         message = re.sub(r" at line \d+, column \d+", "", str(e))
         where = "" if e.line is None else f", line {e.line}, column {e.column}"

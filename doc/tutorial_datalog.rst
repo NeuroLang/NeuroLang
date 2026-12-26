@@ -1316,7 +1316,7 @@ and is compared directly as ``PROB`` is (5.2):
 
 A variable inside the parentheses that is not in the brackets, as ``s``, is
 of that ``AGGREGATE`` only: used elsewhere in the rule, it is refused, to be
-added to the brackets, as a constant of the session is, or renamed.
+added to the brackets or renamed, but for a constant of the session.
 ``AGGREGATE`` cannot be under ``~``, ``|`` or ``exists``, nor inside another
 bracket. A group without rows has no result: ``AGGREGATE[r](...) < 5`` leaves
 out the regions of no study.

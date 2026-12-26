@@ -411,7 +411,7 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         """
         intermediate_representation = (
             code if isinstance(code, ir.Expression)
-            else self.datalog_parser(code)
+            else self.datalog_parser(code, self.symbol_table)
         )
         counts = self._rule_counts()
         # the names that a program, or a module it imports, gives a value
