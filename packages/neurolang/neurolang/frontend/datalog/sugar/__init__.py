@@ -1033,6 +1033,18 @@ class TranslateExpectationMixin(ew.PatternWalker):
             )
         variables = tuple(sorted(variables, key=lambda v: v.name))
         group = tuple(v for v in variables if v in outside)
+        tied = ", ".join(sorted(v.name for v in (
+            extract_logic_free_variables(event)
+            & extract_logic_free_variables(known)
+        ) - outside))
+        if tied:
+            warnings.warn(
+                f"{tied} is summed by EXPECT and is also in what is known: "
+                "each term is conditioned on its own value, and their sum is "
+                "not the expected value knowing that one of them holds. For "
+                "that, give the variables of what is known other names, and "
+                "write its probabilistic choice in the event too."
+            )
         pa, rule = probability_rule(variables, event, known)
         ex, p, v = (Symbol.fresh() for _ in range(3))
         rules = [rule]
