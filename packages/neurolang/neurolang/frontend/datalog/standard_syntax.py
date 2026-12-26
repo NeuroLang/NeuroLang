@@ -50,6 +50,7 @@ from nl_core.probabilistic.shattering import SWAPPED
 from ...utils.interactive_parsing import LarkCompleter
 from ..resampling import RESAMPLE_MARKER
 from .keywords import AGGREGATION_FUNCS, COUNT
+from .sugar import NameBrackets
 from .sugar.tuples import tuple_term
 from .lark_errors import lark_errors_as_neurolang
 
@@ -867,7 +868,7 @@ class DatalogTransformer(Transformer):
         if len(conj) == 1 and isinstance(conj[0], Disjunction):
             # A parenthesised disjunction alone: (a(x) | b(x))
             return conj[0]
-        return Conjunction(conj)
+        return NameBrackets().walk(Conjunction(tuple(conj)))
 
     def disjunction(self, ast):
         return Disjunction(tuple(
@@ -900,16 +901,8 @@ class DatalogTransformer(Transformer):
         return Constant(ast[0].type == "TRUE")
 
     def comparison(self, ast):
-        # A bracket is compared by its result, PROB[a(x)] > 0.3 being
-        # PROB[a(x)] = p, p > 0.3; the conjunction holding it is flattened
-        statistics = tuple(s for s in ast if isinstance(s, EventStatistic))
-        left, operator, right = (
-            s.result if isinstance(s, EventStatistic) else s for s in ast
-        )
-        comparison = Constant(OPERATOR[operator.value])(left, right)
-        if not statistics:
-            return comparison
-        return Conjunction(statistics + (comparison,))
+        operator = Constant(OPERATOR[ast[1].value])
+        return operator(ast[0], ast[2])
 
     def predicate(self, ast):
         if not isinstance(ast, Expression):

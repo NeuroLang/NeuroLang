@@ -520,6 +520,12 @@ def test_a_bracket_compared_inside_an_aggregate():
     assert rows(
         "ans(n) :- AGGREGATE[](PROB[pa(x)] > 0.4 @ count(x)) = n"
     ) == {(2,)}
+    with pytest.raises(NeuroLangFrontendException, match="EXPECT cannot be"):
+        rows("ans(n) :- AGGREGATE[](EXPECT[x // pa(x)] > 1 @ count(x)) = n")
+
+
+def test_a_bracket_compared_in_a_query_that_aggregates():
+    assert rows("ans(count(x)) :- PROB[pa(x)] > 0.4") == {(2,)}
 
 
 @pytest.mark.parametrize("body", [
