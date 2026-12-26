@@ -28,17 +28,17 @@ INTERNALS = (
 )
 
 CASES = (
-    ("ans(e) :- r(x), ~EXPECT[x // roll(x)] = e", "must be a conjunct"),
-    ("ans(e) :- (EXPECT[x // roll(x)] = e | r(e))", "must be a conjunct"),
-    ("ans(n) :- r(n), exists(e; EXPECT[x // roll(x)] = e)",
+    ("ans(e) :- r(x), ~EXPECT[x; roll(x)] = e", "must be a conjunct"),
+    ("ans(e) :- (EXPECT[x; roll(x)] = e | r(e))", "must be a conjunct"),
+    ("ans(n) :- r(n), exists(e; EXPECT[x; roll(x)] = e)",
      "must be a conjunct"),
-    ("ans(p) :- PROB[EXPECT[x // roll(x)] = e] = p", "inside PROB or MARG"),
-    ("ans(e) :- EXPECT[x // EXPECT[y // roll(y)] = x] = e",
+    ("ans(p) :- PROB[EXPECT[x; roll(x)] = e] = p", "inside PROB or MARG"),
+    ("ans(e) :- EXPECT[x; EXPECT[y; roll(y)] = x] = e",
      "inside the event of another EXPECT"),
-    ("ans(n) :- AGGREGATE[](EXPECT[x // roll(x)] = m @ sum(m)) = n",
+    ("ans(n) :- AGGREGATE[](EXPECT[x; roll(x)] = m @ sum(m)) = n",
      "inside an AGGREGATE"),
-    ("ans(e) :- EXPECT[x + z // roll(x)] = e", "bind every variable of f"),
-    ("ans(e) :- EXPECT[1 // roll(2)] = e", "no variable to sum over"),
+    ("ans(e) :- EXPECT[x + z; roll(x)] = e", "bind every variable of f"),
+    ("ans(e) :- EXPECT[1; roll(2)] = e", "no variable to sum over"),
 )
 
 
@@ -54,7 +54,7 @@ def test_the_checked_query_says_what_to_write_instead(
 
 
 def test_a_relation_called_in_f_says_to_join_it(probabilistic):
-    program = "ans(e) :- EXPECT[r(x) // roll(x)] = e"
+    program = "ans(e) :- EXPECT[r(x); roll(x)] = e"
     assert check_query(probabilistic, program, "datalog").ok
     preview = run_preview(probabilistic, program, "datalog", 5, "")
     assert not preview.ok
@@ -68,7 +68,7 @@ def test_an_engine_without_probabilities_says_so():
 
     nl = NeurolangDL()
     nl.add_tuple_set([(1,), (2,)], name="roll")
-    result = check_query(nl, "ans(e) :- EXPECT[x // roll(x)] = e", "datalog")
+    result = check_query(nl, "ans(e) :- EXPECT[x; roll(x)] = e", "datalog")
     assert not result.ok
     assert "this engine has none" in result.message
     assert "AGGREGATE[](" in result.message
@@ -76,8 +76,8 @@ def test_an_engine_without_probabilities_says_so():
 
 
 def test_the_model_corrects_an_expectation_from_the_message(probabilistic):
-    bad = "ans(e) :- EXPECT[x + z // roll(x)] = e"
-    good = "ans(e) :- EXPECT[x // roll(x)] = e"
+    bad = "ans(e) :- EXPECT[x + z; roll(x)] = e"
+    good = "ans(e) :- EXPECT[x; roll(x)] = e"
     replies = [
         [("run_query", {"query": bad})],
         [("run_query", {"query": good})],
