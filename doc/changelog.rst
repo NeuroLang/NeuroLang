@@ -199,6 +199,9 @@ Unreleased
 - A negated formula whose variables an equality binds, as in
   ``~bad(x), (x == 1)``, was refused, also with ``PROB``, and so was a
   negated group of negations, as ``i(x), ~(~a(x), ~b(x))``.
+- ``count()`` in the head of a rule or a query, which gave 0 for each group,
+  is refused, as are ``sum()``, ``max()``, ``min()``, ``mean()``, ``avg()``
+  and ``std()``: write ``count(x)``.
 - ``PROB`` of a rule with ``contains`` failed.
 - Lifted inference could give wrong probabilities for a negation with a
   variable bound outside of it, as ``t(x), k(s), ~n(s, x)``.

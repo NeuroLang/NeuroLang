@@ -1281,6 +1281,38 @@ def test_query_with_aggregation_in_head(aggregate, expected):
     assert sol.to_unnamed() == expected
 
 
+@pytest.mark.parametrize("frontend_class", [
+    frontend.NeurolangDL, frontend.NeurolangPDL
+])
+@pytest.mark.parametrize("program, aggregate", [
+    ("ans(count()) :- hits(s, t)", "count"),
+    ("ans(t, count()) :- hits(s, t)", "count"),
+    ("ans[n](t, count(), max(s)) :- hits(s, t)", "count"),
+    ("ans(count()) :- hits(s, t) | hits(s, t), (s > 1)", "count"),
+    ("r(count()) :- hits(s, t)", "count"),
+    ("ans(sum()) :- hits(s, t)", "sum"),
+])
+def test_aggregation_without_argument_refused(
+    frontend_class, program, aggregate
+):
+    """``count()`` was 0 for every group."""
+    neurolang = frontend_class()
+    neurolang.add_tuple_set([(1, "a"), (2, "a"), (5, "b")], name="hits")
+    with pytest.raises(
+        exceptions.ForbiddenExpressionError, match=rf"{aggregate}\(x\)"
+    ):
+        neurolang.execute_datalog_program(program)
+
+
+def test_function_without_argument_in_a_head():
+    """One of the user, not an aggregation of the engine, is applied."""
+    neurolang = frontend.NeurolangDL()
+    neurolang.add_tuple_set([(1, "a"), (2, "b")], name="hits")
+    neurolang.add_symbol(lambda: 3, name="three")
+    sol = neurolang.execute_datalog_program("ans(t, three()) :- hits(s, t)")
+    assert sol.to_unnamed() == {("a", 3), ("b", 3)}
+
+
 def test_query_head_with_repeated_variable():
     neurolang = frontend.NeurolangDL()
     neurolang.add_tuple_set([(1, "a"), (2, "b")], name="hits")
