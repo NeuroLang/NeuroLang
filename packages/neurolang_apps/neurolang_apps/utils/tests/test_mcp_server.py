@@ -443,6 +443,8 @@ class TestWhy:
             "n_people(count(n)) :- person(n, a)\nans(c) :- n_people(c)", [3],
         )
         assert "count(n) = 3  aggregate" in _said(result)
+        result = session.why("ans(count(n)) :- PROB[person(n, a)] = p", [3])
+        assert "count(n) = 3  aggregate" in _said(result)
 
     def test_an_aggregate_not_in_the_result_is_an_error(self, tmp_path):
         session = McpSession("", _owners, results_dir=tmp_path)
