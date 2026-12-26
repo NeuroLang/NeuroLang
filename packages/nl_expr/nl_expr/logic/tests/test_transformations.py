@@ -19,6 +19,7 @@ from ..transformations import (
     DesambiguateQuantifiedVariables,
     DistributeConjunctions,
     DistributeDisjunctions,
+    FactorNegationsOfDisjunctions,
     LogicExpressionWalker,
     PushExistentialsDown,
     PushUniversalsDown,
@@ -241,6 +242,23 @@ def test_push_universals_down():
     )
 
     assert PUD.walk(exp) == exp
+
+
+def test_factor_negations_of_disjunctions():
+    negations = Disjunction((
+        Negation(P(X)), Negation(ExistentialPredicate(Y, Q(X, Y)))
+    ))
+    factored = Negation(Conjunction((
+        P(X), ExistentialPredicate(Y, Q(X, Y))
+    )))
+    exp = Conjunction((R(X), negations))
+
+    assert FactorNegationsOfDisjunctions().walk(exp) == Conjunction(
+        (R(X), factored)
+    )
+
+    other = Disjunction((Negation(P(X)), R(X)))
+    assert FactorNegationsOfDisjunctions().walk(other) == other
 
 
 def test_absorb_asserted_conjuncts_in_negation():

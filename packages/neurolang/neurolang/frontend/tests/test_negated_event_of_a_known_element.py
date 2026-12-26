@@ -71,3 +71,37 @@ def test_a_negated_conjunction_with_a_certain_atom():
     assert solve(
         f"PROB[chosen(s), c(s), {FIRST}, ~({SECOND}, c(s))]"
     ) == pytest.approx(only_the_first(False))
+
+
+def test_a_variable_of_a_negation_beside_a_quantified_event():
+    """The domain of `w` made for `exists(z; ...)` is not split from it
+    and bound again, forever."""
+    choice = {("x1", "w1"): 0.4, ("x2", "w1"): 0.35, ("x2", "w2"): 0.25}
+    q = {"w1": 0.3, "z1": 0.6, "z2": 0.45}
+    r = {("z1", "x1"): 0.4, ("z2", "x1"): 0.5, ("z2", "x2"): 0.3}
+    nl = NeurolangPDL()
+    nl.add_probabilistic_choice_from_tuples(
+        [(p, *t) for t, p in choice.items()], name="cc"
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(p, t) for t, p in q.items()], name="q"
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(p, *t) for t, p in r.items()], name="r"
+    )
+    ((answer,),) = nl.execute_datalog_program(
+        "ans(PROB) :- cc(x, w), ~q(w), exists(z; r(z, x), ~q(z))"
+    )
+
+    expected = 0.
+    events = (*q, *r)
+    for (x, w), p_choice in choice.items():
+        for world in product((False, True), repeat=len(events)):
+            holds = dict(zip(events, world))
+            p = p_choice
+            for event, q_event in {**q, **r}.items():
+                p *= q_event if holds[event] else 1 - q_event
+            expected += p * (not holds.get(w, False) and any(
+                holds[z, x_] and not holds[z] for z, x_ in r if x_ == x
+            ))
+    assert answer == pytest.approx(expected)

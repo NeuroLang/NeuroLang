@@ -217,8 +217,9 @@ class FactorNegationsOfDisjunctionsMixin(PatternWalker):
         isinstance(formula, Negation) for formula in disjunction.formulas
     ))
     def disjunction_of_negations(self, disjunction):
-        formulas = tuple(self.walk(f.formula) for f in disjunction.formulas)
-        return Negation(self.walk(Conjunction(formulas)))
+        return Negation(self.walk(Conjunction(tuple(
+            f.formula for f in disjunction.formulas
+        ))))
 
 
 class FactorNegationsOfDisjunctions(
