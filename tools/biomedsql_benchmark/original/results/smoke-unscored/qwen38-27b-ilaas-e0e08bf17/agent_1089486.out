@@ -1,0 +1,1 @@
+node marg033; engine e0e08bf17f484658d288ffe86613e622cae288f6; harness 99f2b2b6b12dbd03ab6f63c7350cc7730984b222; smoke qwen-3.8-27b S, 1 clients

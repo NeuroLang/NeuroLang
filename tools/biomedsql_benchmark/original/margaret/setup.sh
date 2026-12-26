@@ -10,9 +10,10 @@
 #   smoke items;
 # - venv/: uv venv (Python 3.12, installed in python/: compute nodes do
 #   not see store3) with the four NeuroLang packages of
-#   ENGINE_COMMIT (not editable), duckdb and sqlglot pinned; uv's caches in
-#   the store3 work dir. Installing packages on the login node is allowed;
-#   nothing else runs there.
+#   ENGINE_COMMIT (from code/packages; uv installs three of them editable,
+#   in place in code/, which is the archive), duckdb and sqlglot pinned; uv's caches in
+#   scratch (B/uv_cache). The install runs on a compute node (srun);
+#   only mkdir, rsync and srun run on the login node.
 set -euo pipefail
 ENGINE=$1; DBDIR=$2
 B=/scratch/dwasserm/nl_biomedsql_orig
@@ -32,8 +33,8 @@ $SSH "mkdir -p $B/code $B/db $B/logs"
 rsync -a --delete --exclude 'original/results/' -e "$RSYNC_SSH" "$T/" margaret:$B/code/
 rsync -a -e "$RSYNC_SSH" "$DBDIR/" margaret:$B/db/
 rm -rf "$T"
-$SSH "set -e; export UV_NO_CONFIG=1 UV_CACHE_DIR=$W/uv_cache UV_PYTHON_INSTALL_DIR=$B/python SSL_CERT_FILE=/etc/pki/tls/certs/ca-bundle.crt SETUPTOOLS_SCM_PRETEND_VERSION=0.0.0+${ENGINE:0:9}; UV=\$HOME/.guix-profile/bin/uv; cd $B/code
-  [ -x $B/venv/bin/python ] && $B/venv/bin/python -c 1 && grep -q '^home = $B/python' $B/venv/pyvenv.cfg || { rm -rf $B/venv;  \$UV python install 3.12 && \$UV venv --managed-python --python 3.12 $B/venv; }
-  \$UV pip install -q --python $B/venv/bin/python ./packages/nl_expr ./packages/nl_core ./packages/neurolang './packages/neurolang_apps[llm]' duckdb==2.0.1 sqlglot==30.41.0 pyarrow numpy pyyaml
-  \$UV pip freeze --python $B/venv/bin/python > $B/code/tools/biomedsql_benchmark/original/venv_freeze.txt"
+$SSH "srun -p parietal -c 4 --mem=16G -t 60 bash -c \"set -e; export UV_NO_CONFIG=1 UV_CACHE_DIR=$B/uv_cache UV_PYTHON_INSTALL_DIR=$B/python SSL_CERT_FILE=/etc/pki/tls/certs/ca-bundle.crt SETUPTOOLS_SCM_PRETEND_VERSION=0.0.0+${ENGINE:0:9}; UV=\\\$HOME/.guix-profile/bin/uv; cd $B/code
+  [ -x $B/venv/bin/python ] && $B/venv/bin/python -c 1 && grep -q '^home = $B/python' $B/venv/pyvenv.cfg || { rm -rf $B/venv;  \\\$UV python install 3.12 && \\\$UV venv --managed-python --python 3.12 $B/venv; }
+  \\\$UV pip install -q --python $B/venv/bin/python ./packages/nl_expr ./packages/nl_core ./packages/neurolang './packages/neurolang_apps[llm]' duckdb==2.0.1 sqlglot==30.41.0 pyarrow numpy pyyaml
+  \\\$UV pip freeze --python $B/venv/bin/python > $B/code/tools/biomedsql_benchmark/original/venv_freeze.txt\""
 echo "set up $B: engine $ENGINE, harness $HARNESS"

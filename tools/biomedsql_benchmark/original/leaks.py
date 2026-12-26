@@ -62,7 +62,9 @@ def main(paths):
     lines = ["# Leak checks on the text the arms receive (leaks.py)"]
     for path in paths:
         text = open(path).read()
-        rest = text.replace(sch, "")
+        # The schema text, also where a prompt re-wraps it (N's puts it on
+        # one line): what is left is the rest of the prompt.
+        rest = " ".join(text.split()).replace(" ".join(sch.split()), "")
         low = f" {' '.join(words(rest))} "
         named = sorted(n for n in dataset_names
                        if re.search(rf"\b{re.escape(n)}\b", rest)
