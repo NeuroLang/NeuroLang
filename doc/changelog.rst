@@ -82,6 +82,10 @@ Unreleased
   any comparison: it failed with a *NeuroLangPatternMatchingNoMatch*. The
   aggregate ``count`` in its place, which failed with a ``TypeError``, is
   refused with an error that says to write ``COUNT``.
+- A count without its event inside the event of ``PROB``,
+  ``PROB[(COUNT(x) >= 2) // a(x)]`` or ``PROB[a(x), COUNT(x) >= 2 // b]``, is
+  refused when read, with the form to write, ``PROB[COUNT(x; a(x)) >= 2]``: it passed the check of the query and
+  failed with an internal error when solved.
 - A query with an aggregate in its head and ``PROB`` in its body, as
   ``ans(count(x)) :- PROB[a(x)] = p``, failed with
   *WrongArgumentsInPredicateError*.
