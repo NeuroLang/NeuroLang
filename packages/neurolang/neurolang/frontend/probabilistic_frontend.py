@@ -775,7 +775,9 @@ class NeurolangPDL(QueryBuilderDatalog):
                     continue
                 translated, needed = rule_to_datalog(rule, self.symbol_table)
                 resolved, more = self._resolve_types(translated)
-                resolved_rules += [resolved] + needed + more
+                resolved_rules += (
+                    [resolved] + self._typed_rules(needed) + more
+                )
         return resolved_rules
 
     def _resolve_types(self, rule):
@@ -814,7 +816,9 @@ class NeurolangPDL(QueryBuilderDatalog):
                 continue
             rules = [
                 Implication(
-                    rule.consequent,
+                    ReplaceExpressionWalker(
+                        {k: Constant[str](iri)}
+                    ).walk(rule.consequent),
                     Conjunction(tuple(
                         Symbol(self._class_names[iri])(v) if f is atom
                         else ReplaceExpressionWalker(

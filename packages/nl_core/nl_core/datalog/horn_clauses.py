@@ -546,10 +546,7 @@ def fol_query_to_datalog_program(head, exp, symbol_table=None):
         )
         for variable in local_variables:
             exp = ExistentialPredicate(variable, exp)
-    elif any(
-        isinstance(node, ExistentialPredicate)
-        for _, node in expression_iterator(exp)
-    ):
+    else:
         # P(f(x)) ← ∃y φ(x, y) ≡ P(f(x)) ← B(x), B(x) ← ∃y φ(x, y)
         body = Symbol.fresh()(*extract_logic_free_variables(exp))
         program = fol_query_to_datalog_program(body, exp, symbol_table)

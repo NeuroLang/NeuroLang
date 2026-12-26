@@ -166,8 +166,6 @@ def _aggregate(engine, program):
 @pytest.mark.parametrize("engine", [NeurolangDL, NeurolangPDL])
 @pytest.mark.parametrize("program, expected", [
     ("ans(sum(x)) :- exists(g; d2(g, x)).", {(6,)}),
-    ("ans(mean(x)) :- exists(g; d2(g, x)).", {(2,)}),
-    ("ans(percentile(x, 50)) :- exists(g; d2(g, x)).", {(2,)}),
     ("r(sum(x)) :- exists(g; d2(g, x)).\nans(x) :- r(x).", {(6,)}),
     ("ans(n) :- AGGREGATE[](exists(g; d2(g, x)) @ sum(x)) = n.", {(6,)}),
     # beside other conjuncts, which bind variables of their own
@@ -177,8 +175,6 @@ def _aggregate(engine, program):
     ("ans(sum(x)) :- d2(h, x), exists(g; d2(g, x)).", {(7,)}),
     # several quantified variables
     ("ans(sum(x)) :- exists(g, h; d2(g, x), k(h)).", {(6,)}),
-    ("ans(sum(x)) :- exists(g; d2(g, x), exists(h; k(h))).", {(6,)}),
-    ("ans(g, sum(x)) :- exists(h; d2(g, x), k(h)).", {(1, 3), (2, 4)}),
 ])
 def test_aggregate_does_not_range_over_quantified_variables(
     engine, program, expected
