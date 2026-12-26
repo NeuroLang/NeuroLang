@@ -1590,6 +1590,31 @@ def test_rdf_type_in_a_question_names_the_class_by_its_label():
     assert _rows(nl, heads + "rdfs:label(k, 'nothing'))") == set()
 
 
+@pytest.mark.parametrize("body, expected", [
+    ("exists(y, k; ex:headOf(x, y), rdf:type(y, k), rdfs:label(k, 'unit'))",
+     2),
+    ("rdf:type(x, k), rdfs:label(k, 'professor'), exists(n; staff(x, n))", 2),
+    # a rule for each class that `k` names
+    ("rdf:type(x, k), (rdfs:label(k, 'dean') | rdfs:label(k, 'unit'))", 2),
+])
+def test_rdf_type_beside_an_exists_in_an_aggregate(body, expected):
+    """The class is found also in the rule that projects the ``exists``."""
+    for program in (
+        f"ans(count(x)) :- {body}", f"r(count(x)) :- {body}\nans(n) :- r(n)"
+    ):
+        assert _rows(_labelled_deans(), TYPED_BY_LABEL + program) == {
+            (expected,)
+        }
+
+
+def test_the_class_that_rdf_type_names_is_counted():
+    """It is a value as another, not the text of its IRI."""
+    assert _rows(
+        _labelled_deans(), TYPED_BY_LABEL
+        + "ans(x, count(k)) :- rdf:type(x, k), rdfs:label(k, 'professor')"
+    ) == {("http://ex.org/Juan", 1), ("Ana", 1), ("Luis", 1)}
+
+
 def test_rdf_type_from_a_predicate_the_ontology_constrains_is_refused():
     nl = _labelled_deans()
     with pytest.raises(NeuroLangException, match="ontology constrains"):

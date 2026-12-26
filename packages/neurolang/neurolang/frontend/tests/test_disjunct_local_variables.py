@@ -155,6 +155,68 @@ def test_aggregate_over_disjuncts_sharing_variables(
     assert {tuple(row) for row in result} == expected
 
 
+def _aggregate(engine, program):
+    nl = engine()
+    nl.add_tuple_set([(1, 1), (1, 2), (2, 1), (2, 3)], name="d2")
+    nl.add_tuple_set([(1,), (2,), (3,)], name="d")
+    nl.add_tuple_set([(1,), (2,)], name="k")
+    nl.add_symbol(sum, name="total")
+    return {tuple(row) for row in nl.execute_datalog_program(program)}
+
+
+@pytest.mark.parametrize("engine", [NeurolangDL, NeurolangPDL])
+@pytest.mark.parametrize("program, expected", [
+    ("ans(sum(x)) :- exists(g; d2(g, x)).", {(6,)}),
+    ("r(sum(x)) :- exists(g; d2(g, x)).\nans(x) :- r(x).", {(6,)}),
+    ("ans(total(x)) :- exists(g; d2(g, x)).", {(6,)}),
+    ("ans(n) :- AGGREGATE[](exists(g; d2(g, x)) @ sum(x)) = n.", {(6,)}),
+    # beside other conjuncts, which bind variables of their own
+    ("ans(g, sum(x)) :- exists(h; d2(h, x)), k(g).", {(1, 6), (2, 6)}),
+    ("ans(sum(x)) :- d(x), exists(g; d2(g, x)).", {(6,)}),
+    ("ans(sum(y)) :- exists(g; d2(g, x)), (y == x + 1).", {(9,)}),
+    ("ans(sum(x)) :- d2(h, x), exists(g; d2(g, x)).", {(7,)}),
+    # several quantified variables
+    ("ans(sum(x)) :- exists(g, h; d2(g, x), k(h)).", {(6,)}),
+])
+def test_aggregate_does_not_range_over_quantified_variables(
+    engine, program, expected
+):
+    """An aggregate reads a value per binding of the free variables."""
+    assert _aggregate(engine, program) == expected
+
+
+@pytest.mark.parametrize("engine", [NeurolangDL, NeurolangPDL])
+@pytest.mark.parametrize("program", [
+    "ans(sum(x)) :- d2(g, x).",
+    "ans(sum(x)) :- d2(_, x).",
+    "ans(sum(x)) :- d2(g, x), ~exists(h; d2(h, g), d2(h, x), (h > 2)).",
+])
+def test_aggregate_ranges_over_the_other_variables(engine, program):
+    assert _aggregate(engine, program) == {(7,)}
+
+
+@pytest.mark.parametrize("program, expected", [
+    ("ans(one, sum(x)) :- d2(one, x), exists(g; k(g)).", {(1, 3), (2, 4)}),
+    ("ans(sum(one)) :- exists(g; d2(g, one)).", {(6,)}),
+])
+def test_aggregate_of_a_variable_named_as_a_session_constant(
+    program, expected
+):
+    """It is a variable, as in a body without an ``exists``."""
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1, 1), (1, 2), (2, 1), (2, 3)], name="d2")
+    nl.add_tuple_set([(1,), (2,)], name="k")
+    nl.add_symbol(1, name="one")
+    assert set(nl.execute_datalog_program(program).to_unnamed()) == expected
+
+
+def test_aggregate_of_probabilities_beside_a_quantifier():
+    """``d1`` and ``d2`` have two groups each, and one probability."""
+    program = "ans(sum(p)) :- PROB[pr(x)] = p, exists(g; e(x, g), r(x))."
+    (total,), = _solve(program)
+    assert total == pytest.approx(PR["d1"] + PR["d2"])
+
+
 @pytest.mark.parametrize("program", [
     "ans(count(x)) :- r(x) | e(x, y).",
     "ans(x, count(y)) :- r(x) | e(x, y).",
