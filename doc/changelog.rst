@@ -204,6 +204,9 @@ Unreleased
 
 - Equalities between variables, two equalities of one variable and false
   conditions such as ``(1 == 2)`` could be ignored or drop a relation.
+- With the pandas backend, since 0.1a22, a natural join on a unique key
+  was slower, and held copies of both relations, when the column it added
+  was of text or of another type that is not a NumPy one.
 - A constant in the head of a query, as ``ans('found', x) :- d('a', x)``,
   failed with an ``AttributeError``: the answer has a column with it.
 - A constant beside ``PROB`` in the head of a rule or a query, as
