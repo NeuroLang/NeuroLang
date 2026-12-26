@@ -1053,6 +1053,11 @@ def test_forbidden_query_on_probabilistic_predicate():
         "ans[b](d, o) :- dataset_organ(d, o)",
         None,
     ),
+    (
+        "ans(o, p) :- test_evidence(d, 'ZSCAN12', 'AD'), "
+        "PROB[test_evidence(d, 'ZSCAN12', 'AD') // dataset_organ(d, o)] = p",
+        None,
+    ),
 ])
 def test_query_on_probabilistic_predicate_error_writes_its_prob_query(
     query, condition

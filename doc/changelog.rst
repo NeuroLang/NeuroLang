@@ -63,6 +63,10 @@ Unreleased
 
 **Bug fixes:**
 
+- A query with a probabilistic atom beside the conditional probability it reads,
+  as ``ans(p) :- a(s), PROB[b(s) // c(s)] = p`` with ``a`` probabilistic, failed
+  with *'Constant' object has no attribute 'is_fresh'* instead of the error that
+  says how to write it.
 - A probabilistic query over only deterministic atoms that hold, as
   ``PROB[d('a')] = p`` or a condition ``p(x) // exists(z; d(z))``, failed with
   *unhashable type*.
