@@ -40,8 +40,10 @@ from nl_expr.logic import (
 )
 from nl_expr.logic.expression_processing import (
     ExtractRelationalAtoms,
+    extract_conjuncts,
     extract_logic_free_variables,
 )
+from nl_expr.logic.transformations import ReplaceFreeSymbolWalker
 from nl_expr.utils.various import as_tuple, tuple_literal
 
 EQ = Constant(eq)
@@ -132,6 +134,23 @@ def session_values(expression, symbol_table):
         if is_value(value) and not callable(value.value):
             values[symbol] = value
     return values
+
+
+def with_session_values(rule, symbol_table):
+    """*rule* with the values of the session's constants in its body, where
+    they are no variables; one the head names is there by ``c == value``,
+    but a variable if the head computes a term."""
+    head = rule.consequent
+    named = extract_logic_free_variables(head)
+    values = session_values(rule.antecedent, symbol_table)
+    if any(isinstance(arg, FunctionApplication) for arg in head.args):
+        values = {c: v for c, v in values.items() if c not in named}
+    body = ReplaceFreeSymbolWalker(values).walk(rule.antecedent)
+    if named & values.keys():
+        body = Conjunction(extract_conjuncts(body) + tuple(
+            EQ(c, values[c]) for c in named & values.keys()
+        ))
+    return rule.apply(head, body)
 
 
 class DesugarTuples(ExpressionWalker):

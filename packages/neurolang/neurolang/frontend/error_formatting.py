@@ -192,7 +192,7 @@ _TERMINAL_WORDS = {
     "$END": "the end of the program",
     "CHOICE_OP": "'^'",
     "CMD_IDENTIFIER": "a name",
-    "COMPARISON_OPERATOR": "a comparison",
+    "COMPARISON_OPERATOR": "a comparison operator",
     "EXISTS_WORD": "'exists'",
     "FALSE": "'False'",
     "FLOAT": "a number",
@@ -235,15 +235,17 @@ def _format_expected(ctx: _Context, names: Iterable[str]) -> str:
 
 def _lark_error_details(exc: UnexpectedInput) -> tuple:
     """Return (kind, found text, expected terminal names) of a Lark error."""
-    if isinstance(exc, UnexpectedCharacters):
-        return "unexpected character", repr(exc.char), exc.allowed
-    # Lark computes "accepts", without the terminals that only another
-    # context takes, for an error of the parser and not of its lexer
+    # "accepts", which only an error of the parser has, leaves out what
+    # another context takes
     expected = getattr(exc, "accepts", None) or getattr(exc, "expected", None)
     if isinstance(exc, UnexpectedToken) and exc.token.type != "$END":
         # TUPLE_LPAR stands for the "(" of the program
         found = "(" if exc.token.type == "TUPLE_LPAR" else str(exc.token)
+        if exc.token.type == "SUCC_INNER":  # the longest match, not a word
+            found = re.match(r"\w+|.", found)[0]
         return "unexpected token", repr(found), expected
+    if isinstance(exc, UnexpectedCharacters):
+        return "unexpected character", repr(exc.char), exc.allowed
     return "unexpected end of input", None, expected
 
 
@@ -267,7 +269,10 @@ def _reserved_word_tip(exc: UnexpectedInput) -> Optional[str]:
     word = str(exc.token)
     if word == ")" and "SUCH_THAT_WORD" in expected:
         return "exists is a reserved word, written exists(x; p(x))"
-    if "CMD_IDENTIFIER" not in expected or not word.isidentifier():
+    if (
+        exc.token.type == "SUCC_INNER"  # the x of "3x", no word of the grammar
+        or "CMD_IDENTIFIER" not in expected or not word.isidentifier()
+    ):
         return None
     return f"{word} is a reserved word, not a name for a predicate or variable"
 
@@ -284,7 +289,7 @@ def _format_lark_error(exc: UnexpectedInput, ctx: _Context) -> str:
         parts.append(ctx.label("red", "Found:", ctx.paint("bold", found)))
     if expected:
         parts.append(ctx.label(
-            "yellow", "Expected:", _format_expected(ctx, expected)
+            "yellow", "Expected:", "one of " + _format_expected(ctx, expected)
         ))
     parts += _tip_block(ctx, _reserved_word_tip(exc))
     return "\n".join(parts + _suggestions_block(ctx, line))
