@@ -73,9 +73,10 @@ Unreleased
   inside ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM`` and ``REL_RISK`` too,
   under ``|``, ``~`` and ``~exists``, in the body of a constraint, and in a
   query of one atom of ``NeurolangPDL``, also where the head names it.
-  ``ans(u, one) :- PROB[p(one)] = u`` listed every row of ``p``, ``EXPECT[COUNT(x) // p(x, one)]`` counted all of them, and
-  ``PROB[COUNT(x) >= one // p(x)]`` and
-  ``d(x), ~exists(y; e(x, y), (y > one))`` were refused.
+  ``ans(u, one) :- PROB[p(one)] = u`` listed every row of ``p``,
+  ``EXPECT[COUNT(x) // p(x, one)]`` counted all of them, and
+  ``PROB[COUNT(x) >= one // p(x)]``, ``d(x), ~exists(y; e(x, y), (y > one))``
+  and the query ``ans(x, one) :- d(x)`` were refused.
 - ``w := 0.3`` gives ``w`` its value, as ``add_symbol`` does, in the whole
   program and the later ones, and ``f(x) := x + 1`` its function: they were
   read and ignored, so that ``w := 3`` with ``ans(x) :- d(x), (x == w)`` listed
