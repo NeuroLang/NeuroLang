@@ -61,6 +61,11 @@ Unreleased
   ``AttributeError``, the second was ignored and the last ignored its body.
   Write ``PROB[h(x)] :- p(x)`` or ``PROB[h(x)] :- p(x) // q(x)``.
 
+**Changes:**
+
+- The polars backend is experimental: for now it is neither tested nor
+  benchmarked. Its tests run with ``pytest --runpolars``.
+
 **Bug fixes:**
 
 - A probabilistic query over only deterministic atoms that hold, as
@@ -95,6 +100,14 @@ Unreleased
 - ``PROB[COUNT(y; ...) >= k]`` over a disjunction guarded by an atom with
   a variable of its own, as ``rs(y, u), (y == 'a' | y > 'a')``, failed with
   a ``KeyError``: that variable is now renamed apart in each copy.
+- Memory no longer grows with every query: the compiled Python function of
+  an expression was stored in a module, which kept alive all it used, such
+  as the whole weighted model counting solver and its diagrams.
+- With the polars backend, ordinary weighted model counting queries failed,
+  at first with *'RelationalAlgebraFrozenSet' object has no attribute
+  'rename_columns'*: the columns of an unnamed set are now positions, as with
+  pandas, and the union and the null replacement of columns of objects work.
+  Queries over empty or recursive predicates can still fail with polars.
 - A constant before a repeated variable, as ``e('a', x, x)``, compared the
   wrong columns and could give wrong rows.
 - A power of a negative number or of a negated variable, as ``(-2) ** x``,
