@@ -16,3 +16,11 @@ It is not among the frozen files and changes none of them.
   from these records.
 - The decision to resume, or to freeze again and rerun, is the owner's and is
   recorded below when taken.
+
+## 2026-12-26, owner's decision: second freeze on a new engine
+
+- Decision of the owner: "Yes start on the fixed engine". Both arms restart
+  from zero on all 544 questions, on engine e8c166cac (`ENGINE_R2`), under
+  the second freeze (`PROTOCOL_R2.md`, `PROTOCOL_R2.at`, `FROZEN_R2.sha256`).
+- The 209 and 420 records of the stopped run stay on Margaret, unscored and
+  unanalysed.

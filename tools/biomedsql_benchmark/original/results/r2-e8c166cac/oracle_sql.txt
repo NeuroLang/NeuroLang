@@ -1,0 +1,63 @@
+# Oracle: gold SQL in DuckDB 2.0.1, sqlglot 30.41.0 (EX of the authors, ex_score.py)
+all 546: EX 528/546 = 96.7%; errors 0
+scored 544: EX 526/544 = 96.7%; errors 0
+
+template  EX/n   (all 546)
+Q1        10/12
+Q2        16/16
+Q3        16/16
+Q4        10/12
+Q5        10/12
+Q6        12/16
+Q7        1/5
+Q9        16/16
+Q10       16/16
+Q11       16/16
+Q12       16/16
+Q14       16/16
+Q15       16/16
+Q16       14/14
+Q17       16/16
+Q19       1/1
+Q22       6/6
+Q23       16/16
+Q25       16/16
+Q34       12/16
+Q35       16/16
+Q36       16/16
+Q38       16/16
+Q40       16/16
+Q42       16/16
+Q45       16/16
+Q49       16/16
+Q50       16/16
+Q52       16/16
+Q55       16/16
+Q58       16/16
+Q59       16/16
+Q61       16/16
+Q63       16/16
+Q65       16/16
+Q67       16/16
+Q69       16/16
+Q80       4/4
+
+questions with EX 0:
+  Q7.539: gold 100 rows, returned 100; jaccard 0.235 
+  Q7.524: gold 100 rows, returned 100; jaccard 0.163 
+  Q7.235: gold 100 rows, returned 100; jaccard 0.709 
+  Q7.525: gold 100 rows, returned 100; jaccard 0.198 
+  Q6.66: gold 100 rows, returned 100; jaccard 0.724 
+  Q6.1293: gold 100 rows, returned 100; jaccard 0.111 
+  Q6.1119: gold 100 rows, returned 100; jaccard 0.130 
+  Q6.276: gold 100 rows, returned 100; jaccard 0.136 
+  Q5.1033: gold 100 rows, returned 100; jaccard 0.399 
+  Q5.783: gold 100 rows, returned 100; jaccard 0.099 
+  Q34.583: gold 100 rows, returned 100; jaccard 0.149 
+  Q34.778: gold 100 rows, returned 100; jaccard 0.093 
+  Q34.1669: gold 100 rows, returned 100; jaccard 0.351 
+  Q34.1158: gold 100 rows, returned 100; jaccard 0.852 
+  Q4.1503: gold 100 rows, returned 100; jaccard 0.961 
+  Q4.1508: gold 100 rows, returned 100; jaccard 0.961 
+  Q1.1503: gold 100 rows, returned 100; jaccard 0.961 
+  Q1.1508: gold 100 rows, returned 100; jaccard 0.961 

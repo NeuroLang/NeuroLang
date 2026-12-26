@@ -1,0 +1,14 @@
+# Leak checks on the text the arms receive (leaks.py)
+## results/prompts/N_syntax_reference.txt
+1. dataset names outside the schema text: none
+2. questions sharing five words in a row: 0 []; reference answers: 0; gold UUIDs: 0 []; decimal numbers of a gold result or answer: none
+3. worked examples (lines 'Question:'): 0
+## results/prompts/N_system_prompt.txt
+1. dataset names outside the schema text: ['Disease', 'Disease_name', 'Freq', 'Gene', 'Omic', 'Omic_tissue', 'Omic_type', 'ProbeChr', 'Probe_bp', 'Source', 'UUID', 'actionType', 'ad_gwas', 'approvedName', 'approvedSymbol', 'b_GWAS', 'b_SMR', 'b_eQTL', 'blackBoxWarning', 'bp_37', 'bp_38', 'chemblId', 'chemblIdentifier', 'chr_37', 'chr_38', 'drug', 'drugActionType', 'drugDescription', 'drugHasBeenWithdrawn', 'drugIsApproved', 'drugMechanismOfAction', 'drugMolecularType', 'drugName', 'drugSynonyms_string', 'drugType', 'drug_indication', 'efo_id', 'efo_term', 'freq', 'func_sig', 'linkedDiseasesCount', 'linkedDiseasesDrug_string', 'maxClinicalTrialPhase', 'max_phase_for_ind', 'mesh_heading', 'mesh_id', 'nearestGene', 'newLinkedTargets_string', 'nsnp_HEIDI', 'numberLinkedTargets', 'p_GWAS', 'p_HEIDI', 'p_SMR', 'p_SMR_multi', 'p_eQTL', 'patent_no', 'pd_gwas', 'probeID', 'se_GWAS', 'se_SMR', 'se_eQTL', 'smr', 'synonyms_count', 'syns_list', 'target', 'targetType', 'topRSID', 'topSNP', 'topSNP_bp', 'topSNP_chr', 'tradeName', 'tradeNames_list', 'tradeNames_string', 'tradename_count', 'usan_year', 'yearOfFirstApproval']
+2. questions sharing five words in a row: 0 []; reference answers: 0; gold UUIDs: 0 []; decimal numbers of a gold result or answer: none
+3. worked examples (lines 'Question:'): 0
+## results/prompts/S_system_prompt.txt
+1. dataset names outside the schema text: ['UUID']
+2. questions sharing five words in a row: 0 []; reference answers: 0; gold UUIDs: 0 []; decimal numbers of a gold result or answer: none
+3. worked examples (lines 'Question:'): 0
+4. questions naming a value of the schema's sample rows: 81 ['Q10.1119', 'Q10.1290', 'Q10.1293', 'Q10.1324', 'Q10.1732', 'Q10.66', 'Q10.906', 'Q11.1119', 'Q11.1334', 'Q11.1732', 'Q11.1861', 'Q11.276', 'Q11.585', 'Q11.66', 'Q16.1048', 'Q16.1245', 'Q16.1316', 'Q16.1317', 'Q16.1334', 'Q16.1549']
