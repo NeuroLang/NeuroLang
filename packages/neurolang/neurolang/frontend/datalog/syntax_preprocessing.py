@@ -5,12 +5,13 @@ from nl_expr.expression_walker import (
 )
 from nl_expr.exceptions import ForbiddenExpressionError
 from nl_expr.expressions import (
-    ExpressionBlock, NeuroLangException, Query, Symbol,
+    ExpressionBlock, FunctionApplication, NeuroLangException, Query, Symbol,
 )
+from nl_expr.logic.expression_processing import extract_conjuncts
 from nl_expr.logic import (
     Conjunction, ExistentialPredicate, Implication, Union,
 )
-from nl_expr.logic.transformations import ReplaceFreeSymbolWalker
+from nl_core.datalog.constraints_representation import RightImplication
 from nl_core.datalog.horn_clauses import (
     Fol2DatalogTranslationException,
     fol_query_to_datalog_program,
@@ -24,7 +25,7 @@ from nl_core.probabilistic.expressions import (
 )
 
 from .sugar import TranslateProbability
-from .sugar.tuples import session_values
+from .sugar.tuples import with_session_values
 
 
 class ProbFol2DatalogMixin(PatternWalker):
@@ -60,7 +61,7 @@ class ProbFol2DatalogMixin(PatternWalker):
         ),
     )
     def decompose_non_conjunctive_condition(self, imp):
-        condition = self._with_session_values(imp)
+        condition = with_session_values(imp, self.symbol_table).antecedent
         results = []
         new_args = []
         head = extract_logic_free_variables(imp.consequent)
@@ -136,22 +137,27 @@ class ProbFol2DatalogMixin(PatternWalker):
         try:
             program = fol_query_to_datalog_program(
                 imp.consequent,
-                self._with_session_values(imp),
+                with_session_values(imp, self.symbol_table).antecedent,
                 self.symbol_table,
             )
         except NeuroLangException as e:
             raise Fol2DatalogTranslationException(str(e)) from e
         return self.walk(program)
 
-    def _with_session_values(self, imp):
-        """The body of *imp*, its constants of the session, which are no
-        variables to quantify, by their values; one of the head stays."""
-        head = extract_logic_free_variables(imp.consequent)
-        values = session_values(imp.antecedent, self.symbol_table)
-        return ReplaceFreeSymbolWalker({
-            symbol: value for symbol, value in values.items()
-            if symbol not in head
-        }).walk(imp.antecedent)
+    @add_match(RightImplication, lambda constraint: not all(
+        isinstance(formula, FunctionApplication)
+        and isinstance(formula.functor, Symbol)
+        for formula in extract_conjuncts(constraint.antecedent)
+    ))
+    def constraint_body_as_rule(self, constraint):
+        """A constraint whose body is not a conjunction of atoms of
+        relations: φ(x, y) → c(x, z) ≡ ∃b: b(x) ← φ(x, y), b(x) → c(x, z)."""
+        body = Symbol.fresh()(*(
+            extract_logic_free_variables(constraint.antecedent)
+            & extract_logic_free_variables(constraint.consequent)
+        ))
+        self.walk(Implication(body, constraint.antecedent))
+        return self.walk(constraint.apply(body, constraint.consequent))
 
 
 class TranslateRuleToDatalog(ProbFol2DatalogMixin, ExpressionWalker):

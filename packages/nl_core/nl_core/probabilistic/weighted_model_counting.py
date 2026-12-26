@@ -307,13 +307,15 @@ class WMCSemiRingSolver(
             relation = self.walk(relation_symbol)
             df = relation.value.as_pandas_dataframe()
             previous = tuple()
+            previous_probability = 0
             prov_column = []
             tag_set = []
             with sure_is_not_pattern():
-                # given that no option before it holds
-                left = df[prob_column][::-1].cumsum()[::-1]
-                for probability, rest in zip(df[prob_column], left):
-                    adjusted_probability = probability and probability / rest
+                for probability in df[prob_column]:
+                    adjusted_probability = (
+                        probability / (1 - previous_probability)
+                    )
+                    previous_probability += probability
                     previous = self._generate_tag_choice_expression(
                         previous, adjusted_probability, prov_column, tag_set
                     )
@@ -668,12 +670,15 @@ class SDDWMCSemiRingSolver(
         ):
             relation = self.walk(relation_symbol)
             df = relation.value.as_pandas_dataframe()
+            previous_probability = 0
             previous_expression = self.one()
             tag_expressions = []
-            # given that no option before it holds
-            left = df[prob_column][::-1].cumsum()[::-1]
-            for probability, rest in zip(df[prob_column], left):
-                adjusted_probability = probability and probability / rest
+            for probability in df[prob_column]:
+                # given that no option before it holds; 0 / 0 is 0
+                adjusted_probability = probability and probability / max(
+                    probability, 1 - previous_probability
+                )
+                previous_probability += probability
                 previous_expression = self.generate_sdd_expression(
                     adjusted_probability, tag_expressions, previous_expression
                 )
