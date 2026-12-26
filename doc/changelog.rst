@@ -1156,7 +1156,11 @@ Unreleased
   Harvard-Oxford cortical atlas is downloaded from the URL and md5 of
   ``python_init_options.cortical_atlas`` of ``coordinate_meta_analysis``
   (``engines.yaml``), and the Destrieux 2009 atlas from the ``url`` of the
-  ``destrieux`` atlas entries (neurolang-hcp-connectivity, tag v2.6).
+  ``destrieux`` atlas entries (NeuroLang's release ``engine-data``).
+- The connectivity tables, the Destrieux atlas and the 7 T tractogram of the
+  engines are downloaded from the ``engine-data`` release of NeuroLang on
+  GitHub: ``gitlab.inria.fr``, where their dataset is published, now answers
+  programs with a page for humans.
 - Live SPARQL endpoints: a live relation shared by name with another live
   endpoint (``rdfs_label``) answers from all of them, as the union of one
   relation per endpoint, named by the second-level domain of its address
