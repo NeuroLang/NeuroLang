@@ -301,6 +301,10 @@ Unreleased
 - A condition after ``//`` without any probabilistic atom, which changes no
   probability, is warned of, and so is a variable that ``EXPECT`` sums and that
   its condition has too, which conditions each term on its own value.
+- ``PROB[COUNT(x; a(s, x)) >= 2 // chosen(s), c(s)]`` and the ``EXPECT`` of
+  a count accept a projected variable that the event shares with what is
+  known: it is the same ``s`` in both, as in ``PROB``.  It was refused.
+
 - Query assistant: corrected maps of a term.  The ``neurosynth`` bank has two
   examples, a map controlling the false discovery rate (the default) and one
   corrected for the family-wise error (Bonferroni, when asked), by the exact
