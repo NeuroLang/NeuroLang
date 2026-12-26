@@ -271,9 +271,7 @@ it was written with.  It is then no longer a variable of the rules, except in
 the head of a rule with ``PROB`` or an aggregate, where it stays one
 unless it is also inside a ``PROB``, ``EXPECT`` or ``REL_RISK`` of the body of
 a query.  A name has one value in a program, and a predicate cannot be given
-one.  It can be the probability of a fact, ``threshold::p('a')``.  Left out:
-``inspect``, ``why``, ``.graph`` and ``.datalog`` do not know the names a
-program defines.
+one.  It can be the probability of a fact, ``threshold::p('a')``.
 
 
 .. _datalog-doc-comments:
