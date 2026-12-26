@@ -1,8 +1,11 @@
 """
 A rule cannot use one name for both a predicate and a variable, as ``b`` in
 ``exists(b; b(b))``: it is confusing. A variable of a rule can be named like a relation that the rule
-does not use.
+does not use. The name of an ``exists`` used outside of it is another
+variable, which a warning tells, with the rule as the engine reads it.
 """
+import re
+import warnings
 from collections import defaultdict
 from itertools import product
 
@@ -129,6 +132,14 @@ def _not_e(db):
         if (_only_q(db) & db["s"]) or (db["q2"] and db["s"]) else [],
     ),
     (
+        "ans(p) :- PROB[exists(x; q(x)), q2(x)] = p.",
+        lambda db: [()] if db["q"] and db["q2"] else [],
+    ),
+    (
+        "ans(p) :- PROB[(q(x) | q2(x)), ~exists(x; s(x))] = p.",
+        lambda db: [()] if (db["q"] | db["q2"]) and not db["s"] else [],
+    ),
+    (
         "g(x, y) :- q(x), e(y, y), s(x).\n"
         "g(x, y) :- e(z, x), s(y).\n"
         "ans(s, e, p) :- PROB[g(s, e)] = p.",
@@ -201,3 +212,223 @@ def test_a_variable_beside_an_exists_of_its_name_is_another_one(
                 condition += probability
                 both += probability * bool(event(db))
     assert list(res) == [(pytest.approx(both / condition),)]
+
+
+WARNING = "The variable of an exists"
+
+
+def _execute(program):
+    """The answers of *program*, and the warnings of names of exists."""
+    nl = _engine()
+    nl.add_tuple_set([(1,), (2,), (3,)], name="n")
+    nl.add_tuple_set([("a",), ("c",)], name="d")
+    nl.add_tuple_set([("b",), ("c",)], name="d2")
+    nl.add_tuple_set([("a", "b"), ("c", "a"), ("c", "c")], name="dd")
+    for name, probabilities in UNCERTAIN.items():
+        if name != "q":
+            nl.add_probabilistic_facts_from_tuples(
+                [(p, value) for value, p in probabilities.items()], name=name
+            )
+    nl.add_probabilistic_facts_from_tuples(
+        [(p, *pair) for pair, p in PAIRS.items()], name="e"
+    )
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        res = nl.execute_datalog_program(program)
+    messages = [str(w.message) for w in caught]
+    rows = sorted(
+        tuple(round(v, 6) if isinstance(v, float) else v for v in row)
+        for row in (() if res is None else res)
+    )
+    return rows, [m for m in messages if m.startswith(WARNING)]
+
+
+@pytest.mark.parametrize("program, read_as", [
+    # the outer variable goes in the smallest exists
+    (
+        "ans(y) :- exists(x; d(x)), dd(x, y).",
+        "ans(y) :- exists(x; d(x)), exists(x; dd(x, y))",
+    ),
+    (
+        "ans(y) :- d(x), r(y), ~d2(x), exists(x; d(x)).",
+        "ans(y) :- exists(x; d(x), ~(d2(x))), r(y), exists(x; d(x))",
+    ),
+    (
+        "ans(y) :- n(y), n(x), x + 1 == y, exists(x; d(x)).",
+        "ans(y) :- n(y), exists(x; n(x), x + 1 == y), exists(x; d(x))",
+    ),
+    (
+        "ans(y) :- r(y), (dd(x, y) | d(y)), exists(x; d(x)).",
+        "ans(y) :- r(y), (exists(x; dd(x, y)) | d(y)), exists(x; d(x))",
+    ),
+    (
+        "ans(y) :- r(y), exists(z; dd(z, x), d(z)), exists(x; d(x)).",
+        "ans(y) :- r(y), exists(z; exists(x; dd(z, x)), d(z)), "
+        "exists(x; d(x))",
+    ),
+    (
+        "ans(p) :- PROB[exists(x; q(x)), r(x)] = p.",
+        "ans(p) :- PROB[exists(x; q(x)), exists(x; r(x))] = p",
+    ),
+    (
+        "ans(p) :- PROB[exists(x; q(x)) // r(x)] = p.",
+        "ans(p) :- PROB[exists(x; q(x)) // exists(x; r(x))] = p",
+    ),
+    (
+        "ans(p) :- PROB[q(x), q2(x) // exists(x; e(s, x))] = p.",
+        "ans(p) :- PROB[exists(x; q(x), q2(x)) // exists(x; e(s, x))] = p",
+    ),
+    (
+        "ans(p) :- PROB[(q(x) | q2(x)), ~exists(x; s(x))] = p.",
+        "ans(p) :- PROB[(exists(x; q(x)) | exists(x; q2(x))), "
+        "~(exists(x; s(x)))] = p",
+    ),
+    (
+        "ans(p, t) :- PROB[q(x)] = p, PROB[q2(x)] = t, exists(x; r(x)).",
+        "ans(p, t) :- PROB[exists(x; q(x))] = p, "
+        "PROB[exists(x; q2(x))] = t, exists(x; r(x))",
+    ),
+    (
+        "ans(p) :- r(x), PROB[exists(x; q(x))] = p.",
+        "ans(p) :- exists(x; r(x)), PROB[exists(x; q(x))] = p",
+    ),
+    (
+        "ans(PROB) :- q(x) // exists(x; q2(x)).",
+        "ans(PROB()) :- exists(x; q(x)) // exists(x; q2(x))",
+    ),
+    (
+        "ans(p) :- PROB[COUNT(y; e(y, x), exists(x; q(x))) >= 1] = p.",
+        "ans(p) :- PROB[COUNT(y; exists(x; e(y, x)), exists(x; q(x))) "
+        ">= 1] = p",
+    ),
+    (
+        "ans(t) :- EXPECT[z; n(z) // q(x), exists(x; q2(x))] = t.",
+        "ans(t) :- EXPECT[z; n(z) // exists(x; q(x)), exists(x; q2(x))] = t",
+    ),
+    (
+        "PROB[h(y)] :- dd(y, x), exists(x; r(x)).\nans(y, p) :- h(y, p).",
+        "h(y, PROB(y)) :- exists(x; dd(y, x)), exists(x; r(x))",
+    ),
+    (
+        "h(y) :: 0.5 :- dd(x, y), exists(x; r(x)).\nans(y, PROB) :- h(y).",
+        "h(y) :: 0.5 :- exists(x; dd(x, y)), exists(x; r(x))",
+    ),
+    (
+        "ans(y, count(z)) :- dd(z, y), d(x), exists(x; r(x)).",
+        "ans(y, count(z)) :- dd(z, y), exists(x; d(x)), exists(x; r(x))",
+    ),
+    (
+        "ans(y, c) :- "
+        "AGGREGATE[y](dd(z, y), d(x), exists(x; r(x)) @ count(z)) = c.",
+        "ans(y, c) :- AGGREGATE[y](dd(z, y), exists(x; d(x)), "
+        "exists(x; r(x)) @ count(z)) = c",
+    ),
+    (
+        "ans(y) :- r(y), ~dd(y, _), dd(y, x), exists(x; d(x)).",
+        "ans(y) :- r(y), ~(dd(y, _)), exists(x; dd(y, x)), exists(x; d(x))",
+    ),
+    # where it cannot, the variable of the exists is renamed
+    (
+        "ans(x) :- exists(x; d(x)), r(x).",
+        "ans(x) :- exists(x1; d(x1)), r(x)",
+    ),
+    (
+        "ans(count(x)) :- r(x), exists(x; d(x)).",
+        "ans(count(x)) :- r(x), exists(x1; d(x1))",
+    ),
+    (
+        "ans(y) :- r(y), exists(x; dd(x, y), exists(x; d(x))).",
+        "ans(y) :- r(y), exists(x1; dd(x1, y), exists(x2; d(x2)))",
+    ),
+    (
+        "ans(y) :- r(y), r(x), (d(x) | exists(x; d2(x))), dd(x, y).",
+        "ans(y) :- r(y), r(x), (d(x) | exists(x1; d2(x1))), dd(x, y)",
+    ),
+    (
+        "ans(p) :- PROB[q(x) // r(x), exists(x; q2(x))] = p.",
+        "ans(p) :- PROB[q(x) // r(x), exists(x1; q2(x1))] = p",
+    ),
+    (
+        "ans(p) :- r(x), PROB[q(x), exists(x; s(x))] = p.",
+        "ans(p) :- r(x), PROB[q(x), exists(x1; s(x1))] = p",
+    ),
+    (
+        "ans(t) :- EXPECT[z; n(z), q(x), exists(x; q2(x))] = t.",
+        "ans(t) :- EXPECT[z; n(z), q(x), exists(x1; q2(x1))] = t",
+    ),
+    (
+        "ans(p) :- PROB[COUNT(x; q(x), exists(x; q2(x))) >= 1] = p.",
+        "ans(p) :- PROB[COUNT(x; q(x), exists(x1; q2(x1))) >= 1] = p",
+    ),
+    (
+        "ans(p) :- PROB[exists(x; q(x)), r(x) // ch(x)] = p.",
+        "ans(p) :- PROB[exists(x1; q(x1)), r(x) // ch(x)] = p",
+    ),
+])
+def test_a_name_of_an_exists_used_outside_of_it_warns(program, read_as):
+    answers, messages = _execute(program)
+
+    [message] = messages
+    shown = message.split("\n")[-1].strip()
+    assert shown == read_as
+    # the rule shown is the program it is read as, and is clear
+    rewritten = "\n".join([shown] + program.split("\n")[1:])
+    again, messages = _execute(rewritten)
+    assert not messages
+    assert [row for row in again] == [
+        pytest.approx(row) for row in answers
+    ]
+
+
+@pytest.mark.parametrize("program", [
+    "ans(y) :- r(y), exists(x; d(x)), exists(x; d2(x)).",
+    "ans(y) :- r(y), ~dd(y, _), exists(x; dd(y, x), ~d2(x)).",
+    "ans(p) :- PROB[exists(x; q(x)), exists(x; r(x))] = p.",
+    "h(x, p) :- PROB[r(x), exists(z; q(z))] = p.\nans(x, p) :- h(x, p).",
+    "h(x, x) :- d(x).\nans(x, y) :- h(x, y).",
+])
+def test_names_of_exists_used_nowhere_else_do_not_warn(program):
+    _, messages = _execute(program)
+
+    assert not messages
+
+
+def test_a_constraint_using_the_name_of_its_exists_outside_warns():
+    program = "(q(x), exists(x; r(x))) -: s(y)."
+
+    with pytest.warns(UserWarning, match=re.escape(
+        "(exists(x; q(x)), exists(x; r(x))) -: s(y)"
+    )):
+        _engine().execute_datalog_program(program)
+
+
+@pytest.mark.parametrize("declare", [
+    lambda nl, e: nl.query(
+        (e.y,),
+        nl.symbols.r(e.y) & nl.symbols.d(e.x)
+        & nl.exists(e.x, nl.symbols.d2(e.x)),
+    ),
+    lambda nl, e: e.h.__setitem__(
+        e.y,
+        nl.symbols.r(e.y) & nl.symbols.d(e.x)
+        & nl.exists(e.x, nl.symbols.d2(e.x)),
+    ),
+])
+def test_the_query_builder_warns_of_a_name_of_an_exists(declare):
+    nl = _engine()
+    nl.add_tuple_set([("a",), ("c",)], name="d")
+    nl.add_tuple_set([("b",), ("c",)], name="d2")
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        with nl.scope as e:
+            declare(nl, e)
+
+    [message] = [
+        str(w.message) for w in caught
+        if str(w.message).startswith(WARNING)
+    ]
+    assert re.search(
+        r"(ans|h)\(y\) :- r\(y\), exists\(x; d\(x\)\), exists\(x; d2\(x\)\)$",
+        message,
+    )

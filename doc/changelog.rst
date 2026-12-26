@@ -61,6 +61,13 @@ Unreleased
   ``AttributeError``, the second was ignored and the last ignored its body.
   Write ``PROB[h(x)] :- p(x)`` or ``PROB[h(x)] :- p(x) // q(x)``.
 
+**Improvements:**
+
+- A rule or query that uses the name of an ``exists`` outside of it, as ``r``
+  in ``PROB[exists(r; a(s, r)), b(r)]``, warns that the two are different
+  variables, and shows the rule as it is read:
+  ``PROB[exists(r; a(s, r)), exists(r; b(r))]``.
+
 **Bug fixes:**
 
 - In ``PROB[exists(x; a(x)) // b(x)]``, and with the ``exists`` as what is

@@ -63,10 +63,15 @@ from nl_core.utils.relational_algebra_set import (
 )
 from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
 from .resampling import uses_resampling
+from .datalog.quantified_names import (
+    NamesOfRules,
+    warn_rule_reusing_names,
+)
 from .datalog.standard_syntax import (
     documentation_command,
     parser as datalog_parser,
     query_name,
+    query_symbol,
 )
 from .query_resolution import NeuroSynthMixin, QueryBuilderBase, RegionMixin
 from nl_core.datalog import DatalogProgram
@@ -83,35 +88,6 @@ from .show_ra import (
 )
 
 __all__ = ["QueryBuilderDatalog"]
-
-
-class NamesOfRules(ew.ExpressionWalker):
-    """
-    Collect the names that the rule walked uses for predicates, those of
-    its atoms, and for variables, its other symbols.
-    """
-
-    def __init__(self):
-        self.predicates = set()
-        self.variables = set()
-        self._in_term = False
-
-    @ew.add_match(ir.FunctionApplication)
-    def application(self, expression):
-        in_term, self._in_term = self._in_term, True
-        if not isinstance(expression.functor, ir.Symbol):
-            self.walk(expression.functor)
-        elif not in_term:
-            self.predicates.add(expression.functor.name)
-        for argument in expression.args:
-            self.walk(argument)
-        self._in_term = in_term
-        return expression
-
-    @ew.add_match(ir.Symbol)
-    def symbol(self, expression):
-        self.variables.add(expression.name)
-        return expression
 
 
 class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
@@ -313,6 +289,15 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         antecedent = self.translate_expression_to_datalog.walk(
             antecedent.expression
         )
+        # the head of a query is a predicate that the builder names
+        shown = consequent
+        if (
+            isinstance(consequent, ir.FunctionApplication)
+            and isinstance(consequent.functor, ir.Symbol)
+            and not consequent.functor.name.isidentifier()
+        ):
+            shown = query_symbol()(*consequent.args)
+        warn_rule_reusing_names(logic.Implication(shown, antecedent))
         rule = DesugarTuples(self.symbol_table).walk(
             datalog.Implication(consequent, antecedent)
         )
