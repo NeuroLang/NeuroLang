@@ -271,15 +271,15 @@ def test_a_relation_file_downloaded_is_checked_by_its_md5(
 
 
 def _fetched(relation, tmp_path):
-    """The table of *relation* of the engines, at its tag on GitLab,
+    """The table of *relation* of the engines, of their release on GitHub,
     checked by its md5, as the engines download it (skip if offline)."""
     from neurolang_apps.utils import engine_registry
 
     entry = get_engine_config("neurosynth")["relations"][relation]
-    assert "/-/raw/v" in entry["file"] and entry["md5"]  # pinned
+    assert "/releases/download/" in entry["file"] and entry["md5"]  # pinned
     try:
         path = engine_registry._resolve_relation_file(entry, "e", tmp_path)
-    except Exception as error:  # offline, GitLab down
+    except Exception as error:  # offline, GitHub down
         pytest.skip(f"cannot fetch {entry['file']}: {error!r}")
     return engine_registry.read_relation_file(path)
 
@@ -362,7 +362,7 @@ def test_the_connectivity_is_four_relations_of_cortex_and_subcortex():
             assert "Resting-state functional" in text
             assert "not structural" in text and "co-activation" in text
         entry = get_engine_config("neurosynth")["relations"][name]
-        assert "/-/raw/v2.4/tsv/" in entry["file"] and entry["md5"]
+        assert "/releases/download/" in entry["file"] and entry["md5"]
     guidance = " ".join(
         get_engine_config("neurosynth")["assistant_guidance"].split())
     assert "Three connectivities" in guidance
@@ -388,12 +388,10 @@ def test_the_voxels_partial_connectivity_is_a_parquet_relation():
     for engine in ("functional_connectivity", "neurosynth", "neurostore"):
         cfg = get_engine_config(engine)
         entry = cfg["relations"][VOXEL]
-        assert entry["file"].startswith("https://gitlab.inria.fr/dwasserm/"
-                                        "neurolang-hcp-connectivity/-/raw/")
+        assert entry["file"].startswith(
+            "https://github.com/NeuroLang/NeuroLang/releases/download/")
         assert entry["file"].endswith(
-            "/parquet/schaefer400_17_voxel_partial_functional_connectivity"
-            ".parquet")
-        assert "/-/raw/v2.5/" in entry["file"]
+            "/schaefer400_17_voxel_partial_functional_connectivity.parquet")
         predicate = get_predicates(engine)[VOXEL]
         assert [a["sort"] for a in predicate["arguments"]] == [
             "mni", "schaefer400_label", "partial_correlation"]
@@ -402,11 +400,11 @@ def test_the_voxels_partial_connectivity_is_a_parquet_relation():
         assert "voxel" in text and "not structural" in text
         assert "schaefer400(l, r)" in text
         assert cfg["sorts"]["partial_correlation"]["type"] == "float"
-    # the other tables of the functional engine stay full correlations at v2.4
+    # the other tables of the functional engine are in the release too
     cfg = get_engine_config("functional_connectivity")
     for name in RELATIONS:
         if name in cfg["relations"]:
-            assert "/-/raw/v2.4/tsv/" in cfg["relations"][name]["file"]
+            assert "/releases/download/" in cfg["relations"][name]["file"]
     texts = get_acknowledgements("functional_connectivity")
     assert any("Ledoit" in t and "10.1016/S0047-259X(03)00096-4" in t
                for t in texts)
