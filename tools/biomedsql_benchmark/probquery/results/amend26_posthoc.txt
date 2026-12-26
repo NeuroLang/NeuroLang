@@ -7,3 +7,9 @@ NeuroLang, // always given: 27 wrong of 288
   count or expected value, one // and the study after it: 53 right, 2 wrong
   a name of exists(...) also used outside of it: 5 right, 11 wrong
   records with a TypeError 0, with the error of a variable named like an aggregate 0
+with the answers right by accident counted as wrong, NeuroLang, earlier syntax: right 0.858 [0.823, 0.889]
+with the answers right by accident counted as wrong, NeuroLang, // always given: right 0.889 [0.854, 0.924]
+  new syntax minus earlier: +0.031 [-0.010, +0.073]; ten other types -0.029 [-0.075, +0.017]
+  new syntax minus SQL with the advice: +0.111 [+0.056, +0.167]; ten other types +0.100 [+0.037, +0.163]
+  earlier syntax minus SQL with the advice: +0.080 [+0.021, +0.139]; ten other types +0.129 [+0.071, +0.192]
+Amendment 25, new NeuroLang: 234 right of 288, 1 of them with a name of exists(...) also used outside of it

@@ -4,11 +4,16 @@ Writes results/amend26_posthoc.txt.
 1. The programs with a count or an expected value, one // and the study after it, the form behind most wrong programs of Amendment 25
    (amend25_posthoc.py). In the earlier syntax the // comes before the event there; in the new one, before what is known.
 2. The final programs where a name quantified by exists(...) is also in the same rule outside of it: they are two variables.
+   In PROB[exists(r; a(s, r)) // l(r)], where the exists(...) is the whole event, the engine wrongly takes the two for one
+   (found on 2026-12-26 after the run), so its answer can be the reference by accident. The readings are computed again
+   with these answers counted as wrong, for this amendment and for the new NeuroLang of Amendment 25.
 3. The records with a TypeError, and those with the error of a variable named like an aggregate ('int' object is not iterable)."""
 import json
 import re
 from collections import Counter
 from pathlib import Path
+
+import numpy as np
 
 from score_lists import close
 
@@ -58,5 +63,21 @@ for arm, title in (("qgt", "NeuroLang, earlier syntax"), ("qgs", "NeuroLang, // 
             f"  count or expected value, one // and the study after it: {form[True]} right, {form[False]} wrong",
             f"  a name of exists(...) also used outside of it: {reuse[True]} right, {reuse[False]} wrong",
             f"  records with a TypeError {type_error}, with the error of a variable named like an aggregate {aggregate}"]
+import amend26 as a26  # noqa: E402  (it writes its own files again, the same)
+
+R = dict(a26.R)
+for arm in ("qgt", "qgs"):
+    R[arm] = np.array([[ok and not reused(r["final_query"]) for ok, r in zip(oks, rs)] for oks, rs in zip(a26.R[arm], a26.recs[arm])], float)
+    lo, hi = a26.ci(R[arm].mean(0))[1:]
+    out.append(f"with the answers right by accident counted as wrong, {a26.ARMS[arm][1]}: right {R[arm].mean():.3f} [{lo:.3f}, {hi:.3f}]")
+for title, x, y in (("new syntax minus earlier", "qgs", "qgt"), ("new syntax minus SQL with the advice", "qgs", "s1ep"),
+                    ("earlier syntax minus SQL with the advice", "qgt", "s1ep")):
+    d = (R[x] - R[y]).mean(0)
+    out.append(f"  {title}: {a26.show(a26.ci(d))}; ten other types {a26.show(a26.ci(d, ~a26.new))}")
+gold25 = json.load(open(H / "gold_n4.json"))
+rs = [json.loads(l) for k in (1, 2, 3) for l in open(H / f"results/qwen38-27b-ilaas-a25-qgt-r{k}/S2.jsonl")]
+ok = [bool(close(r["answer"], gold25[r["id"]]["gold"])) for r in rs]
+out.append(f"Amendment 25, new NeuroLang: {sum(ok)} right of {len(rs)}, {sum(o and reused(r['final_query']) for o, r in zip(ok, rs))} of them "
+           "with a name of exists(...) also used outside of it")
 (H / "results/amend26_posthoc.txt").write_text("\n".join(out) + "\n")
 print("\n".join(out))
