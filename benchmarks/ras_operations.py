@@ -3,18 +3,20 @@ import gc
 
 from neurolang.config import config
 
+from ._backend import BACKENDS
+
 
 class TimeRASOperations:
 
     """
-    Time relational algebra set operations on the pandas and polars backends.
+    Time relational algebra set operations on each benchmarked backend.
 
     Each benchmark builds its operands, applies one operation and takes the
     length of the result: the polars backend evaluates lazily, so this
-    forces both backends to compute (and deduplicate) the result.
+    forces every backend to compute (and deduplicate) the result.
     """
 
-    params = (["pandas", "polars"], [1000, 10000, 100000, 1000000])
+    params = (BACKENDS, [1000, 10000, 100000, 1000000])
     param_names = ["backend", "n"]
     timeout = 300
 
