@@ -1,0 +1,777 @@
+{
+ "labelled right, but wrong": {
+  "h:H7-0|sql|right": {
+   "claude-sonnet-5-6": 88.8,
+   "claude-haiku-5-5": 87.6,
+   "claude-opus-5-6": 96.0
+  },
+  "h:H7-3|sql|right": {
+   "claude-sonnet-5-6": 91.2,
+   "claude-haiku-5-5": 90.4,
+   "claude-opus-5-6": 96.33333333333333
+  },
+  "h:H7-4|sql|right": {
+   "claude-sonnet-5-6": 88.6,
+   "claude-haiku-5-5": 85.6,
+   "claude-opus-5-6": 92.0
+  },
+  "h:H7-4|provsql|right": {
+   "claude-sonnet-5-6": 95.2,
+   "claude-haiku-5-5": 85.0,
+   "claude-opus-5-6": 93.66666666666667
+  },
+  "h:H7-5|sql|right": {
+   "claude-sonnet-5-6": 88.0,
+   "claude-haiku-5-5": 88.8,
+   "claude-opus-5-6": 96.66666666666667
+  }
+ },
+ "no value on the new databases": [
+  "h:H2-0|neurolang|right",
+  "h:H2-1|neurolang|right",
+  "h:H2-3|neurolang|right"
+ ],
+ "real errors from NULL | b": {
+  "h:H12-4|provsql|0": {
+   "claude-sonnet-5-6": 9.0,
+   "claude-haiku-5-5": 9.6,
+   "claude-opus-5-6": 4.0
+  },
+  "h:H13-1|provsql|0": {
+   "claude-sonnet-5-6": 7.6,
+   "claude-haiku-5-5": 12.8,
+   "claude-opus-5-6": 4.0
+  },
+  "h:H12-0|provsql|0": {
+   "claude-sonnet-5-6": 10.8,
+   "claude-haiku-5-5": 11.0,
+   "claude-opus-5-6": 4.0
+  },
+  "h:H13-2|provsql|0": {
+   "claude-sonnet-5-6": 8.8,
+   "claude-haiku-5-5": 10.8,
+   "claude-opus-5-6": 3.0
+  },
+  "h:H13-5|provsql|0": {
+   "claude-sonnet-5-6": 7.6,
+   "claude-haiku-5-5": 11.6,
+   "claude-opus-5-6": 3.3333333333333335
+  },
+  "h:H13-0|provsql|0": {
+   "claude-sonnet-5-6": 9.4,
+   "claude-haiku-5-5": 10.4,
+   "claude-opus-5-6": 4.0
+  },
+  "h:H12-2|provsql|0": {
+   "claude-sonnet-5-6": 7.6,
+   "claude-haiku-5-5": 9.2,
+   "claude-opus-5-6": 3.0
+  },
+  "h:H13-3|provsql|0": {
+   "claude-sonnet-5-6": 10.2,
+   "claude-haiku-5-5": 11.2,
+   "claude-opus-5-6": 3.6666666666666665
+  }
+ },
+ "right programs flagged at 50, of": {
+  "claude-sonnet-5-6": {
+   "sql": [
+    0,
+    109
+   ],
+   "provsql": [
+    0,
+    112
+   ],
+   "neurolang": [
+    0,
+    113
+   ]
+  },
+  "claude-haiku-5-5": {
+   "sql": [
+    6,
+    109
+   ],
+   "provsql": [
+    0,
+    112
+   ],
+   "neurolang": [
+    0,
+    113
+   ]
+  },
+  "claude-opus-5-6": {
+   "sql": [
+    0,
+    109
+   ],
+   "provsql": [
+    0,
+    112
+   ],
+   "neurolang": [
+    0,
+    113
+   ]
+  }
+ },
+ "without the wrong labels": {
+  "primary": {
+   "sql": 0.99925,
+   "provsql": 1.0,
+   "neurolang": 1.0,
+   "gap": 0.0007500000000000284,
+   "low": 0.0,
+   "high": 0.00390625
+  },
+  "catch at 10% false rejections": {
+   "sql": 1.0,
+   "provsql": 1.0,
+   "neurolang": 1.0,
+   "gap": 0.0,
+   "low": 0.0,
+   "high": 0.0
+  },
+  "area under the curve": {
+   "sql": 0.9998165137614679,
+   "provsql": 1.0,
+   "neurolang": 1.0,
+   "gap": 0.00018348623853214896,
+   "low": 0.0,
+   "high": 0.0008403361344537785
+  },
+  "flagged at 50, wrong programs": {
+   "sql": 1.0,
+   "provsql": 1.0,
+   "neurolang": 1.0,
+   "gap": 0.0,
+   "low": 0.0,
+   "high": 0.0
+  },
+  "flagged at 50, right programs": {
+   "sql": 0.027522935779816515,
+   "provsql": 0.0,
+   "neurolang": 0.0,
+   "gap": -0.027522935779816515,
+   "low": -0.07009345794392523,
+   "high": 0.0
+  },
+  "neurolang - sql": {
+   "sql": 0.99925,
+   "provsql": 1.0,
+   "neurolang": 1.0,
+   "gap": 0.0007500000000000284,
+   "low": 0.0,
+   "high": 0.00390625
+  },
+  "provsql - sql": {
+   "sql": 0.99925,
+   "provsql": 1.0,
+   "neurolang": 1.0,
+   "gap": 0.0007500000000000284,
+   "low": 0.0,
+   "high": 0.00390625
+  },
+  "real errors": {
+   "sql": 0.9970833333333333,
+   "provsql": 0.8750227272727272,
+   "neurolang": 0.9962173913043478,
+   "gap": -0.06146327404479579,
+   "low": -0.12245327186288762,
+   "high": 0.0033282858315696285
+  },
+  "real errors, wrong answer": {
+   "sql": 1.0,
+   "provsql": 0.9210526315789472,
+   "neurolang": 0.9967375,
+   "gap": -0.0411049342105263,
+   "low": -0.12835718582887698,
+   "high": 0.0025667385057470873
+  },
+  "real errors, right by luck": {
+   "sql": 0.9941666666666666,
+   "provsql": 0.8400400000000001,
+   "neurolang": 0.9958173076923077,
+   "gap": -0.07623801282051273,
+   "low": -0.15583715035991969,
+   "high": 0.019837580598215422
+  },
+  "agent's own right programs only": {
+   "sql": 0.9995535714285715,
+   "provsql": 1.0,
+   "neurolang": 1.0,
+   "gap": 0.00044642857142856984,
+   "low": 0.0,
+   "high": 0.004166666666666596
+  },
+  "checkers": {
+   "claude-sonnet-5-6": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0,
+    "gap": 0.0,
+    "low": 0.0,
+    "high": 0.0
+   },
+   "claude-haiku-5-5": {
+    "sql": 0.9984999999999999,
+    "provsql": 1.0,
+    "neurolang": 1.0,
+    "gap": 0.0015000000000000568,
+    "low": 0.0,
+    "high": 0.0078125
+   },
+   "claude-opus-5-6": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0,
+    "gap": 0.0,
+    "low": 0.0,
+    "high": 0.0
+   }
+  },
+  "errors": {
+   "alternative dropped": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "and read as or": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "children only": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "condition dropped": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "condition on all replaced by one": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "condition on the narrower event": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "count off by one": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "disease dropped": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "distinctness dropped": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "heading only": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "joint for conditional": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "negated clause dropped": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "negation lost": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "or read as and": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "organ dropped": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "reliability dropped": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "second condition dropped": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "shared gene broken": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   }
+  },
+  "invalid readings": {
+   "claude-opus-5-6": 1
+  },
+  "decision": {
+   "supported": false,
+   "F1 interval includes 0": true,
+   "F2 the checkers do not check": false,
+   "F3 reversed for two checkers": false,
+   "F4 more right programs flagged": false,
+   "ceiling": true
+  }
+ },
+ "without their questions, in every language": {
+  "primary": {
+   "sql": 0.99921875,
+   "provsql": 1.0,
+   "neurolang": 1.0,
+   "gap": 0.0007812500000000111,
+   "low": 0.0,
+   "high": 0.0043269230769230616
+  },
+  "catch at 10% false rejections": {
+   "sql": 1.0,
+   "provsql": 1.0,
+   "neurolang": 1.0,
+   "gap": 0.0,
+   "low": 0.0,
+   "high": 0.0
+  },
+  "area under the curve": {
+   "sql": 0.9998088685015291,
+   "provsql": 1.0,
+   "neurolang": 1.0,
+   "gap": 0.00019113149847094224,
+   "low": 0.0,
+   "high": 0.0009192866335723249
+  },
+  "flagged at 50, wrong programs": {
+   "sql": 1.0,
+   "provsql": 1.0,
+   "neurolang": 1.0,
+   "gap": 0.0,
+   "low": 0.0,
+   "high": 0.0
+  },
+  "flagged at 50, right programs": {
+   "sql": 0.027522935779816515,
+   "provsql": 0.0,
+   "neurolang": 0.0,
+   "gap": -0.027522935779816515,
+   "low": -0.07009345794392523,
+   "high": 0.0
+  },
+  "neurolang - sql": {
+   "sql": 0.99921875,
+   "provsql": 1.0,
+   "neurolang": 1.0,
+   "gap": 0.0007812500000000111,
+   "low": 0.0,
+   "high": 0.0043269230769230616
+  },
+  "provsql - sql": {
+   "sql": 0.99921875,
+   "provsql": 1.0,
+   "neurolang": 1.0,
+   "gap": 0.0007812500000000111,
+   "low": 0.0,
+   "high": 0.0043269230769230616
+  },
+  "real errors": {
+   "sql": 0.9970833333333333,
+   "provsql": 0.8747840909090909,
+   "neurolang": 0.9960434782608696,
+   "gap": -0.06166954874835312,
+   "low": -0.12346847244920207,
+   "high": 0.0030237714180083703
+  },
+  "real errors, wrong answer": {
+   "sql": 1.0,
+   "provsql": 0.9210526315789472,
+   "neurolang": 0.9965875000000001,
+   "gap": -0.04117993421052635,
+   "low": -0.1304602272727273,
+   "high": 0.0024521306818182024
+  },
+  "real errors, right by luck": {
+   "sql": 0.9941666666666666,
+   "provsql": 0.83962,
+   "neurolang": 0.9956250000000001,
+   "gap": -0.07654416666666658,
+   "low": -0.15627406765367316,
+   "high": 0.01942302822853269
+  },
+  "agent's own right programs only": {
+   "sql": 0.9995192307692308,
+   "provsql": 1.0,
+   "neurolang": 1.0,
+   "gap": 0.00048076923076922906,
+   "low": 0.0,
+   "high": 0.004347826086956552
+  },
+  "checkers": {
+   "claude-sonnet-5-6": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0,
+    "gap": 0.0,
+    "low": 0.0,
+    "high": 0.0
+   },
+   "claude-haiku-5-5": {
+    "sql": 0.9984375,
+    "provsql": 1.0,
+    "neurolang": 1.0,
+    "gap": 0.0015625000000000222,
+    "low": 0.0,
+    "high": 0.008653846153846123
+   },
+   "claude-opus-5-6": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0,
+    "gap": 0.0,
+    "low": 0.0,
+    "high": 0.0
+   }
+  },
+  "errors": {
+   "alternative dropped": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "and read as or": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "children only": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "condition dropped": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "condition on all replaced by one": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "condition on the narrower event": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "count off by one": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "disease dropped": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "distinctness dropped": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "heading only": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "joint for conditional": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "negated clause dropped": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "negation lost": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "or read as and": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "organ dropped": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "reliability dropped": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "second condition dropped": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "shared gene broken": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   }
+  },
+  "invalid readings": {
+   "claude-opus-5-6": 1
+  },
+  "decision": {
+   "supported": false,
+   "F1 interval includes 0": true,
+   "F2 the checkers do not check": false,
+   "F3 reversed for two checkers": false,
+   "F4 more right programs flagged": false,
+   "ceiling": true
+  }
+ },
+ "without the wrong labels and NULL | b": {
+  "primary": {
+   "sql": 0.99925,
+   "provsql": 1.0,
+   "neurolang": 1.0,
+   "gap": 0.0007500000000000284,
+   "low": 0.0,
+   "high": 0.00390625
+  },
+  "catch at 10% false rejections": {
+   "sql": 1.0,
+   "provsql": 1.0,
+   "neurolang": 1.0,
+   "gap": 0.0,
+   "low": 0.0,
+   "high": 0.0
+  },
+  "area under the curve": {
+   "sql": 0.9998165137614679,
+   "provsql": 1.0,
+   "neurolang": 1.0,
+   "gap": 0.00018348623853214896,
+   "low": 0.0,
+   "high": 0.0008403361344537785
+  },
+  "flagged at 50, wrong programs": {
+   "sql": 1.0,
+   "provsql": 1.0,
+   "neurolang": 1.0,
+   "gap": 0.0,
+   "low": 0.0,
+   "high": 0.0
+  },
+  "flagged at 50, right programs": {
+   "sql": 0.027522935779816515,
+   "provsql": 0.0,
+   "neurolang": 0.0,
+   "gap": -0.027522935779816515,
+   "low": -0.07009345794392523,
+   "high": 0.0
+  },
+  "neurolang - sql": {
+   "sql": 0.99925,
+   "provsql": 1.0,
+   "neurolang": 1.0,
+   "gap": 0.0007500000000000284,
+   "low": 0.0,
+   "high": 0.00390625
+  },
+  "provsql - sql": {
+   "sql": 0.99925,
+   "provsql": 1.0,
+   "neurolang": 1.0,
+   "gap": 0.0007500000000000284,
+   "low": 0.0,
+   "high": 0.00390625
+  },
+  "real errors": {
+   "sql": 0.9970833333333333,
+   "provsql": 0.958333333333333,
+   "neurolang": 0.9962173913043478,
+   "gap": -0.019807971014492887,
+   "low": -0.06602150203121022,
+   "high": 0.018629384068442206
+  },
+  "real errors, wrong answer": {
+   "sql": 1.0,
+   "provsql": 0.9210526315789472,
+   "neurolang": 0.9967375,
+   "gap": -0.0411049342105263,
+   "low": -0.12835718582887698,
+   "high": 0.0025667385057470873
+  },
+  "real errors, right by luck": {
+   "sql": 0.9941666666666666,
+   "provsql": 1.0,
+   "neurolang": 0.9958173076923077,
+   "gap": 0.003741987179487205,
+   "low": -0.006617647058823561,
+   "high": 0.04750323210685478
+  },
+  "agent's own right programs only": {
+   "sql": 0.9995535714285715,
+   "provsql": 1.0,
+   "neurolang": 1.0,
+   "gap": 0.00044642857142856984,
+   "low": 0.0,
+   "high": 0.004166666666666596
+  },
+  "checkers": {
+   "claude-sonnet-5-6": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0,
+    "gap": 0.0,
+    "low": 0.0,
+    "high": 0.0
+   },
+   "claude-haiku-5-5": {
+    "sql": 0.9984999999999999,
+    "provsql": 1.0,
+    "neurolang": 1.0,
+    "gap": 0.0015000000000000568,
+    "low": 0.0,
+    "high": 0.0078125
+   },
+   "claude-opus-5-6": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0,
+    "gap": 0.0,
+    "low": 0.0,
+    "high": 0.0
+   }
+  },
+  "errors": {
+   "alternative dropped": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "and read as or": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "children only": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "condition dropped": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "condition on all replaced by one": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "condition on the narrower event": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "count off by one": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "disease dropped": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "distinctness dropped": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "heading only": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "joint for conditional": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "negated clause dropped": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "negation lost": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "or read as and": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "organ dropped": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "reliability dropped": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "second condition dropped": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   },
+   "shared gene broken": {
+    "sql": 1.0,
+    "provsql": 1.0,
+    "neurolang": 1.0
+   }
+  },
+  "invalid readings": {
+   "claude-opus-5-6": 1
+  },
+  "decision": {
+   "supported": false,
+   "F1 interval includes 0": true,
+   "F2 the checkers do not check": false,
+   "F3 reversed for two checkers": false,
+   "F4 more right programs flagged": false,
+   "ceiling": true
+  }
+ }
+}

@@ -16,6 +16,9 @@
 | The items that the runs confirm | `build.py items TEST STORED` | `items.json`, `build.json` |
 | Power, tokens, protocol | `power.py`, `checkers.py count`, `protocol.py` | `power.json`, `cost.json`, `PROTOCOL_H2.md` |
 | Results | `analyse.py` | `results.json` |
+| Post hoc: databases for the disputed labels | `tangled.py` | db81 to db100, values in `labels/tangled.jsonl.gz` |
+| Post hoc: the fixed analysis with corrected labels | `posthoc.py` | `results_posthoc.json` |
+| Results in words | `report.py` | `RESULTS_H2.md`, `h2_macros.tex` |
 
 `LABELS`, `TEST` and `STORED` are directories with `gold_*.jsonl` and the values of the programs: unpack `labels/gold.jsonl.gz`
 as `gold_all.jsonl` beside `stored.jsonl` or `test.jsonl`.
