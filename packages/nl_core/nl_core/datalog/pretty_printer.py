@@ -223,9 +223,10 @@ class DatalogPrettyPrinter(PatternWalker):
     ), ...))
     def format_counted_event(self, expr: Condition) -> str:
         count, threshold = expr.conditioned.args
-        return "{} {} {} // {}".format(
-            self.walk(count), OPERATOR_STRING[expr.conditioned.functor.value],
-            self.walk(threshold), self._walk_operand(expr.conditioning),
+        return "{} {} {}".format(
+            self._format_count_over(count, expr.conditioning),
+            OPERATOR_STRING[expr.conditioned.functor.value],
+            self.walk(threshold),
         )
 
     @add_match(Condition)
@@ -239,17 +240,27 @@ class DatalogPrettyPrinter(PatternWalker):
     def _format_event(self, event, known) -> str:
         # What is between the brackets of an event, where a disjunction
         # is written in parentheses.
-        formatted = self._walk_operand(event)
-        if known != TRUE:
-            formatted += f" // {self._walk_operand(known)}"
-        return formatted
+        return self._walk_operand(event) + self._format_known(known)
+
+    def _format_known(self, known) -> str:
+        return "" if known == TRUE else f" // {self._walk_operand(known)}"
+
+    def _format_count_over(self, count, event) -> str:
+        return f"COUNT({self.walk(count.args[0])}; {self._walk_operand(event)})"
 
     @add_match(Expectation)
     def format_expectation(self, expr: Expectation) -> str:
-        return "EXPECT{}[{} // {}] = {}".format(
-            "_NORM" if expr.normalised.value else "", self.walk(expr.function),
-            self._format_event(expr.event, expr.known),
-            self.walk(expr.result),
+        function, event = expr.function, expr.event
+        if (
+            isinstance(function, FunctionApplication) and
+            function.functor == BuiltinAggregationMixin.constant_count
+        ):
+            summed = self._format_count_over(function, event)
+        else:
+            summed = f"{self.walk(function)}; {self._walk_operand(event)}"
+        return "EXPECT{}[{}{}] = {}".format(
+            "_NORM" if expr.normalised.value else "", summed,
+            self._format_known(expr.known), self.walk(expr.result),
         )
 
     @add_match(Probability)

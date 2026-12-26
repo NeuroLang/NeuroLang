@@ -165,27 +165,32 @@ predicate.2 : id_application
           | succ_body_predicate
 
 // PROB[pred] = var  or  PROB[pred // cond] = var  —  probability query inside a rule body
-// PROB[COUNT(x) >= k // event] = var  —  the probability that the event holds for at
-// least k values of x (any comparison); "// COUNT(x) >= j // event" may follow, what is
+// PROB[COUNT(x; event) >= k] = var  —  the probability that the event holds for at
+// least k values of x (any comparison); "// COUNT(x; event) >= j" may follow, what is
 // known of the same count
-// "//" is the one separator of the probabilistic predicates, "|" being a
-// disjunction.
+// "//" is always followed by what is known, "|" being a disjunction.
 prob_body_predicate : "PROB" "[" bracketed_conjunction "]" "=" argument
                     | "PROB" "[" bracketed_conjunction PROB_SEP bracketed_conjunction "]" "=" argument
                     | "PROB" "[" bracketed_conjunction PROB_SEP counted_event "]" "=" argument -> count_after_event
                     | "PROB" "[" counted_event [PROB_SEP (bracketed_conjunction | counted_event)] "]" "=" argument -> count_body_predicate
-counted_event : count_function COMPARISON_OPERATOR argument PROB_SEP bracketed_conjunction
-              | argument COMPARISON_OPERATOR count_function PROB_SEP bracketed_conjunction -> swapped_counted_event
+                    | "PROB" "[" counted_event PROB_SEP bracketed_conjunction PROB_SEP (bracketed_conjunction | counted_event) "]" "=" argument -> event_after_separator
+counted_event : count_over COMPARISON_OPERATOR argument
+              | argument COMPARISON_OPERATOR count_over -> swapped_counted_event
 
-// EXPECT[f // event] = e  —  the expected value of f summed over the answers
-// of the event, EXPECT[f // event // knowing] = e conditioned as PROB is;
+// COUNT(x; event), the number of distinct values of x for which the event
+// holds, as exists(x; event) says that there is one
+count_over : "COUNT" "(" arguments ";" bracketed_conjunction ")"
+           | "COUNT" "(" arguments ")" -> count_without_event
+
+// EXPECT[f; event] = e  —  the expected value of f summed over the answers
+// of the event, EXPECT[f; event // known] = e conditioned as PROB is;
 // EXPECT_NORM divides by the sum of their probabilities.
-expect_body_predicate : "EXPECT" "[" expect_function PROB_SEP bracketed_conjunction [PROB_SEP bracketed_conjunction] "]" "=" argument
-expect_norm_body_predicate : "EXPECT_NORM" "[" expect_function PROB_SEP bracketed_conjunction [PROB_SEP bracketed_conjunction] "]" "=" argument
-
-// COUNT(x), the number of distinct values of x: the constant COUNT applied
-?expect_function : argument | count_function
-count_function : "COUNT" "(" arguments ")"
+expect_body_predicate : "EXPECT" "[" expect_event "]" "=" argument
+expect_norm_body_predicate : "EXPECT_NORM" "[" expect_event "]" "=" argument
+expect_event : argument ";" bracketed_conjunction [PROB_SEP bracketed_conjunction]
+             | count_over [PROB_SEP bracketed_conjunction] -> expected_count
+             | argument PROB_SEP bracketed_conjunction [PROB_SEP bracketed_conjunction] -> event_after_separator
+             | count_over PROB_SEP bracketed_conjunction PROB_SEP bracketed_conjunction -> event_after_separator
 
 // REL_RISK[a // b] = r  —  the relative risk P(a | b) / P(a | not b), from
 // the probabilities of a, b and of a and b together, per group
@@ -590,7 +595,7 @@ class DatalogTransformer(Transformer):
             if any(isinstance(f, Expectation) for f in regular):
                 raise NeuroLangFrontendException(
                     "EXPECT cannot be inside an AGGREGATE: compute it in a "
-                    "rule of its own, m(g, e) :- EXPECT[x // a(g, x)] = e, "
+                    "rule of its own, m(g, e) :- EXPECT[x; a(g, x)] = e, "
                     "and aggregate that rule: "
                     "AGGREGATE[g](m(g, e) @ sum(e)) = n."
                 )
@@ -644,7 +649,7 @@ class DatalogTransformer(Transformer):
             raise NeuroLangFrontendException(
                 "EXPECT cannot be inside PROB or MARG, which take a "
                 "probabilistic event: compute the expectation in a rule of "
-                "its own, m(e) :- EXPECT[x // a(x)] = e, and use m in the "
+                "its own, m(e) :- EXPECT[x; a(x)] = e, and use m in the "
                 "rule."
             )
 
@@ -659,8 +664,8 @@ class DatalogTransformer(Transformer):
         ):
             raise NeuroLangFrontendException(
                 "count is the aggregate of a rule head: for the number of "
-                "values of x for which an event holds, write COUNT(x), as "
-                "in PROB[COUNT(x) >= 2 // a(x)] = p"
+                "values of x for which an event holds, write COUNT(x; event), as "
+                "in PROB[COUNT(x; a(x)) >= 2] = p"
             )
 
     def bare_disjunction(self, ast):
@@ -692,28 +697,44 @@ class DatalogTransformer(Transformer):
     def count_after_event(self, ast):
         raise NeuroLangFrontendException(
             "a count after // needs a count of the same event before it, as "
-            "in PROB[COUNT(x) >= 2 // a(x) // COUNT(x) >= 1 // a(x)] = p; that "
+            "in PROB[COUNT(x; a(x)) >= 2 // COUNT(x; a(x)) >= 1] = p; that "
             "a(x) holds for some x is known with exists, as in "
             "PROB[b(y) // exists(x; a(x))] = p"
         )
 
-    def count_function(self, ast):
-        # COUNT(x) → [[x]]
-        if len(ast[0]) != 1:
+    def count_over(self, ast):
+        # COUNT(x; event) → [[x], event]
+        variables, event = ast
+        if len(variables) != 1:
             raise NeuroLangFrontendException(
-                "COUNT(x) counts the values of a single variable, "
-                f"not of {len(ast[0])}"
+                "COUNT(x; event) counts the values of a single variable, "
+                f"not of {len(variables)}"
             )
-        return COUNT(*ast[0])
+        return Condition(COUNT(*variables), event)
+
+    def count_without_event(self, ast):
+        raise NeuroLangFrontendException(
+            "COUNT needs the event it counts, COUNT(x; a(x)): // is followed "
+            "by what is known, as in PROB[COUNT(x; a(x)) >= 2 // b(y)] = p "
+            "or EXPECT[COUNT(x; a(x)) // b(y)] = e"
+        )
+
+    def event_after_separator(self, ast):
+        raise NeuroLangFrontendException(
+            "EXPECT needs the event it sums over, after a semicolon: // is "
+            "followed by what is known, as in EXPECT[x; a(x) // b(y)] = e"
+        )
 
     def counted_event(self, ast):
-        # COUNT(x) θ k // event → [COUNT(x), θ, k, SEP, event]
-        count, comparison, k, _, event = ast
+        # COUNT(x; event) θ k → [COUNT(x) // event, θ, k]
+        counted, comparison, k = ast
+        count, event = counted.unapply()
         return Condition(Constant(OPERATOR[comparison.value])(count, k), event)
 
     def swapped_counted_event(self, ast):
-        # k θ COUNT(x) // event → [k, θ, COUNT(x), SEP, event]
-        k, comparison, count, _, event = ast
+        # k θ COUNT(x; event) → [k, θ, COUNT(x) // event]
+        k, comparison, counted = ast
+        count, event = counted.unapply()
         comparison = Constant(OPERATOR[comparison.value])
         return Condition(
             SWAPPED.get(comparison, comparison)(count, k), event
@@ -721,7 +742,7 @@ class DatalogTransformer(Transformer):
 
     def count_body_predicate(self, ast):
         # PROB[counted // known] = p → [counted, SEP, known, p], SEP and
-        # known None without the second "//"
+        # known None without "//"
         counted, _, known, result = ast
         self._refuse_aggregate_count_in_prob(counted.conditioning, known)
         return ProbabilityOfCount(
@@ -733,16 +754,25 @@ class DatalogTransformer(Transformer):
         self._refuse_expectation_in_prob(ast[0], ast[2])
         return RelativeRisk(ast[0], ast[2], ast[3])
 
+    def expect_event(self, ast):
+        # f; event // known → [f, event, SEP, known], SEP and known None
+        # without "//"
+        f, event, _, known = ast
+        return f, event, known
+
+    def expected_count(self, ast):
+        counted, _, known = ast
+        return *counted.unapply(), known
+
     def expect_body_predicate(self, ast, normalised=False):
-        # EXPECT[f // event // known] = e → [f, SEP, event, SEP, known, e],
-        # SEP and known None without "//". The anonymous variables of the
-        # event are projected, as in a negation, and summed in none.
-        f, _, event, _, known, result = ast
+        # The anonymous variables of the event are projected, as in a
+        # negation, and summed in none.
+        (f, event, known), result = ast
         if extract_logic_free_variables(f) & self.anonymous:
             raise NeuroLangFrontendException(
-                "EXPECT[f // event]: an _ in f is a variable that the event "
+                "EXPECT[f; event]: an _ in f is a variable that the event "
                 "cannot bind; name it in the event and in f, as in "
-                "EXPECT[v // a(x, v)]"
+                "EXPECT[v; a(x, v)]"
             )
         return expectation(
             f, self._hide_anonymous(event), result, known,
