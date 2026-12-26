@@ -678,8 +678,7 @@ def count_rules(x, terms, known_terms, event, known, result_var, outside):
     ``1 - q(k)``, ``1 - q(k + 1)``, ``q(k) - q(k + 1)``,
     ``1 - q(k) + q(k + 1)``, ``q(j) = 1`` for ``j <= 0``, summed by
     group over tagged terms, so that a missing ``q(j)`` is 0 and that
-    equal terms are not merged; a group whose sum is 0 has no row, as with
-    ``PROB``. Returns the rules and the atom
+    equal terms are not merged. Returns the rules and the atom
     ``ex(g, result_var)`` for the body. With *known_terms*, those of a known
     comparison of the same count, the result is the ratio of the two sums.
     """
@@ -748,13 +747,8 @@ def count_rules(x, terms, known_terms, event, known, result_var, outside):
                 else Constant(float(sign))
             ))
         new_rules, sum_symbol = sum_rules(group, sources)
-        possible = Symbol.fresh()
-        rules.extend(new_rules + [Implication(
-            possible(*group, weight), Conjunction((
-                sum_symbol(*group, weight), Constant(gt)(weight, Constant(0.)),
-            ))
-        )])
-        return possible
+        rules.extend(new_rules)
+        return sum_symbol
 
     if not known_terms:
         return rules, total(terms)(*group, result_var)
@@ -851,9 +845,13 @@ def count_probability_rules(probability, outside):
             )
         known, known_terms = None, count_terms(known_count)
         terms = both_counts_terms(terms, known_terms)
-    return count_rules(
+    rules, atom = count_rules(
         x, terms, known_terms, event, known, probability.result, outside
     )
+    # what has probability 0 has no row, as with PROB
+    return rules, Conjunction((
+        atom, Constant(gt)(probability.result, Constant(0.))
+    ))
 
 
 def relative_risk_rules(relative_risk, outside):
