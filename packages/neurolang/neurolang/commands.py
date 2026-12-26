@@ -385,10 +385,14 @@ class CommandsMixin(PatternWalker):
             raise DatalogModuleError(f"Import cycle: {cycle} -> {path}")
         if str(path) in self.imported_modules():
             return
+        # imported here: the frontend imports this module
+        from .frontend.query_resolution_datalog import check_variable_names
+
         program = _parse_module(path)
         before = dict(self.symbol_table._symbols)
         with self.importing_from(path):
             try:
+                check_variable_names(program.formulas, self)
                 self.walk(program)
             except DatalogModuleError:
                 raise
