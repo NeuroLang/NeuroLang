@@ -191,6 +191,8 @@ Unreleased
   atoms is now a rule and a constraint of one atom, and a query on a
   probabilistic predicate outside ``PROB`` no longer raises an
   ``AttributeError`` when a rule or constraint it uses has a comparison.
+- ``NeurolangDL`` refuses a constraint, which it ignored; ``NeurolangPDL``
+  applies them.
 - A tuple of constants was compared element by element with the rows of a
   relation, so that ``(y == ('z', 'w'))`` could keep every row of ``y``, and
   was refused or gave wrong values in other queries.
