@@ -192,7 +192,7 @@ _TERMINAL_WORDS = {
     "$END": "the end of the program",
     "CHOICE_OP": "'^'",
     "CMD_IDENTIFIER": "a name",
-    "COMPARISON_OPERATOR": "a comparison",
+    "COMPARISON_OPERATOR": "a comparison operator",
     "EXISTS_WORD": "'exists'",
     "FALSE": "'False'",
     "FLOAT": "a number",
@@ -243,6 +243,8 @@ def _lark_error_details(exc: UnexpectedInput) -> tuple:
     if isinstance(exc, UnexpectedToken) and exc.token.type != "$END":
         # TUPLE_LPAR stands for the "(" of the program
         found = "(" if exc.token.type == "TUPLE_LPAR" else str(exc.token)
+        if exc.token.type == "SUCC_INNER":  # the longest match, not a word
+            found = re.match(r"\w+|.", found)[0]
         return "unexpected token", repr(found), expected
     return "unexpected end of input", None, expected
 
