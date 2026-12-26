@@ -135,10 +135,9 @@ class ProbFol2DatalogMixin(PatternWalker):
     )
     def translate_implication(self, imp):
         try:
+            imp = with_session_values(imp, self.symbol_table)
             program = fol_query_to_datalog_program(
-                imp.consequent,
-                with_session_values(imp, self.symbol_table).antecedent,
-                self.symbol_table,
+                imp.consequent, imp.antecedent, self.symbol_table
             )
         except NeuroLangException as e:
             raise Fol2DatalogTranslationException(str(e)) from e
@@ -167,38 +166,37 @@ class TranslateRuleToDatalog(ProbFol2DatalogMixin, ExpressionWalker):
         self.symbol_table = symbol_table
 
 
-def rule_to_datalog(rule, symbol_table, translation=TranslateRuleToDatalog):
+def rule_to_datalog(rule, symbol_table):
     """
     Translate *rule*, ``head :- body`` of first order logic, to Datalog, as
     a program translates its rules: return the rule of its head and the
     rules it needs.  ``exists(...)`` and ``~exists(...)`` become rules, a
-    Datalog rule is left as it is.  With the walker `TranslateProbability`
-    as *translation*, ``PROB[...]`` become rules instead.
+    Datalog rule is left as it is.
     """
     def rules(expression):
         if isinstance(expression, ExpressionBlock):
-            expression = expression.expressions
-        if isinstance(expression, tuple):
-            return [r for e in expression for r in rules(e)]
+            return [r for e in expression.expressions for r in rules(e)]
         return [expression]
 
-    translated = rules(translation(symbol_table).walk(rule))
+    translated = rules(TranslateRuleToDatalog(symbol_table).walk(rule))
     head = next(r for r in translated if r.consequent == rule.consequent)
     return head, [r for r in translated if r is not head]
 
 
 def probabilities_as_rules(program, symbol_table):
     """
-    The *program* with each ``PROB[...]`` of its queries, which a query
-    cannot hold, a rule of its own before it, where the constants of
-    *symbol_table* are values.
+    The *program* with the constants of *symbol_table* as values in its
+    queries, and each ``PROB[...]`` of these, which a query cannot hold, a
+    rule of its own before it.
     """
     formulas = []
     for formula in program.formulas:
         if isinstance(formula, Query):
-            rule, probabilities = rule_to_datalog(
-                Implication(formula.head, formula.body), symbol_table,
-                TranslateProbability,
+            rule = TranslateProbability(symbol_table).walk(with_session_values(
+                Implication(formula.head, formula.body), symbol_table
+            ))
+            *probabilities, rule = (
+                rule if isinstance(rule, tuple) else (rule,)
             )
             formulas += probabilities
             formula = Query(rule.consequent, rule.antecedent)
