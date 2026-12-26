@@ -45,11 +45,13 @@ Unreleased
   parentheses: ``PROB[(a(x) | b(x))] = p``. ``PROB[a(x) | b(x)]``, which
   could be read as a condition, is refused; a condition is written
   ``PROB[a(x) // b(x)]``.
-- ``//`` is the only separator inside the brackets of the probabilistic
-  constructs: ``EXPECT[f // a]``, ``EXPECT_NORM[f // a]`` and
-  ``PROB[COUNT(x) >= k // a]``, each conditioned by a second ``//``. The
-  ``|`` that 0.1a25 and earlier wrote after ``f`` and after
-  ``COUNT(x) >= k`` is refused.
+- ``//`` inside the brackets of the probabilistic constructs always means
+  *given*. The event of an expected value follows a semicolon, and ``COUNT``
+  holds the event it counts, as ``exists(x; a(x))`` does:
+  ``EXPECT[f; a // c]``, ``EXPECT_NORM[f; a // c]``,
+  ``EXPECT[COUNT(x; a) // c]`` and ``PROB[COUNT(x; a) >= k // c]``. The
+  ``|`` that 0.1a25 and earlier wrote before the event is refused, and so is
+  ``//`` there, with an error that gives the new form.
 - ``**`` binds tighter than a minus before it and groups to the right, as in
   Python: ``-x ** 2`` is ``-(x ** 2)``, not ``(-x) ** 2``, and ``x ** 3 ** 2``
   is ``x ** (3 ** 2)``. A minus may precede parentheses and functions, as in
@@ -61,23 +63,22 @@ Unreleased
 
 **Bug fixes:**
 
-- ``PROB[COUNT(x) θ k | a(x)]`` without a group variable gave no row when
 - A probabilistic query over only deterministic atoms that hold, as
   ``PROB[d('a')] = p`` or a condition ``p(x) // exists(z; d(z))``, failed with
   *unhashable type*.
 - Rules printed back as Datalog keep the parentheses of their arithmetic
   (``x * (x - 1)`` was printed as ``x × x − 1``), and write ``**`` and
   tuples as such, not as ``⟨pow⟩`` and ``⟨tuple_literal⟩``.
-- The Datalog printer writes ``PROB``, ``PROB[COUNT(x) >= k // ...]`` and
-  ``REL_RISK`` of a rule body as Datalog, and ``COUNT(x)`` of an ``EXPECT``:
+- The Datalog printer writes ``PROB``, ``PROB[COUNT(x; ...) >= k]`` and
+  ``REL_RISK`` of a rule body as Datalog, and ``COUNT`` of an ``EXPECT``:
   it wrote their internal representation.
 - A variable that ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM`` or
   ``REL_RISK`` shares with a disjunction, an ``exists``, a negation or an
   expression of the body, as in ``ans(w) :- PROB[p(x)] = w, (m(x) | k(x))``,
   now groups; it was projected, which gave a wrong value or an error.
-- ``PROB[COUNT(x) θ k // a(x)]`` without a group variable gave no row when
+- ``PROB[COUNT(x; a(x)) θ k]`` without a group variable gave no row when
   ``a`` had no possible row; the count is then 0.
-- ``PROB[2 <= COUNT(x) // a(x)]`` is ``PROB[COUNT(x) >= 2 // a(x)]``, for
+- ``PROB[2 <= COUNT(x; a(x))]`` is ``PROB[COUNT(x; a(x)) >= 2]``, for
   any comparison: it failed with a *NeuroLangPatternMatchingNoMatch*. The
   aggregate ``count`` in its place, which failed with a ``TypeError``, is
   refused with an error that says to write ``COUNT``.
@@ -87,7 +88,7 @@ Unreleased
 - A probabilistic query over a disjunction of an equality and a
   comparison, as ``(g == 'A' | g > 'B')``, failed with an empty
   ``NotImplementedError``.
-- ``PROB[COUNT(y) >= k // ...]`` over a disjunction guarded by an atom with
+- ``PROB[COUNT(y; ...) >= k]`` over a disjunction guarded by an atom with
   a variable of its own, as ``rs(y, u), (y == 'a' | y > 'a')``, failed with
   a ``KeyError``: that variable is now renamed apart in each copy.
 - A constant before a repeated variable, as ``e('a', x, x)``, compared the
@@ -199,7 +200,7 @@ Unreleased
   rule project, each its own, and that the rule has nowhere else, is warned
   of, as ``x`` in ``ans(u, v) :- PROB[p(x)] = u, PROB[q(x)] = v``; the answer
   is the same. Statistics of one event, as those of a variance, are not.
-- ``PROB[COUNT(x) θ k // a(x) // COUNT(x) θ' k' // a(x)]``: the probability
+- ``PROB[COUNT(x; a(x)) θ k // COUNT(x; a(x)) θ' k']``: the probability
   of a count knowing a comparison of the count of the same event.
 - A comparison in a rule body needs no parentheses: ``a(x, y), x - y > 1``.
   They are still needed after ``~`` and on a side of the ``//`` of a rule.
@@ -209,7 +210,7 @@ Unreleased
   constraint it is refused, as is, in the query builder, one with a variable
   local to ``|`` or ``exists``. With the polars backend, which stores tuples
   as lists, they are neither taken apart nor compared.
-- ``PROB[COUNT(x) >= k // ...]`` of values listed in the program, as one rule
+- ``PROB[COUNT(x; ...) >= k]`` of values listed in the program, as one rule
   per value (``v('a') :- ...``, ``v('b') :- ...``) or a disjunction
   (``g == 'a' | g == 'b'``), is lifted; a disjunction of values is no longer
   bounded by ``max_unlifted_count`` (see :ref:`probabilistic-lifting`,
@@ -1130,7 +1131,7 @@ Unreleased
 - The lifted solvers plan the probability that all, or at least ``k``, of
   the events that share uncertain rows hold, as the genes with evidence in
   a dataset whose reliability is uncertain (``PROB[ev('g1'), ..., ev('gn')]``,
-  ``PROB[COUNT(g) >= k // chosen(g), ev(g)]``), by conditioning on these rows:
+  ``PROB[COUNT(g; chosen(g), ev(g)) >= k]``), by conditioning on these rows:
   8 of 16 genes takes 3 s, where model counting did not finish in 40 s with 4
   genes. For at most ``max_events_sharing_rows`` events (16), see
   :ref:`events sharing rows <shared-rows>`.
@@ -1141,7 +1142,7 @@ Unreleased
   100,000 answers. Many shared rows of few events, at most
   ``[PROBABILISTIC_SOLVER] max_events_merged_by_pairs``, are merged by array
   operations. The probabilities are the same. With the Polars backend,
-  ``PROB[COUNT(g) >= k]`` on such events no longer raises a ``TypeError``.
+  ``PROB[COUNT(g; a) >= k]`` on such events no longer raises a ``TypeError``.
 
 - Weighted model counting can minimise the sentential decision diagram while
   it compiles it (``[PROBABILISTIC_SOLVER] sdd_minimization``, off by

@@ -69,7 +69,7 @@ plans`_, its proof.
 
 .. note::
 
-   ``EXPECT[f // a] = e`` and ``EXPECT_NORM`` (:doc:`tutorial_datalog`, 5.5)
+   ``EXPECT[f; a] = e`` and ``EXPECT_NORM`` (:doc:`tutorial_datalog`, 5.5)
    add no strategy and change no plan: the engine rewrites them, as it
    rewrites a conditional query, into one
    ``PROB`` rule over the event ``a``, ``p(g, x, PROB(g, x)) :- a``, which
@@ -81,17 +81,17 @@ plans`_, its proof.
    Every variable of ``a`` is an answer variable of the rule, so it can be
    planned where ``PROB[a] = p``, which marginalises the :math:`x`, is
    not: with ``r``, ``s`` and ``t`` probabilistic facts,
-   ``EXPECT[1 // r(x), s(x, y), t(y)] = e`` is solved by the lifted
+   ``EXPECT[1; r(x), s(x, y), t(y)] = e`` is solved by the lifted
    solvers, while ``PROB[r(x), s(x, y), t(y)] = p`` is refused. An
    anonymous variable ``_`` of ``a`` is projected by the parser, as in a
-   negation or a disjunct: ``EXPECT[f // a(x, _)]`` is ``EXPECT[f // exists(y;
+   negation or a disjunct: ``EXPECT[f; a(x, _)]`` is ``EXPECT[f; exists(y;
    a(x, y))]``, whose event has the answers :math:`x`, an :math:`x` once
    however many :math:`y` (:math:`\mathbf 1_x = \max_y \mathbf 1_{x,y}`),
    and the rewrite is that of this event as written, so it adds no strategy
    either.
 
-   ``EXPECT[COUNT(x) // a(g, x, Y)] = n`` is the same rewrite after one
-   more: it is ``EXPECT[1 // exists(Y; a(g, x, Y))] = n``, ``Y`` the
+   ``EXPECT[COUNT(x; a(g, x, Y))] = n`` is the same rewrite after one
+   more: it is ``EXPECT[1; exists(Y; a(g, x, Y))] = n``, ``Y`` the
    variables of the event other than ``g`` and ``x``. Let
    :math:`\mathbf 1_{g,x}(W)` be the indicator that
    :math:`\exists Y\, a(g, x, Y)` holds in the world :math:`W`; the number
@@ -99,13 +99,13 @@ plans`_, its proof.
    :math:`\mathbb E[N_g] = \sum_x P[\exists Y\, a(g, x, Y)]` by the
    linearity of the expectation. The probabilities are those of ``PROB``
    rules over the event with :math:`Y` projected, planned as any other.
-   ``EXPECT_NORM[COUNT(x) // a]`` would divide :math:`\mathbb E[N_g]` by
+   ``EXPECT_NORM[COUNT(x; a)]`` would divide :math:`\mathbb E[N_g]` by
    itself, so it is refused.
 
 .. note::
 
    ``PROB[a // c] = p`` and ``MARG[a // c] = p`` in a rule body, and
-   ``PROB[COUNT(x) θ k // a // c] = p``, add no strategy and change no plan
+   ``PROB[COUNT(x; a) θ k // c] = p``, add no strategy and change no plan
    either, as ``REL_RISK``. They are nodes of the intermediate representation
    (``Probability`` and ``ProbabilityOfCount``, beside ``Expectation``),
    which the engine rewrites (``TranslateProbabilityMixin``) into a rule
@@ -131,7 +131,7 @@ plans`_, its proof.
    sum over the answers (two independent facts of probability
    :math:`1/2`: :math:`\mathbb E[N] = 1`, :math:`P[N \geq 2] = 1/4`).
 
-   ``PROB[COUNT(x) θ k // a // COUNT(x) θ' k' // a'] = p`` makes no other
+   ``PROB[COUNT(x; a) θ k // COUNT(x; a') θ' k'] = p`` makes no other
    query. The events must be contained in each other, their variables but
    :math:`x` and the groups projected, so :math:`N_g` is the same number in
    every world. Each comparison is a sum of indicators,
@@ -2089,7 +2089,7 @@ Projection on a variable
    pair, as in :math:`x_1 \neq x_2 \land x_2 \neq x_3`, satisfied by
    :math:`x_1 = x_3`, or with comparisons no order satisfies, as in
    :math:`x_1 < x_2 < x_3 < x_1`. The query language writes it
-   ``PROB[COUNT(x) >= k // a(x)] = p`` (:doc:`tutorial_datalog`, 5.2.1),
+   ``PROB[COUNT(x; a(x)) >= k] = p`` (:doc:`tutorial_datalog`, 5.2.1),
    and the other comparisons of the count as the complements :math:`1 -
    P[Q_k]`, :math:`P[Q_k] - P[Q_{k+1}]`, of at least :math:`k` and
    :math:`k + 1`.
@@ -2227,7 +2227,7 @@ Projection on a variable
      .. code-block:: prolog
 
         ev(g) :- te(d, g), dr(d).
-        ans(p) :- PROB[COUNT(g) >= 8 // chosen(g), ev(g)] = p.
+        ans(p) :- PROB[COUNT(g; chosen(g), ev(g)) >= 8] = p.
 
    The cost is exponential in the number :math:`n` of events, which the
    first rule reads in the query, and which the second bounds by the number
