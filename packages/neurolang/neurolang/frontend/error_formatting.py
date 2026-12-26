@@ -267,7 +267,10 @@ def _reserved_word_tip(exc: UnexpectedInput) -> Optional[str]:
     word = str(exc.token)
     if word == ")" and "SUCH_THAT_WORD" in expected:
         return "exists is a reserved word, written exists(x; p(x))"
-    if "CMD_IDENTIFIER" not in expected or not word.isidentifier():
+    if (
+        exc.token.type == "SUCC_INNER"  # the x of "3x", no word of the grammar
+        or "CMD_IDENTIFIER" not in expected or not word.isidentifier()
+    ):
         return None
     return f"{word} is a reserved word, not a name for a predicate or variable"
 
