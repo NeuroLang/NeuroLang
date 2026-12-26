@@ -231,8 +231,8 @@ def test_the_pairs_differ_from_the_distinct_values():
             "does not occur elsewhere in the rule",
         ),
         (
-            "q(g, n) :- EXPECT[COUNT(x; a(g, x, y)) // kn(y)] = n",
-            "are projected or counted by the event",
+            "q(g, n) :- EXPECT[COUNT(x; a(g, y, x)) // kn(x)] = n",
+            "x is counted by the event",
         ),
         (
             "q(g, n) :- EXPECT_NORM[COUNT(x; a(g, x, y))] = n",

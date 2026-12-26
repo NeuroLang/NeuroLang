@@ -567,6 +567,15 @@ equivalent is refused. Another event is known with ``exists``, as in
 probability at most ``min_condition_probability`` (``config.ini``), even if
 possible, gives no row.
 
+A projected variable that what is known shares with the event is the same in
+both, as in ``PROB``: with ``chosen`` a probabilistic choice of one ``s``,
+``PROB[COUNT(x; a(s, x)) >= 2 // chosen(s), c(s)] = p`` counts the ``x`` of
+the chosen ``s``, knowing that it has ``c``. It is the count of
+``a(s, x), chosen(s), c(s)`` knowing ``chosen(t), c(t)``: the pairs counted
+are those where both hold of the same ``s``, and that some ``s`` is known does
+not depend on its name. ``EXPECT[COUNT(x; a(s, x)) // chosen(s), c(s)]``
+is read alike.
+
 **Correctness.** The count is the sum of the indicators :math:`I_a` of
 :math:`a(g, x{=}a)`. When the indicators are independent, :math:`T_{i,j}`,
 the probability that at least :math:`j` of the first :math:`i` hold,
