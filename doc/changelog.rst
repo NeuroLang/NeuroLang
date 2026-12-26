@@ -72,8 +72,8 @@ Unreleased
 - A constant of the session, as ``nl.add_symbol(1, name="one")``, is its value
   inside ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM`` and ``REL_RISK`` too,
   under ``|``, ``~`` and ``~exists``, in the body of a constraint, and in a
-  query of one atom of ``NeurolangPDL``. ``ans(u, one) :- PROB[p(one)] = u`` listed every row of
-  ``p``, ``EXPECT[COUNT(x) // p(x, one)]`` counted all of them, and
+  query of one atom of ``NeurolangPDL``, also where the head names it.
+  ``ans(u, one) :- PROB[p(one)] = u`` listed every row of ``p``, ``EXPECT[COUNT(x) // p(x, one)]`` counted all of them, and
   ``PROB[COUNT(x) >= one // p(x)]`` and
   ``d(x), ~exists(y; e(x, y), (y > one))`` were refused.
 - Rules printed back as Datalog keep the parentheses of their arithmetic

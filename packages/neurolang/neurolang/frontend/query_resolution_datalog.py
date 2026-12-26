@@ -734,7 +734,9 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         """
         # All the following code before return is mandatory to retrieve
         # the query symbols without actually running the query
-        intermediate_representation = self.datalog_parser(code)
+        intermediate_representation = probabilities_as_rules(
+            self.datalog_parser(code), self.symbol_table
+        )
         queries = [
             rule
             for rule in intermediate_representation.formulas
