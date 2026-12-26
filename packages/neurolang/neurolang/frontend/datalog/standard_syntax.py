@@ -784,7 +784,8 @@ class DatalogTransformer(Transformer):
         # RESAMPLE[boot, k](pred(x)) = b  → ast = [boot, k, pred(x), b]
         name, *size, atom, replicate = ast
         return FunctionApplication(
-            RESAMPLE_MARKER, (name, atom, replicate, *size)
+            RESAMPLE_MARKER,  # the name is no variable of the body
+            (Constant(name.name), atom, replicate, *size)
         )
 
     def marg_body_predicate(self, ast):
