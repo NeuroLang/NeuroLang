@@ -1,4 +1,6 @@
-from nl_core.datalog.expression_processing import extract_logic_free_variables
+from nl_core.datalog.expression_processing import (
+    extract_logic_free_variables, is_aggregation_rule,
+)
 from nl_core.datalog.negation import is_conjunctive_negation
 from nl_expr.expression_walker import (
     ExpressionWalker, PatternWalker, add_match,
@@ -11,6 +13,7 @@ from nl_expr.logic.expression_processing import extract_conjuncts
 from nl_expr.logic import (
     Conjunction, ExistentialPredicate, Implication, Union,
 )
+from nl_expr.logic.transformations import ReplaceFreeSymbolWalker
 from nl_core.datalog.constraints_representation import RightImplication
 from nl_core.datalog.horn_clauses import (
     Fol2DatalogTranslationException,
@@ -127,6 +130,28 @@ class ProbFol2DatalogMixin(PatternWalker):
             "the probability in a rule of its own, m(x, p) :- PROB[a(x)] = p, "
             "and use m in the other rule."
         )
+
+    @add_match(
+        Implication,
+        lambda imp: is_aggregation_rule(imp)
+        and not isinstance(imp.antecedent, Condition)
+        and not is_conjunctive_negation(imp.antecedent),
+    )
+    def project_body_of_aggregate(self, imp):
+        """An aggregate reads a value per binding of the free variables:
+        P(f(x)) ← ∃y φ(x, y) ≡ P(f(x)) ← B(x), B(x) ← ∃y φ(x, y)."""
+        imp = with_session_values(imp, self.symbol_table)
+        body = Symbol.fresh()(*extract_logic_free_variables(imp.antecedent))
+        # those of P are variables, also if a session symbol has their name
+        names = ReplaceFreeSymbolWalker({
+            variable: variable.fresh()
+            for variable in extract_logic_free_variables(imp.consequent)
+            if variable in self.symbol_table
+        })
+        return self.walk(ExpressionBlock((
+            names.walk(Implication(body, imp.antecedent)),
+            Implication(imp.consequent, body),
+        )))
 
     @add_match(
         Implication,
