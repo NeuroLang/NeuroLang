@@ -35,5 +35,6 @@
   "auc": 0.6,
   "cost": 0.1,
   "ceiling": 0.9
- }
+ },
+ "neurolang": "7d391a862"
 }

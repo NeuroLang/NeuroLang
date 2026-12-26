@@ -64,9 +64,9 @@ Events. A rule head :- body holds if its body does. In a body a comma (or &) is 
 exists(x; body) says that some x satisfies the body. A variable of a rule body that is not in its head, a variable \
 inside PROB that is not outside of it, and each _ are also read as "some value". Several rules with one head are \
 alternatives. Events that share rows are combined exactly.
-Conditions. PROB[a // b] = p is the probability of a given b. PROB[COUNT(x) >= k // a] = p is the probability that at \
-least k values of x satisfy a. EXPECT[COUNT(x) // a] = n is the expected number of values of x that satisfy a, and \
-EXPECT[1 // a] = n is the expected number of values of all the variables of a.
+Conditions. PROB[a // b] = p is the probability of a given b. PROB[COUNT(x; a) >= k] = p is the probability that at \
+least k values of x satisfy a. EXPECT[COUNT(x; a)] = n is the expected number of values of x that satisfy a, and \
+EXPECT[1; a] = n is the expected number of values of all the variables of a.
 Joins and sets. A variable that occurs twice has one value, which joins the predicates. Quoted words are constants, \
 == and != compare, and a rule can read its own head, which is applied until nothing new appears.
 Example. The probability that gene G1 has evidence for AD in some liver dataset:

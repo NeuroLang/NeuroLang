@@ -74,7 +74,7 @@
 "question": "o:P2a-0",
 "origin": "own",
 "question_text": "What is the probability that gene PRSS36 has evidence for Alzheimer's disease (AD) in at least one brain QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob.",
-"text": "ans(p) :- PROB[COUNT(d) >= 1 // test_evidence(d, 'PRSS36', 'AD'), dataset_organ(d, 'brain')] = p"
+"text": "ans(p) :- PROB[COUNT(d; test_evidence(d, 'PRSS36', 'AD'), dataset_organ(d, 'brain')) >= 1] = p"
 },
 {
 "item": "o:P2a-0|neurolang|organ dropped",
@@ -85,7 +85,7 @@
 "question": "o:P2a-0",
 "origin": "own",
 "question_text": "What is the probability that gene PRSS36 has evidence for Alzheimer's disease (AD) in at least one brain QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob.",
-"text": "ans(p) :- PROB[COUNT(d) >= 1 // test_evidence(d, 'PRSS36', 'AD')] = p"
+"text": "ans(p) :- PROB[COUNT(d; test_evidence(d, 'PRSS36', 'AD')) >= 1] = p"
 },
 {
 "item": "o:P2a-0|neurolang|disease dropped",
@@ -96,7 +96,7 @@
 "question": "o:P2a-0",
 "origin": "own",
 "question_text": "What is the probability that gene PRSS36 has evidence for Alzheimer's disease (AD) in at least one brain QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob.",
-"text": "ans(p) :- PROB[COUNT(d) >= 1 // test_evidence(d, 'PRSS36', _), dataset_organ(d, 'brain')] = p"
+"text": "ans(p) :- PROB[COUNT(d; test_evidence(d, 'PRSS36', _), dataset_organ(d, 'brain')) >= 1] = p"
 },
 {
 "item": "o:P2a-2|sql|right",
@@ -228,7 +228,7 @@
 "question": "f:P2a-0",
 "origin": "own",
 "question_text": "What is the probability that gene KAT8 has evidence for Parkinson's disease (PD) in at least one brain QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob.",
-"text": "ans(probability) :- PROB[COUNT(d) >= 1 // test_evidence(d, 'KAT8', 'PD'), dataset_organ(d, 'brain')] = probability"
+"text": "ans(probability) :- PROB[COUNT(d; test_evidence(d, 'KAT8', 'PD'), dataset_organ(d, 'brain')) >= 1] = probability"
 },
 {
 "item": "f:P2a-1|sql|right",
@@ -316,7 +316,7 @@
 "question": "o:P2c-0",
 "origin": "own",
 "question_text": "What is the probability that gene GALNT6 has at least one causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob.",
-"text": "ans(p) :- PROB[COUNT(s) >= 1 // snp_causal(s, 'GALNT6', 'AD')] = p"
+"text": "ans(p) :- PROB[COUNT(s; snp_causal(s, 'GALNT6', 'AD')) >= 1] = p"
 },
 {
 "item": "o:P2c-0|neurolang|disease dropped",
@@ -327,7 +327,7 @@
 "question": "o:P2c-0",
 "origin": "own",
 "question_text": "What is the probability that gene GALNT6 has at least one causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob.",
-"text": "ans(p) :- PROB[COUNT(s) >= 1 // snp_causal(s, 'GALNT6', _)] = p"
+"text": "ans(p) :- PROB[COUNT(s; snp_causal(s, 'GALNT6', _)) >= 1] = p"
 },
 {
 "item": "o:P2c-1|sql|right",
@@ -382,7 +382,7 @@
 "question": "o:P2c-1",
 "origin": "own",
 "question_text": "What is the probability that gene NFYA has at least one causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob.",
-"text": "ans(p) :- PROB[COUNT(s) >= 1 // snp_causal(s, 'NFYA', 'AD')] = p"
+"text": "ans(p) :- PROB[COUNT(s; snp_causal(s, 'NFYA', 'AD')) >= 1] = p"
 },
 {
 "item": "o:P2c-1|neurolang|disease dropped",
@@ -393,7 +393,7 @@
 "question": "o:P2c-1",
 "origin": "own",
 "question_text": "What is the probability that gene NFYA has at least one causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob.",
-"text": "ans(p) :- PROB[COUNT(s) >= 1 // snp_causal(s, 'NFYA', _)] = p"
+"text": "ans(p) :- PROB[COUNT(s; snp_causal(s, 'NFYA', _)) >= 1] = p"
 },
 {
 "item": "f:P2c-3|sql|right",
@@ -426,7 +426,7 @@
 "question": "f:P2c-3",
 "origin": "own",
 "question_text": "What is the probability that gene VWA7 has at least one causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob.",
-"text": "ans(p) :- PROB[COUNT(s) >= 1 // snp_causal(s, 'VWA7', 'AD')] = p"
+"text": "ans(p) :- PROB[COUNT(s; snp_causal(s, 'VWA7', 'AD')) >= 1] = p"
 },
 {
 "item": "o:P2c-2|sql|right",
@@ -459,7 +459,7 @@
 "question": "o:P2c-2",
 "origin": "own",
 "question_text": "What is the probability that gene SIPA1L2 has at least one causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob.",
-"text": "ans(p) :- PROB[COUNT(s) >= 1 // snp_causal(s, 'SIPA1L2', 'AD')] = p"
+"text": "ans(p) :- PROB[COUNT(s; snp_causal(s, 'SIPA1L2', 'AD')) >= 1] = p"
 },
 {
 "item": "o:P3a-0|sql|right",
@@ -624,7 +624,7 @@
 "question": "o:P3a-5",
 "origin": "own",
 "question_text": "What is the probability that the drug Carfilzomib targets at least one gene that has evidence for Alzheimer's disease (AD) in some QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob.",
-"text": "ans(p) :- PROB[COUNT(g) >= 1 // drug_target('Carfilzomib', g), test_evidence(_, g, 'AD')] = p"
+"text": "ans(p) :- PROB[COUNT(g; drug_target('Carfilzomib', g), test_evidence(_, g, 'AD')) >= 1] = p"
 },
 {
 "item": "f:P3a-1|sql|right",
@@ -712,7 +712,7 @@
 "question": "o:P3b-0",
 "origin": "own",
 "question_text": "What is the probability that the drug Pralsetinib targets at least one gene that has a causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob.",
-"text": "ans(probability) :- PROB[COUNT(gene) >= 1 // drug_target('Pralsetinib', gene), snp_causal(_, gene, 'AD')] = probability"
+"text": "ans(probability) :- PROB[COUNT(gene; drug_target('Pralsetinib', gene), snp_causal(_, gene, 'AD')) >= 1] = probability"
 },
 {
 "item": "o:P3b-0|neurolang|disease dropped",
@@ -723,7 +723,7 @@
 "question": "o:P3b-0",
 "origin": "own",
 "question_text": "What is the probability that the drug Pralsetinib targets at least one gene that has a causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob.",
-"text": "ans(probability) :- PROB[COUNT(gene) >= 1 // drug_target('Pralsetinib', gene), snp_causal(_, gene, _)] = probability"
+"text": "ans(probability) :- PROB[COUNT(gene; drug_target('Pralsetinib', gene), snp_causal(_, gene, _)) >= 1] = probability"
 },
 {
 "item": "o:P3b-1|sql|right",
@@ -778,7 +778,7 @@
 "question": "o:P3b-1",
 "origin": "own",
 "question_text": "What is the probability that the drug Metformin Hydrochloride targets at least one gene that has a causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob.",
-"text": "ans(p) :- PROB[COUNT(g) >= 1 // drug_target('Metformin Hydrochloride', g), snp_causal(_, g, 'AD')] = p"
+"text": "ans(p) :- PROB[COUNT(g; drug_target('Metformin Hydrochloride', g), snp_causal(_, g, 'AD')) >= 1] = p"
 },
 {
 "item": "o:P3b-1|neurolang|disease dropped",
@@ -789,7 +789,7 @@
 "question": "o:P3b-1",
 "origin": "own",
 "question_text": "What is the probability that the drug Metformin Hydrochloride targets at least one gene that has a causal SNP for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob.",
-"text": "ans(p) :- PROB[COUNT(g) >= 1 // drug_target('Metformin Hydrochloride', g), snp_causal(_, g, _)] = p"
+"text": "ans(p) :- PROB[COUNT(g; drug_target('Metformin Hydrochloride', g), snp_causal(_, g, _)) >= 1] = p"
 },
 {
 "item": "o:P3b-2|sql|right",
@@ -976,7 +976,7 @@
 "question": "o:P3c-1",
 "origin": "own",
 "question_text": "What is the probability that gene RNF111 has evidence for Alzheimer's disease (AD) in at least one reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob.",
-"text": "ans(p) :- PROB[COUNT(d) >= 1 // test_evidence(d, 'RNF111', 'AD'), dataset_reliable(d)] = p"
+"text": "ans(p) :- PROB[COUNT(d; test_evidence(d, 'RNF111', 'AD'), dataset_reliable(d)) >= 1] = p"
 },
 {
 "item": "o:P3c-1|neurolang|reliability dropped",
@@ -987,7 +987,7 @@
 "question": "o:P3c-1",
 "origin": "own",
 "question_text": "What is the probability that gene RNF111 has evidence for Alzheimer's disease (AD) in at least one reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob.",
-"text": "ans(p) :- PROB[COUNT(d) >= 1 // test_evidence(d, 'RNF111', 'AD')] = p"
+"text": "ans(p) :- PROB[COUNT(d; test_evidence(d, 'RNF111', 'AD')) >= 1] = p"
 },
 {
 "item": "o:P3c-4|sql|right",
@@ -1053,7 +1053,7 @@
 "question": "f:P3c-4",
 "origin": "own",
 "question_text": "What is the probability that gene ZNF165 has evidence for Alzheimer's disease (AD) in at least one reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob.",
-"text": "ans(p) :- PROB[COUNT(d) >= 1 // test_evidence(d, 'ZNF165', 'AD'), dataset_reliable(d)] = p"
+"text": "ans(p) :- PROB[COUNT(d; test_evidence(d, 'ZNF165', 'AD'), dataset_reliable(d)) >= 1] = p"
 },
 {
 "item": "o:P4a-2|sql|right",
@@ -1372,7 +1372,7 @@
 "question": "o:P4b-1",
 "origin": "own",
 "question_text": "What is the probability that there is a reliable QTL dataset in which at least one target gene of the drug Metformin Hydrochloride has evidence for Parkinson's disease (PD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob.",
-"text": "pair(d, g) :- dataset_reliable(d), drug_target('Metformin Hydrochloride', g), test_evidence(d, g, 'PD').\nans(p) :- PROB[COUNT(d) >= 1 // pair(d, g)] = p"
+"text": "pair(d, g) :- dataset_reliable(d), drug_target('Metformin Hydrochloride', g), test_evidence(d, g, 'PD').\nans(p) :- PROB[COUNT(d; pair(d, g)) >= 1] = p"
 },
 {
 "item": "o:P4b-1|neurolang|reliability dropped",
@@ -1383,7 +1383,7 @@
 "question": "o:P4b-1",
 "origin": "own",
 "question_text": "What is the probability that there is a reliable QTL dataset in which at least one target gene of the drug Metformin Hydrochloride has evidence for Parkinson's disease (PD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob.",
-"text": "pair(d, g) :- drug_target('Metformin Hydrochloride', g), test_evidence(d, g, 'PD').\nans(p) :- PROB[COUNT(d) >= 1 // pair(d, g)] = p"
+"text": "pair(d, g) :- drug_target('Metformin Hydrochloride', g), test_evidence(d, g, 'PD').\nans(p) :- PROB[COUNT(d; pair(d, g)) >= 1] = p"
 },
 {
 "item": "o:P4b-3|sql|right",
@@ -3352,7 +3352,7 @@
 "question": "o:P7b-0",
 "origin": "own",
 "question_text": "What is the expected number of target genes of the drug Solifenacin Succinate that have evidence for frontotemporal dementia (FTD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob.",
-"text": "ans(n) :- EXPECT[COUNT(g) // drug_target('Solifenacin Succinate', g), test_evidence(d, g, 'FTD'), dataset_reliable(d)] = n"
+"text": "ans(n) :- EXPECT[COUNT(g; drug_target('Solifenacin Succinate', g), test_evidence(d, g, 'FTD'), dataset_reliable(d))] = n"
 },
 {
 "item": "o:P7b-0|neurolang|reliability dropped",
@@ -3363,7 +3363,7 @@
 "question": "o:P7b-0",
 "origin": "own",
 "question_text": "What is the expected number of target genes of the drug Solifenacin Succinate that have evidence for frontotemporal dementia (FTD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob.",
-"text": "ans(n) :- EXPECT[COUNT(g) // drug_target('Solifenacin Succinate', g), test_evidence(d, g, 'FTD')] = n"
+"text": "ans(n) :- EXPECT[COUNT(g; drug_target('Solifenacin Succinate', g), test_evidence(d, g, 'FTD'))] = n"
 },
 {
 "item": "o:P7b-2|sql|right",
@@ -3418,7 +3418,7 @@
 "question": "o:P7b-2",
 "origin": "own",
 "question_text": "What is the expected number of target genes of the drug Selpercatinib that have evidence for Lewy body dementia (LBD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob.",
-"text": "has_evidence(gene) :- test_evidence(dataset, gene, 'LBD'), dataset_reliable(dataset).\nans(n) :- EXPECT[COUNT(gene) // drug_target('Selpercatinib', gene), has_evidence(gene)] = n"
+"text": "has_evidence(gene) :- test_evidence(dataset, gene, 'LBD'), dataset_reliable(dataset).\nans(n) :- EXPECT[COUNT(gene; drug_target('Selpercatinib', gene), has_evidence(gene))] = n"
 },
 {
 "item": "o:P7b-2|neurolang|reliability dropped",
@@ -3429,7 +3429,7 @@
 "question": "o:P7b-2",
 "origin": "own",
 "question_text": "What is the expected number of target genes of the drug Selpercatinib that have evidence for Lewy body dementia (LBD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob.",
-"text": "has_evidence(gene) :- test_evidence(dataset, gene, 'LBD').\nans(n) :- EXPECT[COUNT(gene) // drug_target('Selpercatinib', gene), has_evidence(gene)] = n"
+"text": "has_evidence(gene) :- test_evidence(dataset, gene, 'LBD').\nans(n) :- EXPECT[COUNT(gene; drug_target('Selpercatinib', gene), has_evidence(gene))] = n"
 },
 {
 "item": "o:P7b-4|sql|right",
@@ -3462,7 +3462,7 @@
 "question": "o:P7b-4",
 "origin": "own",
 "question_text": "What is the expected number of target genes of the drug Osimertinib that have evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob.",
-"text": "evidence(gene) :- drug_target('Osimertinib', gene), test_evidence(dataset, gene, 'AD'), dataset_reliable(dataset)\nans(n) :- EXPECT[COUNT(gene) // evidence(gene)] = n"
+"text": "evidence(gene) :- drug_target('Osimertinib', gene), test_evidence(dataset, gene, 'AD'), dataset_reliable(dataset)\nans(n) :- EXPECT[COUNT(gene; evidence(gene))] = n"
 },
 {
 "item": "o:P7b-5|sql|right",
@@ -3495,7 +3495,7 @@
 "question": "o:P7b-5",
 "origin": "own",
 "question_text": "What is the expected number of target genes of the drug Donepezil Hydrochloride that have evidence for Alzheimer's disease (AD) in a reliable QTL dataset? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob.",
-"text": "ans(n) :- EXPECT[COUNT(g) // drug_target('Donepezil Hydrochloride', g), test_evidence(d, g, 'AD'), dataset_reliable(d)] = n"
+"text": "ans(n) :- EXPECT[COUNT(g; drug_target('Donepezil Hydrochloride', g), test_evidence(d, g, 'AD'), dataset_reliable(d))] = n"
 },
 {
 "item": "o:P7c-5|sql|right",
@@ -3550,7 +3550,7 @@
 "question": "o:P7c-5",
 "origin": "own",
 "question_text": "What is the expected number of QTL datasets that are reliable and in which at least one target gene of the drug Brigatinib has evidence for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob.",
-"text": "evidence(d) :- drug_target('Brigatinib', g), test_evidence(d, g, 'AD').\nans(n) :- EXPECT[COUNT(d) // dataset_reliable(d), evidence(d)] = n."
+"text": "evidence(d) :- drug_target('Brigatinib', g), test_evidence(d, g, 'AD').\nans(n) :- EXPECT[COUNT(d; dataset_reliable(d), evidence(d))] = n."
 },
 {
 "item": "o:P7c-5|neurolang|reliability dropped",
@@ -3561,7 +3561,7 @@
 "question": "o:P7c-5",
 "origin": "own",
 "question_text": "What is the expected number of QTL datasets that are reliable and in which at least one target gene of the drug Brigatinib has evidence for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob.",
-"text": "evidence(d) :- drug_target('Brigatinib', g), test_evidence(d, g, 'AD').\nans(n) :- EXPECT[COUNT(d) // evidence(d)] = n."
+"text": "evidence(d) :- drug_target('Brigatinib', g), test_evidence(d, g, 'AD').\nans(n) :- EXPECT[COUNT(d; evidence(d))] = n."
 },
 {
 "item": "f:P7c-0|sql|right",
@@ -3616,7 +3616,7 @@
 "question": "f:P7c-0",
 "origin": "own",
 "question_text": "What is the expected number of QTL datasets that are reliable and in which at least one target gene of the drug Afatinib has evidence for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob.",
-"text": "qualifies(d) :- dataset_reliable(d), drug_target('Afatinib', g), test_evidence(d, g, 'AD').\nans(n) :- EXPECT[COUNT(d) // qualifies(d)] = n."
+"text": "qualifies(d) :- dataset_reliable(d), drug_target('Afatinib', g), test_evidence(d, g, 'AD').\nans(n) :- EXPECT[COUNT(d; qualifies(d))] = n."
 },
 {
 "item": "f:P7c-0|neurolang|reliability dropped",
@@ -3627,7 +3627,7 @@
 "question": "f:P7c-0",
 "origin": "own",
 "question_text": "What is the expected number of QTL datasets that are reliable and in which at least one target gene of the drug Afatinib has evidence for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob.",
-"text": "qualifies(d) :- drug_target('Afatinib', g), test_evidence(d, g, 'AD').\nans(n) :- EXPECT[COUNT(d) // qualifies(d)] = n."
+"text": "qualifies(d) :- drug_target('Afatinib', g), test_evidence(d, g, 'AD').\nans(n) :- EXPECT[COUNT(d; qualifies(d))] = n."
 },
 {
 "item": "f:P7c-2|sql|right",
@@ -3660,7 +3660,7 @@
 "question": "f:P7c-2",
 "origin": "own",
 "question_text": "What is the expected number of QTL datasets that are reliable and in which at least one target gene of the drug Bortezomib has evidence for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob.",
-"text": "evidence_dataset(d) :- dataset_reliable(d), exists(g; drug_target('Bortezomib', g), test_evidence(d, g, 'AD')).\nans(n) :- EXPECT[COUNT(d) // evidence_dataset(d)] = n."
+"text": "evidence_dataset(d) :- dataset_reliable(d), exists(g; drug_target('Bortezomib', g), test_evidence(d, g, 'AD')).\nans(n) :- EXPECT[COUNT(d; evidence_dataset(d))] = n."
 },
 {
 "item": "o:P7c-1|sql|right",
@@ -3693,7 +3693,7 @@
 "question": "o:P7c-1",
 "origin": "own",
 "question_text": "What is the expected number of QTL datasets that are reliable and in which at least one target gene of the drug Ixazomib has evidence for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob.",
-"text": "qualifying(d) :- dataset_reliable(d), drug_target('Ixazomib', g), test_evidence(d, g, 'AD')\nans(n) :- EXPECT[1 // qualifying(d)] = n"
+"text": "qualifying(d) :- dataset_reliable(d), drug_target('Ixazomib', g), test_evidence(d, g, 'AD')\nans(n) :- EXPECT[1; qualifying(d)] = n"
 },
 {
 "item": "f:P4d-3|sql|right",
@@ -5618,7 +5618,7 @@
 "question": "h:H6-1",
 "origin": "own",
 "question_text": "What is the probability that the drug Calcipotriene succeeds for at least one indication that is 'Neoplasms' itself or any heading below it in the MeSH disease hierarchy, at any depth (a heading is below each of its parents)?",
-"text": "below(c) :- rdfs:subClassOf(c, <http://probquery.example/mesh/Neoplasms>).\nbelow(c) :- rdfs:subClassOf(c, d), below(d).\nheading(c) :- rdfs:label(c, _), (c == <http://probquery.example/mesh/Neoplasms>).\nheading(c) :- below(c).\nind_h(h) :- heading(c), rdfs:label(c, h).\nans(p) :- PROB[COUNT(h) >= 1 // ind_h(h), indication_success('Calcipotriene', h)] = p."
+"text": "below(c) :- rdfs:subClassOf(c, <http://probquery.example/mesh/Neoplasms>).\nbelow(c) :- rdfs:subClassOf(c, d), below(d).\nheading(c) :- rdfs:label(c, _), (c == <http://probquery.example/mesh/Neoplasms>).\nheading(c) :- below(c).\nind_h(h) :- heading(c), rdfs:label(c, h).\nans(p) :- PROB[COUNT(h; ind_h(h), indication_success('Calcipotriene', h)) >= 1] = p."
 },
 {
 "item": "h:H6-1|neurolang|children only",
@@ -5629,7 +5629,7 @@
 "question": "h:H6-1",
 "origin": "own",
 "question_text": "What is the probability that the drug Calcipotriene succeeds for at least one indication that is 'Neoplasms' itself or any heading below it in the MeSH disease hierarchy, at any depth (a heading is below each of its parents)?",
-"text": "below(c) :- rdfs:subClassOf(c, <http://probquery.example/mesh/Neoplasms>).\nheading(c) :- rdfs:label(c, _), (c == <http://probquery.example/mesh/Neoplasms>).\nheading(c) :- below(c).\nind_h(h) :- heading(c), rdfs:label(c, h).\nans(p) :- PROB[COUNT(h) >= 1 // ind_h(h), indication_success('Calcipotriene', h)] = p."
+"text": "below(c) :- rdfs:subClassOf(c, <http://probquery.example/mesh/Neoplasms>).\nheading(c) :- rdfs:label(c, _), (c == <http://probquery.example/mesh/Neoplasms>).\nheading(c) :- below(c).\nind_h(h) :- heading(c), rdfs:label(c, h).\nans(p) :- PROB[COUNT(h; ind_h(h), indication_success('Calcipotriene', h)) >= 1] = p."
 },
 {
 "item": "h:H6-1|neurolang|heading only",
@@ -5640,7 +5640,7 @@
 "question": "h:H6-1",
 "origin": "own",
 "question_text": "What is the probability that the drug Calcipotriene succeeds for at least one indication that is 'Neoplasms' itself or any heading below it in the MeSH disease hierarchy, at any depth (a heading is below each of its parents)?",
-"text": "heading(c) :- rdfs:label(c, _), (c == <http://probquery.example/mesh/Neoplasms>).\nind_h(h) :- heading(c), rdfs:label(c, h).\nans(p) :- PROB[COUNT(h) >= 1 // ind_h(h), indication_success('Calcipotriene', h)] = p."
+"text": "heading(c) :- rdfs:label(c, _), (c == <http://probquery.example/mesh/Neoplasms>).\nind_h(h) :- heading(c), rdfs:label(c, h).\nans(p) :- PROB[COUNT(h; ind_h(h), indication_success('Calcipotriene', h)) >= 1] = p."
 },
 {
 "item": "h:H6-2|sql|right",
@@ -6575,7 +6575,7 @@
 "question": "h:H13-2",
 "origin": "own",
 "question_text": "Given that gene TAP2 has evidence for Alzheimer's disease in at least one reliable QTL dataset, what is the probability that it does so in at least two reliable QTL datasets?",
-"text": "reliable_evidence(d) :- test_evidence(d, 'TAP2', 'AD'), dataset_reliable(d).\natleast1(p1) :- PROB[COUNT(d) >= 1 // reliable_evidence(d)] = p1.\natleast2(p2) :- PROB[COUNT(d) >= 2 // reliable_evidence(d)] = p2.\nans(p) :- atleast1(p1), atleast2(p2), (p == (p2 / p1))"
+"text": "reliable_evidence(d) :- test_evidence(d, 'TAP2', 'AD'), dataset_reliable(d).\natleast1(p1) :- PROB[COUNT(d; reliable_evidence(d)) >= 1] = p1.\natleast2(p2) :- PROB[COUNT(d; reliable_evidence(d)) >= 2] = p2.\nans(p) :- atleast1(p1), atleast2(p2), (p == (p2 / p1))"
 },
 {
 "item": "h:H13-2|neurolang|condition dropped",
@@ -6586,7 +6586,7 @@
 "question": "h:H13-2",
 "origin": "own",
 "question_text": "Given that gene TAP2 has evidence for Alzheimer's disease in at least one reliable QTL dataset, what is the probability that it does so in at least two reliable QTL datasets?",
-"text": "reliable_evidence(d) :- test_evidence(d, 'TAP2', 'AD'), dataset_reliable(d).\nans(p) :- PROB[COUNT(d) >= 2 // reliable_evidence(d)] = p."
+"text": "reliable_evidence(d) :- test_evidence(d, 'TAP2', 'AD'), dataset_reliable(d).\nans(p) :- PROB[COUNT(d; reliable_evidence(d)) >= 2] = p."
 },
 {
 "item": "h:H13-2|neurolang|reliability dropped",
@@ -6597,7 +6597,7 @@
 "question": "h:H13-2",
 "origin": "own",
 "question_text": "Given that gene TAP2 has evidence for Alzheimer's disease in at least one reliable QTL dataset, what is the probability that it does so in at least two reliable QTL datasets?",
-"text": "evidence(d) :- test_evidence(d, 'TAP2', 'AD').\natleast1(p1) :- PROB[COUNT(d) >= 1 // evidence(d)] = p1.\natleast2(p2) :- PROB[COUNT(d) >= 2 // evidence(d)] = p2.\nans(p) :- atleast1(p1), atleast2(p2), (p == (p2 / p1))"
+"text": "evidence(d) :- test_evidence(d, 'TAP2', 'AD').\natleast1(p1) :- PROB[COUNT(d; evidence(d)) >= 1] = p1.\natleast2(p2) :- PROB[COUNT(d; evidence(d)) >= 2] = p2.\nans(p) :- atleast1(p1), atleast2(p2), (p == (p2 / p1))"
 },
 {
 "item": "h:H13-4|sql|right",
@@ -6674,7 +6674,7 @@
 "question": "h:H13-4",
 "origin": "transplanted",
 "question_text": "Given that gene C17orf107 has evidence for Alzheimer's disease in at least one reliable QTL dataset, what is the probability that it does so in at least two reliable QTL datasets?",
-"text": "reliable_evidence(d) :- test_evidence(d, 'C17orf107', 'AD'), dataset_reliable(d).\natleast1(p1) :- PROB[COUNT(d) >= 1 // reliable_evidence(d)] = p1.\natleast2(p2) :- PROB[COUNT(d) >= 2 // reliable_evidence(d)] = p2.\nans(p) :- atleast1(p1), atleast2(p2), (p == (p2 / p1))"
+"text": "reliable_evidence(d) :- test_evidence(d, 'C17orf107', 'AD'), dataset_reliable(d).\natleast1(p1) :- PROB[COUNT(d; reliable_evidence(d)) >= 1] = p1.\natleast2(p2) :- PROB[COUNT(d; reliable_evidence(d)) >= 2] = p2.\nans(p) :- atleast1(p1), atleast2(p2), (p == (p2 / p1))"
 },
 {
 "item": "h:H13-4|neurolang|condition dropped",
@@ -6685,7 +6685,7 @@
 "question": "h:H13-4",
 "origin": "transplanted",
 "question_text": "Given that gene C17orf107 has evidence for Alzheimer's disease in at least one reliable QTL dataset, what is the probability that it does so in at least two reliable QTL datasets?",
-"text": "reliable_evidence(d) :- test_evidence(d, 'C17orf107', 'AD'), dataset_reliable(d).\nans(p) :- PROB[COUNT(d) >= 2 // reliable_evidence(d)] = p."
+"text": "reliable_evidence(d) :- test_evidence(d, 'C17orf107', 'AD'), dataset_reliable(d).\nans(p) :- PROB[COUNT(d; reliable_evidence(d)) >= 2] = p."
 },
 {
 "item": "h:H13-4|neurolang|reliability dropped",
@@ -6696,7 +6696,7 @@
 "question": "h:H13-4",
 "origin": "transplanted",
 "question_text": "Given that gene C17orf107 has evidence for Alzheimer's disease in at least one reliable QTL dataset, what is the probability that it does so in at least two reliable QTL datasets?",
-"text": "evidence(d) :- test_evidence(d, 'C17orf107', 'AD').\natleast1(p1) :- PROB[COUNT(d) >= 1 // evidence(d)] = p1.\natleast2(p2) :- PROB[COUNT(d) >= 2 // evidence(d)] = p2.\nans(p) :- atleast1(p1), atleast2(p2), (p == (p2 / p1))"
+"text": "evidence(d) :- test_evidence(d, 'C17orf107', 'AD').\natleast1(p1) :- PROB[COUNT(d; evidence(d)) >= 1] = p1.\natleast2(p2) :- PROB[COUNT(d; evidence(d)) >= 2] = p2.\nans(p) :- atleast1(p1), atleast2(p2), (p == (p2 / p1))"
 },
 {
 "item": "h:H13-0|sql|right",
@@ -6729,7 +6729,7 @@
 "question": "h:H13-0",
 "origin": "transplanted",
 "question_text": "Given that gene GPX4 has evidence for Alzheimer's disease in at least one reliable QTL dataset, what is the probability that it does so in at least two reliable QTL datasets?",
-"text": "reliable_evidence(d) :- test_evidence(d, 'GPX4', 'AD'), dataset_reliable(d).\natleast1(p1) :- PROB[COUNT(d) >= 1 // reliable_evidence(d)] = p1.\natleast2(p2) :- PROB[COUNT(d) >= 2 // reliable_evidence(d)] = p2.\nans(p) :- atleast1(p1), atleast2(p2), (p == (p2 / p1))"
+"text": "reliable_evidence(d) :- test_evidence(d, 'GPX4', 'AD'), dataset_reliable(d).\natleast1(p1) :- PROB[COUNT(d; reliable_evidence(d)) >= 1] = p1.\natleast2(p2) :- PROB[COUNT(d; reliable_evidence(d)) >= 2] = p2.\nans(p) :- atleast1(p1), atleast2(p2), (p == (p2 / p1))"
 },
 {
 "item": "h:H13-5|sql|right",
@@ -6762,7 +6762,7 @@
 "question": "h:H13-5",
 "origin": "transplanted",
 "question_text": "Given that gene RP11-252A24.7 has evidence for Alzheimer's disease in at least one reliable QTL dataset, what is the probability that it does so in at least two reliable QTL datasets?",
-"text": "reliable_evidence(d) :- test_evidence(d, 'RP11-252A24.7', 'AD'), dataset_reliable(d).\natleast1(p1) :- PROB[COUNT(d) >= 1 // reliable_evidence(d)] = p1.\natleast2(p2) :- PROB[COUNT(d) >= 2 // reliable_evidence(d)] = p2.\nans(p) :- atleast1(p1), atleast2(p2), (p == (p2 / p1))"
+"text": "reliable_evidence(d) :- test_evidence(d, 'RP11-252A24.7', 'AD'), dataset_reliable(d).\natleast1(p1) :- PROB[COUNT(d; reliable_evidence(d)) >= 1] = p1.\natleast2(p2) :- PROB[COUNT(d; reliable_evidence(d)) >= 2] = p2.\nans(p) :- atleast1(p1), atleast2(p2), (p == (p2 / p1))"
 },
 {
 "item": "h:H14-0|sql|right",
@@ -6839,7 +6839,7 @@
 "question": "h:H14-0",
 "origin": "repaired",
 "question_text": "Given that the drug Doxycycline succeeds for at least one indication under 'Bacterial Infections', what is the probability that it succeeds for at least two indications under 'Gram-Positive Bacterial Infections', a child heading of 'Bacterial Infections' (under means the heading itself or any heading below it in the MeSH disease hierarchy, at any depth)?",
-"text": "under(c, c) :- rdfs:label(c, _).\nunder(c, h) :- rdfs:subClassOf(c, p), under(p, h).\nbi_success(l) :- under(c, <http://probquery.example/mesh/Bacterial%20Infections>), rdfs:label(c, l), indication_success('Doxycycline', l).\ngp_success(l) :- under(c, <http://probquery.example/mesh/Gram-Positive%20Bacterial%20Infections>), rdfs:label(c, l), indication_success('Doxycycline', l).\ntwo(p2) :- PROB[COUNT(l) >= 2 // gp_success(l)] = p2.\none(p1) :- PROB[COUNT(l) >= 1 // bi_success(l)] = p1.\nans(p) :- two(p2), one(p1), (p == (p2 / p1))."
+"text": "under(c, c) :- rdfs:label(c, _).\nunder(c, h) :- rdfs:subClassOf(c, p), under(p, h).\nbi_success(l) :- under(c, <http://probquery.example/mesh/Bacterial%20Infections>), rdfs:label(c, l), indication_success('Doxycycline', l).\ngp_success(l) :- under(c, <http://probquery.example/mesh/Gram-Positive%20Bacterial%20Infections>), rdfs:label(c, l), indication_success('Doxycycline', l).\ntwo(p2) :- PROB[COUNT(l; gp_success(l)) >= 2] = p2.\none(p1) :- PROB[COUNT(l; bi_success(l)) >= 1] = p1.\nans(p) :- two(p2), one(p1), (p == (p2 / p1))."
 },
 {
 "item": "h:H14-0|neurolang|condition dropped",
@@ -6850,7 +6850,7 @@
 "question": "h:H14-0",
 "origin": "repaired",
 "question_text": "Given that the drug Doxycycline succeeds for at least one indication under 'Bacterial Infections', what is the probability that it succeeds for at least two indications under 'Gram-Positive Bacterial Infections', a child heading of 'Bacterial Infections' (under means the heading itself or any heading below it in the MeSH disease hierarchy, at any depth)?",
-"text": "under(c, c) :- rdfs:label(c, _).\nunder(c, h) :- rdfs:subClassOf(c, p), under(p, h).\ngp_success(l) :- under(c, <http://probquery.example/mesh/Gram-Positive%20Bacterial%20Infections>), rdfs:label(c, l), indication_success('Doxycycline', l).\nans(p) :- PROB[COUNT(l) >= 2 // gp_success(l)] = p."
+"text": "under(c, c) :- rdfs:label(c, _).\nunder(c, h) :- rdfs:subClassOf(c, p), under(p, h).\ngp_success(l) :- under(c, <http://probquery.example/mesh/Gram-Positive%20Bacterial%20Infections>), rdfs:label(c, l), indication_success('Doxycycline', l).\nans(p) :- PROB[COUNT(l; gp_success(l)) >= 2] = p."
 },
 {
 "item": "h:H14-0|neurolang|condition on the narrower event",
@@ -6861,7 +6861,7 @@
 "question": "h:H14-0",
 "origin": "repaired",
 "question_text": "Given that the drug Doxycycline succeeds for at least one indication under 'Bacterial Infections', what is the probability that it succeeds for at least two indications under 'Gram-Positive Bacterial Infections', a child heading of 'Bacterial Infections' (under means the heading itself or any heading below it in the MeSH disease hierarchy, at any depth)?",
-"text": "under(c, c) :- rdfs:label(c, _).\nunder(c, h) :- rdfs:subClassOf(c, p), under(p, h).\ngp_success(l) :- under(c, <http://probquery.example/mesh/Gram-Positive%20Bacterial%20Infections>), rdfs:label(c, l), indication_success('Doxycycline', l).\ntwo(p2) :- PROB[COUNT(l) >= 2 // gp_success(l)] = p2.\none(p1) :- PROB[COUNT(l) >= 1 // gp_success(l)] = p1.\nans(p) :- two(p2), one(p1), (p == (p2 / p1))."
+"text": "under(c, c) :- rdfs:label(c, _).\nunder(c, h) :- rdfs:subClassOf(c, p), under(p, h).\ngp_success(l) :- under(c, <http://probquery.example/mesh/Gram-Positive%20Bacterial%20Infections>), rdfs:label(c, l), indication_success('Doxycycline', l).\ntwo(p2) :- PROB[COUNT(l; gp_success(l)) >= 2] = p2.\none(p1) :- PROB[COUNT(l; gp_success(l)) >= 1] = p1.\nans(p) :- two(p2), one(p1), (p == (p2 / p1))."
 },
 {
 "item": "h:H14-3|sql|right",
@@ -6938,7 +6938,7 @@
 "question": "h:H14-3",
 "origin": "repaired",
 "question_text": "Given that the drug Imatinib Mesylate succeeds for at least one indication under 'Nerve Sheath Neoplasms', what is the probability that it succeeds for at least two indications under 'Neurofibroma', a child heading of 'Nerve Sheath Neoplasms' (under means the heading itself or any heading below it in the MeSH disease hierarchy, at any depth)?",
-"text": "under(c, c) :- rdfs:label(c, _).\nunder(c, h) :- rdfs:subClassOf(c, p), under(p, h).\nbi_success(l) :- under(c, <http://probquery.example/mesh/Nerve%20Sheath%20Neoplasms>), rdfs:label(c, l), indication_success('Imatinib Mesylate', l).\ngp_success(l) :- under(c, <http://probquery.example/mesh/Neurofibroma>), rdfs:label(c, l), indication_success('Imatinib Mesylate', l).\ntwo(p2) :- PROB[COUNT(l) >= 2 // gp_success(l)] = p2.\none(p1) :- PROB[COUNT(l) >= 1 // bi_success(l)] = p1.\nans(p) :- two(p2), one(p1), (p == (p2 / p1))."
+"text": "under(c, c) :- rdfs:label(c, _).\nunder(c, h) :- rdfs:subClassOf(c, p), under(p, h).\nbi_success(l) :- under(c, <http://probquery.example/mesh/Nerve%20Sheath%20Neoplasms>), rdfs:label(c, l), indication_success('Imatinib Mesylate', l).\ngp_success(l) :- under(c, <http://probquery.example/mesh/Neurofibroma>), rdfs:label(c, l), indication_success('Imatinib Mesylate', l).\ntwo(p2) :- PROB[COUNT(l; gp_success(l)) >= 2] = p2.\none(p1) :- PROB[COUNT(l; bi_success(l)) >= 1] = p1.\nans(p) :- two(p2), one(p1), (p == (p2 / p1))."
 },
 {
 "item": "h:H14-3|neurolang|condition dropped",
@@ -6949,7 +6949,7 @@
 "question": "h:H14-3",
 "origin": "repaired",
 "question_text": "Given that the drug Imatinib Mesylate succeeds for at least one indication under 'Nerve Sheath Neoplasms', what is the probability that it succeeds for at least two indications under 'Neurofibroma', a child heading of 'Nerve Sheath Neoplasms' (under means the heading itself or any heading below it in the MeSH disease hierarchy, at any depth)?",
-"text": "under(c, c) :- rdfs:label(c, _).\nunder(c, h) :- rdfs:subClassOf(c, p), under(p, h).\ngp_success(l) :- under(c, <http://probquery.example/mesh/Neurofibroma>), rdfs:label(c, l), indication_success('Imatinib Mesylate', l).\nans(p) :- PROB[COUNT(l) >= 2 // gp_success(l)] = p."
+"text": "under(c, c) :- rdfs:label(c, _).\nunder(c, h) :- rdfs:subClassOf(c, p), under(p, h).\ngp_success(l) :- under(c, <http://probquery.example/mesh/Neurofibroma>), rdfs:label(c, l), indication_success('Imatinib Mesylate', l).\nans(p) :- PROB[COUNT(l; gp_success(l)) >= 2] = p."
 },
 {
 "item": "h:H14-3|neurolang|condition on the narrower event",
@@ -6960,7 +6960,7 @@
 "question": "h:H14-3",
 "origin": "repaired",
 "question_text": "Given that the drug Imatinib Mesylate succeeds for at least one indication under 'Nerve Sheath Neoplasms', what is the probability that it succeeds for at least two indications under 'Neurofibroma', a child heading of 'Nerve Sheath Neoplasms' (under means the heading itself or any heading below it in the MeSH disease hierarchy, at any depth)?",
-"text": "under(c, c) :- rdfs:label(c, _).\nunder(c, h) :- rdfs:subClassOf(c, p), under(p, h).\ngp_success(l) :- under(c, <http://probquery.example/mesh/Neurofibroma>), rdfs:label(c, l), indication_success('Imatinib Mesylate', l).\ntwo(p2) :- PROB[COUNT(l) >= 2 // gp_success(l)] = p2.\none(p1) :- PROB[COUNT(l) >= 1 // gp_success(l)] = p1.\nans(p) :- two(p2), one(p1), (p == (p2 / p1))."
+"text": "under(c, c) :- rdfs:label(c, _).\nunder(c, h) :- rdfs:subClassOf(c, p), under(p, h).\ngp_success(l) :- under(c, <http://probquery.example/mesh/Neurofibroma>), rdfs:label(c, l), indication_success('Imatinib Mesylate', l).\ntwo(p2) :- PROB[COUNT(l; gp_success(l)) >= 2] = p2.\none(p1) :- PROB[COUNT(l; gp_success(l)) >= 1] = p1.\nans(p) :- two(p2), one(p1), (p == (p2 / p1))."
 },
 {
 "item": "h:H14-1|sql|right",
@@ -6993,7 +6993,7 @@
 "question": "h:H14-1",
 "origin": "repaired",
 "question_text": "Given that the drug Cannabidiol succeeds for at least one indication under 'Nervous System Diseases', what is the probability that it succeeds for at least two indications under 'Neurocutaneous Syndromes', a child heading of 'Nervous System Diseases' (under means the heading itself or any heading below it in the MeSH disease hierarchy, at any depth)?",
-"text": "under(c, c) :- rdfs:label(c, _).\nunder(c, h) :- rdfs:subClassOf(c, p), under(p, h).\nbi_success(l) :- under(c, <http://probquery.example/mesh/Nervous%20System%20Diseases>), rdfs:label(c, l), indication_success('Cannabidiol', l).\ngp_success(l) :- under(c, <http://probquery.example/mesh/Neurocutaneous%20Syndromes>), rdfs:label(c, l), indication_success('Cannabidiol', l).\ntwo(p2) :- PROB[COUNT(l) >= 2 // gp_success(l)] = p2.\none(p1) :- PROB[COUNT(l) >= 1 // bi_success(l)] = p1.\nans(p) :- two(p2), one(p1), (p == (p2 / p1))."
+"text": "under(c, c) :- rdfs:label(c, _).\nunder(c, h) :- rdfs:subClassOf(c, p), under(p, h).\nbi_success(l) :- under(c, <http://probquery.example/mesh/Nervous%20System%20Diseases>), rdfs:label(c, l), indication_success('Cannabidiol', l).\ngp_success(l) :- under(c, <http://probquery.example/mesh/Neurocutaneous%20Syndromes>), rdfs:label(c, l), indication_success('Cannabidiol', l).\ntwo(p2) :- PROB[COUNT(l; gp_success(l)) >= 2] = p2.\none(p1) :- PROB[COUNT(l; bi_success(l)) >= 1] = p1.\nans(p) :- two(p2), one(p1), (p == (p2 / p1))."
 },
 {
 "item": "h:H14-2|sql|right",
@@ -7026,7 +7026,7 @@
 "question": "h:H14-2",
 "origin": "repaired",
 "question_text": "Given that the drug Nitric Oxide succeeds for at least one indication under 'Infections', what is the probability that it succeeds for at least two indications under 'Vector Borne Diseases', a child heading of 'Infections' (under means the heading itself or any heading below it in the MeSH disease hierarchy, at any depth)?",
-"text": "under(c, c) :- rdfs:label(c, _).\nunder(c, h) :- rdfs:subClassOf(c, p), under(p, h).\nbi_success(l) :- under(c, <http://probquery.example/mesh/Infections>), rdfs:label(c, l), indication_success('Nitric Oxide', l).\ngp_success(l) :- under(c, <http://probquery.example/mesh/Vector%20Borne%20Diseases>), rdfs:label(c, l), indication_success('Nitric Oxide', l).\ntwo(p2) :- PROB[COUNT(l) >= 2 // gp_success(l)] = p2.\none(p1) :- PROB[COUNT(l) >= 1 // bi_success(l)] = p1.\nans(p) :- two(p2), one(p1), (p == (p2 / p1))."
+"text": "under(c, c) :- rdfs:label(c, _).\nunder(c, h) :- rdfs:subClassOf(c, p), under(p, h).\nbi_success(l) :- under(c, <http://probquery.example/mesh/Infections>), rdfs:label(c, l), indication_success('Nitric Oxide', l).\ngp_success(l) :- under(c, <http://probquery.example/mesh/Vector%20Borne%20Diseases>), rdfs:label(c, l), indication_success('Nitric Oxide', l).\ntwo(p2) :- PROB[COUNT(l; gp_success(l)) >= 2] = p2.\none(p1) :- PROB[COUNT(l; bi_success(l)) >= 1] = p1.\nans(p) :- two(p2), one(p1), (p == (p2 / p1))."
 },
 {
 "item": "h:H14-0|neurolang|0",
@@ -7037,7 +7037,7 @@
 "question": "h:H14-0",
 "origin": "own",
 "question_text": "Given that the drug Doxycycline succeeds for at least one indication under 'Bacterial Infections', what is the probability that it succeeds for at least two indications under 'Gram-Positive Bacterial Infections', a child heading of 'Bacterial Infections' (under means the heading itself or any heading below it in the MeSH disease hierarchy, at any depth)?",
-"text": "desc(c, p) :- rdfs:subClassOf(c, p).\ndesc(c, g) :- rdfs:subClassOf(c, p), desc(p, g).\nunder_heading(h, root) :- rdfs:label(root, h).\nunder_heading(h, root) :- rdfs:label(c, h), desc(c, root).\ngram_success(h) :- under_heading(h, <http://probquery.example/mesh/Gram-Positive%20Bacterial%20Infections>), indication_success('Doxycycline', h).\nans(p) :- PROB[COUNT(h) >= 2 // gram_success(h)] = p."
+"text": "desc(c, p) :- rdfs:subClassOf(c, p).\ndesc(c, g) :- rdfs:subClassOf(c, p), desc(p, g).\nunder_heading(h, root) :- rdfs:label(root, h).\nunder_heading(h, root) :- rdfs:label(c, h), desc(c, root).\ngram_success(h) :- under_heading(h, <http://probquery.example/mesh/Gram-Positive%20Bacterial%20Infections>), indication_success('Doxycycline', h).\nans(p) :- PROB[COUNT(h; gram_success(h)) >= 2] = p."
 },
 {
 "item": "h:H18-2|neurolang|0",
@@ -7059,7 +7059,7 @@
 "question": "h:H14-1",
 "origin": "own",
 "question_text": "Given that the drug Cannabidiol succeeds for at least one indication under 'Nervous System Diseases', what is the probability that it succeeds for at least two indications under 'Neurocutaneous Syndromes', a child heading of 'Nervous System Diseases' (under means the heading itself or any heading below it in the MeSH disease hierarchy, at any depth)?",
-"text": "under(c, a) :- rdfs:label(a, _), (c == a).\nunder(c, a) :- rdfs:subClassOf(c, p), under(p, a).\nheading_under(h, a) :- under(c, a), rdfs:label(c, h).\nans(p) :- PROB[COUNT(h2) >= 2 // indication_success('Cannabidiol', h2), heading_under(h2, <http://probquery.example/mesh/Neurocutaneous%20Syndromes>)] = p."
+"text": "under(c, a) :- rdfs:label(a, _), (c == a).\nunder(c, a) :- rdfs:subClassOf(c, p), under(p, a).\nheading_under(h, a) :- under(c, a), rdfs:label(c, h).\nans(p) :- PROB[COUNT(h2; indication_success('Cannabidiol', h2), heading_under(h2, <http://probquery.example/mesh/Neurocutaneous%20Syndromes>)) >= 2] = p."
 },
 {
 "item": "o:P7c-2|neurolang|0",
@@ -7070,7 +7070,7 @@
 "question": "o:P7c-2",
 "origin": "own",
 "question_text": "What is the expected number of QTL datasets that are reliable and in which at least one target gene of the drug Lapatinib Ditosylate has evidence for Alzheimer's disease (AD)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob.",
-"text": "reliable_ad(d) :- dataset_reliable(d), (test_evidence(d, 'EGFR', 'AD') | test_evidence(d, 'ERBB2', 'AD'))\nans(n) :- EXPECT[1 // reliable_ad(d)] = n"
+"text": "reliable_ad(d) :- dataset_reliable(d), (test_evidence(d, 'EGFR', 'AD') | test_evidence(d, 'ERBB2', 'AD'))\nans(n) :- EXPECT[1; reliable_ad(d)] = n"
 },
 {
 "item": "h:H6-5|neurolang|0",
@@ -7136,7 +7136,7 @@
 "question": "h:H16-5",
 "origin": "own",
 "question_text": "What is the probability that the drug Rotigotine succeeds for strictly more indications than the drug Octreotide Acetate among the indications under 'Metabolic Diseases' (under means the heading itself or any heading below it in the MeSH disease hierarchy, at any depth; each heading counts once)?",
-"text": "mdesc(c, p) :- rdfs:subClassOf(c, p).\nmdesc(c, r) :- mdesc(c, p), mdesc(p, r).\nmdh(c) :- (mdesc(c, <http://probquery.example/mesh/Metabolic%20Diseases>) | c == <http://probquery.example/mesh/Metabolic%20Diseases>).\nmdheading(h) :- mdh(c), rdfs:label(c, h).\nind(drug, h) :- indication_success(drug, h), mdheading(h).\nans(p) :- PROB[COUNT(h) == 0 // ind('Octreotide Acetate', h)] = p."
+"text": "mdesc(c, p) :- rdfs:subClassOf(c, p).\nmdesc(c, r) :- mdesc(c, p), mdesc(p, r).\nmdh(c) :- (mdesc(c, <http://probquery.example/mesh/Metabolic%20Diseases>) | c == <http://probquery.example/mesh/Metabolic%20Diseases>).\nmdheading(h) :- mdh(c), rdfs:label(c, h).\nind(drug, h) :- indication_success(drug, h), mdheading(h).\nans(p) :- PROB[COUNT(h; ind('Octreotide Acetate', h)) == 0] = p."
 },
 {
 "item": "h:H13-3|neurolang|1",
@@ -7246,7 +7246,7 @@
 "question": "f:P5d-3",
 "origin": "own",
 "question_text": "What is the probability that gene RP11-1079K10.3 has evidence for Alzheimer's disease (AD) in a brain QTL dataset, or has evidence for Alzheimer's disease (AD) in at least two QTL datasets (or both)? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob.",
-"text": "ans(p) :- PROB[COUNT(d) >= 2 // test_evidence(d, 'RP11-1079K10.3', 'AD')] = p"
+"text": "ans(p) :- PROB[COUNT(d; test_evidence(d, 'RP11-1079K10.3', 'AD')) >= 2] = p"
 },
 {
 "item": "f:P6c-2|neurolang|1",
@@ -7928,7 +7928,7 @@
 "question": "h:H13-1",
 "origin": "own",
 "question_text": "Given that gene C4A has evidence for Alzheimer's disease in at least one reliable QTL dataset, what is the probability that it does so in at least two reliable QTL datasets?",
-"text": "reliable_evidence(d) :- test_evidence(d, 'C4A', 'AD'), dataset_reliable(d).\nans(p) :- PROB[COUNT(d) >= 2 // reliable_evidence(d)] = p."
+"text": "reliable_evidence(d) :- test_evidence(d, 'C4A', 'AD'), dataset_reliable(d).\nans(p) :- PROB[COUNT(d; reliable_evidence(d)) >= 2] = p."
 },
 {
 "item": "h:H12-2|neurolang|0",
@@ -7950,7 +7950,7 @@
 "question": "h:H9-3",
 "origin": "own",
 "question_text": "What is the probability that gene SLC26A1 has evidence for Alzheimer's disease in at least two QTL datasets of brain tissue and in no QTL dataset of blood tissue (here a dataset counts whether or not it is reliable)?",
-"text": "ans(p) :- PROB[COUNT(d) >= 2 // test_evidence(d, 'SLC26A1', 'AD'), dataset_organ(d, 'brain')] = p"
+"text": "ans(p) :- PROB[COUNT(d; test_evidence(d, 'SLC26A1', 'AD'), dataset_organ(d, 'brain')) >= 2] = p"
 },
 {
 "item": "h:H11-3|neurolang|0",
@@ -7961,7 +7961,7 @@
 "question": "h:H11-3",
 "origin": "own",
 "question_text": "What is the probability that at least one of the genes FAM47E-STBD1 and GCH1 has evidence for Parkinson's disease in at least two reliable QTL datasets and has no evidence for Parkinson's disease in any reliable QTL dataset of blood tissue?",
-"text": "nonblood_reliable_evidence(d, g) :- test_evidence(d, g, 'PD'), dataset_reliable(d), ~dataset_organ(d, 'blood').\ntarget_gene('FAM47E-STBD1').\ntarget_gene('GCH1').\nans(p) :- PROB[COUNT(d) >= 2 // nonblood_reliable_evidence(d, g), target_gene(g)] = p"
+"text": "nonblood_reliable_evidence(d, g) :- test_evidence(d, g, 'PD'), dataset_reliable(d), ~dataset_organ(d, 'blood').\ntarget_gene('FAM47E-STBD1').\ntarget_gene('GCH1').\nans(p) :- PROB[COUNT(d; nonblood_reliable_evidence(d, g), target_gene(g)) >= 2] = p"
 },
 {
 "item": "f:P6a-5|neurolang|0",
@@ -7994,7 +7994,7 @@
 "question": "h:H13-2",
 "origin": "own",
 "question_text": "Given that gene TAP2 has evidence for Alzheimer's disease in at least one reliable QTL dataset, what is the probability that it does so in at least two reliable QTL datasets?",
-"text": "reliable_evidence(d) :- test_evidence(d, 'TAP2', 'AD'), dataset_reliable(d).\nans(p) :- PROB[COUNT(d) >= 2 // reliable_evidence(d)] = p."
+"text": "reliable_evidence(d) :- test_evidence(d, 'TAP2', 'AD'), dataset_reliable(d).\nans(p) :- PROB[COUNT(d; reliable_evidence(d)) >= 2] = p."
 },
 {
 "item": "f:P2b-1|neurolang|0",
@@ -8005,7 +8005,7 @@
 "question": "f:P2b-1",
 "origin": "own",
 "question_text": "What is the probability that the drug Treprostinil Diolamine succeeds for at least one of its indications? Each row of test_evidence, dataset_reliable, indication_success and snp_causal is an independent event that holds with probability prob.",
-"text": "ans(p) :- PROB[COUNT(m) >= 1 // indication_success('Treprostinil', m)] = p"
+"text": "ans(p) :- PROB[COUNT(m; indication_success('Treprostinil', m)) >= 1] = p"
 },
 {
 "item": "o:P6a-0|neurolang|0",
@@ -8027,7 +8027,7 @@
 "question": "h:H14-4",
 "origin": "own",
 "question_text": "Given that the drug Acetaminophen succeeds for at least one indication under 'Bone Diseases', what is the probability that it succeeds for at least two indications under 'Spinal Diseases', a child heading of 'Bone Diseases' (under means the heading itself or any heading below it in the MeSH disease hierarchy, at any depth)?",
-"text": "bone_root(c) :- (c == <http://probquery.example/mesh/Bone%20Diseases>).\nbone_tree(c) :- bone_root(c).\nbone_tree(c) :- rdfs:subClassOf(c, p), bone_tree(p).\nspinal_root(c) :- (c == <http://probquery.example/mesh/Spinal%20Diseases>).\nspinal_tree(c) :- spinal_root(c).\nspinal_tree(c) :- rdfs:subClassOf(c, p), spinal_tree(p).\nsucc_spinal(h) :- indication_success('Acetaminophen', h), spinal_tree(c), rdfs:label(c, h).\nans(p) :- PROB[COUNT(h) >= 2 // succ_spinal(h)] = p."
+"text": "bone_root(c) :- (c == <http://probquery.example/mesh/Bone%20Diseases>).\nbone_tree(c) :- bone_root(c).\nbone_tree(c) :- rdfs:subClassOf(c, p), bone_tree(p).\nspinal_root(c) :- (c == <http://probquery.example/mesh/Spinal%20Diseases>).\nspinal_tree(c) :- spinal_root(c).\nspinal_tree(c) :- rdfs:subClassOf(c, p), spinal_tree(p).\nsucc_spinal(h) :- indication_success('Acetaminophen', h), spinal_tree(c), rdfs:label(c, h).\nans(p) :- PROB[COUNT(h; succ_spinal(h)) >= 2] = p."
 },
 {
 "item": "f:P6a-3|neurolang|1",
@@ -8071,7 +8071,7 @@
 "question": "h:H13-0",
 "origin": "own",
 "question_text": "Given that gene GPX4 has evidence for Alzheimer's disease in at least one reliable QTL dataset, what is the probability that it does so in at least two reliable QTL datasets?",
-"text": "reliable_evidence(d) :- test_evidence(d, 'GPX4', 'AD'), dataset_reliable(d).\nans(p) :- PROB[COUNT(d) >= 2 // reliable_evidence(d)] = p."
+"text": "reliable_evidence(d) :- test_evidence(d, 'GPX4', 'AD'), dataset_reliable(d).\nans(p) :- PROB[COUNT(d; reliable_evidence(d)) >= 2] = p."
 },
 {
 "item": "h:H13-5|neurolang|1",
@@ -8082,7 +8082,7 @@
 "question": "h:H13-5",
 "origin": "own",
 "question_text": "Given that gene RP11-252A24.7 has evidence for Alzheimer's disease in at least one reliable QTL dataset, what is the probability that it does so in at least two reliable QTL datasets?",
-"text": "reliable(d) :- test_evidence(d, 'RP11-252A24.7', 'AD'), dataset_reliable(d).\nans(p) :- PROB[COUNT(d) >= 2 // reliable(d)] = p."
+"text": "reliable(d) :- test_evidence(d, 'RP11-252A24.7', 'AD'), dataset_reliable(d).\nans(p) :- PROB[COUNT(d; reliable(d)) >= 2] = p."
 },
 {
 "item": "h:H10-3|neurolang|0",
@@ -8104,7 +8104,7 @@
 "question": "h:H18-1",
 "origin": "own",
 "question_text": "How likely is it that gene TMEM163 shows evidence for Parkinson's disease in strictly more reliable brain-tissue QTL datasets than it shows evidence for Alzheimer's disease in reliable brain-tissue QTL datasets?",
-"text": "pd_only(d) :- test_evidence(d, 'TMEM163', 'PD'), dataset_organ(d, 'brain'), dataset_reliable(d), ~test_evidence(d, 'TMEM163', 'AD').\nans(p) :- PROB[COUNT(d) >= 1 // pd_only(d)] = p."
+"text": "pd_only(d) :- test_evidence(d, 'TMEM163', 'PD'), dataset_organ(d, 'brain'), dataset_reliable(d), ~test_evidence(d, 'TMEM163', 'AD').\nans(p) :- PROB[COUNT(d; pd_only(d)) >= 1] = p."
 },
 {
 "item": "f:P6c-3|neurolang|1",
@@ -8137,7 +8137,7 @@
 "question": "h:H13-4",
 "origin": "own",
 "question_text": "Given that gene C17orf107 has evidence for Alzheimer's disease in at least one reliable QTL dataset, what is the probability that it does so in at least two reliable QTL datasets?",
-"text": "reliable_evidence(d) :- test_evidence(d, 'C17orf107', 'AD'), dataset_reliable(d).\nans(p) :- PROB[COUNT(d) >= 2 // reliable_evidence(d)] = p."
+"text": "reliable_evidence(d) :- test_evidence(d, 'C17orf107', 'AD'), dataset_reliable(d).\nans(p) :- PROB[COUNT(d; reliable_evidence(d)) >= 2] = p."
 },
 {
 "item": "h:H10-0|provsql|0",

@@ -85,7 +85,7 @@ def approved():
 
 def spent():
     total = 0.0
-    for f in (H / "readings").glob("*.jsonl"):
+    for f in H.glob("readings*/*.jsonl"):
         for r in map(json.loads, open(f)):
             total += dollars(r["model"], r["usage"]["input_tokens"], r["usage"]["output_tokens"])
     return total

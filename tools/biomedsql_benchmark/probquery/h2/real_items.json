@@ -1,0 +1,232 @@
+[
+{
+"key": "h:H14-0|neurolang|0",
+"lang": "neurolang",
+"text": "desc(c, p) :- rdfs:subClassOf(c, p).\ndesc(c, g) :- rdfs:subClassOf(c, p), desc(p, g).\nunder_heading(h, root) :- rdfs:label(root, h).\nunder_heading(h, root) :- rdfs:label(c, h), desc(c, root).\ngram_success(h) :- under_heading(h, <http://probquery.example/mesh/Gram-Positive%20Bacterial%20Infections>), indication_success('Doxycycline', h).\nans(p) :- PROB[COUNT(h; gram_success(h)) >= 2] = p."
+},
+{
+"key": "h:H18-2|neurolang|0",
+"lang": "neurolang",
+"text": "ans(p) :- PROB[test_evidence('Cerebellum_metaBrain', 'SNCA', 'PD'), dataset_reliable('Cerebellum_metaBrain')] = p."
+},
+{
+"key": "h:H14-1|neurolang|1",
+"lang": "neurolang",
+"text": "under(c, a) :- rdfs:label(a, _), (c == a).\nunder(c, a) :- rdfs:subClassOf(c, p), under(p, a).\nheading_under(h, a) :- under(c, a), rdfs:label(c, h).\nans(p) :- PROB[COUNT(h2; indication_success('Cannabidiol', h2), heading_under(h2, <http://probquery.example/mesh/Neurocutaneous%20Syndromes>)) >= 2] = p."
+},
+{
+"key": "o:P7c-2|neurolang|0",
+"lang": "neurolang",
+"text": "reliable_ad(d) :- dataset_reliable(d), (test_evidence(d, 'EGFR', 'AD') | test_evidence(d, 'ERBB2', 'AD'))\nans(n) :- EXPECT[1; reliable_ad(d)] = n"
+},
+{
+"key": "h:H6-5|neurolang|0",
+"lang": "neurolang",
+"text": "adnex(c) :- rdfs:subClassOf(c, <http://probquery.example/mesh/Adnexal%20Diseases>).\nadnex(c) :- rdfs:subClassOf(c, p), adnex(p).\nsuccess(h) :- adnex(c), rdfs:label(c, h), indication_success('Niraparib', h).\nans(p) :- PROB[exists(h; success(h))] = p."
+},
+{
+"key": "h:H16-2|neurolang|2",
+"lang": "neurolang",
+"text": "liver_base(c) :- rdfs:label(c, 'Liver Diseases').\nliver_under(c) :- liver_base(c).\nliver_under(c) :- rdfs:subClassOf(c, p), liver_under(p).\nliver_heading(h) :- liver_under(c), rdfs:label(c, h).\nm_suc(h) :- indication_success('Megestrol Acetate', h), liver_heading(h).\nf_suc(h) :- indication_success('Fludarabine Phosphate', h), liver_heading(h).\nans(p) :- PROB[exists(h1; m_suc(h1)), ~exists(h2; f_suc(h2))] = p."
+},
+{
+"key": "h:H16-1|neurolang|0",
+"lang": "neurolang",
+"text": "ans(p) :- PROB[indication_success('Celecoxib','Hypotension, Orthostatic') & ~indication_success('Ivabradine','Hypotension, Orthostatic')] = p."
+},
+{
+"key": "h:H18-5|neurolang|0",
+"lang": "neurolang",
+"text": "ans(p) :- PROB[test_evidence('Cortex_metaBrain', 'STH', 'PD'), dataset_reliable('Cortex_metaBrain'), ~test_evidence('Cortex_metaBrain', 'STH', 'AD')] = p"
+},
+{
+"key": "h:H8-3|neurolang|0",
+"lang": "neurolang",
+"text": "under_odn(h) :- rdfs:label(c, h), rdfs:subClassOf(c, <http://probquery.example/mesh/Optic%20Nerve%20Diseases>)\nunder_odn(h) :- rdfs:label(<http://probquery.example/mesh/Optic%20Nerve%20Diseases>, h)\nans(p) :- PROB[exists(h; under_odn(h), indication_success('Triamcinolone Acetonide', h)), ~indication_success('Triamcinolone Acetonide', 'Optic Neuropathy, Ischemic')] = p"
+},
+{
+"key": "h:H16-5|neurolang|1",
+"lang": "neurolang",
+"text": "mdesc(c, p) :- rdfs:subClassOf(c, p).\nmdesc(c, r) :- mdesc(c, p), mdesc(p, r).\nmdh(c) :- (mdesc(c, <http://probquery.example/mesh/Metabolic%20Diseases>) | c == <http://probquery.example/mesh/Metabolic%20Diseases>).\nmdheading(h) :- mdh(c), rdfs:label(c, h).\nind(drug, h) :- indication_success(drug, h), mdheading(h).\nans(p) :- PROB[COUNT(h; ind('Octreotide Acetate', h)) == 0] = p."
+},
+{
+"key": "h:H13-3|neurolang|1",
+"lang": "neurolang",
+"text": "reliable_evidence(dataset) :- test_evidence(dataset, 'SLC4A11', 'PD'), dataset_reliable(dataset).\nans(p) :- PROB[reliable_evidence('blood_eQTLgen'), reliable_evidence('blood_mcrae') // (reliable_evidence('blood_eQTLgen') | reliable_evidence('blood_mcrae'))] = p."
+},
+{
+"key": "h:H16-3|neurolang|1",
+"lang": "neurolang",
+"text": "ans(p) :- PROB[ (indication_success('Alpelisib', 'Oropharyngeal Neoplasms'), ~indication_success('Vorinostat', 'Oropharyngeal Neoplasms')) ] = p"
+},
+{
+"key": "f:P3a-4|neurolang|0",
+"lang": "neurolang",
+"text": "ans(p) :- PROB[exists(g; drug_target('Ixazomib', g), exists(d; test_evidence(d, g, 'AD')))] = p"
+},
+{
+"key": "h:H17-2|neurolang|2",
+"lang": "neurolang",
+"text": "ans(p) :- PROB[exists(d1; test_evidence(d1, 'GRIN3B', 'AD'), dataset_reliable(d1)), ~exists(d2; test_evidence(d2, 'NTRK1', 'AD'), dataset_reliable(d2))] = p"
+},
+{
+"key": "o:P4d-0|neurolang|0",
+"lang": "neurolang",
+"text": "ans(p) :- PROB[exists(g; drug_target('Ixazomib', g), exists(d1; test_evidence(d1, g, 'AD'), dataset_organ(d1, 'brain')), exists(d2; test_evidence(d2, g, 'AD'), dataset_organ(d2, 'blood')))] = p"
+},
+{
+"key": "f:P4b-4|neurolang|0",
+"lang": "neurolang",
+"text": "ans(probability) :- PROB[exists(d; dataset_reliable(d), test_evidence(d, 'ACE', 'AD'))] = probability"
+},
+{
+"key": "h:H17-0|neurolang|0",
+"lang": "neurolang",
+"text": "ev(g) :- exists(d; test_evidence(d, g, 'AD'), dataset_reliable(d)).\nans(p) :- PROB[(ev('EGFR'), ~ev('GABBR1'))] = p."
+},
+{
+"key": "h:H17-5|neurolang|0",
+"lang": "neurolang",
+"text": "has_evidence(g) :- test_evidence(ds, g, 'AD'), dataset_reliable(ds)\nans(probability) :- PROB[has_evidence('CCDC6'), ~has_evidence('MAP2K1')] = probability"
+},
+{
+"key": "h:H10-1|neurolang|0",
+"lang": "neurolang",
+"text": "ans(p) :- PROB[\n  exists(d1; test_evidence(d1,'DEPDC1B','PD'), dataset_reliable(d1), dataset_organ(d1,'brain')),\n  exists(d2; test_evidence(d2,'HIP1R','PD'), dataset_reliable(d2), dataset_organ(d2,'brain'))\n] = p."
+},
+{
+"key": "f:P5d-3|neurolang|1",
+"lang": "neurolang",
+"text": "ans(p) :- PROB[COUNT(d; test_evidence(d, 'RP11-1079K10.3', 'AD')) >= 2] = p"
+},
+{
+"key": "f:P6c-2|neurolang|1",
+"lang": "neurolang",
+"text": "ans(p) :- PROB[reliable_evidence('RNF43', 'AD') // test_evidence('brain_mMeta', 'RNF43', 'AD')] = p.\nreliable_evidence(gene, disease) :- test_evidence(d, gene, disease), dataset_reliable(d)."
+},
+{
+"key": "f:P6c-5|neurolang|1",
+"lang": "neurolang",
+"text": "brain_evidence(d) :- test_evidence(d, 'AC091132.1', 'AD'), dataset_organ(d, 'brain')\nreliable_brain_evidence(d) :- test_evidence(d, 'AC091132.1', 'AD'), dataset_organ(d, 'brain'), dataset_reliable(d)\nans(p) :- PROB[exists(d; reliable_brain_evidence(d)) // exists(d2; brain_evidence(d2))] = p"
+},
+{
+"key": "h:H16-4|neurolang|1",
+"lang": "neurolang",
+"text": "ans(p) :- PROB[indication_success('Desmopressin Acetate', 'von Willebrand Diseases'), ~indication_success('Prednisone', 'Hemophilia A')] = p."
+},
+{
+"key": "h:H18-0|neurolang|0",
+"lang": "neurolang",
+"text": "ans(p) :- PROB[dataset_reliable('brain_mMeta'), test_evidence('brain_mMeta','FBRS','PD'), ~test_evidence('brain_mMeta','FBRS','LBD')] = p"
+},
+{
+"key": "o:P6c-5|neurolang|0",
+"lang": "neurolang",
+"text": "ans(p) :- PROB[exists(d; test_evidence(d, 'RP1-62O9.3', 'AD'), dataset_organ(d, 'brain'), dataset_reliable(d)) // exists(d2; test_evidence(d2, 'RP1-62O9.3', 'AD'), dataset_organ(d2, 'brain'))] = p"
+},
+{
+"key": "h:H14-5|neurolang|0",
+"lang": "neurolang",
+"text": "under(c, root) :- rdfs:subClassOf(c, root).\nunder(c, root) :- rdfs:subClassOf(c, mid), under(mid, root).\nschizo_label(h) :- under(c, <http://probquery.example/mesh/Schizophrenia%20Spectrum%20and%20Other%20Psychotic%20Disorders>), rdfs:label(c, h).\nmental_label(h) :- under(c, <http://probquery.example/mesh/Mental%20Disorders>), rdfs:label(c, h).\nschizo(h) :- indication_success('Gabapentin', h), schizo_label(h).\nmental(h) :- indication_success('Gabapentin', h), mental_label(h).\nans(p) :- PROB[schizo('Schizophrenia'), schizo('Psychotic Disorders') // exists(m; mental(m))] = p."
+},
+{
+"key": "h:H13-1|neurolang|1",
+"lang": "neurolang",
+"text": "reliable_evidence(d) :- test_evidence(d, 'C4A', 'AD'), dataset_reliable(d).\nans(p) :- PROB[COUNT(d; reliable_evidence(d)) >= 2] = p."
+},
+{
+"key": "h:H12-2|neurolang|0",
+"lang": "neurolang",
+"text": "ev(g, d) :- test_evidence(ds, g, d), dataset_reliable(ds).\nans(p) :- PROB[exists(g1; ev(g1, 'ALS')) // (ev('SARM1', 'ALS') | ev('ZDHHC6', 'ALS') | ev('ZNF184', 'ALS'))] = p."
+},
+{
+"key": "h:H9-3|neurolang|2",
+"lang": "neurolang",
+"text": "ans(p) :- PROB[COUNT(d; test_evidence(d, 'SLC26A1', 'AD'), dataset_organ(d, 'brain')) >= 2] = p"
+},
+{
+"key": "h:H11-3|neurolang|0",
+"lang": "neurolang",
+"text": "nonblood_reliable_evidence(d, g) :- test_evidence(d, g, 'PD'), dataset_reliable(d), ~dataset_organ(d, 'blood').\ntarget_gene('FAM47E-STBD1').\ntarget_gene('GCH1').\nans(p) :- PROB[COUNT(d; nonblood_reliable_evidence(d, g), target_gene(g)) >= 2] = p"
+},
+{
+"key": "f:P6a-5|neurolang|0",
+"lang": "neurolang",
+"text": "ans(probability) :- PROB[exists(g, d; drug_target('Lutetium Lu 177 Vipivotide Tetraxetan', g), test_evidence(d, g, 'AD'), dataset_reliable(d))] = probability"
+},
+{
+"key": "f:P6a-0|neurolang|0",
+"lang": "neurolang",
+"text": "ans(probability) :- PROB[exists(g, d; drug_target('Lapatinib Ditosylate', g), test_evidence(d, g, 'AD'), dataset_reliable(d))] = probability"
+},
+{
+"key": "h:H13-2|neurolang|2",
+"lang": "neurolang",
+"text": "reliable_evidence(d) :- test_evidence(d, 'TAP2', 'AD'), dataset_reliable(d).\nans(p) :- PROB[COUNT(d; reliable_evidence(d)) >= 2] = p."
+},
+{
+"key": "f:P2b-1|neurolang|0",
+"lang": "neurolang",
+"text": "ans(p) :- PROB[COUNT(m; indication_success('Treprostinil', m)) >= 1] = p"
+},
+{
+"key": "o:P6a-0|neurolang|0",
+"lang": "neurolang",
+"text": "ans(p) :- PROB[exists(g, d; drug_target('Ixazomib Citrate', g), test_evidence(d, g, 'AD'), dataset_reliable(d))] = p"
+},
+{
+"key": "h:H14-4|neurolang|0",
+"lang": "neurolang",
+"text": "bone_root(c) :- (c == <http://probquery.example/mesh/Bone%20Diseases>).\nbone_tree(c) :- bone_root(c).\nbone_tree(c) :- rdfs:subClassOf(c, p), bone_tree(p).\nspinal_root(c) :- (c == <http://probquery.example/mesh/Spinal%20Diseases>).\nspinal_tree(c) :- spinal_root(c).\nspinal_tree(c) :- rdfs:subClassOf(c, p), spinal_tree(p).\nsucc_spinal(h) :- indication_success('Acetaminophen', h), spinal_tree(c), rdfs:label(c, h).\nans(p) :- PROB[COUNT(h; succ_spinal(h)) >= 2] = p."
+},
+{
+"key": "f:P6a-3|neurolang|1",
+"lang": "neurolang",
+"text": "ans(p) :- PROB[drug_target('Metformin Hydrochloride', g), test_evidence(d, g, 'PD'), dataset_reliable(d)] = p"
+},
+{
+"key": "h:H17-3|neurolang|0",
+"lang": "neurolang",
+"text": "ans(p) :- PROB[dataset_reliable(ds), (test_evidence(ds,'NTRK1','AD') | test_evidence(ds,'ALK','AD') | test_evidence(ds,'NTRK2','AD') | test_evidence(ds,'NTRK3','AD') | test_evidence(ds,'ROS1','AD')), ~test_evidence(ds,'ITGB3','AD'), ~test_evidence(ds,'ITGA2B','AD')] = p"
+},
+{
+"key": "o:P6a-5|neurolang|0",
+"lang": "neurolang",
+"text": "gene_pd_reliable(g) :- drug_target('Tirofiban Hydrochloride', g), test_evidence(d, g, 'PD'), dataset_reliable(d)\nans(p) :- PROB[exists(g; gene_pd_reliable(g))] = p"
+},
+{
+"key": "h:H13-0|neurolang|0",
+"lang": "neurolang",
+"text": "reliable_evidence(d) :- test_evidence(d, 'GPX4', 'AD'), dataset_reliable(d).\nans(p) :- PROB[COUNT(d; reliable_evidence(d)) >= 2] = p."
+},
+{
+"key": "h:H13-5|neurolang|1",
+"lang": "neurolang",
+"text": "reliable(d) :- test_evidence(d, 'RP11-252A24.7', 'AD'), dataset_reliable(d).\nans(p) :- PROB[COUNT(d; reliable(d)) >= 2] = p."
+},
+{
+"key": "h:H10-3|neurolang|0",
+"lang": "neurolang",
+"text": "brain_backed(gene) :- test_evidence(d, gene, 'LBD'), dataset_reliable(d), dataset_organ(d, 'brain').\nans(p) :- PROB[brain_backed('EFNA4'), brain_backed('IDUA'), ~test_evidence(d, 'EFNA4', 'LBD'), ~test_evidence(d, 'IDUA', 'LBD') // dataset_reliable(d), dataset_organ(d, 'blood')] = p."
+},
+{
+"key": "h:H18-1|neurolang|0",
+"lang": "neurolang",
+"text": "pd_only(d) :- test_evidence(d, 'TMEM163', 'PD'), dataset_organ(d, 'brain'), dataset_reliable(d), ~test_evidence(d, 'TMEM163', 'AD').\nans(p) :- PROB[COUNT(d; pd_only(d)) >= 1] = p."
+},
+{
+"key": "f:P6c-3|neurolang|1",
+"lang": "neurolang",
+"text": "brain_evidence(d) :- test_evidence(d, 'MGC57346', 'PD'), dataset_organ(d, 'brain').\nreliable_brain_evidence(d) :- test_evidence(d, 'MGC57346', 'PD'), dataset_organ(d, 'brain'), dataset_reliable(d).\nans(probability) :- PROB[exists(d; reliable_brain_evidence(d)) // exists(d2; brain_evidence(d2))] = probability."
+},
+{
+"key": "h:H18-4|neurolang|1",
+"lang": "neurolang",
+"text": "ad_count(d) :- test_evidence(d, 'AP4M1', 'AD'), dataset_reliable(d), dataset_organ(d, 'brain')\nans(p) :- PROB[test_evidence('Cerebellum_metaBrain', 'AP4M1', 'PSP'), dataset_reliable('Cerebellum_metaBrain'), ~ad_count('Brain_Nucleus_accumbens_basal_ganglia'), ~ad_count('Cortex_metaBrain'), ~ad_count('multiancestry')] = p"
+},
+{
+"key": "h:H13-4|neurolang|0",
+"lang": "neurolang",
+"text": "reliable_evidence(d) :- test_evidence(d, 'C17orf107', 'AD'), dataset_reliable(d).\nans(p) :- PROB[COUNT(d; reliable_evidence(d)) >= 2] = p."
+}
+]

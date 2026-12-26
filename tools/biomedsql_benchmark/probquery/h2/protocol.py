@@ -25,7 +25,7 @@ derives the probability.
 **Hypothesis.** At equal false rejections, a checking agent catches more wrong programs in the probabilistic \
 languages than in SQL.
 
-Everything below was fixed before any checker read a program. The files named here are frozen by their hashes in \
+Everything below was fixed before any reading that enters the analysis. The files named here are frozen by their hashes in \
 `FROZEN.json`.
 
 ## Programs
@@ -57,8 +57,11 @@ error equals the value of its changed question on every altered database, and th
 on at least one. Databases that contradict the text of a question are left out for it, as are runs that the engine \
 refused or that passed the time limit, and at least 10 databases must remain. {dropped}
 
-**Versions.** NeuroLang is upstream master at commit 05f4a6d09. Programs from earlier runs that used the old `|` \
-separator are rewritten mechanically to the present `//`, and nothing else is changed. The checker sees text only, so \
+**Versions.** NeuroLang is at commit {commit}: upstream master, the change after which `//` always means "given" \
+(pull request 1839), and five other changes that were open at that time (pull requests 1810, 1811, 1812, 1836 and 1837). Programs from earlier runs were written \
+in older forms, so we rewrite them mechanically: `|` becomes `//` in a condition, and the event of a count goes inside \
+it, as in `PROB[COUNT(d; evidence(d)) >= 2]`. Nothing else is changed, and every label comes from a run of the \
+rewritten program. The checker sees text only, so \
 engine speed plays no part.
 
 ## Reading
@@ -116,7 +119,13 @@ variation between templates, languages and programs, since no reading was availa
 
 ## What was known before
 
-No checker has read any of these programs. Three earlier results informed the design. First, the hypothesis \
+One round of Haiku readings was made on a first version of this protocol, and it is discarded. It covered the same \
+programs, with {rewritten} of the {nl} right and planted NeuroLang programs in the older syntax. We used it only to check \
+that the answers were valid, which all {first} were, and we computed no comparison of languages from it. NeuroLang then \
+changed its syntax, and we rewrote the programs and the guide. The new syntax removes an ambiguity, so it can help the \
+checkers, but it was adopted before any result was computed.
+
+Three earlier results informed the design. First, the hypothesis \
 was written in an earlier plan with other counts, which was not run. Second, while building \
 the labels we found that many of the agent's right answers come from programs that are right on the stored tables \
 only: {luck}. This is a post hoc finding, and it gave the second group of real errors. Third, we had seen {region} \
@@ -141,7 +150,7 @@ nothing about readers who are scientists.
 |---|---|---|---|
 {costs}
 
-Input tokens were counted on the real prompts. The expected cost assumes {out_e} output tokens for a reading, and the \
+The discarded round cost ${first_cost:.2f}, which counts toward the limit below. Input tokens were counted on the real prompts. The expected cost assumes {out_e} output tokens for a reading, and the \
 last column {out_h}. Prices are those of the Batch API, read on 25 December 2026. Haiku and Sonnet run \
 first, so that the primary analysis is complete before Opus reads anything. The run stops before a round of readings \
 that could take the total above **${cap}**. No other paid call is made.
@@ -151,7 +160,6 @@ that could take the total above **${cap}**. No other paid call is made.
 | Step | Date |
 |---|---|
 | Protocol, programs and code frozen | on approval |
-| One round of Haiku readings, to check that answers are valid; no comparison of languages is computed | same day |
 | All readings | within 2 days |
 | Results, whatever they are | the day after |
 """
@@ -179,7 +187,15 @@ def main():
                "their counterparts in the other languages.") if lost else (
         f"All {build['candidates']} right and planted programs passed. Programs that failed while the set was being built "
         "were replaced by the rule above, and their planted errors were written again.")
+    from checkers import dollars
+    from edits import PLANTED, apply
     from prompts import GUIDE
+
+    first = [json.loads(l) for f in sorted((H / "readings_first_syntax").glob("*.jsonl")) for l in open(f)]
+    nl = [i for i in main_items if i["lang"] == "neurolang"]
+    base = {b["question"]: b["text"] for b in read("bases.json") if b["lang"] == "neurolang"}
+    before = {i["item"]: apply(base[i["question"]], PLANTED[i["question"], "neurolang"][i["error"]]) if i["error"]
+              else base[i["question"]] for i in nl}
 
     share = []
     for l, name in zip(langs, ("SQL", "ProvSQL", "NeuroLang")):
@@ -211,12 +227,14 @@ def main():
         power="\n".join(f"| {pct(x['sql'])} | {pct(x['probabilistic'])} | {pct(x['power'])} |" for x in s),
         powertext=powertext, luck=", ".join(share[:2]) + " and " + share[2], region=99, extra=len(right - planted),
         words=three(med), costs=costs, out_e=config["output_tokens"]["expected"], out_h=config["output_tokens"]["high"],
-        cap=config["cap_dollars"])
+        cap=config["cap_dollars"], commit=config["neurolang"], first=len(first),
+        first_cost=sum(dollars(r["model"], r["usage"]["input_tokens"], r["usage"]["output_tokens"]) for r in first),
+        rewritten=sum(i["text"] != before[i["item"]] for i in nl), nl=len(nl))
     (H / "PROTOCOL_H2.md").write_text(text)
     frozen = ("PROTOCOL_H2.md items.json prompts.py config.json stats.py analyse.py checkers.py edits.py mutants.py "
-              "build.py select_right.py bases.json").split()
+              "build.py given.py select_right.py bases.json").split()
     json.dump({"time": subprocess.check_output(["date", "-u", "+%Y-%m-%dT%H:%M:%SZ"], text=True).strip(),
-               "neurolang": "05f4a6d09",
+               "neurolang": config["neurolang"],
                "sha256": {f: hashlib.sha256((H / f).read_bytes()).hexdigest() for f in frozen}},
               open(H / "FROZEN.json", "w"), indent=1)
     print(text)

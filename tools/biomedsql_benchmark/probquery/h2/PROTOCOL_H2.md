@@ -6,7 +6,7 @@ Agents answer probabilistic questions by writing programs, and a second agent ca
 
 **Hypothesis.** At equal false rejections, a checking agent catches more wrong programs in the probabilistic languages than in SQL.
 
-Everything below was fixed before any checker read a program. The files named here are frozen by their hashes in `FROZEN.json`.
+Everything below was fixed before any reading that enters the analysis. The files named here are frozen by their hashes in `FROZEN.json`.
 
 ## Programs
 
@@ -28,11 +28,11 @@ Everything below was fixed before any checker read a program. The files named he
 
 **Labels.** Every label comes from running the program. We built 81 databases from the stored tables by changing rows, probabilities and the MeSH hierarchy. Some of them keep only few of the uncertain rows, since a program can be right on full tables and fail where nothing matches. We computed the value of each question and of each planted error by enumeration of the possible worlds. A right program equals the value of its question on every database. A planted error equals the value of its changed question on every altered database, and that value differs from the right one on at least one. Databases that contradict the text of a question are left out for it, as are runs that the engine refused or that passed the time limit, and at least 10 databases must remain. All 639 right and planted programs passed. Programs that failed while the set was being built were replaced by the rule above, and their planted errors were written again.
 
-**Versions.** NeuroLang is upstream master at commit 05f4a6d09. Programs from earlier runs that used the old `|` separator are rewritten mechanically to the present `//`, and nothing else is changed. The checker sees text only, so engine speed plays no part.
+**Versions.** NeuroLang is at commit 7d391a862: upstream master, the change after which `//` always means "given" (pull request 1839), and five other changes that were open at that time (pull requests 1810, 1811, 1812, 1836 and 1837). Programs from earlier runs were written in older forms, so we rewrite them mechanically: `|` becomes `//` in a condition, and the event of a count goes inside it, as in `PROB[COUNT(d; evidence(d)) >= 2]`. Nothing else is changed, and every label comes from a run of the rewritten program. The checker sees text only, so engine speed plays no part.
 
 ## Reading
 
-The checker sees the question, the tables, a guide to the language and one program. It does not see the value of the program, its label or its origin, and it cannot run anything. The three guides have the same sections and nearly the same length, 246, 263 and 267 words for SQL, ProvSQL and NeuroLang. Comments are removed from the programs. The checker returns the error it found, the probability from 0 to 100 that the program is wrong, and a verdict.
+The checker sees the question, the tables, a guide to the language and one program. It does not see the value of the program, its label or its origin, and it cannot run anything. The three guides have the same sections and nearly the same length, 246, 263 and 264 words for SQL, ProvSQL and NeuroLang. Comments are removed from the programs. The checker returns the error it found, the probability from 0 to 100 that the program is wrong, and a verdict.
 
 The two primary checkers are Claude Sonnet 5.6 and Claude Haiku 5.5, with 5 readings of each program. Claude Opus 5.6 gives 3 readings as a third checker. None of them wrote the agent's programs. The score of a program is the mean of its probabilities. A reading without a valid answer is left out and counted, and a program with none scores 50.
 
@@ -74,7 +74,9 @@ A gap of 20 points is detected in 86% of the simulated experiments. Smaller gaps
 
 ## What was known before
 
-No checker has read any of these programs. Three earlier results informed the design. First, the hypothesis was written in an earlier plan with other counts, which was not run. Second, while building the labels we found that many of the agent's right answers come from programs that are right on the stored tables only: 313 of 441 for SQL, 47 of 264 for ProvSQL and 41 of 505 for NeuroLang. This is a post hoc finding, and it gave the second group of real errors. Third, we had seen 99 wrong NeuroLang programs on brain-region questions in another experiment. They are not used here, because those questions read other tables and have no ProvSQL counterpart.
+One round of Haiku readings was made on a first version of this protocol, and it is discarded. It covered the same programs, with 51 of the 213 right and planted NeuroLang programs in the older syntax. We used it only to check that the answers were valid, which all 789 were, and we computed no comparison of languages from it. NeuroLang then changed its syntax, and we rewrote the programs and the guide. The new syntax removes an ambiguity, so it can help the checkers, but it was adopted before any result was computed.
+
+Three earlier results informed the design. First, the hypothesis was written in an earlier plan with other counts, which was not run. Second, while building the labels we found that many of the agent's right answers come from programs that are right on the stored tables only: 313 of 441 for SQL, 47 of 264 for ProvSQL and 41 of 505 for NeuroLang. This is a post hoc finding, and it gave the second group of real errors. Third, we had seen 99 wrong NeuroLang programs on brain-region questions in another experiment. They are not used here, because those questions read other tables and have no ProvSQL counterpart.
 
 After a first power simulation, and before any reading, we changed the primary statistic from the catch rate at 10% false rejections to its average up to 20%, and added 55 questions with right programs only.
 
@@ -88,16 +90,15 @@ The planted errors come from a Claude model, and so do the checkers. The third c
 |---|---|---|---|
 | Claude Sonnet 5.6 | 3945 | $27.58 | $67.03 |
 | Claude Haiku 5.5 | 3945 | $1.37 | $3.35 |
-| Claude Opus 5.6 | 2367 | $33.10 | $80.44 |
-| Total | 10257 | $62.05 | $150.82 |
+| Claude Opus 5.6 | 2367 | $33.09 | $80.43 |
+| Total | 10257 | $62.04 | $150.81 |
 
-Input tokens were counted on the real prompts. The expected cost assumes 1000 output tokens for a reading, and the last column 3000. Prices are those of the Batch API, read on 25 December 2026. Haiku and Sonnet run first, so that the primary analysis is complete before Opus reads anything. The run stops before a round of readings that could take the total above **$120**. No other paid call is made.
+The discarded round cost $0.20, which counts toward the limit below. Input tokens were counted on the real prompts. The expected cost assumes 1000 output tokens for a reading, and the last column 3000. Prices are those of the Batch API, read on 25 December 2026. Haiku and Sonnet run first, so that the primary analysis is complete before Opus reads anything. The run stops before a round of readings that could take the total above **$120**. No other paid call is made.
 
 ## Dates
 
 | Step | Date |
 |---|---|
 | Protocol, programs and code frozen | on approval |
-| One round of Haiku readings, to check that answers are valid; no comparison of languages is computed | same day |
 | All readings | within 2 days |
 | Results, whatever they are | the day after |

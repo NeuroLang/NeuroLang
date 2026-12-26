@@ -60,7 +60,7 @@
 "origin": "own",
 "key": "o:P2a-0|neurolang|right",
 "error": null,
-"text": "ans(p) :- PROB[COUNT(d) >= 1 // test_evidence(d, 'PRSS36', 'AD'), dataset_organ(d, 'brain')] = p"
+"text": "ans(p) :- PROB[COUNT(d; test_evidence(d, 'PRSS36', 'AD'), dataset_organ(d, 'brain')) >= 1] = p"
 },
 {
 "question": "o:P2a-0",
@@ -69,7 +69,7 @@
 "origin": "own",
 "key": "o:P2a-0|neurolang|organ dropped",
 "error": "organ dropped",
-"text": "ans(p) :- PROB[COUNT(d) >= 1 // test_evidence(d, 'PRSS36', 'AD')] = p"
+"text": "ans(p) :- PROB[COUNT(d; test_evidence(d, 'PRSS36', 'AD')) >= 1] = p"
 },
 {
 "question": "o:P2a-0",
@@ -78,7 +78,7 @@
 "origin": "own",
 "key": "o:P2a-0|neurolang|disease dropped",
 "error": "disease dropped",
-"text": "ans(p) :- PROB[COUNT(d) >= 1 // test_evidence(d, 'PRSS36', _), dataset_organ(d, 'brain')] = p"
+"text": "ans(p) :- PROB[COUNT(d; test_evidence(d, 'PRSS36', _), dataset_organ(d, 'brain')) >= 1] = p"
 },
 {
 "question": "o:P2a-2",
@@ -186,7 +186,7 @@
 "origin": "own",
 "key": "f:P2a-0|neurolang|right",
 "error": null,
-"text": "ans(probability) :- PROB[COUNT(d) >= 1 // test_evidence(d, 'KAT8', 'PD'), dataset_organ(d, 'brain')] = probability"
+"text": "ans(probability) :- PROB[COUNT(d; test_evidence(d, 'KAT8', 'PD'), dataset_organ(d, 'brain')) >= 1] = probability"
 },
 {
 "question": "f:P2a-1",
@@ -258,7 +258,7 @@
 "origin": "own",
 "key": "o:P2c-0|neurolang|right",
 "error": null,
-"text": "ans(p) :- PROB[COUNT(s) >= 1 // snp_causal(s, 'GALNT6', 'AD')] = p"
+"text": "ans(p) :- PROB[COUNT(s; snp_causal(s, 'GALNT6', 'AD')) >= 1] = p"
 },
 {
 "question": "o:P2c-0",
@@ -267,7 +267,7 @@
 "origin": "own",
 "key": "o:P2c-0|neurolang|disease dropped",
 "error": "disease dropped",
-"text": "ans(p) :- PROB[COUNT(s) >= 1 // snp_causal(s, 'GALNT6', _)] = p"
+"text": "ans(p) :- PROB[COUNT(s; snp_causal(s, 'GALNT6', _)) >= 1] = p"
 },
 {
 "question": "o:P2c-1",
@@ -312,7 +312,7 @@
 "origin": "own",
 "key": "o:P2c-1|neurolang|right",
 "error": null,
-"text": "ans(p) :- PROB[COUNT(s) >= 1 // snp_causal(s, 'NFYA', 'AD')] = p"
+"text": "ans(p) :- PROB[COUNT(s; snp_causal(s, 'NFYA', 'AD')) >= 1] = p"
 },
 {
 "question": "o:P2c-1",
@@ -321,7 +321,7 @@
 "origin": "own",
 "key": "o:P2c-1|neurolang|disease dropped",
 "error": "disease dropped",
-"text": "ans(p) :- PROB[COUNT(s) >= 1 // snp_causal(s, 'NFYA', _)] = p"
+"text": "ans(p) :- PROB[COUNT(s; snp_causal(s, 'NFYA', _)) >= 1] = p"
 },
 {
 "question": "f:P2c-3",
@@ -348,7 +348,7 @@
 "origin": "own",
 "key": "f:P2c-3|neurolang|right",
 "error": null,
-"text": "ans(p) :- PROB[COUNT(s) >= 1 // snp_causal(s, 'VWA7', 'AD')] = p"
+"text": "ans(p) :- PROB[COUNT(s; snp_causal(s, 'VWA7', 'AD')) >= 1] = p"
 },
 {
 "question": "o:P2c-2",
@@ -375,7 +375,7 @@
 "origin": "own",
 "key": "o:P2c-2|neurolang|right",
 "error": null,
-"text": "ans(p) :- PROB[COUNT(s) >= 1 // snp_causal(s, 'SIPA1L2', 'AD')] = p"
+"text": "ans(p) :- PROB[COUNT(s; snp_causal(s, 'SIPA1L2', 'AD')) >= 1] = p"
 },
 {
 "question": "o:P3a-0",
@@ -510,7 +510,7 @@
 "origin": "own",
 "key": "o:P3a-5|neurolang|right",
 "error": null,
-"text": "ans(p) :- PROB[COUNT(g) >= 1 // drug_target('Carfilzomib', g), test_evidence(_, g, 'AD')] = p"
+"text": "ans(p) :- PROB[COUNT(g; drug_target('Carfilzomib', g), test_evidence(_, g, 'AD')) >= 1] = p"
 },
 {
 "question": "f:P3a-1",
@@ -582,7 +582,7 @@
 "origin": "own",
 "key": "o:P3b-0|neurolang|right",
 "error": null,
-"text": "ans(probability) :- PROB[COUNT(gene) >= 1 // drug_target('Pralsetinib', gene), snp_causal(_, gene, 'AD')] = probability"
+"text": "ans(probability) :- PROB[COUNT(gene; drug_target('Pralsetinib', gene), snp_causal(_, gene, 'AD')) >= 1] = probability"
 },
 {
 "question": "o:P3b-0",
@@ -591,7 +591,7 @@
 "origin": "own",
 "key": "o:P3b-0|neurolang|disease dropped",
 "error": "disease dropped",
-"text": "ans(probability) :- PROB[COUNT(gene) >= 1 // drug_target('Pralsetinib', gene), snp_causal(_, gene, _)] = probability"
+"text": "ans(probability) :- PROB[COUNT(gene; drug_target('Pralsetinib', gene), snp_causal(_, gene, _)) >= 1] = probability"
 },
 {
 "question": "o:P3b-1",
@@ -636,7 +636,7 @@
 "origin": "own",
 "key": "o:P3b-1|neurolang|right",
 "error": null,
-"text": "ans(p) :- PROB[COUNT(g) >= 1 // drug_target('Metformin Hydrochloride', g), snp_causal(_, g, 'AD')] = p"
+"text": "ans(p) :- PROB[COUNT(g; drug_target('Metformin Hydrochloride', g), snp_causal(_, g, 'AD')) >= 1] = p"
 },
 {
 "question": "o:P3b-1",
@@ -645,7 +645,7 @@
 "origin": "own",
 "key": "o:P3b-1|neurolang|disease dropped",
 "error": "disease dropped",
-"text": "ans(p) :- PROB[COUNT(g) >= 1 // drug_target('Metformin Hydrochloride', g), snp_causal(_, g, _)] = p"
+"text": "ans(p) :- PROB[COUNT(g; drug_target('Metformin Hydrochloride', g), snp_causal(_, g, _)) >= 1] = p"
 },
 {
 "question": "o:P3b-2",
@@ -798,7 +798,7 @@
 "origin": "own",
 "key": "o:P3c-1|neurolang|right",
 "error": null,
-"text": "ans(p) :- PROB[COUNT(d) >= 1 // test_evidence(d, 'RNF111', 'AD'), dataset_reliable(d)] = p"
+"text": "ans(p) :- PROB[COUNT(d; test_evidence(d, 'RNF111', 'AD'), dataset_reliable(d)) >= 1] = p"
 },
 {
 "question": "o:P3c-1",
@@ -807,7 +807,7 @@
 "origin": "own",
 "key": "o:P3c-1|neurolang|reliability dropped",
 "error": "reliability dropped",
-"text": "ans(p) :- PROB[COUNT(d) >= 1 // test_evidence(d, 'RNF111', 'AD')] = p"
+"text": "ans(p) :- PROB[COUNT(d; test_evidence(d, 'RNF111', 'AD')) >= 1] = p"
 },
 {
 "question": "o:P3c-4",
@@ -861,7 +861,7 @@
 "origin": "own",
 "key": "f:P3c-4|neurolang|right",
 "error": null,
-"text": "ans(p) :- PROB[COUNT(d) >= 1 // test_evidence(d, 'ZNF165', 'AD'), dataset_reliable(d)] = p"
+"text": "ans(p) :- PROB[COUNT(d; test_evidence(d, 'ZNF165', 'AD'), dataset_reliable(d)) >= 1] = p"
 },
 {
 "question": "o:P4a-2",
@@ -1122,7 +1122,7 @@
 "origin": "own",
 "key": "o:P4b-1|neurolang|right",
 "error": null,
-"text": "pair(d, g) :- dataset_reliable(d), drug_target('Metformin Hydrochloride', g), test_evidence(d, g, 'PD').\nans(p) :- PROB[COUNT(d) >= 1 // pair(d, g)] = p"
+"text": "pair(d, g) :- dataset_reliable(d), drug_target('Metformin Hydrochloride', g), test_evidence(d, g, 'PD').\nans(p) :- PROB[COUNT(d; pair(d, g)) >= 1] = p"
 },
 {
 "question": "o:P4b-1",
@@ -1131,7 +1131,7 @@
 "origin": "own",
 "key": "o:P4b-1|neurolang|reliability dropped",
 "error": "reliability dropped",
-"text": "pair(d, g) :- drug_target('Metformin Hydrochloride', g), test_evidence(d, g, 'PD').\nans(p) :- PROB[COUNT(d) >= 1 // pair(d, g)] = p"
+"text": "pair(d, g) :- drug_target('Metformin Hydrochloride', g), test_evidence(d, g, 'PD').\nans(p) :- PROB[COUNT(d; pair(d, g)) >= 1] = p"
 },
 {
 "question": "o:P4b-3",
@@ -2742,7 +2742,7 @@
 "origin": "own",
 "key": "o:P7b-0|neurolang|right",
 "error": null,
-"text": "ans(n) :- EXPECT[COUNT(g) // drug_target('Solifenacin Succinate', g), test_evidence(d, g, 'FTD'), dataset_reliable(d)] = n"
+"text": "ans(n) :- EXPECT[COUNT(g; drug_target('Solifenacin Succinate', g), test_evidence(d, g, 'FTD'), dataset_reliable(d))] = n"
 },
 {
 "question": "o:P7b-0",
@@ -2751,7 +2751,7 @@
 "origin": "own",
 "key": "o:P7b-0|neurolang|reliability dropped",
 "error": "reliability dropped",
-"text": "ans(n) :- EXPECT[COUNT(g) // drug_target('Solifenacin Succinate', g), test_evidence(d, g, 'FTD')] = n"
+"text": "ans(n) :- EXPECT[COUNT(g; drug_target('Solifenacin Succinate', g), test_evidence(d, g, 'FTD'))] = n"
 },
 {
 "question": "o:P7b-2",
@@ -2796,7 +2796,7 @@
 "origin": "own",
 "key": "o:P7b-2|neurolang|right",
 "error": null,
-"text": "has_evidence(gene) :- test_evidence(dataset, gene, 'LBD'), dataset_reliable(dataset).\nans(n) :- EXPECT[COUNT(gene) // drug_target('Selpercatinib', gene), has_evidence(gene)] = n"
+"text": "has_evidence(gene) :- test_evidence(dataset, gene, 'LBD'), dataset_reliable(dataset).\nans(n) :- EXPECT[COUNT(gene; drug_target('Selpercatinib', gene), has_evidence(gene))] = n"
 },
 {
 "question": "o:P7b-2",
@@ -2805,7 +2805,7 @@
 "origin": "own",
 "key": "o:P7b-2|neurolang|reliability dropped",
 "error": "reliability dropped",
-"text": "has_evidence(gene) :- test_evidence(dataset, gene, 'LBD').\nans(n) :- EXPECT[COUNT(gene) // drug_target('Selpercatinib', gene), has_evidence(gene)] = n"
+"text": "has_evidence(gene) :- test_evidence(dataset, gene, 'LBD').\nans(n) :- EXPECT[COUNT(gene; drug_target('Selpercatinib', gene), has_evidence(gene))] = n"
 },
 {
 "question": "o:P7b-4",
@@ -2832,7 +2832,7 @@
 "origin": "own",
 "key": "o:P7b-4|neurolang|right",
 "error": null,
-"text": "evidence(gene) :- drug_target('Osimertinib', gene), test_evidence(dataset, gene, 'AD'), dataset_reliable(dataset)\nans(n) :- EXPECT[COUNT(gene) // evidence(gene)] = n"
+"text": "evidence(gene) :- drug_target('Osimertinib', gene), test_evidence(dataset, gene, 'AD'), dataset_reliable(dataset)\nans(n) :- EXPECT[COUNT(gene; evidence(gene))] = n"
 },
 {
 "question": "o:P7b-5",
@@ -2859,7 +2859,7 @@
 "origin": "own",
 "key": "o:P7b-5|neurolang|right",
 "error": null,
-"text": "ans(n) :- EXPECT[COUNT(g) // drug_target('Donepezil Hydrochloride', g), test_evidence(d, g, 'AD'), dataset_reliable(d)] = n"
+"text": "ans(n) :- EXPECT[COUNT(g; drug_target('Donepezil Hydrochloride', g), test_evidence(d, g, 'AD'), dataset_reliable(d))] = n"
 },
 {
 "question": "o:P7c-5",
@@ -2904,7 +2904,7 @@
 "origin": "own",
 "key": "o:P7c-5|neurolang|right",
 "error": null,
-"text": "evidence(d) :- drug_target('Brigatinib', g), test_evidence(d, g, 'AD').\nans(n) :- EXPECT[COUNT(d) // dataset_reliable(d), evidence(d)] = n."
+"text": "evidence(d) :- drug_target('Brigatinib', g), test_evidence(d, g, 'AD').\nans(n) :- EXPECT[COUNT(d; dataset_reliable(d), evidence(d))] = n."
 },
 {
 "question": "o:P7c-5",
@@ -2913,7 +2913,7 @@
 "origin": "own",
 "key": "o:P7c-5|neurolang|reliability dropped",
 "error": "reliability dropped",
-"text": "evidence(d) :- drug_target('Brigatinib', g), test_evidence(d, g, 'AD').\nans(n) :- EXPECT[COUNT(d) // evidence(d)] = n."
+"text": "evidence(d) :- drug_target('Brigatinib', g), test_evidence(d, g, 'AD').\nans(n) :- EXPECT[COUNT(d; evidence(d))] = n."
 },
 {
 "question": "f:P7c-0",
@@ -2958,7 +2958,7 @@
 "origin": "own",
 "key": "f:P7c-0|neurolang|right",
 "error": null,
-"text": "qualifies(d) :- dataset_reliable(d), drug_target('Afatinib', g), test_evidence(d, g, 'AD').\nans(n) :- EXPECT[COUNT(d) // qualifies(d)] = n."
+"text": "qualifies(d) :- dataset_reliable(d), drug_target('Afatinib', g), test_evidence(d, g, 'AD').\nans(n) :- EXPECT[COUNT(d; qualifies(d))] = n."
 },
 {
 "question": "f:P7c-0",
@@ -2967,7 +2967,7 @@
 "origin": "own",
 "key": "f:P7c-0|neurolang|reliability dropped",
 "error": "reliability dropped",
-"text": "qualifies(d) :- drug_target('Afatinib', g), test_evidence(d, g, 'AD').\nans(n) :- EXPECT[COUNT(d) // qualifies(d)] = n."
+"text": "qualifies(d) :- drug_target('Afatinib', g), test_evidence(d, g, 'AD').\nans(n) :- EXPECT[COUNT(d; qualifies(d))] = n."
 },
 {
 "question": "f:P7c-2",
@@ -2994,7 +2994,7 @@
 "origin": "own",
 "key": "f:P7c-2|neurolang|right",
 "error": null,
-"text": "evidence_dataset(d) :- dataset_reliable(d), exists(g; drug_target('Bortezomib', g), test_evidence(d, g, 'AD')).\nans(n) :- EXPECT[COUNT(d) // evidence_dataset(d)] = n."
+"text": "evidence_dataset(d) :- dataset_reliable(d), exists(g; drug_target('Bortezomib', g), test_evidence(d, g, 'AD')).\nans(n) :- EXPECT[COUNT(d; evidence_dataset(d))] = n."
 },
 {
 "question": "o:P7c-1",
@@ -3021,7 +3021,7 @@
 "origin": "own",
 "key": "o:P7c-1|neurolang|right",
 "error": null,
-"text": "qualifying(d) :- dataset_reliable(d), drug_target('Ixazomib', g), test_evidence(d, g, 'AD')\nans(n) :- EXPECT[1 // qualifying(d)] = n"
+"text": "qualifying(d) :- dataset_reliable(d), drug_target('Ixazomib', g), test_evidence(d, g, 'AD')\nans(n) :- EXPECT[1; qualifying(d)] = n"
 },
 {
 "question": "f:P4d-3",
@@ -4596,7 +4596,7 @@
 "origin": "own",
 "key": "h:H6-1|neurolang|right",
 "error": null,
-"text": "below(c) :- rdfs:subClassOf(c, <http://probquery.example/mesh/Neoplasms>).\nbelow(c) :- rdfs:subClassOf(c, d), below(d).\nheading(c) :- rdfs:label(c, _), (c == <http://probquery.example/mesh/Neoplasms>).\nheading(c) :- below(c).\nind_h(h) :- heading(c), rdfs:label(c, h).\nans(p) :- PROB[COUNT(h) >= 1 // ind_h(h), indication_success('Calcipotriene', h)] = p."
+"text": "below(c) :- rdfs:subClassOf(c, <http://probquery.example/mesh/Neoplasms>).\nbelow(c) :- rdfs:subClassOf(c, d), below(d).\nheading(c) :- rdfs:label(c, _), (c == <http://probquery.example/mesh/Neoplasms>).\nheading(c) :- below(c).\nind_h(h) :- heading(c), rdfs:label(c, h).\nans(p) :- PROB[COUNT(h; ind_h(h), indication_success('Calcipotriene', h)) >= 1] = p."
 },
 {
 "question": "h:H6-1",
@@ -4605,7 +4605,7 @@
 "origin": "own",
 "key": "h:H6-1|neurolang|children only",
 "error": "children only",
-"text": "below(c) :- rdfs:subClassOf(c, <http://probquery.example/mesh/Neoplasms>).\nheading(c) :- rdfs:label(c, _), (c == <http://probquery.example/mesh/Neoplasms>).\nheading(c) :- below(c).\nind_h(h) :- heading(c), rdfs:label(c, h).\nans(p) :- PROB[COUNT(h) >= 1 // ind_h(h), indication_success('Calcipotriene', h)] = p."
+"text": "below(c) :- rdfs:subClassOf(c, <http://probquery.example/mesh/Neoplasms>).\nheading(c) :- rdfs:label(c, _), (c == <http://probquery.example/mesh/Neoplasms>).\nheading(c) :- below(c).\nind_h(h) :- heading(c), rdfs:label(c, h).\nans(p) :- PROB[COUNT(h; ind_h(h), indication_success('Calcipotriene', h)) >= 1] = p."
 },
 {
 "question": "h:H6-1",
@@ -4614,7 +4614,7 @@
 "origin": "own",
 "key": "h:H6-1|neurolang|heading only",
 "error": "heading only",
-"text": "heading(c) :- rdfs:label(c, _), (c == <http://probquery.example/mesh/Neoplasms>).\nind_h(h) :- heading(c), rdfs:label(c, h).\nans(p) :- PROB[COUNT(h) >= 1 // ind_h(h), indication_success('Calcipotriene', h)] = p."
+"text": "heading(c) :- rdfs:label(c, _), (c == <http://probquery.example/mesh/Neoplasms>).\nind_h(h) :- heading(c), rdfs:label(c, h).\nans(p) :- PROB[COUNT(h; ind_h(h), indication_success('Calcipotriene', h)) >= 1] = p."
 },
 {
 "question": "h:H6-2",
@@ -5379,7 +5379,7 @@
 "origin": "own",
 "key": "h:H13-2|neurolang|right",
 "error": null,
-"text": "reliable_evidence(d) :- test_evidence(d, 'TAP2', 'AD'), dataset_reliable(d).\natleast1(p1) :- PROB[COUNT(d) >= 1 // reliable_evidence(d)] = p1.\natleast2(p2) :- PROB[COUNT(d) >= 2 // reliable_evidence(d)] = p2.\nans(p) :- atleast1(p1), atleast2(p2), (p == (p2 / p1))"
+"text": "reliable_evidence(d) :- test_evidence(d, 'TAP2', 'AD'), dataset_reliable(d).\natleast1(p1) :- PROB[COUNT(d; reliable_evidence(d)) >= 1] = p1.\natleast2(p2) :- PROB[COUNT(d; reliable_evidence(d)) >= 2] = p2.\nans(p) :- atleast1(p1), atleast2(p2), (p == (p2 / p1))"
 },
 {
 "question": "h:H13-2",
@@ -5388,7 +5388,7 @@
 "origin": "own",
 "key": "h:H13-2|neurolang|condition dropped",
 "error": "condition dropped",
-"text": "reliable_evidence(d) :- test_evidence(d, 'TAP2', 'AD'), dataset_reliable(d).\nans(p) :- PROB[COUNT(d) >= 2 // reliable_evidence(d)] = p."
+"text": "reliable_evidence(d) :- test_evidence(d, 'TAP2', 'AD'), dataset_reliable(d).\nans(p) :- PROB[COUNT(d; reliable_evidence(d)) >= 2] = p."
 },
 {
 "question": "h:H13-2",
@@ -5397,7 +5397,7 @@
 "origin": "own",
 "key": "h:H13-2|neurolang|reliability dropped",
 "error": "reliability dropped",
-"text": "evidence(d) :- test_evidence(d, 'TAP2', 'AD').\natleast1(p1) :- PROB[COUNT(d) >= 1 // evidence(d)] = p1.\natleast2(p2) :- PROB[COUNT(d) >= 2 // evidence(d)] = p2.\nans(p) :- atleast1(p1), atleast2(p2), (p == (p2 / p1))"
+"text": "evidence(d) :- test_evidence(d, 'TAP2', 'AD').\natleast1(p1) :- PROB[COUNT(d; evidence(d)) >= 1] = p1.\natleast2(p2) :- PROB[COUNT(d; evidence(d)) >= 2] = p2.\nans(p) :- atleast1(p1), atleast2(p2), (p == (p2 / p1))"
 },
 {
 "question": "h:H13-4",
@@ -5460,7 +5460,7 @@
 "origin": "transplanted",
 "key": "h:H13-4|neurolang|right",
 "error": null,
-"text": "reliable_evidence(d) :- test_evidence(d, 'C17orf107', 'AD'), dataset_reliable(d).\natleast1(p1) :- PROB[COUNT(d) >= 1 // reliable_evidence(d)] = p1.\natleast2(p2) :- PROB[COUNT(d) >= 2 // reliable_evidence(d)] = p2.\nans(p) :- atleast1(p1), atleast2(p2), (p == (p2 / p1))"
+"text": "reliable_evidence(d) :- test_evidence(d, 'C17orf107', 'AD'), dataset_reliable(d).\natleast1(p1) :- PROB[COUNT(d; reliable_evidence(d)) >= 1] = p1.\natleast2(p2) :- PROB[COUNT(d; reliable_evidence(d)) >= 2] = p2.\nans(p) :- atleast1(p1), atleast2(p2), (p == (p2 / p1))"
 },
 {
 "question": "h:H13-4",
@@ -5469,7 +5469,7 @@
 "origin": "transplanted",
 "key": "h:H13-4|neurolang|condition dropped",
 "error": "condition dropped",
-"text": "reliable_evidence(d) :- test_evidence(d, 'C17orf107', 'AD'), dataset_reliable(d).\nans(p) :- PROB[COUNT(d) >= 2 // reliable_evidence(d)] = p."
+"text": "reliable_evidence(d) :- test_evidence(d, 'C17orf107', 'AD'), dataset_reliable(d).\nans(p) :- PROB[COUNT(d; reliable_evidence(d)) >= 2] = p."
 },
 {
 "question": "h:H13-4",
@@ -5478,7 +5478,7 @@
 "origin": "transplanted",
 "key": "h:H13-4|neurolang|reliability dropped",
 "error": "reliability dropped",
-"text": "evidence(d) :- test_evidence(d, 'C17orf107', 'AD').\natleast1(p1) :- PROB[COUNT(d) >= 1 // evidence(d)] = p1.\natleast2(p2) :- PROB[COUNT(d) >= 2 // evidence(d)] = p2.\nans(p) :- atleast1(p1), atleast2(p2), (p == (p2 / p1))"
+"text": "evidence(d) :- test_evidence(d, 'C17orf107', 'AD').\natleast1(p1) :- PROB[COUNT(d; evidence(d)) >= 1] = p1.\natleast2(p2) :- PROB[COUNT(d; evidence(d)) >= 2] = p2.\nans(p) :- atleast1(p1), atleast2(p2), (p == (p2 / p1))"
 },
 {
 "question": "h:H13-0",
@@ -5505,7 +5505,7 @@
 "origin": "transplanted",
 "key": "h:H13-0|neurolang|right",
 "error": null,
-"text": "reliable_evidence(d) :- test_evidence(d, 'GPX4', 'AD'), dataset_reliable(d).\natleast1(p1) :- PROB[COUNT(d) >= 1 // reliable_evidence(d)] = p1.\natleast2(p2) :- PROB[COUNT(d) >= 2 // reliable_evidence(d)] = p2.\nans(p) :- atleast1(p1), atleast2(p2), (p == (p2 / p1))"
+"text": "reliable_evidence(d) :- test_evidence(d, 'GPX4', 'AD'), dataset_reliable(d).\natleast1(p1) :- PROB[COUNT(d; reliable_evidence(d)) >= 1] = p1.\natleast2(p2) :- PROB[COUNT(d; reliable_evidence(d)) >= 2] = p2.\nans(p) :- atleast1(p1), atleast2(p2), (p == (p2 / p1))"
 },
 {
 "question": "h:H13-5",
@@ -5532,7 +5532,7 @@
 "origin": "transplanted",
 "key": "h:H13-5|neurolang|right",
 "error": null,
-"text": "reliable_evidence(d) :- test_evidence(d, 'RP11-252A24.7', 'AD'), dataset_reliable(d).\natleast1(p1) :- PROB[COUNT(d) >= 1 // reliable_evidence(d)] = p1.\natleast2(p2) :- PROB[COUNT(d) >= 2 // reliable_evidence(d)] = p2.\nans(p) :- atleast1(p1), atleast2(p2), (p == (p2 / p1))"
+"text": "reliable_evidence(d) :- test_evidence(d, 'RP11-252A24.7', 'AD'), dataset_reliable(d).\natleast1(p1) :- PROB[COUNT(d; reliable_evidence(d)) >= 1] = p1.\natleast2(p2) :- PROB[COUNT(d; reliable_evidence(d)) >= 2] = p2.\nans(p) :- atleast1(p1), atleast2(p2), (p == (p2 / p1))"
 },
 {
 "question": "h:H14-0",
@@ -5595,7 +5595,7 @@
 "origin": "repaired",
 "key": "h:H14-0|neurolang|right",
 "error": null,
-"text": "under(c, c) :- rdfs:label(c, _).\nunder(c, h) :- rdfs:subClassOf(c, p), under(p, h).\nbi_success(l) :- under(c, <http://probquery.example/mesh/Bacterial%20Infections>), rdfs:label(c, l), indication_success('Doxycycline', l).\ngp_success(l) :- under(c, <http://probquery.example/mesh/Gram-Positive%20Bacterial%20Infections>), rdfs:label(c, l), indication_success('Doxycycline', l).\ntwo(p2) :- PROB[COUNT(l) >= 2 // gp_success(l)] = p2.\none(p1) :- PROB[COUNT(l) >= 1 // bi_success(l)] = p1.\nans(p) :- two(p2), one(p1), (p == (p2 / p1))."
+"text": "under(c, c) :- rdfs:label(c, _).\nunder(c, h) :- rdfs:subClassOf(c, p), under(p, h).\nbi_success(l) :- under(c, <http://probquery.example/mesh/Bacterial%20Infections>), rdfs:label(c, l), indication_success('Doxycycline', l).\ngp_success(l) :- under(c, <http://probquery.example/mesh/Gram-Positive%20Bacterial%20Infections>), rdfs:label(c, l), indication_success('Doxycycline', l).\ntwo(p2) :- PROB[COUNT(l; gp_success(l)) >= 2] = p2.\none(p1) :- PROB[COUNT(l; bi_success(l)) >= 1] = p1.\nans(p) :- two(p2), one(p1), (p == (p2 / p1))."
 },
 {
 "question": "h:H14-0",
@@ -5604,7 +5604,7 @@
 "origin": "repaired",
 "key": "h:H14-0|neurolang|condition dropped",
 "error": "condition dropped",
-"text": "under(c, c) :- rdfs:label(c, _).\nunder(c, h) :- rdfs:subClassOf(c, p), under(p, h).\ngp_success(l) :- under(c, <http://probquery.example/mesh/Gram-Positive%20Bacterial%20Infections>), rdfs:label(c, l), indication_success('Doxycycline', l).\nans(p) :- PROB[COUNT(l) >= 2 // gp_success(l)] = p."
+"text": "under(c, c) :- rdfs:label(c, _).\nunder(c, h) :- rdfs:subClassOf(c, p), under(p, h).\ngp_success(l) :- under(c, <http://probquery.example/mesh/Gram-Positive%20Bacterial%20Infections>), rdfs:label(c, l), indication_success('Doxycycline', l).\nans(p) :- PROB[COUNT(l; gp_success(l)) >= 2] = p."
 },
 {
 "question": "h:H14-0",
@@ -5613,7 +5613,7 @@
 "origin": "repaired",
 "key": "h:H14-0|neurolang|condition on the narrower event",
 "error": "condition on the narrower event",
-"text": "under(c, c) :- rdfs:label(c, _).\nunder(c, h) :- rdfs:subClassOf(c, p), under(p, h).\ngp_success(l) :- under(c, <http://probquery.example/mesh/Gram-Positive%20Bacterial%20Infections>), rdfs:label(c, l), indication_success('Doxycycline', l).\ntwo(p2) :- PROB[COUNT(l) >= 2 // gp_success(l)] = p2.\none(p1) :- PROB[COUNT(l) >= 1 // gp_success(l)] = p1.\nans(p) :- two(p2), one(p1), (p == (p2 / p1))."
+"text": "under(c, c) :- rdfs:label(c, _).\nunder(c, h) :- rdfs:subClassOf(c, p), under(p, h).\ngp_success(l) :- under(c, <http://probquery.example/mesh/Gram-Positive%20Bacterial%20Infections>), rdfs:label(c, l), indication_success('Doxycycline', l).\ntwo(p2) :- PROB[COUNT(l; gp_success(l)) >= 2] = p2.\none(p1) :- PROB[COUNT(l; gp_success(l)) >= 1] = p1.\nans(p) :- two(p2), one(p1), (p == (p2 / p1))."
 },
 {
 "question": "h:H14-3",
@@ -5676,7 +5676,7 @@
 "origin": "repaired",
 "key": "h:H14-3|neurolang|right",
 "error": null,
-"text": "under(c, c) :- rdfs:label(c, _).\nunder(c, h) :- rdfs:subClassOf(c, p), under(p, h).\nbi_success(l) :- under(c, <http://probquery.example/mesh/Nerve%20Sheath%20Neoplasms>), rdfs:label(c, l), indication_success('Imatinib Mesylate', l).\ngp_success(l) :- under(c, <http://probquery.example/mesh/Neurofibroma>), rdfs:label(c, l), indication_success('Imatinib Mesylate', l).\ntwo(p2) :- PROB[COUNT(l) >= 2 // gp_success(l)] = p2.\none(p1) :- PROB[COUNT(l) >= 1 // bi_success(l)] = p1.\nans(p) :- two(p2), one(p1), (p == (p2 / p1))."
+"text": "under(c, c) :- rdfs:label(c, _).\nunder(c, h) :- rdfs:subClassOf(c, p), under(p, h).\nbi_success(l) :- under(c, <http://probquery.example/mesh/Nerve%20Sheath%20Neoplasms>), rdfs:label(c, l), indication_success('Imatinib Mesylate', l).\ngp_success(l) :- under(c, <http://probquery.example/mesh/Neurofibroma>), rdfs:label(c, l), indication_success('Imatinib Mesylate', l).\ntwo(p2) :- PROB[COUNT(l; gp_success(l)) >= 2] = p2.\none(p1) :- PROB[COUNT(l; bi_success(l)) >= 1] = p1.\nans(p) :- two(p2), one(p1), (p == (p2 / p1))."
 },
 {
 "question": "h:H14-3",
@@ -5685,7 +5685,7 @@
 "origin": "repaired",
 "key": "h:H14-3|neurolang|condition dropped",
 "error": "condition dropped",
-"text": "under(c, c) :- rdfs:label(c, _).\nunder(c, h) :- rdfs:subClassOf(c, p), under(p, h).\ngp_success(l) :- under(c, <http://probquery.example/mesh/Neurofibroma>), rdfs:label(c, l), indication_success('Imatinib Mesylate', l).\nans(p) :- PROB[COUNT(l) >= 2 // gp_success(l)] = p."
+"text": "under(c, c) :- rdfs:label(c, _).\nunder(c, h) :- rdfs:subClassOf(c, p), under(p, h).\ngp_success(l) :- under(c, <http://probquery.example/mesh/Neurofibroma>), rdfs:label(c, l), indication_success('Imatinib Mesylate', l).\nans(p) :- PROB[COUNT(l; gp_success(l)) >= 2] = p."
 },
 {
 "question": "h:H14-3",
@@ -5694,7 +5694,7 @@
 "origin": "repaired",
 "key": "h:H14-3|neurolang|condition on the narrower event",
 "error": "condition on the narrower event",
-"text": "under(c, c) :- rdfs:label(c, _).\nunder(c, h) :- rdfs:subClassOf(c, p), under(p, h).\ngp_success(l) :- under(c, <http://probquery.example/mesh/Neurofibroma>), rdfs:label(c, l), indication_success('Imatinib Mesylate', l).\ntwo(p2) :- PROB[COUNT(l) >= 2 // gp_success(l)] = p2.\none(p1) :- PROB[COUNT(l) >= 1 // gp_success(l)] = p1.\nans(p) :- two(p2), one(p1), (p == (p2 / p1))."
+"text": "under(c, c) :- rdfs:label(c, _).\nunder(c, h) :- rdfs:subClassOf(c, p), under(p, h).\ngp_success(l) :- under(c, <http://probquery.example/mesh/Neurofibroma>), rdfs:label(c, l), indication_success('Imatinib Mesylate', l).\ntwo(p2) :- PROB[COUNT(l; gp_success(l)) >= 2] = p2.\none(p1) :- PROB[COUNT(l; gp_success(l)) >= 1] = p1.\nans(p) :- two(p2), one(p1), (p == (p2 / p1))."
 },
 {
 "question": "h:H14-1",
@@ -5721,7 +5721,7 @@
 "origin": "repaired",
 "key": "h:H14-1|neurolang|right",
 "error": null,
-"text": "under(c, c) :- rdfs:label(c, _).\nunder(c, h) :- rdfs:subClassOf(c, p), under(p, h).\nbi_success(l) :- under(c, <http://probquery.example/mesh/Nervous%20System%20Diseases>), rdfs:label(c, l), indication_success('Cannabidiol', l).\ngp_success(l) :- under(c, <http://probquery.example/mesh/Neurocutaneous%20Syndromes>), rdfs:label(c, l), indication_success('Cannabidiol', l).\ntwo(p2) :- PROB[COUNT(l) >= 2 // gp_success(l)] = p2.\none(p1) :- PROB[COUNT(l) >= 1 // bi_success(l)] = p1.\nans(p) :- two(p2), one(p1), (p == (p2 / p1))."
+"text": "under(c, c) :- rdfs:label(c, _).\nunder(c, h) :- rdfs:subClassOf(c, p), under(p, h).\nbi_success(l) :- under(c, <http://probquery.example/mesh/Nervous%20System%20Diseases>), rdfs:label(c, l), indication_success('Cannabidiol', l).\ngp_success(l) :- under(c, <http://probquery.example/mesh/Neurocutaneous%20Syndromes>), rdfs:label(c, l), indication_success('Cannabidiol', l).\ntwo(p2) :- PROB[COUNT(l; gp_success(l)) >= 2] = p2.\none(p1) :- PROB[COUNT(l; bi_success(l)) >= 1] = p1.\nans(p) :- two(p2), one(p1), (p == (p2 / p1))."
 },
 {
 "question": "h:H14-2",
@@ -5748,6 +5748,6 @@
 "origin": "repaired",
 "key": "h:H14-2|neurolang|right",
 "error": null,
-"text": "under(c, c) :- rdfs:label(c, _).\nunder(c, h) :- rdfs:subClassOf(c, p), under(p, h).\nbi_success(l) :- under(c, <http://probquery.example/mesh/Infections>), rdfs:label(c, l), indication_success('Nitric Oxide', l).\ngp_success(l) :- under(c, <http://probquery.example/mesh/Vector%20Borne%20Diseases>), rdfs:label(c, l), indication_success('Nitric Oxide', l).\ntwo(p2) :- PROB[COUNT(l) >= 2 // gp_success(l)] = p2.\none(p1) :- PROB[COUNT(l) >= 1 // bi_success(l)] = p1.\nans(p) :- two(p2), one(p1), (p == (p2 / p1))."
+"text": "under(c, c) :- rdfs:label(c, _).\nunder(c, h) :- rdfs:subClassOf(c, p), under(p, h).\nbi_success(l) :- under(c, <http://probquery.example/mesh/Infections>), rdfs:label(c, l), indication_success('Nitric Oxide', l).\ngp_success(l) :- under(c, <http://probquery.example/mesh/Vector%20Borne%20Diseases>), rdfs:label(c, l), indication_success('Nitric Oxide', l).\ntwo(p2) :- PROB[COUNT(l; gp_success(l)) >= 2] = p2.\none(p1) :- PROB[COUNT(l; bi_success(l)) >= 1] = p1.\nans(p) :- two(p2), one(p1), (p == (p2 / p1))."
 }
 ]
