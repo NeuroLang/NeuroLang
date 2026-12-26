@@ -85,6 +85,10 @@ Unreleased
 
 **Bug fixes:**
 
+- The rules of a program are typed in the same way in any order: a rule that
+  used a predicate defined on a later line, as ``p(x) :- q(x)`` before
+  ``q(x) :- r(x, y)``, warned that ``q`` *has no entry in the symbol table*, and
+  the assistant refused the program.
 - In ``PROB[exists(x; a(x)) // b(x)]``, and with the ``exists`` as what is
   known, the ``x`` outside of the ``exists`` was taken for the one inside, so
   the probability was that of ``exists(x; a(x), b(x))``. They are two variables.

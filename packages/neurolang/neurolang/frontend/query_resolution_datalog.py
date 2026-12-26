@@ -49,6 +49,7 @@ from nl_core.datalog.exceptions import (
     NoConstantPredicateFoundError,
 )
 from nl_core.datalog.expression_processing import (
+    definitions_first,
     remove_conjunction_duplicates,
     stratify,
     TranslateToDatalogSemantics,
@@ -654,10 +655,12 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
 
     def _walk_program(self, rules):
         """
-        Add *rules* to the program; those with ``RESAMPLE`` after the
-        others, as they rewrite the rules they depend on, and the rules
-        over theirs last.
+        Add *rules* to the program, those that define a predicate before
+        those that use it; those with ``RESAMPLE`` after the others, as
+        they rewrite the rules they depend on, and the rules over theirs
+        last.
         """
+        rules = definitions_first(rules)
         later = {id(r) for r in rules if uses_resampling(r)}
         heads = set()
         while later:
