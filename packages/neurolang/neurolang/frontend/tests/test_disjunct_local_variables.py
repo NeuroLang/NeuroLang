@@ -166,6 +166,7 @@ def _aggregate(engine, program):
     nl.add_tuple_set([(1, 1), (1, 2), (2, 1), (2, 3)], name="d2")
     nl.add_tuple_set([(1,), (2,), (3,)], name="d")
     nl.add_tuple_set([(1,), (2,)], name="k")
+    nl.add_symbol(sum, name="total")
     return {tuple(row) for row in nl.execute_datalog_program(program)}
 
 
@@ -173,6 +174,7 @@ def _aggregate(engine, program):
 @pytest.mark.parametrize("program, expected", [
     ("ans(sum(x)) :- exists(g; d2(g, x)).", {(6,)}),
     ("r(sum(x)) :- exists(g; d2(g, x)).\nans(x) :- r(x).", {(6,)}),
+    ("ans(total(x)) :- exists(g; d2(g, x)).", {(6,)}),
     ("ans(n) :- AGGREGATE[](exists(g; d2(g, x)) @ sum(x)) = n.", {(6,)}),
     # beside other conjuncts, which bind variables of their own
     ("ans(g, sum(x)) :- exists(h; d2(h, x)), k(g).", {(1, 6), (2, 6)}),
