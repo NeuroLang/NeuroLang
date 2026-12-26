@@ -1733,11 +1733,13 @@ def test_naturaljoin_on_a_unique_key_keeps_the_column_types(ra_module):
     assert frame["p"].dtype.kind == "f" and frame["name"].iloc[0] in "ab"
 
 
-def test_naturaljoin_on_a_unique_key_takes_little_memory():
+@pytest.mark.parametrize("value", [1e-3, "a study"])
+def test_naturaljoin_on_a_unique_key_takes_little_memory(value):
     """
     Joining a relation with one unique on the common column, e.g. pairs
     with the probabilities of a choice, is a look-up: it holds little more
-    than the column it adds, not copies of the larger relation.
+    than the column it adds, not copies of the larger relation, also when
+    that column is of pandas' strings, not of a NumPy type.
     """
     import tracemalloc
 
@@ -1752,7 +1754,7 @@ def test_naturaljoin_on_a_unique_key_takes_little_memory():
     }).drop_duplicates()
     left = pandas.NamedRelationalAlgebraFrozenSet(("i", "j", "s"), frame)
     right = pandas.NamedRelationalAlgebraFrozenSet(
-        ("s", "p"), pd.DataFrame({"s": np.arange(1000), "p": 1e-3})
+        ("s", "p"), pd.DataFrame({"s": np.arange(1000), "p": value})
     )
     len(left), len(right)
     tracemalloc.start()
@@ -1793,6 +1795,23 @@ def test_naturaljoin_on_a_unique_string_key(small_first):
         joined = large.naturaljoin(small)
         expected = {(k, n, p[k]) for k, n in large_rows if k in p}
     assert set(joined.to_unnamed()) == expected
+
+
+def test_naturaljoin_on_a_unique_key_keeps_nan_apart_from_na():
+    import numpy as np
+    import pandas as pd
+
+    # A NaN that is a value, not a missing one, then a missing one
+    p = pd.arrays.FloatingArray(
+        np.array([np.nan, 1.0, 2.0]), np.array([False, True, False])
+    )
+    small = pd.DataFrame({"s": [0, 1, 2], "p": p})
+    large = pd.DataFrame({"s": [0, 1, 2, 0], "n": range(4)})
+    joined = pandas.NamedRelationalAlgebraFrozenSet(("s", "n"), large) \
+        .naturaljoin(pandas.NamedRelationalAlgebraFrozenSet(("s", "p"), small))
+    result = joined.as_pandas_dataframe()["p"]
+    expected = large.merge(small)["p"]
+    assert list(map(str, result)) == list(map(str, expected))
 
 
 def test_aggregate_sum_of_floats_is_python_sum(ra_module):
@@ -1906,20 +1925,25 @@ def _peak(function):
         tracemalloc.stop()
 
 
+@pytest.mark.parametrize("dtype", ["float64", "str"])
 def test_a_look_up_join_holds_little_more_than_the_column_it_adds(
-    monkeypatch
+    monkeypatch, dtype
 ):
     """The rows are looked up a chunk at a time: the index of the rows
     matched, as long as the relation, is never whole."""
     monkeypatch.setattr(pandas, "_CHUNK_ROWS", 100_000)
     frame, choice = _left_and_choice(1_000_000)
+    choice = choice.astype({"p": dtype})
     left = pandas.NamedRelationalAlgebraFrozenSet(("i", "j", "k", "s"), frame)
     right = pandas.NamedRelationalAlgebraFrozenSet(("s", "p"), choice)
     len(left), len(right)
     joined, peak = _peak(lambda: left.naturaljoin(right))
     added = 8 * len(frame)  # the float64 column of p
-    assert peak < added + 0.25 * frame.memory_usage(index=False).sum()
-    assert set(joined.as_pandas_dataframe().itertuples(index=False)) == set(
+    if dtype == "float64":
+        assert peak < added + 0.25 * frame.memory_usage(index=False).sum()
+    result = joined.as_pandas_dataframe()
+    assert result["p"].dtype == choice["p"].dtype
+    assert set(result.itertuples(index=False)) == set(
         frame.merge(choice).itertuples(index=False)
     )
 
