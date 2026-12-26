@@ -16,6 +16,7 @@ from functools import wraps
 from operator import contains, eq, floordiv
 from typing import Any
 
+from nl_core.datalog.aggregation import AggregationApplication
 from nl_core.datalog.constraints_representation import RightImplication
 from nl_core.datalog.expressions import is_literal
 from nl_core.datalog.range_restriction import bound_variables
@@ -148,7 +149,10 @@ def with_session_values(rule, symbol_table):
     )
     terms = [arg for arg in head.args if isinstance(arg, FunctionApplication)]
     if terms:
-        variables = named.union(*(term.args[:1] for term in terms))
+        variables = named.union(*(
+            term.args[:1] for term in terms
+            if isinstance(term, AggregationApplication)
+        ))
         values = {c: v for c, v in values.items() if c not in variables}
         head = ReplaceFreeSymbolWalker(values).walk(head)
     body = ReplaceFreeSymbolWalker(values).walk(rule.antecedent)
