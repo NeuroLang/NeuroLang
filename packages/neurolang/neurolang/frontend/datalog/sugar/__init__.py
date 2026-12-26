@@ -38,7 +38,9 @@ from nl_expr.expression_walker import (
     ReplaceExpressionWalker,
     ReplaceSymbolWalker,
 )
-from nl_expr.expressions import Constant, FunctionApplication, Symbol
+from nl_expr.expressions import (
+    Constant, FunctionApplication, Query, Statement, Symbol,
+)
 from nl_expr.config import config
 from nl_expr.logic.expression_processing import extract_conjuncts
 from nl_expr.logic import (
@@ -48,13 +50,14 @@ from nl_expr.logic import (
     ExistentialPredicate,
     Implication,
     Negation,
+    Union,
 )
 from nl_expr.logic.transformations import (
     CollapseConjunctionsMixin,
     standardise_apart,
 )
 from ..keywords import COUNT
-from .tuples import with_session_values
+from .tuples import session_values, with_session_values
 from nl_core.probabilistic.containment import is_contained
 from nl_core.probabilistic.expressions import (
     CONDITION_ADORNMENT,
@@ -64,6 +67,7 @@ from nl_core.probabilistic.expressions import (
     Expectation,
     ProbabilisticFact,
     ProbabilisticChoice,
+    ProbabilisticPredicate,
     ProbabilisticQuery,
     Probability,
     ProbabilityOfCount,
@@ -542,7 +546,7 @@ def has_conjunct(node_class):
     """The guard of a rule whose body has a conjunct of *node_class*."""
     return lambda implication: any(
         isinstance(formula, node_class)
-        for formula in implication.antecedent.formulas
+        for formula in implication.unapply()[1].formulas
     )
 
 
@@ -564,6 +568,122 @@ class NameBrackets(CollapseConjunctionsMixin, ew.ExpressionWalker):
         return Conjunction((
             *results, ReplaceExpressionWalker(results).walk(comparison)
         ))
+
+
+class Aggregate(EventStatistic):
+    """
+    ``AGGREGATE[g](a(g, x) @ f(x)) = result`` in the body of a rule: *rule*
+    is ``F(g, f(x)) :- a(g, x)``, of a fresh ``F``, and `atom` ``F(g, result)``.
+    """
+
+    def __init__(self, rule, result):
+        self.rule = rule
+        self.result = result
+        self._symbols = rule._symbols | result._symbols
+
+    @property
+    def atom(self):
+        *groups, _ = self.rule.consequent.args
+        return self.rule.consequent.functor(*groups, self.result)
+
+
+class AggregatesAsRules(ew.ExpressionWalker):
+    """
+    ``P(g) :- r(g), AGGREGATE[g](a(g, x) @ sum(x)) = n`` is the rules
+    ``F(g, sum(x)) :- a(g, x)`` and ``P(g) :- r(g), F(g, n)``. An ``x`` out
+    of the brackets that occurs elsewhere in the rule is refused, but for a
+    constant of *symbol_table*, or of the program, ``w := 3``. A rule of the
+    AGGREGATE alone is a single one: ``P(g, sum(x)) :- a(g, x)``.
+    """
+
+    def __init__(self, symbol_table):
+        self.symbol_table = symbol_table
+        self.names = set()
+
+    def variables(self, expression):
+        return extract_logic_free_variables(expression) - self.names - (
+            session_values(expression, self.symbol_table).keys()
+        )
+
+    @ew.add_match(Union)
+    def program(self, program):
+        # when it is only looked at, the session does not have them yet
+        self.names |= {
+            f.lhs for f in program.formulas if isinstance(f, Statement)
+        }
+        return Union(chain.from_iterable(
+            f.formulas if isinstance(f, Union) else (f,)
+            for f in self.walk(program.formulas)
+        ))
+
+    @ew.add_match(Implication(FunctionApplication, Conjunction((Aggregate,))))
+    def rule_of_an_aggregate(self, rule):
+        head, (aggregate,) = rule.consequent, rule.antecedent.formulas
+        columns = dict(zip(aggregate.atom.args, aggregate.rule.consequent.args))
+        if not (
+            1 < len(columns) == len(aggregate.atom.args)
+            and {*head.args} == {*columns} == {*self.variables(head)}
+        ):
+            return self.rule(rule)
+        return with_session_values(Implication(
+            head.functor(*map(columns.get, head.args)),
+            self.walk(aggregate.rule.antecedent),
+        ), self.symbol_table)
+
+    @ew.add_match(Implication(..., Conjunction), has_conjunct(Aggregate))
+    def rule(self, rule):
+        head, body = rule.unapply()
+        formulas = tuple(
+            f.atom if isinstance(f, Aggregate) else self.walk(f)
+            for f in body.formulas
+        )
+        rules = []
+        for i, aggregate in enumerate(body.formulas):
+            if isinstance(aggregate, Aggregate):
+                self.walk(aggregate.rule.antecedent)  # refuses AGGREGATE
+                self.refuse_shared_variables(
+                    aggregate, head, formulas[:i] + formulas[i + 1:]
+                )
+                rules.append(
+                    with_session_values(aggregate.rule, self.symbol_table)
+                )
+        return Union((*rules, rule.apply(head, Conjunction(formulas))))
+
+    @ew.add_match(Query(..., Conjunction), has_conjunct(Aggregate))
+    def query(self, query):
+        return self.rule(query)
+
+    @ew.add_match(Aggregate)
+    def misplaced(self, aggregate):
+        raise ForbiddenExpressionError(
+            "AGGREGATE must be a conjunct of a rule body: it cannot be under "
+            "a negation, a disjunction, an exists or //, nor in a "
+            "constraint, in the brackets of PROB or in another AGGREGATE. "
+            "Compute it in a rule of its own, m(g, n) :- "
+            "AGGREGATE[g](a(g, x) @ count(x)) = n, and use m in the other "
+            "rule."
+        )
+
+    def refuse_shared_variables(self, aggregate, head, others):
+        if isinstance(head, ProbabilisticPredicate):
+            head = Conjunction(head.unapply())
+        *groups, function = aggregate.rule.consequent.args
+        # the one aggregated is a variable, also if a constant has its name
+        inside = self.variables(
+            Conjunction((aggregate.rule.antecedent, function))
+        )
+        shared = (inside | {*function.args}) & (
+            extract_logic_free_variables(Conjunction(others))
+            | (extract_logic_free_variables(head) - {aggregate.result})
+        ) - {*groups}
+        if shared:
+            names = ", ".join(sorted(v.name for v in shared))
+            raise ForbiddenExpressionError(
+                f"{names} is used inside the parentheses of AGGREGATE and "
+                "elsewhere in the rule, but is not in its brackets: add it "
+                "to the brackets, for a result for each of its values, or "
+                "rename it inside AGGREGATE if it is another variable"
+            )
 
 
 class AnonymousVariables(ew.ExpressionWalker):

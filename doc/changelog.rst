@@ -291,6 +291,8 @@ Unreleased
 - A variable repeated in a head beside ``PROB`` or an aggregate, as
   ``ans(x, x, PROB) :- p(x)``, or in a query over a rule, failed with a
   ``ValueError``.
+- An ``AGGREGATE`` whose result is read by an aggregation of the head, as
+  ``q(n, count(g)) :- AGGREGATE[g](d(g, x) @ sum(x)) = n``, gave wrong rows.
 - A probabilistic query true in every possible world, as
   ``ans(PROB) :- kn(1)`` over a deterministic ``kn``, failed.
 
@@ -315,6 +317,10 @@ Unreleased
   and ``REL_RISK``. An ``x`` that cannot happen has no probability, and no
   row in ``PROB[a(x)] < 0.3``. A variable cannot be named as a bracket on the
   right of a comparison, ``x > PROB``, as it could not on the left.
+- ``AGGREGATE`` is joined with the other conjuncts of a rule, and compared
+  directly: ``ans(g) :- r(g), AGGREGATE[g](d(g, x) @ sum(x)) > 3``; it was
+  the whole body. A variable inside its parentheses, not in its brackets,
+  that is used elsewhere in the rule is refused.
 - A variable that several ``PROB``, ``MARG``, ``EXPECT`` or ``REL_RISK`` of one
   rule project, each its own, and that the rule has nowhere else, is warned
   of, as ``x`` in ``ans(u, v) :- PROB[p(x)] = u, PROB[q(x)] = v``; the answer

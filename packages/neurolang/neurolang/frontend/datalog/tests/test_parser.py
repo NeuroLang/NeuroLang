@@ -1720,7 +1720,7 @@ def test_agg_body_simple():
     AGGREGATE[group](body @ count(var)) = result
     → Implication with AggregationApplication in head args.
     """
-    res = parser(
+    res = parse_translated(
         "study_count(r, c) :-"
         " AGGREGATE[r](reported_activation(s, x, y, z)"
         " & voxel_in_region(x, y, z, r) @ count(s)) = c"
@@ -1739,7 +1739,7 @@ def test_agg_body_simple():
 
 def test_agg_body_empty_group():
     """AGGREGATE[()] — empty group desugars into fresh predicate + main rule."""
-    res = parser("avg_w(m) :- AGGREGATE[()](weights(w) @ mean(w)) = m")
+    res = parse_translated("avg_w(m) :- AGGREGATE[()](weights(w) @ mean(w)) = m")
     assert len(res.formulas) == 2
     fresh_fml = res.formulas[0]
     main_fml = res.formulas[1]
@@ -1754,7 +1754,7 @@ def test_agg_body_empty_group():
 
 def test_agg_body_single_predicate():
     """AGGREGATE with a single body atom (no conjunction), empty group."""
-    res = parser("max_v(m) :- AGGREGATE[()](value(v) @ max(v)) = m")
+    res = parse_translated("max_v(m) :- AGGREGATE[()](value(v) @ max(v)) = m")
     assert len(res.formulas) == 2
     fresh_fml = res.formulas[0]
     assert isinstance(fresh_fml, Implication)

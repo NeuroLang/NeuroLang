@@ -443,11 +443,21 @@ class CommandsMixin(PatternWalker):
             raise DatalogModuleError(f"Import cycle: {cycle} -> {path}")
         if str(path) in self.imported_modules():
             return
+        from .frontend.datalog.sugar import AggregatesAsRules
+
         program = _parse_module(path)
         before = dict(self.symbol_table._symbols)
         with self.importing_from(path):
             try:
-                self.walk(program)
+                # its names have their values when its rules are translated
+                names, rules = (
+                    Union(tuple(
+                        f for f in program.formulas
+                        if isinstance(f, (Command, Statement)) is named
+                    )) for named in (True, False)
+                )
+                self.walk(names)
+                self.walk(AggregatesAsRules(self.symbol_table).walk(rules))
             except DatalogModuleError:
                 raise
             except NeuroLangException as e:

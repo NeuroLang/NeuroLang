@@ -46,7 +46,7 @@ from nl_core.probabilistic.shattering import SWAPPED
 from ...utils.interactive_parsing import LarkCompleter
 from ..resampling import RESAMPLE_MARKER
 from .keywords import AGGREGATION_FUNCS, COUNT
-from .sugar import NameBrackets
+from .sugar import Aggregate, NameBrackets
 from .sugar.tuples import tuple_term
 from .lark_errors import lark_errors_as_neurolang
 
@@ -99,9 +99,11 @@ expressions : (expression)+
             | statement_function
             | command
 
-agg_assign : "AGGREGATE" "[" agg_group_vars "]" "(" conjunction "@" agg_fn_call ")" "=" argument -> agg_assign_vars
-           | "AGGREGATE" "[" "(" ")" "]" "(" conjunction "@" agg_fn_call ")" "=" argument -> agg_assign_empty
-           | "AGGREGATE" "[" "]" "(" conjunction "@" agg_fn_call ")" "=" argument -> agg_assign_empty
+// AGGREGATE[g](body @ f(x)) = n  —  f of the values of x in the rows of the
+// body, for each g: a conjunct of the body of a rule, in a rule of its own
+aggregate : "AGGREGATE" "[" agg_group_vars "]" "(" conjunction "@" agg_fn_call ")"
+          | "AGGREGATE" "[" "(" ")" "]" "(" conjunction "@" agg_fn_call ")"
+          | "AGGREGATE" "[" "]" "(" conjunction "@" agg_fn_call ")"
 
 agg_group_vars : cmd_identifier ("," cmd_identifier)*
 
@@ -109,7 +111,7 @@ agg_fn_call : cmd_identifier "(" argument ")"
 
 probabilistic_rule : head_predicate PROBA_OP arithmetic_operation IMPLICATION (condition | body)
 
-rule : (head | query) IMPLICATION (condition | body | agg_assign)
+rule : (head | query) IMPLICATION (condition | body)
 IMPLICATION : ":-" | "\N{LEFTWARDS ARROW}"
 
 // PROB[pred] :- body  —  declare a probabilistic rule. A condition goes in
@@ -167,6 +169,7 @@ bound_statistic : statistic "=" argument
            | expect_norm_body_predicate
            | rel_risk_body_predicate
            | marg_body_predicate
+           | aggregate
 
 // PROB[pred] = var  or  PROB[pred // cond] = var  —  probability query inside a rule body
 // PROB[COUNT(x; event) >= k] = var  —  the probability that the event holds for at
@@ -491,17 +494,22 @@ class DatalogTransformer(Transformer):
             line=ast[1].line, column=ast[1].column,
         )
 
-    def agg_assign_vars(self, ast):
-        # "AGGREGATE" "[" agg_group_vars "]" "(" conjunction "@" agg_fn_call ")" "=" argument
-        # Children: [group_vars, conjunction, agg_fn_call, argument]
-        group_vars, conjunction, agg_fn_call, result_var = ast
-        return (group_vars, conjunction, agg_fn_call, result_var)
-
-    def agg_assign_empty(self, ast):
-        # "AGGREGATE" "[" ("(" ")")? "]" "(" conjunction "@" agg_fn_call ")" "=" argument
-        # Children: [conjunction, agg_fn_call, argument] (no group_vars)
-        conjunction, agg_fn_call, result_var = ast
-        return ((), conjunction, agg_fn_call, result_var)
+    def aggregate(self, ast):
+        # AGGREGATE[g](body @ f(x)) → [groups, body, f(x)], without the
+        # groups if the brackets are empty
+        *groups, event, function = ast
+        if any(
+            isinstance(f, (Expectation, ProbabilityOfCount, RelativeRisk))
+            for f in event.formulas
+        ):
+            raise NeuroLangFrontendException(
+                "PROB[COUNT(...)], REL_RISK and EXPECT cannot be inside an "
+                "AGGREGATE: compute it in a rule of its own, "
+                "m(g, e) :- EXPECT[x; a(g, x)] = e, and aggregate that "
+                "rule: AGGREGATE[g](m(g, e) @ sum(e)) = n."
+            )
+        head = Symbol.fresh()(*sum(groups, ()), function)
+        return Aggregate(Implication(head, event), Symbol.fresh())
 
     def agg_group_vars(self, ast):
         # CMD_IDENTIFIER ("," CMD_IDENTIFIER)*
@@ -520,13 +528,6 @@ class DatalogTransformer(Transformer):
         head = ast[0]
         body_or_cond = ast[2]
 
-        if isinstance(body_or_cond, tuple):
-            group_vars, conjunction, agg_fn_call, result_var = body_or_cond
-            result = self._build_aggregate_rule(
-                head, group_vars, conjunction, agg_fn_call, result_var
-            )
-            return self._ans_main_rule_as_query(head, result)
-
         if PROB in (
             extract_logic_free_variables(head)
             - extract_logic_free_variables(body_or_cond)
@@ -539,119 +540,34 @@ class DatalogTransformer(Transformer):
                 line=ast[1].line, column=ast[1].column,
             )
 
+        if not is_query_head(head):
+            return Implication(head, body_or_cond)
+        refused = EventStatistic if any(
+            isinstance(arg, AggregationApplication) for arg in head.args
+        ) else Expectation
         if isinstance(body_or_cond, Conjunction) and any(
-            isinstance(f, EventStatistic) for f in body_or_cond.formulas
+            isinstance(f, refused) for f in body_or_cond.formulas
         ):
-            return self._ans_main_rule_as_query(
-                head, Implication(head, body_or_cond)
-            )
-
-        if is_query_head(head):
-            return Query(ast[0], body_or_cond)
-        else:
-            return Implication(ast[0], body_or_cond)
+            return self._query_of_a_rule(head, body_or_cond)
+        return Query(head, body_or_cond)
 
     @staticmethod
-    def _ans_main_rule_as_query(head, result):
+    def _query_of_a_rule(head, body):
         """
-        PROB and AGGREGATE body desugaring produce an Implication for the
-        main formula, alone or last in a Union. Wrap it as Query when the
-        head is ans so that execute_datalog_program can dispatch it as a
-        query. A query head cannot hold an aggregation, nor can a query
-        body an EXPECT, which only rules rewrite, so a main formula
-        ``ans(t, count(s)) :- body`` becomes ``fresh(t, count(s)) :- body``
-        queried as ``ans(t, n) :- fresh(t, n)``. The ``PROB`` of a query
-        body are translated by `probabilities_as_rules`, which knows the
-        constants of the session.
+        A query head cannot hold an aggregation of a body that has an
+        AGGREGATE or a PROB, nor can a query body an EXPECT, which only
+        rules rewrite: ``ans(t, count(s)) :- body`` is
+        ``fresh(t, count(s)) :- body`` queried as ``ans(t, n) :- fresh(t, n)``.
         """
-        if not is_query_head(head):
-            return result
-        if isinstance(result, Implication):
-            result = Union((result,))
-        formulas = list(result.formulas)
-        main = formulas[-1]
-        if not isinstance(main, Implication):
-            return result
-        aggregation = any(
-            isinstance(arg, AggregationApplication)
-            for arg in main.consequent.args
+        rule = Symbol.fresh()
+        answer = tuple(
+            Symbol.fresh() if isinstance(arg, AggregationApplication) else arg
+            for arg in head.args
         )
-        if aggregation or any(
-            isinstance(f, Expectation)
-            for f in getattr(main.antecedent, "formulas", ())
-        ):
-            answer = head.functor(*(
-                Symbol.fresh()
-                if isinstance(arg, AggregationApplication) else arg
-                for arg in head.args
-            ))
-            fresh_pred_sym = Symbol.fresh()
-            formulas[-1] = Implication(
-                fresh_pred_sym(*main.consequent.args), main.antecedent
-            )
-            formulas.append(
-                Query(answer, Conjunction((fresh_pred_sym(*answer.args),)))
-            )
-        else:
-            formulas[-1] = Query(main.consequent, main.antecedent)
-        return Union(tuple(formulas))
-
-    def _build_aggregate_rule(self, head, group_vars, conjunction, agg_fn_call, result_var):
-        fresh_pred_sym = Symbol.fresh()
-
-        fresh_rules = []
-        if isinstance(conjunction, Conjunction):
-            regular = conjunction.formulas
-            if any(isinstance(f, Expectation) for f in regular):
-                raise NeuroLangFrontendException(
-                    "EXPECT cannot be inside an AGGREGATE: compute it in a "
-                    "rule of its own, m(g, e) :- EXPECT[x; a(g, x)] = e, "
-                    "and aggregate that rule: "
-                    "AGGREGATE[g](m(g, e) @ sum(e)) = n."
-                )
-            if any(
-                isinstance(f, (ProbabilityOfCount, RelativeRisk))
-                for f in regular
-            ):
-                raise NeuroLangFrontendException(
-                    "PROB[COUNT(...)] and REL_RISK[...] cannot be inside an "
-                    "AGGREGATE: aggregate the values of a rule that holds it"
-                )
-
-        if not isinstance(result_var, (Symbol, Constant)):
-            raise NeuroLangFrontendException(
-                "the result of AGGREGATE is a variable or a constant: "
-                "name it, m(g, c) :- AGGREGATE[g](body @ f(x)) = c, and "
-                "compute with c in another rule: "
-                "ans(g, n) :- m(g, c), (n == c + 1)"
-            )
-
-        head_args = list(head.args) if hasattr(head, 'args') and head.args else []
-
-        if group_vars and result_var not in group_vars and (
-            extract_logic_free_variables(head) == {*group_vars, result_var}
-        ):
-            aggregation = AggregationApplication(agg_fn_call.functor, agg_fn_call.args)
-            new_args = []
-            for arg in head_args:
-                if (isinstance(arg, Symbol)
-                        and result_var is not None
-                        and isinstance(result_var, Symbol)
-                        and arg.name == result_var.name):
-                    new_args.append(aggregation)
-                else:
-                    new_args.append(arg)
-            new_head = head.functor(*new_args)
-            return Implication(new_head, conjunction)
-        else:
-            fresh_head = fresh_pred_sym(*group_vars, agg_fn_call)
-            fresh_rules.append(Implication(fresh_head, conjunction))
-
-            fresh_query_atom = fresh_pred_sym(*group_vars, result_var)
-            main_body = Conjunction((fresh_query_atom,))
-            main_rule = Implication(head, main_body)
-
-            return Union(tuple(fresh_rules + [main_rule]))
+        return Union((
+            Implication(rule(*head.args), body),
+            Query(head.functor(*answer), Conjunction((rule(*answer),))),
+        ))
 
     @staticmethod
     def _refuse_expectation_in_prob(*events):
@@ -691,6 +607,14 @@ class DatalogTransformer(Transformer):
     def bound_statistic(self, ast):
         # PROB[a(x)] = p → [PROB[a(x)] = fresh, p]
         statistic, result = ast
+        if isinstance(statistic, Aggregate) and not isinstance(
+            result, (Symbol, Constant)
+        ):
+            raise NeuroLangFrontendException(
+                "the result of AGGREGATE is a variable or a constant: "
+                "name it, AGGREGATE[g](body @ f(x)) = c, and compute with c "
+                "in the same rule: (n == c + 1)"
+            )
         return statistic.apply(*statistic.unapply()[:-1], result)
 
     def prob_body_predicate(self, ast):

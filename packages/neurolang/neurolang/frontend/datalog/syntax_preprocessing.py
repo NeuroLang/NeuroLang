@@ -26,7 +26,9 @@ from nl_core.probabilistic.expressions import (
     contains_probability,
 )
 
-from .sugar import TranslateProbability, TranslateProbabilityMixin
+from .sugar import (
+    AggregatesAsRules, TranslateProbability, TranslateProbabilityMixin,
+)
 from .sugar.tuples import with_session_values
 
 
@@ -223,7 +225,7 @@ def probabilities_as_rules(program, symbol_table):
     rule of its own before it.
     """
     formulas = []
-    for formula in program.formulas:
+    for formula in AggregatesAsRules(symbol_table).walk(program).formulas:
         if isinstance(formula, Query):
             rule = TranslateProbability(symbol_table).walk(with_session_values(
                 Implication(formula.head, formula.body), symbol_table

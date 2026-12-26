@@ -51,12 +51,16 @@ per line; the query is the rule whose head is `ans(...)`.
   `larger(x, y) :- value(x, v), value(y, w), (w > v)`,
   `rank(x, r) :- AGGREGATE[x](larger(x, y) @ count(y)) = r`, keep
   `(r < k)`, and add the largest, which no value beats.
-- Aggregation, in a rule of its own that the query then reads, over a
+- Aggregation, in the query or in a rule that it then reads, over a
   single atom (define a conjunction in a rule first), grouped by the
   variables other than the aggregated one:
   `tag_count(t, n) :- AGGREGATE[t](tagged(b, t) @ count(b)) = n` and
   `ans(tag, books) :- tag_count(tag, books)`; without group
   `AGGREGATE[](book(b) @ count(b)) = n` (count, sum, max, min, mean).
+  It can be joined with other atoms and compared directly:
+  `ans(t) :- genre(t), AGGREGATE[t](tagged(b, t) @ count(b)) > 10`; the
+  variables inside its parentheses that are not in its brackets, as b, are
+  used nowhere else in the rule.
 - Probabilities over probabilistic relations (e.g. a probabilistic
   choice). A probabilistic relation cannot be queried as plain data: to
   see its rows, query them with their probabilities,

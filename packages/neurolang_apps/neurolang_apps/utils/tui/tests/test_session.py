@@ -43,6 +43,22 @@ def _idb_names(app):
     return [s.name for s in app._nl.program_ir.intensional_database()]
 
 
+def test_an_aggregate_with_a_constant_of_the_session(app):
+    """Its rule stays in the session, and .datalog shows its query."""
+    app._execute_and_display("n := 0")
+    rule = "AGGREGATE[x](person(x), n < 1 @ count(x)) > n"
+    app._execute_and_display(f"counted(x) :- {rule}")
+    assert "counted" in _idb_names(app)
+    app._execute_and_display(f"ans(x) :- {rule}")
+    app._handle_dot_command(".datalog")
+    # nor is a constant of the query a variable
+    app._execute_and_display(
+        "k := 0\nans(x) :- AGGREGATE[x](person(x), k < 1 @ count(x)) > k"
+    )
+    app._handle_dot_command(".datalog")
+    assert "Error" not in _output(app)
+
+
 def test_idb_lists_session_predicate(app):
     app._handle_dot_command(".idb")
     assert "active" in _output(app)
