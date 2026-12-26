@@ -164,6 +164,7 @@ from .datalog.sugar.spatial import (
     TranslateRegionDestroy,
 )
 from .datalog.sugar.tuples import (
+    EQ,
     DesugarTuplesMixin,
     session_values,
 )
@@ -817,16 +818,14 @@ class NeurolangPDL(QueryBuilderDatalog):
                 continue
             rules = [
                 Implication(
-                    ReplaceExpressionWalker(
-                        {k: Constant[str](iri)}
-                    ).walk(rule.consequent),
-                    Conjunction(tuple(
+                    rule.consequent,
+                    Conjunction((EQ(k, Constant[str](iri)), *(
                         Symbol(self._class_names[iri])(v) if f is atom
                         else ReplaceExpressionWalker(
                             {k: Constant[str](iri)}
                         ).walk(f)
                         for f in formulas
-                    )),
+                    ))),
                 )
                 for iri, in sorted(rows)
             ]
@@ -837,8 +836,7 @@ class NeurolangPDL(QueryBuilderDatalog):
                 continue
             union = Symbol.fresh()
             return Implication(head, union(*head.args)), [
-                Implication(union(*r.consequent.args), r.antecedent)
-                for r in rules
+                Implication(union(*head.args), r.antecedent) for r in rules
             ]
         return rule, []
 
