@@ -1455,12 +1455,14 @@ class NeurolangPDL(QueryBuilderDatalog):
         atoms = [
             a for antecedent in bodies
             for a in extract_logic_atoms(antecedent)
-            if not a.functor.is_fresh
-            and is_probabilistic_predicate_symbol(a.functor, self.program_ir)
+            if is_probabilistic_predicate_symbol(a.functor, self.program_ir)
+            and not a.functor.is_fresh
         ] or [atom]
         names = list(dict.fromkeys(a.functor.name for a in atoms))
         one = len(names) == 1
-        queries = list(filter(None, (_prob_query((a,)) for a in atoms)))
+        queries = list(dict.fromkeys(
+            filter(None, (_prob_query((a,)) for a in atoms))
+        ))
         message = (
             "Queries on probabilistic predicates are not supported: "
             f"{', '.join(names)} {'is' if one else 'are'} probabilistic. "
