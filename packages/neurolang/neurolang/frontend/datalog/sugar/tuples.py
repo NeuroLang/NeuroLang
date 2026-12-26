@@ -142,7 +142,9 @@ def with_session_values(rule, symbol_table):
     but a variable if the head computes a term."""
     head = rule.consequent
     named = extract_logic_free_variables(head)
-    values = session_values(rule.antecedent, symbol_table)
+    values = session_values(
+        Conjunction((head, rule.antecedent)), symbol_table
+    )
     if any(isinstance(arg, FunctionApplication) for arg in head.args):
         values = {c: v for c, v in values.items() if c not in named}
     body = ReplaceFreeSymbolWalker(values).walk(rule.antecedent)

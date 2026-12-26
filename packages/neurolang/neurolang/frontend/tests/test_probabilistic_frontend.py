@@ -4486,6 +4486,42 @@ def test_session_constant_in_first_order_logic(body, expected, as_rule):
     assert set(nl.execute_datalog_program(program)) == expected
 
 
+@pytest.mark.parametrize("rule, expected", [
+    ("(d(one)) -: c(one, one)", {(1, 1)}),
+    ("(d(x)) -: c(x, one)", {(1, 1), (2, 1)}),
+    ("c(x, one) :- d(x), ((x == 2) | (x == 3))", {(2, 1)}),
+])
+def test_session_constant_in_the_head_alone(rule, expected):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,)], name="d")
+    nl.add_symbol(1, name="one")
+
+    res = nl.execute_datalog_program(f"{rule}\nans(x, y) :- c(x, y)")
+
+    assert set(res) == expected
+
+
+@pytest.mark.parametrize("query", [
+    "ans(x, PROB) :- p(x) // (d(x), ~exists(y; e(x, y), (y > one)))",
+    "ans(one, PROB) :- (p(one) | e(one, two)) // d(one)",
+])
+def test_session_constant_in_a_condition(query):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,)], name="d")
+    nl.add_tuple_set([(1, 1), (2, 2)], name="e")
+    nl.add_probabilistic_facts_from_tuples([(0.5, 1), (0.4, 2)], name="p")
+    nl.add_symbol(1, name="one")
+    nl.add_symbol(2, name="two")
+
+    res = nl.execute_datalog_program(query)
+
+    expected = nl.execute_datalog_program(
+        query.replace("one", "1").replace("two", "2")
+    )
+    assert len(expected) == 1
+    assert set(res.to_unnamed()) == set(expected.to_unnamed())
+
+
 @pytest.mark.parametrize("body", ["d(x), e(x, one)", "d(x), (x > one)"])
 def test_session_constant_in_a_constraint(body):
     nl = NeurolangPDL()
