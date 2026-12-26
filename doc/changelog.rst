@@ -156,6 +156,10 @@ Unreleased
   wrong columns and could give wrong rows.
 - A power of a negative number or of a negated variable, as ``(-2) ** x``,
   lost its parentheses and was computed as ``-(2 ** x)``.
+- The error of a value computed from the ``PROB`` of a head, as in
+  ``ans(PROB * 2) :- p(x)``, says to compute it in the body,
+  ``ans(v) :- PROB[p(x)] = u, (v == u * 2)``, not that the variable ``PROB``
+  is missing from it.
 - A repeated variable around a constant, as ``e(x, 'a', x)``, raised a
   ``RecursionError``.
 - A probabilistic query over a rule with a disjunct that is always false,
