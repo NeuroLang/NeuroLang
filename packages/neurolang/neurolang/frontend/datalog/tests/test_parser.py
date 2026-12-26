@@ -1747,7 +1747,9 @@ def test_agg_body_empty_group():
     assert isinstance(main_fml, Implication)
     fresh_args = fresh_fml.consequent.args
     assert len(fresh_args) == 1
-    assert fresh_args[0] == Symbol("mean")(Symbol("w"))
+    assert fresh_args[0] == AggregationApplication(
+        Symbol("mean"), (Symbol("w"),)
+    )
 
 
 def test_agg_body_single_predicate():
@@ -1758,7 +1760,9 @@ def test_agg_body_single_predicate():
     assert isinstance(fresh_fml, Implication)
     fresh_args = fresh_fml.consequent.args
     assert len(fresh_args) == 1
-    assert fresh_args[0] == Symbol("max")(Symbol("v"))
+    assert fresh_args[0] == AggregationApplication(
+        Symbol("max"), (Symbol("v"),)
+    )
     assert isinstance(fresh_fml.antecedent, Conjunction)
     assert len(fresh_fml.antecedent.formulas) == 1
 

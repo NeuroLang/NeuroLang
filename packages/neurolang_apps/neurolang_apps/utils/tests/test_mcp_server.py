@@ -474,6 +474,36 @@ class TestWhy:
         result = session.why("ans(count(n)) :- PROB[person(n, a)] = p", [3])
         assert "count(n) = 3  aggregate" in _said(result)
 
+    @pytest.mark.parametrize("query, row, said", [
+        ("ans(n, c) :- AGGREGATE[n](pet(n, k) @ count(k)) = c", ["alice", 1], [
+            "ans('alice', 1)  rule 1",
+            "  count(k) = 1  aggregate",
+        ]),
+        ("ans(c) :- AGGREGATE[](pet(n, k) @ count(k)) = c", [2], [
+            "ans(2)  rule 1", "  count(k) = 2  aggregate",
+        ]),
+        ("ans(n) :- AGGREGATE[n](pet(n, k) @ count(k)) = 1", ["alice"], [
+            "ans('alice')  rule 1",
+            "  count(k) = 1  aggregate",
+        ]),
+        ("c(m) :- AGGREGATE[n](pet(n, k) @ count(k)) = m\n"
+         "ans(m) :- c(m), (m > 0)", [1], [
+            "ans(1)  rule 2", "  c(1)  rule 1",
+            "    count(k) = 1  aggregate",
+            "  1 > 0  builtin",
+        ]),
+    ])
+    def test_an_aggregation_is_told_as_the_user_wrote_it(
+        self, tmp_path, query, row, said
+    ):
+        def pets():
+            nl = _owners()
+            nl.add_tuple_set([("alice", "cat"), ("zed", "dog")], name="pet")
+            return nl
+
+        session = McpSession("", pets, results_dir=tmp_path)
+        assert _said(session.why(query, row)).splitlines() == said
+
     def test_an_aggregate_not_in_the_result_is_an_error(self, tmp_path):
         session = McpSession("", _owners, results_dir=tmp_path)
         for query, row in (
