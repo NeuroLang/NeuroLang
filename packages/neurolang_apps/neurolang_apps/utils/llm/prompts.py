@@ -65,8 +65,8 @@ per line; the query is the rule whose head is `ans(...)`.
   `PROB[a(x) // b(x)] = p`; a probability can be compared like any value:
   `ans(term, bf) :- bayes_factor(term, bf), (bf > 3.16)`.
 - In PROB, MARG, EXPECT, EXPECT_NORM and REL_RISK, `//` always means
-  "given", and COUNT holds the event it counts: `PROB[a // b]`, `MARG[a // b]`,
-  `PROB[COUNT(x; a) >= k // b]`, `EXPECT[f; a // b]`,
+  "given", and COUNT holds the event it counts: `PROB[a // b]`,
+  `MARG[a // b]`, `PROB[COUNT(x; a) >= k // b]`, `EXPECT[f; a // b]`,
   `EXPECT_NORM[f; a // b]`, `REL_RISK[a // b]`, where `a` is the event
   and `b` what is known, optional except in REL_RISK. Never write `|` as
   "given": it is only a disjunction, in parentheses,
@@ -96,9 +96,9 @@ per line; the query is the rule whose head is `ans(...)`.
   not the choice of a study, whose count you take before the
   probability): `ans(label, p) :-
   PROB[COUNT(s; schaefer400_covered(label, s)) >= 3] = p` is the
-  probability that at least 3 studies cover a region; the comparison is any of >=, >, ==, !=, <, <=,
-  the number an integer (at most about 19), and the counted variable
-  occurs nowhere else in the rule.
+  probability that at least 3 studies cover a region; the comparison is
+  any of >=, >, ==, !=, <, <=, the number an integer (at most about 19),
+  and the counted variable occurs nowhere else in the rule.
 - How much more likely a is given b than given not b:
   `ans(r, rr) :- REL_RISK[a(r, x) // b(r, y)] = rr` is P(a | b) / P(a | not b)
   per `r`; use it instead of dividing two PROB results or writing

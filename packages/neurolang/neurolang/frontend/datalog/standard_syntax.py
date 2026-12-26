@@ -664,8 +664,8 @@ class DatalogTransformer(Transformer):
         ):
             raise NeuroLangFrontendException(
                 "count is the aggregate of a rule head: for the number of "
-                "values of x for which an event holds, write COUNT(x; event), as "
-                "in PROB[COUNT(x; a(x)) >= 2] = p"
+                "values of x for which an event holds, write COUNT(x; event), "
+                "as in PROB[COUNT(x; a(x)) >= 2] = p"
             )
 
     def bare_disjunction(self, ast):
