@@ -41,6 +41,7 @@ from nl_core.probabilistic.exceptions import (
     RepeatedTuplesInProbabilisticRelationError,
     UnsupportedSolverError,
 )
+from nl_core.probabilistic.expression_processing import check_probabilities
 from nl_core.probabilistic.ground_circuit import Evaluate, Fact
 from ...regions import ExplicitVBR, SphericalVolume
 from nl_core.utils.relational_algebra_set import (
@@ -3506,6 +3507,10 @@ def test_probability_out_of_range_of_a_fact_is_not_kept():
     assert_almost_equal(
         nl.execute_datalog_program("ans(x, PROB) :- p(x)."), {("a", 1.)}
     )
+    # an empty relation has nothing to refuse
+    assert check_probabilities(
+        Symbol("e"), RelationalAlgebraFrozenSet()
+    ) is None
 
 
 def test_probability_below_zero_by_rounding():
