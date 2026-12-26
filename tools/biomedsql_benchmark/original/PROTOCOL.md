@@ -99,7 +99,7 @@ part of the answer key. If it is given,
 S should get the same text and both results be reported as "with in-template guidance".
 
 **Leak check, before the freeze** (`leaks.py`, the checks of `B/probquery/amend25_leaks.py` adapted to these questions; that
-file is written for Amendment 25's questions and is not committed): (1) the language part names no table or column of
+file is written for Amendment 25's questions): (1) the language part names no table or column of
 the dataset; (2) no text an arm receives has five words in a row of one of the 546 questions, a reference answer or a gold
 UUID; (3) no worked example; (4) the questions that name a value of the schema's sample rows. It runs in the oracle job on
 the dumped prompts, and again on any guidance text an arm would receive. Result (`results/leaks.txt`):
