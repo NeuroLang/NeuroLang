@@ -4,8 +4,12 @@ from nl_expr.expression_walker import (
     ExpressionWalker, PatternWalker, add_match,
 )
 from nl_expr.exceptions import ForbiddenExpressionError
-from nl_expr.expressions import ExpressionBlock, NeuroLangException, Symbol
+from nl_expr.expressions import (
+    ExpressionBlock, FunctionApplication, NeuroLangException, Symbol,
+)
+from nl_expr.logic.expression_processing import extract_conjuncts
 from nl_expr.logic import Conjunction, Implication, ExistentialPredicate
+from nl_core.datalog.constraints_representation import RightImplication
 from nl_core.datalog.horn_clauses import (
     Fol2DatalogTranslationException,
     fol_query_to_datalog_program,
@@ -132,6 +136,21 @@ class ProbFol2DatalogMixin(PatternWalker):
         except NeuroLangException as e:
             raise Fol2DatalogTranslationException(str(e)) from e
         return self.walk(program)
+
+    @add_match(RightImplication, lambda constraint: not all(
+        isinstance(formula, FunctionApplication)
+        and isinstance(formula.functor, Symbol)
+        for formula in extract_conjuncts(constraint.antecedent)
+    ))
+    def constraint_body_as_rule(self, constraint):
+        """A constraint whose body is not a conjunction of atoms of
+        relations: φ(x, y) → c(x, z) ≡ ∃b: b(x) ← φ(x, y), b(x) → c(x, z)."""
+        body = Symbol.fresh()(*(
+            extract_logic_free_variables(constraint.antecedent)
+            & extract_logic_free_variables(constraint.consequent)
+        ))
+        self.walk(Implication(body, constraint.antecedent))
+        return self.walk(constraint.apply(body, constraint.consequent))
 
 
 class TranslateRuleToDatalog(ProbFol2DatalogMixin, ExpressionWalker):
