@@ -158,7 +158,6 @@ from .datalog.sugar import (
     TranslateProbabilityMixin,
     TranslateProbabilisticQueryMixin,
     TranslateQueryBasedProbabilisticFactMixin,
-    distinct_variables,
 )
 from .datalog.sugar.spatial import (
     TranslateEuclideanDistanceBoundMatrixMixin,
@@ -2795,10 +2794,11 @@ def _computes_terms(head) -> bool:
     """Whether the query's *head* computes a term other than a probability,
     such as the aggregate ``count(s)``, or has a constant or a repeated
     variable."""
-    if not isinstance(head, tuple):
-        return False
-    terms = tuple(h.expression for h in head)
-    return distinct_variables(terms) != terms or any(
-        isinstance(term, ir.FunctionApplication) and term.functor != PROB
-        for term in terms
+    return isinstance(head, tuple) and (
+        len({h.expression for h in head}) < len(head) or any(
+            isinstance(h.expression, ir.Constant)
+            or isinstance(h.expression, ir.FunctionApplication)
+            and h.expression.functor != PROB
+            for h in head
+        )
     )
