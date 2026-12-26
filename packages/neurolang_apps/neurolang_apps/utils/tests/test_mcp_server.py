@@ -389,6 +389,13 @@ def test_inspect_cuts_a_query_with_a_probability(tmp_path):
     )
 
 
+def test_a_program_that_names_a_value_is_inspected_and_explained(session):
+    query = "limit := 4\nans(n) :- person(n, a), (a > limit)"
+    [rule] = session.inspect(query).structured_content["rules"]
+    assert (rule["rule"], rule["rows"]) == (1, 2)
+    assert "person('bob', 5)  fact" in _said(session.why(query, ["bob"]))
+
+
 def test_inspect_probes_with_the_rules_and_the_atoms_of_a_prefix(tmp_path):
     session = McpSession("", _pets, results_dir=tmp_path)
     result = session.inspect(

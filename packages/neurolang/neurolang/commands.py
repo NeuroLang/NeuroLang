@@ -101,10 +101,11 @@ class CommandsMixin(PatternWalker):
             }).walk(value)
         value = self.walk(value)
         if not isinstance(value, (Constant, Lambda)) or value._symbols:
+            unknown = ", ".join(sorted(s.name for s in value._symbols))
             raise UnsupportedProgramError(
-                f"{name.name} := ... has no value: its expression uses a "
-                "name that is neither a constant nor a function defined "
-                "before it."
+                f"{name.name} := ... has no value: its expression uses "
+                f"{unknown or 'a name'}, neither a constant nor a function "
+                "defined before it."
             )
         if isinstance(
             self.symbol_table.get(name), (Union, Constant[AbstractSet])
