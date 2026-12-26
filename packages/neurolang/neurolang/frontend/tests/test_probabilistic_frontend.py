@@ -4434,6 +4434,43 @@ def test_session_constant_in_a_query_of_one_atom():
     assert set(res) == {("a",)}
 
 
+@pytest.mark.parametrize("define", ["statement", "symbol"])
+@pytest.mark.parametrize(
+    "facts, expected",
+    [
+        ("w::r('a')", {("a", 0.3)}),
+        ("w::r('a')\nw::r('b')", {("a", 0.3), ("b", 0.3)}),
+        ("(w * 2)::r('a')\n(1 - w)::r('b')", {("a", 0.6), ("b", 0.7)}),
+        ("w ^ r('a')\n(1 - w) ^ r('b')", {("a", 0.3), ("b", 0.7)}),
+    ],
+)
+def test_session_constant_as_the_probability_of_a_fact(
+    facts, expected, define
+):
+    nl = NeurolangPDL()
+    if define == "symbol":
+        nl.add_symbol(0.3, name="w")
+    else:
+        facts = f"w := 0.3\n{facts}"
+
+    res = nl.execute_datalog_program(f"{facts}\nans(x, PROB) :- r(x)")
+
+    assert_almost_equal(res, expected)
+    assert len(res) == len(expected)
+
+
+def test_a_statement_in_the_probability_of_a_body():
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(0.5, 1), (0.3, 2)], name="pr")
+
+    res = nl.execute_datalog_program(
+        "w := 2\nans(u) :- PROB[COUNT(x; pr(x)) >= w] = u"
+    )
+
+    assert_almost_equal(res, {(0.15,)})
+    assert len(res) == 1
+
+
 @pytest.mark.parametrize("engine", [NeurolangDL, NeurolangPDL])
 @pytest.mark.parametrize("as_rule", [False, True])
 @pytest.mark.parametrize(
@@ -5284,3 +5321,30 @@ def test_tuple_pattern_beside_a_disjunction():
     )
 
     assert_almost_equal(res, {(1,)})
+
+
+def _nl_with_a_module(tmp_path):
+    module = tmp_path / "m.dl"
+    module.write_text("h(x) :- e(x)\n")
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,)], name="d")
+    nl.add_tuple_set([(3,)], name="e")
+    return nl, module
+
+
+def test_no_warning_of_rules_added_by_an_import_and_the_program(tmp_path):
+    nl, module = _nl_with_a_module(tmp_path)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", UserWarning)
+        nl.execute_datalog_program(
+            f'.import("{module}")\nh(x) :- d(x), (x == 1)\nans(x) :- h(x)'
+        )
+
+
+def test_warning_of_rules_added_to_the_program_before_an_import(tmp_path):
+    nl, module = _nl_with_a_module(tmp_path)
+    nl.execute_datalog_program("h(x) :- d(x), (x == 1)\nans(x) :- h(x)")
+
+    with pytest.warns(UserWarning, match="h already defined"):
+        nl.execute_datalog_program(f'.import("{module}")\nans(x) :- h(x)')

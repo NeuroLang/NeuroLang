@@ -389,6 +389,34 @@ def test_inspect_cuts_a_query_with_a_probability(tmp_path):
     )
 
 
+def test_inspect_and_why_read_the_values_of_the_program(tmp_path):
+    def engine():
+        nl = _engine()
+        nl.add_probabilistic_facts_from_tuples(
+            [(.5, "alice"), (.4, "bob")], name="ill"
+        )
+        nl.add_symbol(2, name="limit")
+        return nl
+
+    session = McpSession("", engine, results_dir=tmp_path)
+    query = "limit := 4\nans(n) :- person(n, a), (a > limit)"
+    [rule] = session.inspect(query).structured_content["rules"]
+    assert rule["rows"] == 2
+    assert session.why(query, ["alice"]).is_error
+    # the session keeps its own
+    query = "ans(n) :- person(n, a), (a > limit)"
+    assert not session.why(query, ["alice"]).is_error
+    query = "least := 2\nans(p) :- PROB[COUNT(n; ill(n)) >= least] = p"
+    [rule] = session.inspect(query).structured_content["rules"]
+    assert rule["rows"] == 1
+    assert "(probabilistic)" in _said(session.why(query, [0.2]))
+    module = tmp_path / "m.dl"
+    module.write_text("one := 1\n")
+    query = f'.import("{module}")\nleast := one + 1\n{query.splitlines()[1]}'
+    [rule] = session.inspect(query).structured_content["rules"]
+    assert rule["rows"] == 1
+
+
 def test_inspect_probes_with_the_rules_and_the_atoms_of_a_prefix(tmp_path):
     session = McpSession("", _pets, results_dir=tmp_path)
     result = session.inspect(

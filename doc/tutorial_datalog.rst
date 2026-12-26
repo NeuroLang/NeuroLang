@@ -255,6 +255,25 @@ String literals use single quotes ``'...'``.  Numeric constants are written
 directly: ``42``, ``3.14``.  The ``==`` operator tests equality and works for
 both strings and numbers (see Part 8 for more comparisons).
 
+``:=`` names a constant, or a function:
+
+.. code-block:: neurolang
+
+    threshold := 0.3
+    double(x) := x * 2
+    ans(x) :- size(x, a), (a > double(threshold)).
+
+The name holds in the whole program, wherever it is written, in the modules
+imported below it, and in the programs after it, until another ``:=`` changes
+it (in the REPL, a program with a query keeps its names, as its rules, to
+itself); a rule keeps the value it was written with.  It is then no longer a
+variable of the rules, except as an argument of a head that has ``PROB`` or an
+aggregate, where it stays one unless it is also inside a ``PROB``, ``EXPECT``
+or ``REL_RISK`` of the body of a query, and as the ``x`` of ``count(x)`` or of
+another aggregate.  An argument of a fact is a value, not a name.  A name has
+one value in a program, and a predicate cannot be given one.  It can be the
+probability of a fact, ``threshold::p('a')``.
+
 
 .. _datalog-doc-comments:
 

@@ -823,16 +823,70 @@ def test_neurolang_dl_datalog_code_statement_autocompletion():
     assert res == expected
 
 
-@pytest.mark.xfail(
-    raises=TypeError,
-    strict=True,
-    reason=(
-        "Named lambda statements (`f := lambda ...`) are never stored in "
-        "the program symbol table, so `plus_one` cannot be resolved. "
-        "The test used to pass only because `y == plus_one(4)` was "
-        "silently dropped for the already bound `y`."
-    ),
+@pytest.mark.parametrize(
+    "engine", [frontend.NeurolangDL, frontend.NeurolangPDL]
 )
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        ("w := 3\nans(x) :- d(x), (x == w)", {(3,)}),
+        # it holds in the whole program, also for the rules above it
+        ("h(x) :- d(x), (x == w)\nw := 3\nans(x) :- h(x)", {(3,)}),
+        ("a := 1\nw := a + 2\nans(x) :- d(x), (x == w)", {(3,)}),
+        (
+            "w := 1\nans(x) :- d(x), ~exists(y; d(y), (y > x + w))",
+            {(2,), (3,)},
+        ),
+        ("w := 1\nans[q](x) :- d(x), (x == w)", {(1,)}),
+        ("f(x) := x + 1\nans(x) :- d(x), (f(x) == 3)", {(2,)}),
+        ("f(x) := x + 1\nw := f(2)\nans(x) :- d(x), (x == w)", {(3,)}),
+        # the arguments of a function are not the variables of the rule
+        (
+            "f(x, y) := x - y\n"
+            "ans(x) :- d(x), d(y), (y == 2), (f(y, x) == 1)", {(1,)},
+        ),
+        ("f(x) := x + 1\nans(x) :- d(x), (f(f(x)) == 3)", {(1,)}),
+        ("x := 7\nf(x) := x + 1\nans(y) :- d(y), (f(y) == 3)", {(2,)}),
+    ],
+)
+def test_a_statement_gives_a_name_its_value(engine, program, expected):
+    neurolang = engine()
+    neurolang.add_tuple_set([(1,), (2,), (3,)], name="d")
+
+    assert set(neurolang.execute_datalog_program(program)) == expected
+
+
+def test_a_statement_holds_in_the_programs_after_it():
+    neurolang = frontend.NeurolangDL()
+    neurolang.add_tuple_set([(1,), (2,), (3,)], name="d")
+    query = "ans(x) :- d(x), (x == w)"
+
+    neurolang.execute_datalog_program("w := 3\nh(x) :- d(x), (x == w)")
+    assert set(neurolang.execute_datalog_program(query)) == {(3,)}
+    neurolang.execute_datalog_program("w := 2")
+    assert set(neurolang.execute_datalog_program(query)) == {(2,)}
+    # a rule keeps the value it was given
+    assert set(neurolang.execute_datalog_program("ans(x) :- h(x)")) == {(3,)}
+
+
+@pytest.mark.parametrize(
+    "program, match",
+    [
+        ("w := v + 1", "w := ... has no value: its expression uses v,"),
+        ("w := d", "w := ... has no value"),
+        ("f(x) := x + v", "f := ... has no value"),
+        ("d := 3", "d is a relation"),
+        ("w := 3\nw := 2", "w := ... is given twice"),
+    ],
+)
+def test_a_statement_without_a_value_is_refused(program, match):
+    neurolang = frontend.NeurolangDL()
+    neurolang.add_tuple_set([(1,), (2,), (3,)], name="d")
+
+    with pytest.raises(UnsupportedProgramError, match=match):
+        neurolang.execute_datalog_program(program)
+
+
 def test_neurolang_dl_datalog_code_lambda_def():
     neurolang = frontend.NeurolangDL()
     neurolang.execute_datalog_program(
