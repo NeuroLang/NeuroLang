@@ -95,7 +95,7 @@ class ProbFol2DatalogMixin(PatternWalker):
         raise ForbiddenExpressionError(
             "EXPECT must be a conjunct of a rule body: it cannot be under "
             "a negation, a disjunction or an exists. Compute it in a rule "
-            "of its own, m(e) :- EXPECT[x // a(x)] = e, and use m in the "
+            "of its own, m(e) :- EXPECT[x; a(x)] = e, and use m in the "
             "other rule."
         )
 
