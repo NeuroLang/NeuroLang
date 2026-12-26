@@ -63,6 +63,7 @@ from nl_core.utils.relational_algebra_set import (
 )
 from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
 from .resampling import uses_resampling
+from .datalog.quantified_names import warn_reused_quantified_names
 from .datalog.standard_syntax import (
     documentation_command,
     parser as datalog_parser,
@@ -321,6 +322,16 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         self.program_ir.walk(rule)
         return rule
 
+    def warn_reused_names(self, head, predicate):
+        """
+        `warn_reused_quantified_names` for the rule *head* :- *predicate*
+        of front-end expressions that a user writes.
+        """
+        warn_reused_quantified_names(logic.Implication(*(
+            self.translate_expression_to_datalog.walk(e.expression)
+            for e in (head, predicate)
+        )))
+
     def add_constraint(
         self, antecedent: fe.Expression, consequent: fe.Expression
     ) -> fe.Expression:
@@ -361,7 +372,9 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         antecedent = self.translate_expression_to_datalog.walk(
             antecedent.expression
         )
-        rule = RightImplication(antecedent, consequent)
+        rule = warn_reused_quantified_names(
+            RightImplication(antecedent, consequent)
+        )
         self.program_ir.walk(rule)
         return rule
 
@@ -455,7 +468,7 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             query = self.frontend_translator.walk(
                 self._expand_resamplings(query)
             )
-            return self.query(
+            return self._answer_query(
                 query.head.arguments, query.body,
                 show_rewritten=show_rewritten, dry_run=dry_run,
                 show_ra=show_ra,
@@ -530,7 +543,7 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             answers = []
             for name, (head, body) in zip(names, heads_and_bodies):
                 print(f"── {name} ──")
-                answers.append(self.query(
+                answers.append(self._answer_query(
                     head, body, show_rewritten=show_rewritten,
                     dry_run=dry_run, show_ra=show_ra,
                 ))
@@ -740,9 +753,11 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         """
         # All the following code before return is mandatory to retrieve
         # the query symbols without actually running the query
-        intermediate_representation = probabilities_as_rules(
-            self.datalog_parser(code), self.symbol_table
-        )
+        # the rules are only looked at: their run warns of them
+        with warnings.catch_warnings(action="ignore"):
+            intermediate_representation = probabilities_as_rules(
+                self.datalog_parser(code), self.symbol_table
+            )
         queries = [
             rule
             for rule in intermediate_representation.formulas
@@ -810,6 +825,24 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         ...     s2 = nl.query((e.x,), e.l2[e.x, e.y])
         ...     s3 = nl.query(e.l3[e.x], e.l2[e.x, e.y])
         """
+        if len(args) == 2 and isinstance(args[1], fe.Expression):
+            head = args[0]
+            if isinstance(head, tuple):
+                head = self.new_symbol()(*head)
+            elif isinstance(head.expression, ir.Symbol):
+                head = self.new_symbol()(head)
+            self.warn_reused_names(head, args[1])
+        elif len(args) == 1:
+            self.warn_reused_names(self.new_symbol()(), args[0])
+        return self._answer_query(
+            *args, show_rewritten=show_rewritten, dry_run=dry_run,
+            show_ra=show_ra,
+        )
+
+    def _answer_query(
+        self, *args, show_rewritten=False, dry_run=False, show_ra=False
+    ):
+        """:meth:`query`, for a query whose names were already checked."""
         if len(args) == 1:
             predicate = args[0]
             head = tuple()

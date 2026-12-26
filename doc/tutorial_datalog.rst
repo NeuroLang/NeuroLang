@@ -1362,6 +1362,9 @@ but not in the body of an aggregation, which reads a value for each ``s`` of
 the second (§10.1).
 
 The ``;`` separates the existential variable from the body predicates.
+The variable is that of its ``exists`` alone: a rule that uses the name
+outside of it too, as ``exists(s; a(s)), b(s)``, has two variables, and a
+warning shows how it is read, ``exists(s1; a(s1)) ∧ b(s)``.
 Multiple existential variables can be stacked:
 
 .. code-block:: neurolang

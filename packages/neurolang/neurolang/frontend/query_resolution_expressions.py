@@ -166,7 +166,9 @@ class Expression(object):
         if self.query_builder.logic_programming:
             if not isinstance(key, tuple):
                 key = (key,)
-            self.query_builder._declare_implication(self(*key), value)
+            head = self(*key)
+            self.query_builder.warn_reused_names(head, value)
+            self.query_builder._declare_implication(head, value)
         else:
             super().__setitem__(key, value)
 
@@ -467,6 +469,7 @@ class Operation(Expression):
             self.query_builder.logic_programming and
             isinstance(self.operator.expression, ir.Symbol)
         ):
+            self.query_builder.warn_reused_names(self, self.other)
             return self.query_builder._declare_implication(
                 self,
                 self.other

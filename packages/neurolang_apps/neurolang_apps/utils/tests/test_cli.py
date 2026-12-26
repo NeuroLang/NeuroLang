@@ -1,6 +1,7 @@
 """Tests for the neurolang-query CLI module."""
 
 import json
+import warnings
 
 import pytest
 
@@ -1595,6 +1596,17 @@ class TestListDocumentedPredicates:
         assert capsys.readouterr().out.startswith(
             "engine=neurosynth\n%% uncinate"
         )
+
+    def test_listing_predicates_does_not_warn_of_the_rules(self, tmp_path):
+        from neurolang_apps.utils import cli
+
+        path = tmp_path / "q.dl"
+        path.write_text("ans(y) :- r(y), d(x), exists(x; d(x))")
+        with warnings.catch_warnings():
+            warnings.filterwarnings("error", "The variable of an exists")
+            cli.main(
+                ["--list-predicates", "-e", "neurosynth", "-f", str(path)]
+            )
 
     def test_documented_predicates_are_listed(self, capsys):
         from neurolang_apps.utils.cli import _list_documented_predicates

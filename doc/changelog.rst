@@ -85,6 +85,13 @@ Unreleased
 - The polars backend is experimental: for now it is neither tested nor
   benchmarked. Its tests run with ``pytest --runpolars``.
 
+**Improvements:**
+
+- A rule or query that uses the name of an ``exists`` outside of it, as ``r``
+  in ``PROB[exists(r; a(s, r)), b(r)]``, warns that the two are different
+  variables, and shows the rule as it is read:
+  ``PROB[exists(r1; a(s, r1)) ∧ b(r)]``.
+
 **Bug fixes:**
 
 - An answer of probability 0 has no row, whichever solver answers: weighted
