@@ -637,7 +637,7 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
             # one, a recursive chase would not converge.
             if (
                 len(self._container) > _ANTI_JOIN_MIN_ROWS
-                or self._container.isna().any(axis=None)
+                or self._container.isna().to_numpy().any()
             ):
                 try:
                     return self._anti_join(other)
@@ -1038,11 +1038,6 @@ class NamedRelationalAlgebraFrozenSet(
         taken = [
             name for name in new_columns if name not in large.columns
         ]
-        if not all(
-            isinstance(small._container[name].dtype, np.dtype)
-            for name in taken
-        ):
-            return None
         if isinstance(large_key.dtype, np.dtype):
             index = pd.Index(small_key)
             keys = large_key.to_numpy()
@@ -1063,8 +1058,12 @@ class NamedRelationalAlgebraFrozenSet(
         for start in chunks:
             stop = start + _CHUNK_ROWS
             found[start:stop] = index.get_indexer(keys[start:stop]) >= 0
+        # A column of a NumPy type is filled into one array. Others, such as
+        # pandas' strings, are slow to gather as objects and lose NaN apart
+        # from NA: their chunks are taken in their own type, then joined.
         values = {
             name: np.empty(int(found.sum()), small._container[name].dtype)
+            if isinstance(small._container[name].dtype, np.dtype) else []
             for name in taken
         }
         filled = 0
@@ -1072,10 +1071,20 @@ class NamedRelationalAlgebraFrozenSet(
             stop = start + _CHUNK_ROWS
             position = index.get_indexer(keys[start:stop][found[start:stop]])
             for name in taken:
-                values[name][filled:filled + len(position)] = (
-                    small._container[name].to_numpy()[position]
-                )
+                column = small._container[name]
+                if isinstance(values[name], list):
+                    values[name].append(
+                        pd.Series(column.array.take(position), copy=False)
+                    )
+                else:
+                    values[name][filled:filled + len(position)] = (
+                        column.to_numpy()[position]
+                    )
             filled += len(position)
+        for name in taken:
+            # One at a time: a column's chunks are freed before the next.
+            if isinstance(values[name], list):
+                values[name] = pd.concat(values[name], ignore_index=True)
         rows = large._container
         if not found.all():
             rows = rows[found]
