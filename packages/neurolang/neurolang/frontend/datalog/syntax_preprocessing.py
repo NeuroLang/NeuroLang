@@ -24,7 +24,7 @@ from nl_core.probabilistic.expressions import (
     contains_probability,
 )
 
-from .sugar import TranslateProbability
+from .sugar import TranslateProbability, TranslateProbabilityMixin
 from .sugar.tuples import with_session_values
 
 
@@ -159,7 +159,9 @@ class ProbFol2DatalogMixin(PatternWalker):
         return self.walk(constraint.apply(body, constraint.consequent))
 
 
-class TranslateRuleToDatalog(ProbFol2DatalogMixin, ExpressionWalker):
+class TranslateRuleToDatalog(
+    TranslateProbabilityMixin, ProbFol2DatalogMixin, ExpressionWalker
+):
     """``ProbFol2DatalogMixin`` on its own, outside a program."""
 
     def __init__(self, symbol_table):
@@ -175,7 +177,9 @@ def rule_to_datalog(rule, symbol_table):
     """
     def rules(expression):
         if isinstance(expression, ExpressionBlock):
-            return [r for e in expression.expressions for r in rules(e)]
+            expression = expression.expressions
+        if isinstance(expression, tuple):
+            return [r for e in expression for r in rules(e)]
         return [expression]
 
     translated = rules(TranslateRuleToDatalog(symbol_table).walk(rule))
