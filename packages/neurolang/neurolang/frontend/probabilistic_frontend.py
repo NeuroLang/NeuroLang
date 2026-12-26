@@ -837,7 +837,8 @@ class NeurolangPDL(QueryBuilderDatalog):
                 continue
             union = Symbol.fresh()
             return Implication(head, union(*head.args)), [
-                Implication(union(*head.args), r.antecedent) for r in rules
+                Implication(union(*r.consequent.args), r.antecedent)
+                for r in rules
             ]
         return rule, []
 
