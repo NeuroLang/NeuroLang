@@ -1142,7 +1142,7 @@ Unreleased
   100,000 answers. Many shared rows of few events, at most
   ``[PROBABILISTIC_SOLVER] max_events_merged_by_pairs``, are merged by array
   operations. The probabilities are the same. With the Polars backend,
-  ``PROB[COUNT(g) >= k]`` on such events no longer raises a ``TypeError``.
+  ``PROB[COUNT(g; a) >= k]`` on such events no longer raises a ``TypeError``.
 
 - Weighted model counting can minimise the sentential decision diagram while
   it compiles it (``[PROBABILISTIC_SOLVER] sdd_minimization``, off by

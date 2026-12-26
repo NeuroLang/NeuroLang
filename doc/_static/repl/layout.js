@@ -1,9 +1,9 @@
 // The layout of a Datalog query in the code box: a rule wider than the box
 // keeps its head on the left and puts each atom of its body on a line of its
-// own, after the ":-"; a long probability breaks before its condition, and after a ";". A line
-// ending with "," or inside brackets continues the rule, for the parser and
-// for the REPL's statements (statements.py), so the layout changes nothing
-// of what runs.
+// own, after the ":-"; a long probability breaks before its condition, and
+// after a ";". A line ending with "," or inside brackets continues the rule,
+// for the parser and for the REPL's statements (statements.py), so the layout
+// changes nothing of what runs.
 import { SETTINGS } from "./settings.js";
 
 const OPENING = "([{", CLOSING = ")]}";
@@ -47,8 +47,8 @@ function layoutConjunction(part, column, width) {
 // conjunction.
 function layoutProbability(head, body, indent, width) {
   const cuts = scan(body, (index, depth) => depth === 1 && (body.startsWith("//", index) || body[index - 1] === ";"));
-  if (!cuts.length) return null;
-  const open = body.lastIndexOf("[", cuts[0]);
+  const open = cuts.length ? body.lastIndexOf("[", cuts[0]) : -1;
+  if (open < 0) return null;
   const column = indent + open + 1;
   const parts = [open + 1, ...cuts].map((from, index) => layoutConjunction(body.slice(from, cuts[index]).trim(), column, width));
   return `${head}${body.slice(0, open + 1)}${parts.join(`\n${" ".repeat(column)}`)}`;

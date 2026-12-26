@@ -77,3 +77,8 @@ test("a long expectation breaks after its \";\", and before its condition", () =
     "                 // mentions(s, t)] = e",
   ].join("\n"));
 });
+
+test("a rule whose body is one exists(x; ...) outside brackets is left as it is", () => {
+  const rule = "ans(y) :- exists(x; a(x), b(x, y), selected_study(x), mentions(x, y))";
+  assert.equal(layoutQuery(rule, 50), rule);
+});
