@@ -17,6 +17,23 @@ format below, then move it to the appropriate version section when releasing.
 Unreleased
 ----------
 
+**Security fixes (neurolang-repl-serve):**
+
+- ``.load NAME`` and ``.image NAME`` read only a file the session
+  uploaded, by its name: a path (``.image /etc/passwd``,
+  ``.load ../8/theirs.csv``) read the server's files, and other sessions'
+  uploads, with the server's rights.
+- On a server, ``.llm provider`` and ``.llm reload`` are refused: they
+  replaced the user's assistant with one of the server's configuration,
+  at the server's cost (its keys, or a command it runs).
+- The page after an ORCID sign-in (``next=``) is one of the site, read as
+  a browser reads it, and a header with a line break is refused: one
+  could redirect to another site, or set a cookie of the attacker's.
+- A string constant ending in a backslash (``x != 'z\'``) stays a string
+  in the expression the backend evaluates, its backslashes escaped.
+- A confined ``.load_atlas`` or ``.load_tractogram`` downloads nothing and
+  writes nothing outside the confined data.
+
 **Restored (merged before, but never reached master):**
 
 - AI assistant: a query already run in the same ask is not run again for
@@ -62,11 +79,13 @@ Unreleased
   parentheses: ``PROB[(a(x) | b(x))] = p``. ``PROB[a(x) | b(x)]``, which
   could be read as a condition, is refused; a condition is written
   ``PROB[a(x) // b(x)]``.
-- ``//`` is the only separator inside the brackets of the probabilistic
-  constructs: ``EXPECT[f // a]``, ``EXPECT_NORM[f // a]`` and
-  ``PROB[COUNT(x) >= k // a]``, each conditioned by a second ``//``. The
-  ``|`` that 0.1a25 and earlier wrote after ``f`` and after
-  ``COUNT(x) >= k`` is refused.
+- ``//`` inside the brackets of the probabilistic constructs always means
+  *given*. The event of an expected value follows a semicolon, and ``COUNT``
+  holds the event it counts, as ``exists(x; a(x))`` does:
+  ``EXPECT[f; a // c]``, ``EXPECT_NORM[f; a // c]``,
+  ``EXPECT[COUNT(x; a) // c]`` and ``PROB[COUNT(x; a) >= k // c]``. The
+  ``|`` that 0.1a25 and earlier wrote before the event is refused, and so is
+  ``//`` there, with an error that gives the new form.
 - ``**`` binds tighter than a minus before it and groups to the right, as in
   Python: ``-x ** 2`` is ``-(x ** 2)``, not ``(-x) ** 2``, and ``x ** 3 ** 2``
   is ``x ** (3 ** 2)``. A minus may precede parentheses and functions, as in
@@ -76,37 +95,53 @@ Unreleased
   ``AttributeError``, the second was ignored and the last ignored its body.
   Write ``PROB[h(x)] :- p(x)`` or ``PROB[h(x)] :- p(x) // q(x)``.
 
+**Changes:**
+
+- The polars backend is experimental: for now it is neither tested nor
+  benchmarked. Its tests run with ``pytest --runpolars``.
+
 **Bug fixes:**
 
-- ``PROB[COUNT(x) θ k | a(x)]`` without a group variable gave no row when
 - A probabilistic query over only deterministic atoms that hold, as
   ``PROB[d('a')] = p`` or a condition ``p(x) // exists(z; d(z))``, failed with
   *unhashable type*.
 - Rules printed back as Datalog keep the parentheses of their arithmetic
   (``x * (x - 1)`` was printed as ``x × x − 1``), and write ``**`` and
   tuples as such, not as ``⟨pow⟩`` and ``⟨tuple_literal⟩``.
-- The Datalog printer writes ``PROB``, ``PROB[COUNT(x) >= k // ...]`` and
-  ``REL_RISK`` of a rule body as Datalog, and ``COUNT(x)`` of an ``EXPECT``:
+- The Datalog printer writes ``PROB``, ``PROB[COUNT(x; ...) >= k]`` and
+  ``REL_RISK`` of a rule body as Datalog, and ``COUNT`` of an ``EXPECT``:
   it wrote their internal representation.
 - A variable that ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM`` or
   ``REL_RISK`` shares with a disjunction, an ``exists``, a negation or an
   expression of the body, as in ``ans(w) :- PROB[p(x)] = w, (m(x) | k(x))``,
   now groups; it was projected, which gave a wrong value or an error.
-- ``PROB[COUNT(x) θ k // a(x)]`` without a group variable gave no row when
+- ``PROB[COUNT(x; a(x)) θ k]`` without a group variable gave no row when
   ``a`` had no possible row; the count is then 0.
-- ``PROB[2 <= COUNT(x) // a(x)]`` is ``PROB[COUNT(x) >= 2 // a(x)]``, for
+- ``PROB[2 <= COUNT(x; a(x))]`` is ``PROB[COUNT(x; a(x)) >= 2]``, for
   any comparison: it failed with a *NeuroLangPatternMatchingNoMatch*. The
   aggregate ``count`` in its place, which failed with a ``TypeError``, is
   refused with an error that says to write ``COUNT``.
+- A count without its event inside the event of ``PROB``,
+  ``PROB[(COUNT(x) >= 2) // a(x)]`` or ``PROB[a(x), COUNT(x) >= 2 // b]``, is
+  refused when read, with the form to write, ``PROB[COUNT(x; a(x)) >= 2]``: it passed the check of the query and
+  failed with an internal error when solved.
 - A query with an aggregate in its head and ``PROB`` in its body, as
   ``ans(count(x)) :- PROB[a(x)] = p``, failed with
   *WrongArgumentsInPredicateError*.
 - A probabilistic query over a disjunction of an equality and a
   comparison, as ``(g == 'A' | g > 'B')``, failed with an empty
   ``NotImplementedError``.
-- ``PROB[COUNT(y) >= k // ...]`` over a disjunction guarded by an atom with
+- ``PROB[COUNT(y; ...) >= k]`` over a disjunction guarded by an atom with
   a variable of its own, as ``rs(y, u), (y == 'a' | y > 'a')``, failed with
   a ``KeyError``: that variable is now renamed apart in each copy.
+- Memory no longer grows with every query: the compiled Python function of
+  an expression was stored in a module, which kept alive all it used, such
+  as the whole weighted model counting solver and its diagrams.
+- With the polars backend, ordinary weighted model counting queries failed,
+  at first with *'RelationalAlgebraFrozenSet' object has no attribute
+  'rename_columns'*: the columns of an unnamed set are now positions, as with
+  pandas, and the union and the null replacement of columns of objects work.
+  Queries over empty or recursive predicates can still fail with polars.
 - A constant before a repeated variable, as ``e('a', x, x)``, compared the
   wrong columns and could give wrong rows.
 - A power of a negative number or of a negated variable, as ``(-2) ** x``,
@@ -203,6 +238,9 @@ Unreleased
 
 - Equalities between variables, two equalities of one variable and false
   conditions such as ``(1 == 2)`` could be ignored or drop a relation.
+- With the pandas backend, since 0.1a22, a natural join on a unique key
+  was slower, and held copies of both relations, when the column it added
+  was of text or of another type that is not a NumPy one.
 - A constant in the head of a query, as ``ans('found', x) :- d('a', x)``,
   failed with an ``AttributeError``: the answer has a column with it.
 - A constant beside ``PROB`` in the head of a rule or a query, as
@@ -210,13 +248,26 @@ Unreleased
 - A probabilistic query true in every possible world, as
   ``ans(PROB) :- kn(1)`` over a deterministic ``kn``, failed.
 
+**Performance:**
+
+- ``[PROBABILISTIC_SOLVER] max_cycle_breaking_states`` (0, off, by
+  default) breaks the cycles of a recursive component of linear rules that
+  exactly one formula refers to, as one pair of the paths of a cyclic graph,
+  as ProbLog does, rather than taking every atom of the component to its
+  least fixpoint, if it has at most that many states. It is much faster on
+  dense graphs (solve time of one pair of the complete graph of 8 nodes: 3 s
+  instead of 38 to 43 s) and slower on others (solve time of every atom of a
+  grid of 4 by 4 nodes with its edges both ways: 2.0 to 2.3 s instead of
+  0.18 to 0.34 s; times measured on a loaded machine); see
+  :ref:`recursive-predicates`.
+
 **New features:**
 
 - A variable that several ``PROB``, ``MARG``, ``EXPECT`` or ``REL_RISK`` of one
   rule project, each its own, and that the rule has nowhere else, is warned
   of, as ``x`` in ``ans(u, v) :- PROB[p(x)] = u, PROB[q(x)] = v``; the answer
   is the same. Statistics of one event, as those of a variance, are not.
-- ``PROB[COUNT(x) θ k // a(x) // COUNT(x) θ' k' // a(x)]``: the probability
+- ``PROB[COUNT(x; a(x)) θ k // COUNT(x; a(x)) θ' k']``: the probability
   of a count knowing a comparison of the count of the same event.
 - A comparison in a rule body needs no parentheses: ``a(x, y), x - y > 1``.
   They are still needed after ``~`` and on a side of the ``//`` of a rule.
@@ -226,7 +277,7 @@ Unreleased
   constraint it is refused, as is, in the query builder, one with a variable
   local to ``|`` or ``exists``. With the polars backend, which stores tuples
   as lists, they are neither taken apart nor compared.
-- ``PROB[COUNT(x) >= k // ...]`` of values listed in the program, as one rule
+- ``PROB[COUNT(x; ...) >= k]`` of values listed in the program, as one rule
   per value (``v('a') :- ...``, ``v('b') :- ...``) or a disjunction
   (``g == 'a' | g == 'b'``), is lifted; a disjunction of values is no longer
   bounded by ``max_unlifted_count`` (see :ref:`probabilistic-lifting`,
@@ -304,6 +355,12 @@ Unreleased
   ``1 / (B + 1)`` (Knijnenburg et al., 2009; Winkler et al., 2016; Peschel et
   al., 2026).  The rules are in ``doc/tutorial_neurosynth_tests.rst``.
 
+- Query assistant: the syntax reference says how to ask about the element a
+  probabilistic choice picks: name it with the choice, and write what is known
+  of it after ``//``, not in the event. The reference is now of the language
+  alone, the same for every dataset: its examples have no neuroscience, and
+  what is particular to a dataset is in the ``assistant_guidance`` of its
+  engine.
 - Query assistant: corrected maps of a term.  The ``neurosynth`` bank has two
   examples, a map controlling the false discovery rate (the default) and one
   corrected for the family-wise error (Bonferroni, when asked), by the exact
@@ -1106,7 +1163,11 @@ Unreleased
   Harvard-Oxford cortical atlas is downloaded from the URL and md5 of
   ``python_init_options.cortical_atlas`` of ``coordinate_meta_analysis``
   (``engines.yaml``), and the Destrieux 2009 atlas from the ``url`` of the
-  ``destrieux`` atlas entries (neurolang-hcp-connectivity, tag v2.6).
+  ``destrieux`` atlas entries (NeuroLang's release ``engine-data``).
+- The connectivity tables, the Destrieux atlas and the 7 T tractogram of the
+  engines are downloaded from the ``engine-data`` release of NeuroLang on
+  GitHub: ``gitlab.inria.fr``, where their dataset is published, now answers
+  programs with a page for humans.
 - Live SPARQL endpoints: a live relation shared by name with another live
   endpoint (``rdfs_label``) answers from all of them, as the union of one
   relation per endpoint, named by the second-level domain of its address
@@ -1143,7 +1204,7 @@ Unreleased
 - The lifted solvers plan the probability that all, or at least ``k``, of
   the events that share uncertain rows hold, as the genes with evidence in
   a dataset whose reliability is uncertain (``PROB[ev('g1'), ..., ev('gn')]``,
-  ``PROB[COUNT(g) >= k // chosen(g), ev(g)]``), by conditioning on these rows:
+  ``PROB[COUNT(g; chosen(g), ev(g)) >= k]``), by conditioning on these rows:
   8 of 16 genes takes 3 s, where model counting did not finish in 40 s with 4
   genes. For at most ``max_events_sharing_rows`` events (16), see
   :ref:`events sharing rows <shared-rows>`.
@@ -1154,7 +1215,7 @@ Unreleased
   100,000 answers. Many shared rows of few events, at most
   ``[PROBABILISTIC_SOLVER] max_events_merged_by_pairs``, are merged by array
   operations. The probabilities are the same. With the Polars backend,
-  ``PROB[COUNT(g) >= k]`` on such events no longer raises a ``TypeError``.
+  ``PROB[COUNT(g; a) >= k]`` on such events no longer raises a ``TypeError``.
 
 - Weighted model counting can minimise the sentential decision diagram while
   it compiles it (``[PROBABILISTIC_SOLVER] sdd_minimization``, off by

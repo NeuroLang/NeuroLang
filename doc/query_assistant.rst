@@ -101,8 +101,13 @@ and text-to-SPARQL systems.
     An engine inherits the banks of the engines it ``extends``: the
     ``neurosynth`` and ``neurostore`` engines share that of
     ``coordinate_meta_analysis``, and ``neurostore/examples.yaml`` adds
-    questions on its concepts, domains and abstracts. The guidance of the
-    prompt, ``assistant_guidance``, is in ``<engine>/guidance.yaml``.
+    questions on its concepts, domains and abstracts.
+
+    The prompt tells how to write a query in two parts. The syntax reference
+    (``llm/prompts.py``) is of the language and its solvers, with no word of
+    a dataset, and is the same for every engine. The ``assistant_guidance``,
+    in ``<engine>/guidance.yaml``, is of the dataset: its relations, its
+    names and how its questions are answered.
 
     The columns of an answer are named by the variables of its ``ans``:
     the prompt asks for names that say what they hold,

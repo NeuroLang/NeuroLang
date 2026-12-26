@@ -30,7 +30,8 @@ The main sections are:
 ``[RAS]`` — relational algebra sets
     ``backend``
         Which implementation stores and manipulates relations: ``pandas``
-        (default) or ``polars``.  The ``polars`` backend needs the
+        (default) or ``polars``.  The ``polars`` backend is experimental: for
+        now it is neither tested nor benchmarked.  It needs the
         optional dependencies ``pip install "neurolang[ras-polars]"``.
         Any other value, including the removed ``dask`` backend, raises a
         ``ValueError``.
@@ -97,7 +98,7 @@ The main sections are:
         are the same.  See :ref:`events sharing rows <shared-rows>`.
 
     ``max_count_conjuncts`` (200), ``max_unlifted_count`` (4)
-        Limits of ``PROB[COUNT(x) >= k]``: the greatest number of conjuncts
+        Limits of ``PROB[COUNT(x; a) >= k]``: the greatest number of conjuncts
         of its query, and the greatest count of a disjunction of events,
         which the lifted solvers do not plan.
 

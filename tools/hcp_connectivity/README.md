@@ -4,7 +4,8 @@ This package makes the dataset
 https://gitlab.inria.fr/dwasserm/neurolang-hcp-connectivity (see its
 README for what it holds and how to acknowledge it), whose tables the
 NeuroLang engines download (the `relations` of `structural_connectivity`
-and `functional_connectivity`, at a tag, with their md5):
+and `functional_connectivity`, from a copy in a release of NeuroLang, with
+their md5):
 
 - the **structural** connectivity: the high-resolution structural
   connectomes of Mansour et al. (2021), one 59,412 × 59,412 sparse matrix
@@ -297,6 +298,7 @@ rotated onto the left's (see its docstring);
 `python -m hcp_connectivity gradients WORK DATASET` makes them again from
 the matrices of a dataset.
 
-A new version of the dataset is a new tag there: the engines' URLs and
-md5s name it. The TSVs are gzipped without their time, so that a file
+A new version of the dataset is a new tag there. The engines download a
+copy of its files from a release of NeuroLang on GitHub, which their URLs
+and md5s name. The TSVs are gzipped without their time, so that a file
 made again from the same data is the same.

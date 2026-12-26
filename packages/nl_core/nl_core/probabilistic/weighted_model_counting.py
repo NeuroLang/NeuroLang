@@ -965,9 +965,12 @@ class SDDSemiring(Evaluate):
     """The SDDs of a manager of its own for each query, with a variable for
     each of its facts, and their model count. The variables of the options of
     the choices are the first, under a nearly balanced vtree; each other
-    fact adds one after the last, as the SDD manager of ProbLog 2 does. All
-    are numbered in the order of their first evaluation (see "Recursive
-    predicates" in ``doc/probabilistic_lifting.rst``)."""
+    fact adds one after the last, a right-linear layout (ProbLog 2 creates
+    all its variables at once, under a balanced vtree). All are numbered in
+    the order of their first evaluation (see "Recursive predicates" in
+    ``doc/probabilistic_lifting.rst``)."""
+
+    idempotent = True
 
     def __init__(self, choice_count=0):
         super().__init__(choice_count)

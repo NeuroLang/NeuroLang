@@ -177,7 +177,7 @@ from .service import (  # noqa: F401
     installed_services, service_paths, check_service_files, find_uv)
 from .handlers import (  # noqa: F401
     Handler, TooLarge, LocalHandler, Server, tls_context, _tls_reason,
-    LOCAL_NAMES, make_server, write_index, _since, _zone)
+    LOCAL_NAMES, make_server, write_index, local_page, _since, _zone)
 from .cli import (  # noqa: F401
     parse_args, daemon, ask_password, ask_password_hash, manage_users, main,
     serve, _interrupt, start_dashboard)
