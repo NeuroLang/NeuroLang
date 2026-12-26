@@ -40,7 +40,7 @@ def test_count_is_the_keyword_of_the_function_of_the_aggregation_count():
 
 
 def test_expect_count_is_the_constant_at_parse_time():
-    program = parser("q(n) :- EXPECT[COUNT(x) // a(x, y)] = n")
+    program = parser("q(n) :- EXPECT[COUNT(x; a(x, y))] = n")
     expectation = next(
         f for f in program.formulas[0].antecedent.formulas
         if isinstance(f, Expectation)
@@ -50,14 +50,14 @@ def test_expect_count_is_the_constant_at_parse_time():
 
 
 def test_prob_count_leaves_no_symbol_named_after_the_keyword():
-    program = parser("q(p) :- PROB[COUNT(x) >= 2 // a(x, y)] = p")
+    program = parser("q(p) :- PROB[COUNT(x; a(x, y)) >= 2] = p")
     names = symbol_names(program)
     assert not {"COUNT", "__COUNT__"} & names
 
 
 @pytest.mark.parametrize("program", [
-    "q(n) :- EXPECT[COUNT(x, y) // a(x, y)] = n",
-    "q(p) :- PROB[COUNT(x, y) >= 2 // a(x, y)] = p",
+    "q(n) :- EXPECT[COUNT(x, y; a(x, y))] = n",
+    "q(p) :- PROB[COUNT(x, y; a(x, y)) >= 2] = p",
 ])
 def test_count_counts_a_single_variable(program):
     with pytest.raises(NeuroLangFrontendException, match="single variable"):
@@ -67,7 +67,7 @@ def test_count_counts_a_single_variable(program):
 def test_a_predicate_named_count_is_not_the_keyword():
     program = parser(
         "COUNT(x) :- a(x)\n"
-        "q(n) :- COUNT(x), EXPECT[COUNT(y) // b(x, y)] = n"
+        "q(n) :- COUNT(x), EXPECT[COUNT(y; b(x, y))] = n"
     )
     body = program.formulas[1].antecedent.formulas
     assert body[0] == FunctionApplication(Symbol("COUNT"), (Symbol("x"),))
