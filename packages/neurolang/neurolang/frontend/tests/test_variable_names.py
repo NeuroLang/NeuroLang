@@ -1,8 +1,7 @@
 """
 A rule cannot use one name for both a predicate and a variable, as ``b`` in
 ``exists(b; b(b))``: it is confusing. A variable of a rule can be named like a relation that the rule
-does not use. Nor can it use the name of an ``exists`` outside of it, as ``r``
-in ``exists(r; a(r)), b(r)``: they are two variables, and read as one.
+does not use.
 """
 from collections import defaultdict
 from itertools import product
@@ -60,25 +59,6 @@ def test_a_name_of_a_predicate_of_another_rule_is_a_variable(program):
     res = nl.execute_datalog_program(program)
 
     assert set(res) == {("a",), ("b",)}
-
-
-@pytest.mark.parametrize("program", [
-    "ans(x) :- exists(x; q(x)), r(x).",
-    "ans(x) :- exists(z; exists(x; q(x)), r(z)), r(x).",
-    "ans(x) :- r(x), ~exists(x; q(x)).",
-    "ans(count(x)) :- r(x), exists(x; q(x)).",
-    "v(x) :- r(x), exists(x; q(x)).",
-    "ans(p) :- PROB[exists(x; q(x)), r(x) // ch(s)] = p.",
-    "ans(p) :- PROB[exists(x; q(x)) // r(x)] = p.",
-    "ans(p) :- PROB[q(x) // exists(x; r(x))] = p.",
-])
-def test_a_name_of_an_exists_used_outside_of_it_is_refused(program):
-    nl = _engine()
-
-    with pytest.raises(
-        ForbiddenExpressionError, match=r"write the atoms on x inside"
-    ):
-        nl.execute_datalog_program(program)
 
 
 UNCERTAIN = {
@@ -149,10 +129,6 @@ def _not_e(db):
         if (_only_q(db) & db["s"]) or (db["q2"] and db["s"]) else [],
     ),
     (
-        "ans(p) :- PROB[exists(x; q(x), q2(x)), ~exists(x; s(x))] = p.",
-        lambda db: [()] if db["q"] & db["q2"] and not db["s"] else [],
-    ),
-    (
         "g(x, y) :- q(x), e(y, y), s(x).\n"
         "g(x, y) :- e(z, x), s(y).\n"
         "ans(s, e, p) :- PROB[g(s, e)] = p.",
@@ -179,3 +155,49 @@ def test_variables_named_like_relations_of_other_rules(program, answers):
     assert {tuple(row[:-1]) for row in res} == set(expected)
     for row in res:
         assert row[-1] == pytest.approx(expected[tuple(row[:-1])])
+
+
+@pytest.mark.parametrize("program, event, known", [
+    (
+        "ans(p) :- PROB[exists(x; e(s, x)) // ch(s), q(x)] = p.",
+        lambda db: any(x == db["ch"] for x, _ in db["e"]), lambda db: db["q"],
+    ),
+    (
+        "ans(p) :- PROB[ch(s), q(x) // exists(x; e(s, x))] = p.",
+        lambda db: db["q"] and any(x == db["ch"] for x, _ in db["e"]),
+        lambda db: db["e"],
+    ),
+])
+def test_a_variable_beside_an_exists_of_its_name_is_another_one(
+    program, event, known
+):
+    choice = {"a": 0.3, "c": 0.7}
+    nl = NeurolangPDL()
+    nl.add_probabilistic_choice_from_tuples(
+        [(p, value) for value, p in choice.items()], name="ch"
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(p, value) for value, p in UNCERTAIN["q"].items()], name="q"
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(p, *pair) for pair, p in PAIRS.items()], name="e"
+    )
+
+    res = nl.execute_datalog_program(program)
+
+    facts = [("q", *fact) for fact in UNCERTAIN["q"].items()] + [
+        ("e", *fact) for fact in PAIRS.items()
+    ]
+    both = condition = 0
+    for chosen, weight in choice.items():
+        for world in product((False, True), repeat=len(facts)):
+            db = {"ch": chosen, "q": set(), "e": set()}
+            probability = weight
+            for holds, (name, value, p) in zip(world, facts):
+                probability *= p if holds else 1 - p
+                if holds:
+                    db[name].add(value)
+            if known(db):
+                condition += probability
+                both += probability * bool(event(db))
+    assert list(res) == [(pytest.approx(both / condition),)]

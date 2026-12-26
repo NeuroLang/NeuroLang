@@ -88,16 +88,12 @@ __all__ = ["QueryBuilderDatalog"]
 class NamesOfRules(ew.ExpressionWalker):
     """
     Collect the names that the rule walked uses for predicates, those of
-    its atoms, and for variables, its other symbols. Of these, ``quantified``
-    are those of an ``exists``, and ``outside`` those used outside of it.
+    its atoms, and for variables, its other symbols.
     """
 
     def __init__(self):
         self.predicates = set()
         self.variables = set()
-        self.quantified = set()
-        self.outside = set()
-        self._in_scope = frozenset()
         self._in_term = False
 
     @ew.add_match(ir.FunctionApplication)
@@ -112,20 +108,9 @@ class NamesOfRules(ew.ExpressionWalker):
         self._in_term = in_term
         return expression
 
-    @ew.add_match(logic.ExistentialPredicate)
-    def existential(self, expression):
-        in_scope, name = self._in_scope, expression.head.name
-        self.quantified.add(name)
-        self._in_scope = in_scope | {name}
-        self.walk(expression.body)
-        self._in_scope = in_scope
-        return expression
-
     @ew.add_match(ir.Symbol)
     def symbol(self, expression):
         self.variables.add(expression.name)
-        if expression.name not in self._in_scope:
-            self.outside.add(expression.name)
         return expression
 
 
@@ -474,8 +459,7 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
     def _check_variable_names(formulas):
         """
         Refuse a rule or query of *formulas* that uses one name for both a
-        predicate and a variable, or for the variable of an ``exists`` and
-        another one outside of it.
+        predicate and a variable.
         """
         for formula in formulas:
             if not isinstance(
@@ -484,22 +468,11 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
                 continue
             names = NamesOfRules()
             names.walk(formula)
-            clashes = sorted(
-                (names.variables | names.quantified) & names.predicates
-            )
+            clashes = sorted(names.variables & names.predicates)
             if clashes:
                 raise ForbiddenExpressionError(
                     "A rule cannot use a name for both a predicate and a "
                     f"variable: rename the variable {', '.join(clashes)}."
-                )
-            reused = sorted(names.quantified & names.outside)
-            if reused:
-                name = reused[0]
-                raise ForbiddenExpressionError(
-                    f"The {name} of exists({name}; ...) is another variable "
-                    f"than the {name} outside of it: write the atoms on "
-                    f"{name} inside, as in exists({name}; a({name}), "
-                    f"b({name})), or rename one of the two."
                 )
 
     def _execute_named_queries(

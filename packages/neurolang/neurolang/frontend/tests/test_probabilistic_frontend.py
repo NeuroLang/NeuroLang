@@ -4023,6 +4023,31 @@ def test_sdd_minimization_does_not_change_the_probabilities(monkeypatch):
     ]
 
 
+def test_a_quantified_name_used_again_outside_its_quantifier():
+    nl = NeurolangPDL()
+    nl.add_tuple_set([("a",), ("b",)], name="u")
+    nl.add_tuple_set([("b",)], name="w")
+
+    res = nl.execute_datalog_program("ans(x) :- exists(x; w(x)), u(x)")
+
+    assert set(res) == {("a",), ("b",)}
+
+
+def test_a_quantified_name_in_a_quantifier_nested_in_another():
+    nl = NeurolangPDL()
+    nl.add_tuple_set(
+        [("a", "b"), ("b", "a"), ("c", "c"), ("a", "a")], name="v"
+    )
+    nl.add_tuple_set([("a",), ("b",), ("c",)], name="u")
+    nl.add_tuple_set([("a",), ("d",)], name="t")
+
+    res = nl.execute_datalog_program(
+        "ans(x) :- exists(z; exists(x; v(x, 'b')), u(z)), t(x)"
+    )
+
+    assert set(res) == {("a",), ("d",)}
+
+
 def test_negated_existential_of_a_non_empty_relation_gives_no_row():
     nl = NeurolangPDL()
     nl.add_tuple_set([("a",)], name="u")
@@ -4434,7 +4459,7 @@ def test_expression_inside_a_probabilistic_atom_is_lifted():
     [
         # P[b] = 0 comes out as 5.6e-17 and as -8.9e-17
         "ans(x, p) :- PROB[r(x) // ~exists(y; c(y))] = p",
-        "ans(p) :- PROB[r(x) // ~exists(y, v; d(y, v))] = p",
+        "ans(p) :- PROB[r(x) // ~exists(x, v; d(x, v))] = p",
         "ans(x, p) :- PROB[r(x) // r('a'), ~r('a')] = p",
         "ans(x, PROB) :- r(x) // (r('a'), ~r('a'))",
     ],
