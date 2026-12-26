@@ -770,6 +770,8 @@ def _numbered(formulas):
     the next rule."""
     number = 0
     for formula in formulas:
+        if not isinstance(formula, (Implication, Query)):
+            continue  # w := 2 or a %% documentation
         helper = (
             isinstance(formula, Implication)
             and formula.consequent.functor.is_fresh
