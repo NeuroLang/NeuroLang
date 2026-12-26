@@ -2321,7 +2321,7 @@ PROBABILISTIC_USES_OF_G = [
     "ans(x, PROB) :- p(x), (x == g(x))",
     "ans(x, PROB) :- p(x), (z == g(x))",
     "ans(x, u) :- PROB[p(x), (x == g(x))] = u",
-    "ans(m) :- EXPECT[g(x) // p(x)] = m",
+    "ans(m) :- EXPECT[g(x); p(x)] = m",
 ]
 
 

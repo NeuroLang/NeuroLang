@@ -1,5 +1,5 @@
 """
-``EXPECT[f // a] = e``, the expected value of ``f`` summed over the answers of
+``EXPECT[f; a] = e``, the expected value of ``f`` summed over the answers of
 the probabilistic query ``a``:
 
     E[f(g, x) | a(g, x)] = Σ_x f(g, x) P[a(g, x)]
@@ -127,7 +127,7 @@ def _selected_act(chosen, world):
 
 
 def test_a_choice_is_the_expected_value_of_the_chosen_one():
-    found = _solve("q(e) :- EXPECT[x // roll(x)] = e")
+    found = _solve("q(e) :- EXPECT[x; roll(x)] = e")
     _assert_close(
         found,
         _expectation(lambda c, w: [((), c["roll"])], lambda g, x: x),
@@ -136,7 +136,7 @@ def test_a_choice_is_the_expected_value_of_the_chosen_one():
 
 
 def test_an_event_on_a_choice_is_not_normalised():
-    found = _solve("q(e) :- EXPECT[x // roll(x), (x > 1)] = e")
+    found = _solve("q(e) :- EXPECT[x; roll(x), (x > 1)] = e")
     assert found[()] == pytest.approx(0.6 + 2.0)
     _assert_close(
         found,
@@ -148,7 +148,7 @@ def test_an_event_on_a_choice_is_not_normalised():
 
 
 def test_the_normalised_expectation_is_the_value_knowing_the_event():
-    found = _solve("q(e) :- EXPECT_NORM[x // roll(x), (x > 1)] = e")
+    found = _solve("q(e) :- EXPECT_NORM[x; roll(x), (x > 1)] = e")
     assert found[()] == pytest.approx((0.6 + 2.0) / 0.8)
 
 
@@ -158,14 +158,14 @@ def test_normalised_counts_answers_with_the_same_value_and_weight():
     nl = _engine()
     nl.add_tuple_set([(1, 7.0), (2, 7.0), (3, 2.0)], name="weight")
     nl.execute_datalog_program(
-        "q(e) :- EXPECT_NORM[w // item('a', x), weight(x, w)] = e"
+        "q(e) :- EXPECT_NORM[w; item('a', x), weight(x, w)] = e"
     )
     [(found,)] = _engine_rows(nl)
     assert found == pytest.approx((.5 * 7 + .5 * 7 + .8 * 2) / (.5 + .5 + .8))
 
 
 def test_independent_tuples_give_the_expected_sum_over_the_random_set():
-    found = _solve("q(e) :- EXPECT[x * x // exists(g; item(g, x))] = e")
+    found = _solve("q(e) :- EXPECT[x * x; exists(g; item(g, x))] = e")
     # the probability of each x is that of ∃g item(g, x)
     expected = _expectation(
         lambda c, w: [((), x) for x in {x for _, x in _items(c, w)}],
@@ -177,7 +177,7 @@ def test_independent_tuples_give_the_expected_sum_over_the_random_set():
 def test_tuples_with_the_same_weight_are_all_counted():
     """Two tuples of probability .5 and value 1: the expected number of
     answers is 1, not 0.5 (a set of the values f * p)."""
-    found = _solve("q(e) :- EXPECT[1 // item('a', x), (x < 3)] = e")
+    found = _solve("q(e) :- EXPECT[1; item('a', x), (x < 3)] = e")
     assert found[()] == pytest.approx(1.0)
     _assert_close(
         found,
@@ -190,7 +190,7 @@ def test_tuples_with_the_same_weight_are_all_counted():
 
 
 def test_a_variable_of_the_event_not_in_f_is_summed():
-    found = _solve("q(e) :- EXPECT[2 // item(g, x)] = e")
+    found = _solve("q(e) :- EXPECT[2; item(g, x)] = e")
     _assert_close(
         found,
         _expectation(lambda c, w: [((), t) for t in _items(c, w)],
@@ -200,7 +200,7 @@ def test_a_variable_of_the_event_not_in_f_is_summed():
 
 
 def test_grouping_gives_one_expectation_per_group():
-    found = _solve("q(g, e) :- EXPECT[x * 3 // item(g, x)] = e")
+    found = _solve("q(g, e) :- EXPECT[x * 3; item(g, x)] = e")
     expected = _expectation(_items, lambda g, x: x * 3)
     assert set(g for g, in found) == {"a", "b"}
     _assert_close(found, expected)
@@ -210,7 +210,7 @@ def test_the_group_can_be_bound_outside_the_event():
     nl = _engine()
     nl.add_tuple_set([("a",), ("b",)], name="groups")
     nl.execute_datalog_program(
-        "q(g, e) :- groups(g), EXPECT[x // item(g, x)] = e"
+        "q(g, e) :- groups(g), EXPECT[x; item(g, x)] = e"
     )
     found = {r[:-1]: r[-1] for r in _engine_rows(nl)}
     expected = _expectation(_items, lambda g, x: x)
@@ -222,7 +222,7 @@ def test_f_is_a_function_of_the_group_and_x():
     nl.add_tuple_set([("a", 2.0), ("b", 5.0)], name="scale")
     # the weight is joined inside the event, deterministic
     nl.execute_datalog_program(
-        "q(g, e) :- EXPECT[x * w // item(g, x), scale(g, w)] = e"
+        "q(g, e) :- EXPECT[x * w; item(g, x), scale(g, w)] = e"
     )
     found = {r[:-1]: r[-1] for r in _engine_rows(nl)}
     scale = {"a": 2.0, "b": 5.0}
@@ -233,7 +233,7 @@ def test_f_is_a_function_of_the_group_and_x():
 def test_a_join_inside_the_event():
     """x is chosen, linked to y, flagged: Σ over the pairs (x, y)."""
     found = _solve(
-        "q(e) :- EXPECT[x // roll(x), link(x, y), flag(x)] = e"
+        "q(e) :- EXPECT[x; roll(x), link(x, y), flag(x)] = e"
     )
 
     def answers(c, w):
@@ -246,7 +246,7 @@ def test_a_join_inside_the_event():
 
 def test_a_join_of_a_choice_and_independent_tuples_by_group():
     found = _solve(
-        "q(r, e) :- EXPECT[w // sel(s), act(s, r), size(s, w)] = e"
+        "q(r, e) :- EXPECT[w; sel(s), act(s, r), size(s, w)] = e"
     )
     size = dict(SIZE)
     _assert_close(
@@ -257,7 +257,7 @@ def test_a_join_of_a_choice_and_independent_tuples_by_group():
 
 def test_normalised_by_group_is_the_weighted_mean():
     found = _solve(
-        "q(r, e) :- EXPECT_NORM[w // sel(s), act(s, r), size(s, w)] = e"
+        "q(r, e) :- EXPECT_NORM[w; sel(s), act(s, r), size(s, w)] = e"
     )
     size = dict(SIZE)
     _assert_close(
@@ -268,7 +268,7 @@ def test_normalised_by_group_is_the_weighted_mean():
 
 def test_conditioning_is_that_of_prob():
     found = _solve(
-        "q(r, e) :- EXPECT[w // sel(s), act(s, r), size(s, w) "
+        "q(r, e) :- EXPECT[w; sel(s), act(s, r), size(s, w) "
         "// (sel(t), act(t, 'r1'))] = e"
     )
     size = dict(SIZE)
@@ -285,15 +285,15 @@ def test_conditioning_is_that_of_prob():
 def test_an_expectation_is_a_value_like_any():
     # as the probability of PROB, the expectation can be computed with
     [(ten_times,)] = _rows(
-        "q(e) :- EXPECT[x // roll(x)] = m, (e == (m * 10))"
+        "q(e) :- EXPECT[x; roll(x)] = m, (e == (m * 10))"
     )
     assert ten_times == pytest.approx(28.0)
 
 
 def test_the_variance_of_the_normalised_expectation():
     [(variance,)] = _rows(
-        "q(v) :- EXPECT_NORM[x * x // roll(x)] = m2, "
-        "EXPECT_NORM[x // roll(x)] = m1, (v == (m2 - m1 * m1))"
+        "q(v) :- EXPECT_NORM[x * x; roll(x)] = m2, "
+        "EXPECT_NORM[x; roll(x)] = m1, (v == (m2 - m1 * m1))"
     )
     mean = 0.2 + 0.6 + 2.0
     second = 0.2 + 1.2 + 8.0
@@ -303,7 +303,7 @@ def test_the_variance_of_the_normalised_expectation():
 def test_f_must_use_variables_of_the_event():
     with pytest.raises(NeuroLangException) as error:
         _engine().execute_datalog_program(
-            "q(e) :- EXPECT[x + z // roll(x)] = e"
+            "q(e) :- EXPECT[x + z; roll(x)] = e"
         )
     assert "bind every variable of f" in str(error.value)
     assert "'z'" in str(error.value)
@@ -326,16 +326,16 @@ def _selected_active(chosen, world):
 )
 @pytest.mark.parametrize("program, answers, f, normalised", [
     # g is named, so summed; _ is projected: x = 2, linked to u and v, once
-    ("q(e) :- EXPECT[x // item(g, x), link(x, _)] = e",
+    ("q(e) :- EXPECT[x; item(g, x), link(x, _)] = e",
      lambda c, w: [((), (g, x)) for g, x in _linked_items(c, w)],
      lambda g, gx: gx[1], False),
-    ("q(g, e) :- EXPECT[1 // item(g, x), link(x, _)] = e",
+    ("q(g, e) :- EXPECT[1; item(g, x), link(x, _)] = e",
      lambda c, w: _linked_items(c, w), lambda g, x: 1, False),
     # a probabilistic _: the selected study active somewhere, not the pairs
-    ("q(e) :- EXPECT[1 // sel(s), act(s, _)] = e",
+    ("q(e) :- EXPECT[1; sel(s), act(s, _)] = e",
      lambda c, w: [((), s) for s in _selected_active(c, w)],
      lambda g, s: 1, False),
-    ("q(e) :- EXPECT_NORM[w // sel(s), size(s, w), act(s, _)] = e",
+    ("q(e) :- EXPECT_NORM[w; sel(s), size(s, w), act(s, _)] = e",
      lambda c, w: [((), s) for s in _selected_active(c, w)],
      lambda g, s: dict(SIZE)[s], True),
 ])
@@ -351,21 +351,21 @@ def test_an_anonymous_variable_of_the_event_is_projected(
 def test_an_anonymous_variable_in_f_is_refused():
     with pytest.raises(NeuroLangException, match="an _ in f"):
         _engine().execute_datalog_program(
-            "q(e) :- EXPECT[_ // item(g, _)] = e"
+            "q(e) :- EXPECT[_; item(g, _)] = e"
         )
 
 
 def test_the_event_needs_a_variable():
     with pytest.raises(NeuroLangException, match='no variable to sum over'):
         _engine().execute_datalog_program(
-            "q(e) :- EXPECT[1 // roll(2)] = e"
+            "q(e) :- EXPECT[1; roll(2)] = e"
         )
 
 
 def test_f_cannot_call_a_relation():
     """A probabilistic relation is not a deterministic function of x."""
     nl = _engine()
-    nl.execute_datalog_program("q(e) :- EXPECT[item(x, 1) // roll(x)] = e")
+    nl.execute_datalog_program("q(e) :- EXPECT[item(x, 1); roll(x)] = e")
     with pytest.raises(NeuroLangException, match="cannot be called inside"):
         nl.solve_all()
 
@@ -373,7 +373,7 @@ def test_f_cannot_call_a_relation():
 def test_expect_cannot_be_inside_an_aggregation():
     with pytest.raises(NeuroLangException, match="inside an AGGREGATE"):
         _engine().execute_datalog_program(
-            "q(n) :- AGGREGATE[](EXPECT[x // roll(x)] = m @ sum(m)) = n"
+            "q(n) :- AGGREGATE[](EXPECT[x; roll(x)] = m @ sum(m)) = n"
         )
 
 
@@ -429,7 +429,7 @@ def test_expected_approved_drugs_with_evidence_for_a_disease():
         "ans(s) :- AGGREGATE[](p(u, q) @ sum(q)) = s"
     )
     after = _benchmark_value(
-        "ans(s) :- EXPECT[1 // drug_approved(u), exists(g, d; "
+        "ans(s) :- EXPECT[1; drug_approved(u), exists(g, d; "
         "drug_target(u, g), test_evidence(d, g, 'PD'))] = s"
     )
     expected = sum(
@@ -447,7 +447,7 @@ def test_expected_approved_drugs_with_evidence_for_a_disease():
 def test_expected_genes_with_reliable_evidence():
     """P7b: the unit is a gene, the dataset is projected."""
     after = _benchmark_value(
-        "ans(s) :- EXPECT[1 // drug_target('d1', u), exists(d; "
+        "ans(s) :- EXPECT[1; drug_target('d1', u), exists(d; "
         "test_evidence(d, u, 'PD'), dataset_reliable(d))] = s"
     )
     expected = sum(
@@ -465,7 +465,7 @@ def test_expected_genes_with_reliable_evidence():
 def test_without_exists_the_sum_is_over_all_the_variables():
     """The triples (u, g, d), not the drugs."""
     triples = _benchmark_value(
-        "ans(s) :- EXPECT[1 // drug_approved(u), drug_target(u, g), "
+        "ans(s) :- EXPECT[1; drug_approved(u), drug_target(u, g), "
         "test_evidence(d, g, 'PD')] = s"
     )
     assert triples == pytest.approx(
@@ -477,7 +477,7 @@ def test_without_exists_the_sum_is_over_all_the_variables():
 def test_a_group_that_is_only_in_what_is_known():
     """r is in the head and in `knowing` only: one expectation per r."""
     found = _solve(
-        "q(r, e) :- EXPECT[w // sel(s), size(s, w) // (sel(t), act(t, r))] = e"
+        "q(r, e) :- EXPECT[w; sel(s), size(s, w) // (sel(t), act(t, r))] = e"
     )
     size = dict(SIZE)
     total, p_known = defaultdict(float), defaultdict(float)
@@ -491,7 +491,7 @@ def test_a_group_that_is_only_in_what_is_known():
 
 def test_a_disjunctive_event():
     """x is rolled or flagged: the events are not exclusive."""
-    found = _solve("q(e) :- EXPECT[x // (roll(x) | flag(x))] = e")
+    found = _solve("q(e) :- EXPECT[x; (roll(x) | flag(x))] = e")
     _assert_close(
         found,
         _expectation(
@@ -508,28 +508,28 @@ def test_a_disjunctive_event():
 def test_a_group_bound_by_an_equality_is_a_group():
     """g is an argument of the comparison, so a group: the same as 'a'."""
     assert _solve(
-        "q(e) :- EXPECT[x // item(g, x)] = e, (g == 'a')"
-    ) == pytest.approx(_solve("q(e) :- EXPECT[x // item('a', x)] = e"))
+        "q(e) :- EXPECT[x; item(g, x)] = e, (g == 'a')"
+    ) == pytest.approx(_solve("q(e) :- EXPECT[x; item('a', x)] = e"))
 
 
 def test_the_expectation_in_a_query():
     """A query body cannot hold an EXPECT: ans reads a rule that does."""
     [(value,)] = _engine().execute_datalog_program(
-        "ans(e) :- EXPECT[x // roll(x)] = e"
+        "ans(e) :- EXPECT[x; roll(x)] = e"
     ).as_pandas_dataframe().values.tolist()
     assert value == pytest.approx(2.8)
     # and the answer has the columns of the head only
     [(ten_times,)] = _engine().execute_datalog_program(
-        "ans(v) :- EXPECT[x // roll(x)] = m, (v == (m * 10))"
+        "ans(v) :- EXPECT[x; roll(x)] = m, (v == (m * 10))"
     ).as_pandas_dataframe().values.tolist()
     assert ten_times == pytest.approx(28.0)
 
 
 def test_the_expectations_of_named_queries():
     answers = _engine().execute_datalog_program(
-        "ans[mean](e) :- EXPECT[x // roll(x)] = e\n"
-        "ans[above](e) :- EXPECT[x // roll(x), (x > 1)] = e\n"
-        "ans[above_norm](e) :- EXPECT_NORM[x // roll(x), (x > 1)] = e"
+        "ans[mean](e) :- EXPECT[x; roll(x)] = e\n"
+        "ans[above](e) :- EXPECT[x; roll(x), (x > 1)] = e\n"
+        "ans[above_norm](e) :- EXPECT_NORM[x; roll(x), (x > 1)] = e"
     )
     found = {
         name: answer.as_pandas_dataframe().values.item()
@@ -547,7 +547,7 @@ def test_the_parsed_rule_is_a_rule_for_the_other_consumers():
 
     from ..datalog.standard_syntax import parser
 
-    [rule] = parser("q(e) :- EXPECT[x // roll(x), flag(x)] = e").formulas
+    [rule] = parser("q(e) :- EXPECT[x; roll(x), flag(x)] = e").formulas
     assert {a.functor.name for a in extract_logic_atoms(rule.antecedent)} == {
         "roll", "flag"
     }
@@ -557,7 +557,7 @@ def test_the_parsed_rule_is_a_rule_for_the_other_consumers():
 def test_an_expectation_and_a_probability_in_one_rule(head):
     """The expectation and the probability, a column if in the head."""
     program = (
-        f"{head} :- EXPECT[x // item(g, x)] = e, PROB[flag(y)] = p"
+        f"{head} :- EXPECT[x; item(g, x)] = e, PROB[flag(y)] = p"
     )
     nl = _engine()
     if head.startswith("q"):
@@ -577,17 +577,17 @@ def test_an_expectation_and_a_probability_in_one_rule(head):
 
 
 @pytest.mark.parametrize("program, phrase", (
-    ("q(e) :- ~EXPECT[x // roll(x)] = e", "must be a conjunct"),
-    ("q(e) :- EXPECT[x // roll(x)] = e | roll(e)", "must be a conjunct"),
-    ("q(n) :- roll(n), exists(e; EXPECT[x // roll(x)] = e)",
+    ("q(e) :- ~EXPECT[x; roll(x)] = e", "must be a conjunct"),
+    ("q(e) :- EXPECT[x; roll(x)] = e | roll(e)", "must be a conjunct"),
+    ("q(n) :- roll(n), exists(e; EXPECT[x; roll(x)] = e)",
      "must be a conjunct"),
-    ("q(p) :- PROB[EXPECT[x // roll(x)] = e] = p", "inside PROB or MARG"),
-    ("q(p) :- MARG[EXPECT[x // roll(x)] = e] = p", "inside PROB or MARG"),
-    ("q(p) :- PROB[roll(x) // EXPECT[x // roll(x)] = e] = p",
+    ("q(p) :- PROB[EXPECT[x; roll(x)] = e] = p", "inside PROB or MARG"),
+    ("q(p) :- MARG[EXPECT[x; roll(x)] = e] = p", "inside PROB or MARG"),
+    ("q(p) :- PROB[roll(x) // EXPECT[x; roll(x)] = e] = p",
      "inside PROB or MARG"),
-    ("q(e) :- EXPECT[x // EXPECT[y // roll(y)] = x] = e",
+    ("q(e) :- EXPECT[x; EXPECT[y; roll(y)] = x] = e",
      "inside the event of another EXPECT"),
-    ("q(e) :- EXPECT[x // roll(x) // EXPECT[y // roll(y)] = x] = e",
+    ("q(e) :- EXPECT[x; roll(x) // EXPECT[y; roll(y)] = x] = e",
      "inside the event of another EXPECT"),
 ))
 def test_an_expectation_is_a_conjunct_of_a_rule_body(program, phrase):
@@ -604,7 +604,7 @@ def test_an_expectation_is_refused_by_an_engine_without_probabilities():
     nl = NeurolangDL()
     nl.add_tuple_set([(1,), (2,)], name="roll")
     with pytest.raises(NeuroLangException, match="this engine has none") as e:
-        nl.execute_datalog_program("q(e) :- EXPECT[x // roll(x)] = e")
+        nl.execute_datalog_program("q(e) :- EXPECT[x; roll(x)] = e")
     assert "AGGREGATE" in str(e.value)
 
 
@@ -625,10 +625,10 @@ def test_the_printer_shows_the_expectation():
     from ..datalog.standard_syntax import parser
 
     [rule] = parser(
-        "q(e) :- EXPECT_NORM[x // roll(x) // flag(y)] = e"
+        "q(e) :- EXPECT_NORM[x; roll(x) // flag(y)] = e"
     ).formulas
     printed = DatalogPrettyPrinter().walk(rule)
-    assert "EXPECT_NORM[x // " in printed and "// " in printed
+    assert "EXPECT_NORM[x; " in printed and "// " in printed
     assert printed.endswith("= e")
 
 
@@ -639,7 +639,7 @@ def test_the_printer_parenthesises_a_disjunctive_event(operator):
     from ..datalog.standard_syntax import parser
 
     program = parser(
-        f"q(e) :- {operator}[x // (a(x) | b(x)) // (c(y) | d(y))] = e"
+        f"q(e) :- {operator}[x; (a(x) | b(x)) // (c(y) | d(y))] = e"
     )
 
     printed = DatalogPrettyPrinter().walk(program.formulas[0])
@@ -675,7 +675,7 @@ def _same_as_text(program, build):
 
 def test_python_a_choice():
     found = _same_as_text(
-        "q(e) :- EXPECT[x // roll(x)] = e",
+        "q(e) :- EXPECT[x; roll(x)] = e",
         lambda nl, e: e.q.__setitem__((e.e,), nl.expect(e.x, e.roll[e.x], e.e)),
     )
     _assert_close(
@@ -685,7 +685,7 @@ def test_python_a_choice():
 
 def test_python_grouping_and_an_expression_of_x():
     found = _same_as_text(
-        "q(g, e) :- EXPECT[x * 3 // item(g, x)] = e",
+        "q(g, e) :- EXPECT[x * 3; item(g, x)] = e",
         lambda nl, e: e.q.__setitem__(
             (e.g, e.e), nl.expect(e.x * 3, e.item[e.g, e.x], e.e)
         ),
@@ -695,7 +695,7 @@ def test_python_grouping_and_an_expression_of_x():
 
 def test_python_a_constant_function_counts_the_answers():
     found = _same_as_text(
-        "q(e) :- EXPECT[1 // item(g, x)] = e",
+        "q(e) :- EXPECT[1; item(g, x)] = e",
         lambda nl, e: e.q.__setitem__((e.e,), nl.expect(1, e.item[e.g, e.x], e.e)),
     )
     assert found[()] == pytest.approx(sum(FACTS["item"].values()))
@@ -703,7 +703,7 @@ def test_python_a_constant_function_counts_the_answers():
 
 def test_python_a_group_bound_outside_the_event():
     found = _same_as_text(
-        "q(g, e) :- groups(g), EXPECT[x // item(g, x)] = e",
+        "q(g, e) :- groups(g), EXPECT[x; item(g, x)] = e",
         lambda nl, e: e.q.__setitem__(
             (e.g, e.e), e.groups[e.g] & nl.expect(e.x, e.item[e.g, e.x], e.e)
         ),
@@ -713,7 +713,7 @@ def test_python_a_group_bound_outside_the_event():
 
 def test_python_a_compound_event_of_atoms_and_a_comparison():
     found = _same_as_text(
-        "q(e) :- EXPECT[x // roll(x), link(x, y), flag(x), (x > 1)] = e",
+        "q(e) :- EXPECT[x; roll(x), link(x, y), flag(x), (x > 1)] = e",
         lambda nl, e: e.q.__setitem__(
             (e.e,),
             nl.expect(
@@ -733,7 +733,7 @@ def test_python_a_compound_event_of_atoms_and_a_comparison():
 
 def test_python_normalised():
     found = _same_as_text(
-        "q(r, e) :- EXPECT_NORM[w // sel(s), act(s, r), size(s, w)] = e",
+        "q(r, e) :- EXPECT_NORM[w; sel(s), act(s, r), size(s, w)] = e",
         lambda nl, e: e.q.__setitem__(
             (e.r, e.e),
             nl.expect(
@@ -751,7 +751,7 @@ def test_python_normalised():
 
 def test_python_knowing():
     found = _same_as_text(
-        "q(r, e) :- EXPECT[w // sel(s), act(s, r), size(s, w) "
+        "q(r, e) :- EXPECT[w; sel(s), act(s, r), size(s, w) "
         "// (sel(t), act(t, 'r1'))] = e",
         lambda nl, e: e.q.__setitem__(
             (e.r, e.e),
@@ -815,7 +815,7 @@ def test_python_an_event_with_exists_a_disjunction_or_a_negation():
         )
         [(python,)] = _engine_rows(nl)
     assert python == pytest.approx(_benchmark_value(
-        "ans(s) :- EXPECT[1 // drug_target('d1', u), exists(d; "
+        "ans(s) :- EXPECT[1; drug_target('d1', u), exists(d; "
         "test_evidence(d, u, 'PD'), dataset_reliable(d))] = s"
     ))
     for text, event in (
@@ -823,7 +823,7 @@ def test_python_an_event_with_exists_a_disjunction_or_a_negation():
         ("roll(x), ~flag(x)", lambda e: e.roll[e.x] & ~e.flag[e.x]),
     ):
         _same_as_text(
-            f"q(m) :- EXPECT[x // {text}] = m",
+            f"q(m) :- EXPECT[x; {text}] = m",
             lambda nl, e: e.q.__setitem__(
                 (e.m,), nl.expect(e.x, event(e), e.m)
             ),

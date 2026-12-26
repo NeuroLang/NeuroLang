@@ -3118,7 +3118,7 @@ def _some_s(world, x):
     ("ans(u, PROB) :- e('b', 'b', u), k(s), ~n(s, u)",
      lambda w: {(z,) for x, y, z in w["e"]
                 if x == y == "b" and _some_s(w, z)}),
-    ("ans(x, p) :- PROB[COUNT(s) >= 2 // t(x), k(s), ~n(s, x)] = p",
+    ("ans(x, p) :- PROB[COUNT(s; t(x), k(s), ~n(s, x)) >= 2] = p",
      lambda w: {(x,) for (x,) in w["t"]
                 if sum((s, x) not in w["n"] for (s,) in w["k"]) >= 2}),
 ])
@@ -3922,7 +3922,7 @@ def test_query_rejected_at_translation_leaves_no_rule_of_its_program():
     nl.add_tuple_set([(1,)], name="roll")
     with pytest.raises(ForbiddenExpressionError):
         nl.execute_datalog_program(
-            "p(x) :- roll(x)\nans(e) :- ~EXPECT[x // roll(x)] = e"
+            "p(x) :- roll(x)\nans(e) :- ~EXPECT[x; roll(x)] = e"
         )
     assert "p" not in nl.symbols
 
@@ -4377,9 +4377,9 @@ def test_head_variable_named_like_a_session_constant(name, query, expected):
     [
         ("u, one", "PROB[pr(one)] = u", {(0.5, 1)}),
         ("u", "PROB[pr(one)] = u, d(x, one)", {(0.5,)}),
-        ("m", "EXPECT[x * one // pr(x)] = m", {(1.1,)}),
-        ("m", "EXPECT[COUNT(x) // pe(x, one)] = m", {(1.1,)}),
-        ("u", "PROB[COUNT(x) >= one // pr(x)] = u", {(0.65,)}),
+        ("m", "EXPECT[x * one; pr(x)] = m", {(1.1,)}),
+        ("m", "EXPECT[COUNT(x; pe(x, one))] = m", {(1.1,)}),
+        ("u", "PROB[COUNT(x; pr(x)) >= one] = u", {(0.65,)}),
         ("r", "REL_RISK[pr(one) // pe(one, one)] = r", {(1.0,)}),
         ("x, u", "PROB[pr(x), (x == one)] = u", {(1, 0.5)}),
     ],
@@ -4467,7 +4467,7 @@ def test_a_statement_in_the_probability_of_a_body():
     nl.add_probabilistic_facts_from_tuples([(0.5, 1), (0.3, 2)], name="pr")
 
     res = nl.execute_datalog_program(
-        "w := 2\nans(u) :- PROB[COUNT(x) >= w // pr(x)] = u"
+        "w := 2\nans(u) :- PROB[COUNT(x; pr(x)) >= w] = u"
     )
 
     assert_almost_equal(res, {(0.15,)})
@@ -5081,7 +5081,7 @@ def test_prob_over_an_equality_or_a_comparison(condition):
         f"ans(g, p) :- PROB[t(g), ({condition})] = p."
     )
     count = nl.execute_datalog_program(
-        f"ans(p) :- PROB[COUNT(g) >= 2 // t(g), ({condition})] = p."
+        f"ans(p) :- PROB[COUNT(g; t(g), ({condition})) >= 2] = p."
     )
 
     assert sorted(g for g, _ in per_row) == ["A", "C"]
@@ -5159,14 +5159,14 @@ def _assert_same_rows(result, expected):
     ("ans(x, PROB) :- q(x) // p(x)", {(1, .4)}),
     ("ans(x, u) :- d(x), PROB[p(x)] = u", {(1, .5)}),
     ("ans(x) :- d(x), MARG[p(x)] = u, (u < 1)", {(1,)}),
-    ("ans(x, u) :- d(x), PROB[COUNT(y) < 1 // s(x, y)] = u", {(1, .5)}),
+    ("ans(x, u) :- d(x), PROB[COUNT(y; s(x, y)) < 1] = u", {(1, .5)}),
     ("ans(x, r) :- d(x), REL_RISK[q(x) // p(x)] = r", {(1, 1.)}),
-    ("ans(x, m) :- d(x), EXPECT[1 // p(x)] = m", {(1, .5)}),
-    ("ans(m) :- EXPECT[x // q(x)] = m", {(.4,)}),
+    ("ans(x, m) :- d(x), EXPECT[1; p(x)] = m", {(1, .5)}),
+    ("ans(m) :- EXPECT[x; q(x)] = m", {(.4,)}),
     ("r(x, PROB) :- p(x)\nans(count(x)) :- r(x, u)", {(1,)}),
     # neither a small probability nor an expected value of 0 is left out
     ("ans(x, PROB) :- tiny(x)", {(0, 1e-300)}),
-    ("ans(m) :- EXPECT[x * 0 // q(x)] = m", {(0.,)}),
+    ("ans(m) :- EXPECT[x * 0; q(x)] = m", {(0.,)}),
 ])
 def test_no_row_of_probability_0(solvers, program, expected):
     """What has probability 0 is not in the answer, whichever solver
@@ -5199,7 +5199,7 @@ def test_count_over_a_disjunction_guarded_by_another_variable():
     )
 
     res = nl.execute_datalog_program(
-        "ans(p) :- PROB[COUNT(y) >= 2 // rs(y, u), (y == 'a' | y > 'a')] = p."
+        "ans(p) :- PROB[COUNT(y; rs(y, u), (y == 'a' | y > 'a')) >= 2] = p."
     )
 
     assert_almost_equal(res, {(.6,)})
