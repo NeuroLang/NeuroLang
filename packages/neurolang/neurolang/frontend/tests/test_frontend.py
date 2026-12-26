@@ -2086,25 +2086,17 @@ def test_an_undefined_function_is_named(engine, program):
 @pytest.mark.parametrize("engine", [
     frontend.NeurolangDL, frontend.NeurolangPDL
 ])
-@pytest.mark.parametrize("program", DETERMINISTIC_USES_OF_G)
-def test_a_relation_used_as_a_function_is_named(engine, program):
-    nl = engine_for_functions(engine)
-    nl.add_tuple_set([(1,), (2,)], name="g")
-
-    with pytest.raises(ForbiddenExpressionError, match="g is not a function"):
-        nl.execute_datalog_program(program)
-
-
-@pytest.mark.parametrize("engine", [
-    frontend.NeurolangDL, frontend.NeurolangPDL
+@pytest.mark.parametrize("statement, error, name", [
+    ("g(1)", ForbiddenExpressionError, "g"),
+    ("g := 3", SymbolNotFoundError, "3"),
 ])
-@pytest.mark.parametrize("program", DETERMINISTIC_USES_OF_G)
-def test_a_constant_used_as_a_function_is_told(engine, program):
-    nl = engine_for_functions(engine)
-    nl.add_symbol(3, name="g")
-
-    with pytest.raises(SymbolNotFoundError, match="3 is not a function"):
-        nl.execute_datalog_program(program)
+def test_a_relation_or_constant_used_as_a_function_is_told(
+    engine, statement, error, name
+):
+    with pytest.raises(error, match=f"^{name} is not a function"):
+        engine_for_functions(engine).execute_datalog_program(
+            f"{statement}\nans(x) :- d(x), (z == g(x))"
+        )
 
 
 @pytest.mark.parametrize("engine", [

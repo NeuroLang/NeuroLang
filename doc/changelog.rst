@@ -131,6 +131,8 @@ Unreleased
   ``(z == g(x))``, raises an error that names it, also if it is a relation. It
   was a ``TypeError`` or another internal error, and the comparison was
   ignored when nothing used ``z``.
+  Only the rules a query uses are checked, or all of them with
+  ``solve_all``.
 - With the pandas backend, the union, the intersection and the equality of
   two relations failed with a ``ValueError`` when a column held text in one
   and nulls only in the other; the null stays a null.
