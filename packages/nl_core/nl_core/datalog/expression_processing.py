@@ -259,6 +259,40 @@ def extract_logic_atoms(expression):
     return elp.extract_logic_atoms(expression)
 
 
+def definitions_first(rules):
+    """
+    The *rules* of a program, in an order where each comes after one rule
+    of every predicate of its body that they define; those already in such
+    an order stay as they are.  A set of rules has the same models in any
+    order.  Every rule that can derive a tuple gets a place, as the
+    predicates of its body are derived before its head is; the rules left
+    are recursive ones without a base case, and come last.
+    """
+    def head(rule):
+        # The head of a probabilistic rule is in the body of its fact.
+        return getattr(rule.consequent, "body", rule.consequent).functor
+
+    pending = list(rules)
+    undefined = {head(r) for r in pending if isinstance(r, Implication)}
+    ordered = []
+    while pending:
+        left = []
+        for rule in pending:
+            if isinstance(rule, Implication):
+                if any(
+                    getattr(atom, "functor", None) in undefined
+                    for atom in extract_logic_atoms(rule.antecedent)
+                ):
+                    left.append(rule)
+                    continue
+                undefined.discard(head(rule))
+            ordered.append(rule)
+        if len(left) == len(pending):
+            break
+        pending = left
+    return ordered + pending
+
+
 def stratify(union, datalog_instance):
     """Given an expression block containing `Implication` instances
      and a datalog instance, return the stratification of the formulas

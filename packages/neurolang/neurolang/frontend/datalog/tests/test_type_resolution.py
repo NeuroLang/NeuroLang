@@ -6,6 +6,7 @@ propagated to variable symbols in Datalog rules, and that rules with
 no resolvable type information are passed through unchanged.
 """
 
+import warnings
 from typing import AbstractSet, Callable
 
 import pytest
@@ -15,6 +16,7 @@ from nl_core.datalog.expressions import Implication
 from nl_core.datalog.magic_sets import AdornedSymbol
 from nl_core.datalog.wrapped_collections import WrappedRelationalAlgebraSet
 from nl_expr.expressions import Constant, Symbol
+from ....frontend import NeurolangPDL
 from ....frontend.type_resolution import TypeResolutionMixin
 from nl_expr.logic import Conjunction
 from nl_expr.type_system import Unknown
@@ -969,3 +971,35 @@ class TestTypeResolutionIntegration:
         assert r_atom.args[1].type is int
         # Second body atom is y == 5 (Constant functor) — skipped
         assert impl.consequent.type is bool
+
+
+RULES = (
+    "p(x) :- q(x)",
+    "q(x) :- r(x, y)",
+    "q(y) :- q(x), r(x, y)",
+    "even(x) :- odd(y), r(y, x)",
+    "odd(x) :- even(y), r(y, x)",
+    "even(x) :- p(x), r(x, y)",
+    "h(x) :: 0.5 :- p(x)",
+)
+
+
+@pytest.mark.parametrize("rules", [
+    pytest.param(RULES[k:] + RULES[:k], id=f"rotated by {k}")
+    for k in range(len(RULES))
+] + [pytest.param(RULES[::-1], id="reversed")])
+def test_the_order_of_the_rules_does_not_change_a_program(rules):
+    """Each rule is typed with the predicates it uses, on any line, the
+    recursive ones included."""
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1, 2), (2, 3), (3, 4)], name="r")
+    with warnings.catch_warnings():
+        warnings.filterwarnings("error", message="Symbol .* no entry")
+        res = nl.execute_datalog_program(
+            "\n".join(("ans(x, PROB) :- h(x), odd(x)",) + rules)
+        )
+    # q = {1, 2, 3, 4}; even = {1, 2, 3} + odd's successors,
+    # odd = {2, 3, 4}
+    assert sorted(res.as_pandas_dataframe().itertuples(index=False)) == [
+        (2, 0.5), (3, 0.5), (4, 0.5)
+    ]

@@ -522,6 +522,15 @@ def test_previews_without_fork_run_in_a_thread(nl, monkeypatch):
     assert preview.ok and preview.rows == 4
 
 
+@pytest.mark.parametrize("program", [
+    "ans(n) :- AGGREGATE[](q(x) @ count(x)) = n\nq(x) :- mentions(x, y)",
+    "ans(x) :- p(x)\np(x) :- q(x)\nq(x) :- mentions(x, y)",
+])
+def test_a_rule_may_use_a_predicate_a_later_line_defines(nl, program):
+    result = check_query(nl, program, "datalog")
+    assert result.ok, result.message
+
+
 def test_a_predicate_the_engine_leaves_out_is_not_available(nl):
     """The assistant is told that a predicate the engine leaves out (the
     browser's, see ``WebRepl``) is not available, not that it is
