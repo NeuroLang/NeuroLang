@@ -70,6 +70,9 @@ Unreleased
 - A variable can be named like a function of the engine, as ``count`` or
   ``sum``: ``ans(x, count) :- r(x, count)`` read the function instead of the
   variable, and stopped with a *TypeError*.
+- In ``PROB[exists(x; a(x)) // b(x)]``, and with the ``exists`` as what is
+  known, the ``x`` outside of the ``exists`` was taken for the one inside, so
+  the probability was that of ``exists(x; a(x), b(x))``. They are two variables.
 - A probabilistic query over only deterministic atoms that hold, as
   ``PROB[d('a')] = p`` or a condition ``p(x) // exists(z; d(z))``, failed with
   *unhashable type*.
