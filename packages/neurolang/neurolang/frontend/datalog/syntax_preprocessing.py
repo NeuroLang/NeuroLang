@@ -179,7 +179,9 @@ def rule_to_datalog(rule, symbol_table):
         return [expression]
 
     translated = rules(TranslateRuleToDatalog(symbol_table).walk(rule))
-    head = next(r for r in translated if r.consequent == rule.consequent)
+    # its head may have the values of the session's constants
+    name = rule.consequent.functor
+    head = next(r for r in translated if r.consequent.functor == name)
     return head, [r for r in translated if r is not head]
 
 
