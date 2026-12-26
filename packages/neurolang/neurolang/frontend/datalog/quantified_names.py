@@ -17,11 +17,10 @@ from nl_core.probabilistic.expressions import (
     Condition,
     EventStatistic,
     Expectation,
-    Probability,
     ProbabilisticChoice,
     ProbabilisticFact,
     ProbabilisticPredicate,
-    ProbabilityOfCount,
+    ProbabilityNode,
     RelativeRisk,
 )
 from nl_core.relational_algebra.relational_algebra import OPERATOR_STRING
@@ -156,32 +155,23 @@ class SmallestExists(ew.PatternWalker):
     def condition(self, expression):
         return self.walk_only(expression, expression.unapply())
 
-    @ew.add_match(Probability)
-    def probability(self, expression):
-        return self.walk_only(
-            expression, (expression.event, expression.known)
-        )
-
-    @ew.add_match(ProbabilityOfCount)
-    def probability_of_count(self, expression):
-        return self.walk_only(
-            expression, (expression.event, expression.known)
-        )
-
     @ew.add_match(RelativeRisk)
     def relative_risk(self, expression):
         return self.walk_only(
             expression, (expression.event, expression.given)
         )
 
+    @ew.add_match(ProbabilityNode)
+    def probability(self, expression):
+        # a PROB; RelativeRisk, matched above, has no "known"
+        return self.walk_only(
+            expression, (expression.event, expression.known)
+        )
+
     @ew.add_match(Expectation)
     def expected(self, expression):
         # the variables of the event are summed over, not projected
         return self.walk_only(expression, (expression.known,))
-
-    @ew.add_match(ir.FunctionApplication(RESAMPLE_MARKER, ...))
-    def resampled(self, expression):
-        return None
 
     @ew.add_match(ir.Expression)
     def quantify(self, expression):
@@ -232,8 +222,17 @@ class ParsableDatalogPrinter(DatalogPrettyPrinter):
             # the fresh variables of a source rule are its "_"
             return "_"
         name = expression.name
-        # the predicates of ontologies, as IRIs, go in backticks
-        return f"`{name}`" if set(name) & set("/#%.-") else name
+        # "ans[name]" is the head of a named query
+        if name.isidentifier() or name.endswith("]"):
+            return name
+        # the predicates of ontologies are IRIs, or names in backticks
+        return f"<{name}>" if ":" in name else f"`{name}`"
+
+    @ew.add_match(ir.Constant[str])
+    def format_string(self, expression):
+        # the strings of the syntax have no escapes
+        quote = '"' if "'" in expression.value else "'"
+        return f"{quote}{expression.value}{quote}"
 
     @ew.add_match(logic.Implication)
     def format_implication(self, expression):
@@ -349,8 +348,8 @@ def warn_reused_quantified_names(antecedent, outer, write):
             ).walk(antecedent)
         antecedent = read_as
     warnings.warn(
-        "The variable of an exists(...) and one of the same name outside "
-        "of it are two variables, here "
+        "The variable of an exists(...), or of a forall, and one of the "
+        "same name outside of it are two variables, here "
         f"{', '.join(variable.name for variable in reused)}. "
         f"The rule is read as:\n    {write(antecedent)}"
     )

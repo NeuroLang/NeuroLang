@@ -344,7 +344,9 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         antecedent = self.translate_expression_to_datalog.walk(
             antecedent.expression
         )
-        rule = RightImplication(antecedent, consequent)
+        rule = warn_rule_reusing_names(
+            RightImplication(antecedent, consequent)
+        )
         self.program_ir.walk(rule)
         return rule
 
@@ -714,7 +716,9 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         """
         # All the following code before return is mandatory to retrieve
         # the query symbols without actually running the query
-        intermediate_representation = self.datalog_parser(code)
+        # the rules are only looked at: their run warns of them
+        with warnings.catch_warnings(action="ignore"):
+            intermediate_representation = self.datalog_parser(code)
         queries = [
             rule
             for rule in intermediate_representation.formulas
@@ -732,7 +736,8 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             self.program_ir.walk(program)
         else:
             self.program_ir.walk(intermediate_representation)
-        res = self.datalog_parser(autocompletion_code, None, None, True)
+        with warnings.catch_warnings(action="ignore"):
+            res = self.datalog_parser(autocompletion_code, None, None, True)
         return res
 
     def query(

@@ -646,7 +646,10 @@ def _list_documented_predicates(program: str) -> None:
     document, with their arguments and description, if it has any.
     """
     try:
-        formulas = datalog_parser(program).formulas if program else ()
+        formulas = (
+            parse_to_look(datalog_parser, program).formulas
+            if program else ()
+        )
     except NeuroLangException:
         return
     documented = [

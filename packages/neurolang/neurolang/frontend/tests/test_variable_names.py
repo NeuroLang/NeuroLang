@@ -327,6 +327,33 @@ def _execute(program):
         "ans(y) :- r(y), ~dd(y, _), dd(y, x), exists(x; d(x)).",
         "ans(y) :- r(y), ~(dd(y, _)), exists(x; dd(y, x)), exists(x; d(x))",
     ),
+    # the strings of the syntax have no escapes
+    (
+        "ans(y) :- r(y), y != 'a\\b', d(x), exists(x; d(x)).",
+        "ans(y) :- r(y), y != 'a\\b', exists(x; d(x)), exists(x; d(x))",
+    ),
+    (
+        """ans(y) :- r(y), y != "it's", d(x), exists(x; d(x)).""",
+        """ans(y) :- r(y), y != "it's", exists(x; d(x)), exists(x; d(x))""",
+    ),
+    (
+        "ans(y) :- <urn:x:y>(y), d(x), exists(x; d(x)).\n"
+        "<urn:x:y>(x) :- r(x).",
+        "ans(y) :- <urn:x:y>(y), exists(x; d(x)), exists(x; d(x))",
+    ),
+    (
+        "ans(y) :- <http://ex.org/a?b=c>(y), d(x), exists(x; d(x)).\n"
+        "<http://ex.org/a?b=c>(x) :- r(x).",
+        "ans(y) :- <http://ex.org/a?b=c>(y), exists(x; d(x)), exists(x; d(x))",
+    ),
+    (
+        "ans(y) :- `a.b`(y), d(x), exists(x; d(x)).\n`a.b`(x) :- r(x).",
+        "ans(y) :- `a.b`(y), exists(x; d(x)), exists(x; d(x))",
+    ),
+    (
+        "ans[q](y) :- r(y), d(x), exists(x; d(x)).",
+        "ans[q](y) :- r(y), exists(x; d(x)), exists(x; d(x))",
+    ),
     # where it cannot, the variable of the exists is renamed
     (
         "ans(x) :- exists(x; d(x)), r(x).",
@@ -432,3 +459,24 @@ def test_the_query_builder_warns_of_a_name_of_an_exists(declare):
         r"(ans|h)\(y\) :- r\(y\), exists\(x; d\(x\)\), exists\(x; d2\(x\)\)$",
         message,
     )
+
+
+def test_a_constraint_of_the_query_builder_warns_of_a_name_of_an_exists():
+    nl = _engine()
+
+    with pytest.warns(UserWarning, match=WARNING):
+        with nl.scope as e:
+            nl.add_constraint(
+                nl.symbols.r(e.x) & nl.exists(e.x, nl.symbols.q(e.x)),
+                nl.symbols.s(e.y),
+            )
+
+
+def test_a_program_parsed_for_autocompletion_does_not_warn():
+    program = "ans(y) :- r(y), d(x), exists(x; d(x))."
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        _engine().compute_datalog_program_for_autocompletion(program, program)
+
+    assert not [w for w in caught if str(w.message).startswith(WARNING)]

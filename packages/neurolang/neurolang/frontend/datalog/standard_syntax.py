@@ -2,7 +2,6 @@ import functools
 import json
 import os
 import re
-from functools import partial
 from typing import Tuple
 
 from lark import Lark, Transformer
@@ -531,7 +530,7 @@ class DatalogTransformer(Transformer):
             warn_reused_quantified_names(
                 conjunction,
                 (head, *group_vars, agg_fn_call, result_var),
-                partial(
+                functools.partial(
                     write_aggregate_rule,
                     head, group_vars, agg_fn_call, result_var,
                 ),
