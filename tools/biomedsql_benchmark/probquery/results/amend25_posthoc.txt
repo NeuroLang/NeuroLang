@@ -1,0 +1,5 @@
+# Amendment 25, written by amend25_posthoc.py, post hoc: new NeuroLang, 288 final programs, 54 wrong
+count or expected value, one //, the study after it: 0 right, 38 wrong
+PROB of an event: 206 right, 12 wrong
+count or expected value, other: 28 right, 4 wrong
+wrong of the first form by type: twoplus 17, any 8, expected 7, twoconcepts 6
