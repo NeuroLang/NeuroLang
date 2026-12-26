@@ -7,6 +7,19 @@
 unless ``PROTOCOL.at`` exists and every file of ``FROZEN.sha256`` has its
 hash. Records go to ``results/<TAG>/<ARM>.jsonl``.
 
+``--shard K/M``: the K-th of M clients of an arm (K from 0): it takes the
+questions K, K+M, ... of the fixed order and writes ``<ARM>.<K>.jsonl``; a
+question with a record in any file of the arm is not run again.
+
+**Resume.** Each question is attempted once. A start of a run is logged in
+``results/<TAG>/runs.log`` (time, Slurm job, arm, shard, records, questions
+left). A question without a record (the job or the node stopped) is run by
+the next start. A run stops after MAX_LLM_ERRORS errors of the model's
+endpoint in a row (an outage); at the next start those trailing records, and
+only they, are moved to ``<ARM>[.<K>].set_aside.jsonl``, logged in
+``runs.log``, and their questions attempted again. Any other record is
+final, an isolated endpoint error included (no answer).
+
 ``--smoke``: at most 5 development items of ``B/items.json`` that are not
 among the 546 (``data/smoke_items.json``, from ``make_smoke.py``), qwen only
 (refuses PQ_PROVIDER=anthropic); records go to
@@ -24,6 +37,7 @@ import hashlib
 import json
 import os
 import random
+import time
 
 from cost import usd
 from ex_score import score
@@ -58,6 +72,35 @@ def records(path):
     return [json.loads(l) for l in open(path)] if path.exists() else []
 
 
+def log(folder, text):
+    line = (f"{time.strftime('%Y-%m-%dT%H:%M:%S%z')} job "
+            f"{os.environ.get('SLURM_JOB_ID', '-')} {text}")
+    with open(folder / "runs.log", "a") as f:
+        f.write(line + "\n")
+    print(line, flush=True)
+
+
+def set_aside_outage(folder, out_path):
+    """Move the trailing records of an outage (MAX_LLM_ERRORS or more
+    endpoint errors in a row at the end of the file) aside; their ids."""
+    recs = records(out_path)
+    n = 0
+    while n < len(recs) and recs[-1 - n]["error"].startswith("LLMError"):
+        n += 1
+    if n < MAX_LLM_ERRORS:
+        return []
+    keep, aside = recs[:-n], recs[-n:]
+    with open(out_path.with_suffix(".set_aside.jsonl"), "a") as f:
+        f.writelines(json.dumps(r, default=str) + "\n" for r in aside)
+    tmp = out_path.with_suffix(".tmp")
+    tmp.write_text("".join(json.dumps(r, default=str) + "\n" for r in keep))
+    tmp.replace(out_path)
+    ids = [r["id"] for r in aside]
+    log(folder, f"{out_path.name}: {n} trailing endpoint errors set aside "
+                f"and attempted again: {' '.join(ids)}")
+    return ids
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("arm", choices=["N", "S"])
@@ -66,7 +109,10 @@ def main():
     mode.add_argument("--smoke", action="store_true")
     ap.add_argument("--tag", required=True)
     ap.add_argument("--max-usd", type=float, default=0.0)
+    ap.add_argument("--shard", default="0/1")
     args = ap.parse_args()
+    k, m = map(int, args.shard.split("/"))
+    assert 0 <= k < m
     if args.scored:
         assert (HERE / "PROTOCOL.at").exists(), \
             "no scored call before PROTOCOL.at is committed"
@@ -80,12 +126,17 @@ def main():
             "the smoke test runs on qwen-3.8-27b only"
         folder = RESULTS / "smoke-unscored" / args.tag
     folder.mkdir(parents=True, exist_ok=True)
-    out_path = folder / f"{args.arm}.jsonl"
-    todo_all = questions(args.smoke)
-    seen = {r["id"] for r in records(out_path)}
+    out_path = folder / (f"{args.arm}.jsonl" if m == 1
+                         else f"{args.arm}.{k}.jsonl")
+    set_aside_outage(folder, out_path)
+    todo_all = questions(args.smoke)[k::m]
+    files = [folder / f"{args.arm}.jsonl"] + sorted(
+        folder.glob(f"{args.arm}.[0-9].jsonl"))
+    seen = {r["id"] for f in files for r in records(f)}
     todo = [q for q in todo_all if q["uuid"] not in seen]
+    log(folder, f"start {args.arm} shard {k}/{m}: {len(seen)} records of "
+                f"the arm, {len(todo)} of {len(todo_all)} questions left")
     if not todo:
-        print("nothing to run")
         return
     if args.arm == "S":
         from agents import SqlArm
@@ -101,8 +152,8 @@ def main():
                 print(f"budget {args.max_usd} USD reached ({spent:.2f})")
                 break
             if failures >= MAX_LLM_ERRORS:
-                print(f"{failures} LLM errors in a row: stopping; a new run "
-                      "resumes here")
+                log(folder, f"{args.arm} shard {k}/{m}: {failures} "
+                            "endpoint errors in a row: stopped")
                 break
             rec = {"id": q["uuid"], "template": q["template_uuid"],
                    "arm": args.arm, "smoke": args.smoke}
@@ -111,6 +162,7 @@ def main():
             rows = rec.pop("rows", [])
             rec.update(score(q["uuid"], gold_rows(q),
                              [tuple(r) for r in rows], ran))
+            rec["ran"] = ran
             rec["n_gold"] = len(gold_rows(q))
             rec["rows_head"] = [list(map(str, r)) for r in rows[:20]]
             failures = failures + 1 if rec["error"].startswith(
@@ -121,6 +173,8 @@ def main():
                   f"{rec['jaccard']:.2f} rows {rec['rows']}/{rec['n_gold']} "
                   f"steps {rec['steps']} {rec['seconds']}s "
                   f"{rec['error'][:80]}", flush=True)
+    log(folder, f"end {args.arm} shard {k}/{m}: "
+                f"{len(records(out_path))} records in {out_path.name}")
 
 
 if __name__ == "__main__":

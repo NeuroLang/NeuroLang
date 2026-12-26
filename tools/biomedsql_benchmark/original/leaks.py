@@ -5,11 +5,14 @@ Amendment 25's questions), adapted to BiomedSQL:
     python leaks.py PROMPT [PROMPT ...]       # writes results/leaks.txt
 
 1. the language-and-engine part (``results/prompts/N_syntax_reference.txt``,
-   written by ``dump_prompts.py``) names no table or column of the dataset
+   written by ``dump_prompts.py``) names no table or column of the dataset,
+   as written and, as ``amend25_leaks.py`` does, in lower case word by word
    (for a whole prompt the count includes the relation listing, which is
    the dataset part);
 2. no prompt has five words in a row of a question, a reference answer
-   (the authors' prose answer) longer than four words, or a gold UUID;
+   (the authors' prose answer) longer than four words, a gold UUID, or a
+   decimal number that is a value of a gold result or of a reference
+   answer;
 3. no prompt holds a worked example (a question followed by its query);
 4. the sample rows of the schema text, which both arms read: the questions
    that name one of their values.
@@ -46,13 +49,26 @@ def main(paths):
             q_grams.setdefault(g, q["uuid"])
     answers = [q["answer"] for q in qs if len(words(q["answer"])) > 4]
     uuids = {r.get("UUID") for q in qs for r in gold_rows(q)} - {None}
+    gold_numbers = {round(float(x), 9) for q in qs for x in re.findall(
+        r"-?\d+\.\d+", q["answer"])}
+    for q in qs:
+        for r in gold_rows(q):
+            for v in r.values():
+                try:
+                    gold_numbers.add(round(float(v), 9))
+                except (TypeError, ValueError):
+                    pass
     sch = schema()
     lines = ["# Leak checks on the text the arms receive (leaks.py)"]
     for path in paths:
         text = open(path).read()
         rest = text.replace(sch, "")
+        low = f" {' '.join(words(rest))} "
         named = sorted(n for n in dataset_names
-                       if re.search(rf"\b{re.escape(n)}\b", rest))
+                       if re.search(rf"\b{re.escape(n)}\b", rest)
+                       or f" {' '.join(words(n))} " in low)
+        numbers = sorted({x for x in re.findall(r"\d+\.\d+", rest)
+                          if round(float(x), 9) in gold_numbers})
         shared = sorted({q_grams[g] for g in grams(text) & set(q_grams)})
         ans = sum(a in text for a in answers)
         uu = sorted(u for u in uuids if u in text)
@@ -62,7 +78,8 @@ def main(paths):
                   f"{named if named else 'none'}",
                   f"2. questions sharing five words in a row: {len(shared)} "
                   f"{shared[:20]}; reference answers: {ans}; gold UUIDs: "
-                  f"{len(uu)} {uu[:10]}",
+                  f"{len(uu)} {uu[:10]}; decimal numbers of a gold result "
+                  f"or answer: {numbers if numbers else 'none'}",
                   f"3. worked examples (lines 'Question:'): {example}"]
     sample = re.findall(r"e\.g\. \((.*)\)", sch)
     values = {v.strip(" '\"") for s in sample for v in s.split(", ")

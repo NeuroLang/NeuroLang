@@ -14,7 +14,10 @@ FILES = [
     "questions.json", "schema.txt", "agents.py", "ex_score.py", "run.py",
     "nl_engine.py", "tables.py", "orig_common.py", "cost.py",
     "../probquery/arms.py", "results/prompts/S_system_prompt.txt",
-    "results/prompts/N_system_prompt.txt", "PROTOCOL.md",
+    "results/prompts/N_system_prompt.txt",
+    "results/prompts/N_syntax_reference.txt", "PROTOCOL.md", "ENGINE",
+    "oracle_nl.py", "ties.py", "results/ties.txt", "leaks.py",
+    "analysis.py", "margaret/agent.sbatch",
 ]
 
 

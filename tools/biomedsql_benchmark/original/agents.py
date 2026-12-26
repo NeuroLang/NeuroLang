@@ -27,7 +27,6 @@ The model route is ``probquery/arms.py``'s (``PQ_MODEL``, ``PQ_BASE_URL``,
 the environment only.
 """
 
-import signal
 import sys
 import threading
 import time
@@ -55,6 +54,8 @@ ROLE_SQL = (
     "answers the question."
 )
 MAX_ROWS = 200
+# Memory of one query of N (the agent's and the final one), in MB.
+QUERY_MEMORY_MB = 60000.0
 MAX_OBSERVATION = 30000
 TOOLS_SQL = [
     {"name": "run_sql",
@@ -83,14 +84,6 @@ def system_prompt_sql():
     return "\n\n".join([ROLE_SQL, "# Database\n" + schema(), ANSWER])
 
 
-class Alarm(Exception):
-    pass
-
-
-def _alarm(*_):
-    raise Alarm()
-
-
 class Database:
     """A read-only DuckDB connection over the five views."""
 
@@ -98,7 +91,10 @@ class Database:
         import duckdb
 
         self.duckdb = duckdb
-        self.con = duckdb.connect(":memory:", config={"threads": 4})
+        # A query over the limit fails with an error (as a timeout does)
+        # rather than bringing the job down.
+        self.con = duckdb.connect(
+            ":memory:", config={"threads": 4, "memory_limit": "24GB"})
         create_views(self.con)
         for statement in lock_statements():
             self.con.execute(statement)
@@ -283,7 +279,7 @@ class DatalogArm:
             strategy="react", language="datalog", max_steps=MAX_STEPS,
             verify_rounds=0, comment_rules=False, temperature=TEMPERATURE,
             samples=1, timeout=REQUEST_TIMEOUT, query_timeout=QUERY_TIMEOUT,
-            query_memory_mb=60000.0,
+            query_memory_mb=QUERY_MEMORY_MB,
         )
 
     def agent(self, provider, client):
@@ -294,7 +290,25 @@ class DatalogArm:
         )
 
     def run(self, question):
+        from neurolang_apps.utils.llm.agent import CallLimitError
+        from neurolang_apps.utils.llm.providers import LLMError
+
         provider, client = openrouter_client()
+        # The agent turns an error of the model's endpoint into its result's
+        # error text; mark it, as S's errors are, so that run.py can tell an
+        # outage (not the step cap, CallLimitError) from the agent's errors.
+        endpoint_failed = []
+        complete = client.complete
+
+        def marked(*args, **kwargs):
+            try:
+                return complete(*args, **kwargs)
+            except LLMError as e:
+                if not isinstance(e, CallLimitError):
+                    endpoint_failed.append(e)
+                raise
+
+        client.complete = marked
         agent = self.agent(provider, client)
         agent.tools = {"calls": 0, "failed": 0, "seconds": 0.0}
         t0 = time.time()
@@ -319,6 +333,8 @@ class DatalogArm:
                 rec["evaluate_seconds"] = round(time.perf_counter() - t1, 2)
             elif res.out_of_steps:
                 rec["error"] = f"no final answer after {MAX_STEPS} steps"
+            elif endpoint_failed and res.error:
+                rec["error"] = f"LLMError: {res.error}"
         agent.tools["seconds"] = round(agent.tools["seconds"], 2)
         rec.update(tools=agent.tools, steps=len(client.calls),
                    query_size=query_size(rec["final_query"]),
@@ -326,18 +342,26 @@ class DatalogArm:
         return rec
 
     def evaluate(self, query):
-        """The rows of the final query, run again in full."""
+        """The rows of the final query, run again in full, in a child
+        process with the limits of the agent's own queries (QUERY_TIMEOUT
+        seconds, QUERY_MEMORY_MB): a query stopped by either is no answer."""
+        from neurolang_apps.utils.llm.validation import (
+            QueryTimeout, QueryTooLarge, in_child,
+        )
+
         from oracle_nl import rows_of
 
-        signal.signal(signal.SIGALRM, _alarm)
-        signal.alarm(QUERY_TIMEOUT)
-        try:
+        def rows():
             with self.nl.scope:
-                rows = rows_of(self.nl.execute_datalog_program(query))
-        except Alarm:
+                return [list(r) for r in rows_of(
+                    self.nl.execute_datalog_program(query))]
+
+        try:
+            return {"rows": in_child(rows, QUERY_TIMEOUT, QUERY_MEMORY_MB)}
+        except QueryTimeout:
             return {"error": "the final query timed out"}
+        except QueryTooLarge:
+            return {"error": "the final query took more than "
+                             f"{QUERY_MEMORY_MB:.0f} MB"}
         except Exception as e:  # noqa: BLE001
             return {"error": f"{type(e).__name__}: {str(e)[:300]}"}
-        finally:
-            signal.alarm(0)
-        return {"rows": [list(r) for r in rows]}

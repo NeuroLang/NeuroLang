@@ -2,8 +2,25 @@
 
 Written on 2026-12-26, before any scored model call. Paths are relative to this folder (`original/`); `B/` is
 `tools/biomedsql_benchmark/`. Every number below is copied from a file that a script of this folder wrote, named next to it.
-**Not frozen**: the "does not lose" margin is still to be set by the user. The freeze is the commit of `PROTOCOL.at` and of
-`FROZEN.sha256` after that, and `run.py --scored` refuses to start without both.
+**Not frozen yet: the freeze waits for the engine commit to pin** ("Engine"). The freeze is the commit of `PROTOCOL.at` and
+of `FROZEN.sha256` after that, and `run.py --scored` refuses to start without both.
+
+## Choices of the user (2026-12-26)
+
+1. **"Does not lose"**: the lower end of the 95% interval of NeuroLang minus SQL (EX, paired, bootstrap over templates) is
+   above **-10 points**. The interval over questions is reported beside it. The power figures are in "Primary comparison".
+2. **All 544 questions are scored as the authors do (primary).** The 20 questions whose gold answer is cut arbitrarily by
+   a `LIMIT` (inside tied rows, or without `ORDER BY`; `results/ties.txt`) are kept in the primary score, and the score on
+   the remaining 524 unambiguous questions is reported beside it.
+3. **Guidance in two parts.** Dataset part: the schema text, identical in both arms. Language-and-engine part, arm N only:
+   the `DATALOG_REFERENCE` text of NeuroLang pull request 1811 (`packages/neurolang_apps/neurolang_apps/utils/llm/prompts.py`).
+   No examples, no dataset guidance, no advice text for SQL. The leak check runs on that reference against the 544 questions
+   and their gold answers, and must be clean before the freeze.
+4. **Models**: qwen-3.8-27b on ILAAS now, one run per arm. Sonnet 5.5 is **not** run in this stage: whether it runs is
+   decided by the user after the qwen result (estimate about 52 USD for both arms, `results/plan.txt`; cap 55 USD if
+   approved later).
+5. **`//` always means "given"** (NeuroLang pull request 1839, accepted by the user). The engine and the reference text are
+   pinned to one upstream NeuroLang commit that contains pull requests 1811 and 1839, so that they agree.
 
 ## Question
 
@@ -63,12 +80,14 @@ Neither arm gets worked examples or any dataset guidance (see "Guidance"). The c
   every pair of candidate rows. In the oracle the largest case (Q50.1293, 20,757 candidate rows) took 970 s
   (`results/oracle_nl.jsonl`) and the job peaked near 108 GB (`sacct -j 1088778`, MaxRSS, not written by a script). In the
   agent runs every query of either arm, and the final query, has 300 s (`QUERY_TIMEOUT` of `B/probquery/arms.py`); so the
-  largest top-k questions may time out in N where DuckDB answers in a second. This is part of what is compared. The final
-  query of N is run again inside the run process, with the time limit but no memory limit, and both arms share one job
-  of 96 GB: a very large final query could stop both arms. **Open before the freeze:** one job per arm, or more memory.
-* **No LIMIT instruction.** The authors' rule 8 ("default your queries to LIMIT 100") is not given to either arm. Datalog
-  has no LIMIT, and a fixed default would favour SQL on the 32 questions whose gold result is cut. **Open for the user**
-  together with the margin.
+  largest top-k questions may time out in N where DuckDB answers in a second. This is part of what is compared.
+* **Memory.** Every query of N, the agent's and the final one run again, runs in a child process that is stopped at 300 s
+  or at 60,000 MB (`QUERY_MEMORY_MB` of `agents.py`, also the agent's `query_memory_mb`); a final query stopped by either
+  limit is no answer. DuckDB has a `memory_limit` of 24 GB; a query over it fails with an error, like any failing query.
+  One Slurm job per arm (`margaret/agent.sbatch`): N with 2 clients and 160 GB, S with 1 client and 32 GB.
+* **No LIMIT instruction.** The authors' rule 8 ("default your queries to LIMIT 100") is not given to either arm: it is
+  advice text for SQL, which choice 3 excludes. Datalog has no LIMIT, and a fixed default would favour SQL on the 32
+  questions whose gold result is cut.
 
 ## Guidance
 
@@ -81,58 +100,69 @@ dataset. What each arm receives, exactly:
 | Part 2: dataset | `schema.txt`, as the engine's description, and the relation listing the agent builds from the engine (names and columns) | `schema.txt` |
 | Answer form | the sentence above | the same sentence |
 
-(a) **Part 1, where it comes from.** The pinned master `031e847f5` does **not** contain NeuroLang PR 1811 (branch
-`docs/guidance-chosen-element`, open on 2026-12-26), which turns the reference into "the language alone" and adds a test
-that it names no dataset. The reference is therefore master's `DATALOG_REFERENCE`. Its deterministic sentences (rules,
-negation, comparisons, the largest by a value, "only for the k largest ... rank by counting", aggregation) were already in
-the file on 2026-10-21 (the package split, #980), before the BiomedSQL probe began on 2026-11-23, so they were not tuned on
-BiomedSQL templates. Later changes to the file (#1328 to #1783, 2026-11-20 to 2026-12-25) concern the probabilistic
-constructs and the assistant's checks; some followed failures on the probe's probabilistic questions over the BiomedSQL
-tables (for example #1451, how to look at a probabilistic relation), none mentions the SQL templates, and none applies to
-these deterministic questions. `leaks.py` checks the text (below).
+(a) **Part 1, where it comes from.** The `DATALOG_REFERENCE` of NeuroLang pull request 1811 (branch
+`docs/guidance-chosen-element`, head `9b87045de`), as it stands in the pinned commit ("Engine"), which also holds the forms of
+pull request 1839. Pull request 1811 makes the reference "the language alone": every example of the earlier text over
+neuroimaging data (studies, terms, regions, parcels) is replaced by a neutral one (books, tags, cities), a paragraph on the
+element that a probabilistic choice picks is added, and a test checks that it names no dataset. Its deterministic sentences
+(rules, negation, comparisons, the largest by a value, "only for the k largest ... rank by counting", aggregation) say what
+they said in master `031e847f5`, with the neutral examples; they were already in the file on 2026-10-21 (the package split,
+#980), before the BiomedSQL probe began on 2026-11-23. The sentences that pull request 1839 changes are those of `PROB`,
+`EXPECT` and `EXPECT_NORM` with a count or a condition. `leaks.py` checks the text (below).
 
 (b) **Part 2, the dataset part,** is the schema text, identical in both arms. It was written once from column names, types
 and the engine's table descriptions (`engines.yaml` of the probe branch, 2026-11-23), not from questions. N also reads its
 relation listing, which repeats the names and columns of the schema.
 
-(c) **Open choice for the user (not decided here):** whether arm N also receives the existing language guidance of the
-`biomedsql` engine (`guidance.yaml` of the probe branch, or `B/guidance.txt`). **Leak risk, plainly:** that text was written
-from failures on the 20 development templates of these same 40, by an author who had seen the gold SQL of one item of
-every template, test templates included (`B/PROTOCOL.md`). Its sentences state conventions of the gold SQL: the SMR
-threshold `p_SMR_multi < 2.95e-6`, drug names matched as substrings of name, trade names and synonyms, approval as
-`max_phase_for_ind = 4.0`, the top SNP by smallest p with `p_HEIDI > 0.01`. The provenance table of `B/PROTOCOL.md` lists the
-templates whose gold SQL shows each convention; most of them are in this sample. Giving that text to N alone would hand N
-part of the answer key. If it is given,
-S should get the same text and both results be reported as "with in-template guidance".
+(c) **No other guidance.** Arm N does not receive the language guidance of the `biomedsql` engine (`guidance.yaml` of the
+probe branch, or `B/guidance.txt`): that text was written from failures on the development templates of these same 40, by
+an author who had seen the gold SQL of one item of every template, and states conventions of the gold SQL (`B/PROTOCOL.md`).
+Neither arm receives it (choice 3).
+
+**The Datalog that the questions need.** All 38 templates are deterministic: lookups, joins, thresholds, the largest by a
+value, the k first by a value, counts per group. None of the 546 gold Datalog programs of `oracle_nl.py`
+(`results/oracle_nl.jsonl`) contains `//`, `PROB`, `EXPECT` or `COUNT(...)`; their counts are `AGGREGATE[...](... @ count(...))`,
+which pull request 1839 does not change.
 
 **Leak check, before the freeze** (`leaks.py`, the checks of `B/probquery/amend25_leaks.py` adapted to these questions; that
-file is written for Amendment 25's questions): (1) the language part names no table or column of
-the dataset; (2) no text an arm receives has five words in a row of one of the 546 questions, a reference answer or a gold
-UUID; (3) no worked example; (4) the questions that name a value of the schema's sample rows. It runs in the oracle job on
-the dumped prompts, and again on any guidance text an arm would receive. Result (`results/leaks.txt`):
-the syntax reference names no table or column; no prompt of either arm shares five words in a row with a question, holds a
-reference answer or a gold UUID, or has a worked example. The table and column names in N's system prompt are those of
-its relation listing, and 'UUID' in S's is the answer sentence. 81 questions name a value that appears in the two sample
-rows of `schema.txt`; the schema text is the same in both arms, so this touches both.
+file is written for Amendment 25's questions): (1) the language part names no table or column of the dataset, as written and
+in lower case word by word; (2) no text an arm receives has five words in a row of one of the 546 questions, a reference
+answer, a gold UUID, or a decimal number that is a value of a gold result or of a reference answer; (3) no worked example;
+(4) the questions that name a value of the schema's sample rows. It runs in the oracle job on the dumped prompts of the
+pinned engine. Any finding in (1) to (3) stops the freeze. Result on the pinned engine (`results/leaks.txt`):
+**[written at the freeze]**. On the text of pull request 1811 alone (engine `e0e08bf17`, below; `results/leaks_1811.txt`):
+**[written when the check has run]**.
 
 ## Engine
 
-NeuroLang master **`031e847f5bf46d013cf354dfded0e33a305cd7df`** (upstream tip on 2026-12-26; it is the merge of PR 1813),
-unmodified. It contains no `biomedsql` engine folder; `nl_engine.py` builds the five relations itself. On Margaret: a `git
-archive` of that commit, this folder laid over it (`margaret/setup.sh`), and a venv whose packages are listed in
-`venv_freeze.txt` (Python 3.12.13; duckdb 2.0.1; sqlglot 30.41.0).
+**To pin: the first upstream NeuroLang master commit that contains pull requests 1811 and 1839**, unmodified; its sha is
+written in `ENGINE` and in this section at the freeze. On 2026-12-26 neither pull request is merged (upstream master is
+`031e847f5`, the merge of pull request 1813); the freeze waits for that commit.
+
+Until then, the checks before the freeze (leak check, oracles, smoke test) run on **`e0e08bf17f484658d288ffe86613e622cae288f6`**
+(now in `ENGINE`), the build of the Amendment 25 region-activation test (`B/probquery/PROTOCOL.md`): master `031e847f5` with
+the heads of pull requests 1811 (`9b87045de`), 1812 (`1a612ed03`), 1836 (`8e6267408`) and 1837 (`dff74ce05`) merged into it
+(merge commits `32835d1a7`, `d0c3460f7`, `e0e08bf17`). Its `prompts.py` is that of pull request 1811's head.
+
+The engine contains no `biomedsql` engine folder; `nl_engine.py` builds the five relations itself. On Margaret: a `git
+archive` of the engine commit, this folder laid over it (`margaret/setup.sh`), and a venv whose packages are listed in
+`venv_freeze.txt`. The oracle job checks that the installed packages are those of the archive, and every job that
+`code/SHA` equals `ENGINE`.
+
+**Oracles on the pinned engine.** Both oracles run again on it, as an sbatch job (`margaret/oracle.sbatch`), before the
+freeze. The Datalog oracle must give 524/544 as on `031e847f5`; any difference is reported before going on.
 
 ## Models
 
-1. **qwen-3.8-27b** on ILAAS (`https://devllm.ilaas.fr/v1`, key `ILAAS_API_KEY`), first. Two clients, one per arm (ILAAS
-   is shared: at most 2 concurrent clients). Billed 0 USD.
-2. **Sonnet 5.5** (`claude-sonnet-5-5`) on the Anthropic API (`PQ_PROVIDER=anthropic`, key `ANTHROPIC_API_INRIA_KEY`),
-   second, only after the qwen run, with prompt caching on (the client marks the system prompt and the conversation).
-   **Hard cost cap 30 USD:** each arm stops when its records reach 14 USD, priced by `cost.py` at the list price (input 2,
-   output 10, cache read 0.10, cache write 2.50 USD per million tokens).
+**qwen-3.8-27b** on ILAAS (`https://devllm.ilaas.fr/v1`, key `ILAAS_API_KEY`), one run per question and arm. ILAAS is
+shared with other work: at most 2 concurrent clients per arm (N 2, S 1). Billed 0 USD.
 
-One run per question, arm and model. Keys come from environment variables only, sourced in the subshell of the client or
-passed to Margaret over ssh stdin; never printed, logged or written.
+**Sonnet 5.5 is not run in this stage.** Whether it runs is decided by the user after the qwen result: about 52 USD for both
+arms (`results/plan.txt`), cap 55 USD if approved. The harness keeps its budget option (`run.py --max-usd`); the Sonnet
+route is not in `margaret/agent.sbatch`.
+
+Keys come from environment variables only, sourced in the subshell of the client or passed to Margaret over ssh stdin;
+never printed, logged or written.
 
 ## Metric and scorer
 
@@ -146,9 +176,13 @@ is secondary. `check_scorer.py` runs both functions on 3,276 cases (each of the 
 a row, without its UUID column, empty, and a failed query): EX identical in 3,276, JAC in 3,275; the one JAC difference
 is in the no-UUID fallback, where pandas pads rows with NaN (`results/check_scorer.txt`).
 
+**Outcomes** (`analysis.py`): a question is **right** when EX is 1; **no answer** when the arm gave no accepted final query
+within 25 replies, or its final query, run again, gave no result (error, timeout, memory limit); **wrong** otherwise.
+
 ## Oracles
 
-Both oracles ran in one Margaret job (1088778, 2026-12-26, harness `f4bd4cd41`, engine `031e847f5`).
+Both oracles ran in one Margaret job (1088778, 2026-12-26, harness `f4bd4cd41`, engine `031e847f5`). They run again on the
+pinned engine before the freeze ("Engine"); result: **[written at the freeze]**.
 
 * **S, the gold SQL in DuckDB** (`oracle_sql.py`: the authors' BigQuery SQL with the table names replaced and transpiled
   by sqlglot, booleans compared as text): **EX 528/546 (96.7%)**, 526/544 scored, no error (`results/oracle_sql.txt`).
@@ -169,18 +203,16 @@ as is. On these 20 questions EX depends on the order in which an engine breaks t
 
 ## Primary comparison
 
-For each model: **EX of N minus EX of S**, paired by question, the mean over the 544 questions (as the authors' EX). 95%
-interval: **open for the user, with the margin**: (a) a bootstrap over templates (the 38 templates resampled, their
-questions kept together), or (b) a bootstrap over questions. The analysis script is
-written and hashed before the freeze, once the choice is made.
+**EX of N minus EX of S**, paired by question, the mean over the 544 questions (as the authors' EX), in points. 95%
+intervals by percentile bootstrap, 10,000 draws, seed 26 (`analysis.py`): (a) **over templates** (the 38 templates
+resampled with all their questions, the ratio of the sums, as `power.py`), **the one the verdict uses**; (b) over
+questions, reported beside it.
 
-**"NeuroLang does not lose"** for a model if the lower end of that interval is above minus the margin:
+**"NeuroLang does not lose"** if the lower end of interval (a) is above **-10 points** (choice 1).
 
-> **Margin: TO BE SET BY THE USER BEFORE THE FREEZE**
-
-Power, beside it (`power.py`, `results/power.txt`; no model call). The records hold no SQL arm and no EX, so pairs of single
-runs of NeuroLang conditions (Sonnet 5.5, judge-scored, `B/results`, `B/strategies/results`) stand in for the N - S pair,
-on the 38 templates with their real sizes:
+Power (`power.py`, `results/power.txt`; no model call). The records hold no SQL arm and no EX, so pairs of single runs of
+NeuroLang conditions (Sonnet 5.5, judge-scored, `B/results`, `B/strategies/results`) stand in for the N - S pair, on the 38
+templates with their real sizes:
 
 | Interval | half-width, median (max) | margin with 80% power when the arms are truly equal, median (max) |
 |---|---|---|
@@ -189,31 +221,41 @@ on the 38 templates with their real sizes:
 | (b) bootstrap over questions, between conditions | 2.2 (3.8) | **5.0** (8.7) |
 | (b) bootstrap over questions, two runs of one condition | 1.7 (2.0) | 3.2 (4.6) |
 
-The two candidate margins are therefore about **10 points** with (a) and about **5 points** with (b). The stand-ins are
-probably optimistic: N and S differ in language, not only in prompt, and qwen-3.8-27b and EX will be less accurate than
-Sonnet under the judge, so the two arms will disagree on more questions. (b) ignores that questions of a template are not
-independent; that is why its 80%-power margin is more than twice its half-width.
+With interval (a) and truly equal arms, the median stand-in pair clears a margin of 9.4 points in 80% of sets, and the
+worst pair needs 17.7. The stand-ins are probably optimistic: N and S differ in language, not only in prompt, and
+qwen-3.8-27b and EX will be less accurate than Sonnet under the judge, so the two arms will disagree on more questions.
+(b) ignores that questions of a template are not independent; that is why its 80%-power margin is more than twice its
+half-width.
 
-Secondary: JAC; EX on the 512 questions whose gold is not cut by its LIMIT, on the 32 that are, and without the 20 whose cut is arbitrary; EX per template; the
-share of questions with no accepted answer; steps, tokens and cost; the `B/scorer.py` judge on the Sonnet cells.
+Beside the verdict: the same difference and both intervals on the **524 unambiguous questions** (the 544 without the 20 whose
+gold is cut arbitrarily by its `LIMIT`, choice 2).
+
+Secondary: JAC; EX on the 512 questions whose gold is not cut by its LIMIT and on the 32 that are; EX per template; right,
+wrong and no answer per arm; steps, tokens, time and list-price cost per question. Outputs of `analysis.py`:
+`results/qwen38-27b-ilaas/analysis.txt`, `analysis.json` and `analysis.tex` (LaTeX macros, prefix `\bo`).
 
 ## Cost and time
 
 `results/plan.txt` (`plan.py`, from the closest existing records on the same routes and harnesses; those questions were
-probabilistic, so these are estimates):
-* Sonnet: about 0.044 USD per question for S and 0.051 for N, **about 52 USD** for both arms on 544 questions, above the
-  30 USD cap. At those prices the budget of 14 USD per arm ends near question 316 (S) and 274 (N). The questions are run in
-  one fixed random order (seed 26), the same for both arms, so a stopped run leaves a random sample; the comparison is then
-  on the questions both arms answered, reported as such. **Open for the user:** raise the cap or accept a partial Sonnet run.
-* qwen: 0 USD; about 10.6 h (S) and 40.9 h (N) with one client per arm.
+probabilistic, so these are estimates): qwen 0 USD; about 10.6 h (S) and 40.9 h (N) with one client, so about 20 h for N
+with its two clients. Sonnet (not run here): about 0.044 USD per question for S and 0.051 for N, about 52 USD for both arms.
 
 ## Hashes and runs
 
-`FROZEN.sha256` (written at the freeze) holds the sha256 of `questions.json`, `schema.txt`, `agents.py`, `ex_score.py`,
-`run.py`, `nl_engine.py`, `tables.py`, `orig_common.py`, `cost.py`, `B/probquery/arms.py`, the two system prompts and this
-file; `freeze_hashes.py --freeze` writes it and `run.py --scored` checks them. The hashes of the same files on
-2026-12-26, before the freeze, are in `results/hashes_now.txt`. Runs: `margaret/agent.sbatch` (`MODE=scored MODEL=qwen`, then `MODEL=sonnet`), on
-Margaret's `parietal` partition; records in `results/<model tag>/{N,S}.jsonl`.
+`FROZEN.sha256`, written by `freeze_hashes.py --freeze` at the freeze and checked by `run.py --scored`, holds the sha256 of:
+the items (`questions.json`, `schema.txt`), the prompts (`results/prompts/{N,S}_system_prompt.txt`), the guidance text
+(`results/prompts/N_syntax_reference.txt`), the scorer (`ex_score.py`), the harness (`agents.py`, `run.py`, `nl_engine.py`,
+`tables.py`, `orig_common.py`, `cost.py`, `oracle_nl.py`, `B/probquery/arms.py`, `margaret/agent.sbatch`), the leak check
+(`leaks.py`), the analysis (`analysis.py`, `ties.py`, `results/ties.txt`), the engine commit (`ENGINE`) and this file.
+
+**Runs.** One job per arm on Margaret's `parietal` partition, `MODE=scored ARM=N` and `ARM=S` of `margaret/agent.sbatch`;
+records in `results/qwen38-27b-ilaas/` (`N.0.jsonl`, `N.1.jsonl`, `S.jsonl`). The 544 questions are taken in one fixed random
+order (seed 26), N's two clients each taking every other one. **Each question is attempted once.** A stop that is not the
+model's (node failure, job end, endpoint outage) may be resumed for the questions without a record only, by the same
+command: `run.py` logs every start and end in `results/qwen38-27b-ilaas/runs.log`. A run stops after 5 errors of the
+model's endpoint in a row (an outage); at the next start these trailing records, and only they, are moved to
+`*.set_aside.jsonl`, listed in `runs.log`, and their questions attempted again. Any other record is final, an isolated
+endpoint error included (no answer). Every resume is also listed in the results.
 
 ## Smoke test (unscored)
 
@@ -221,7 +263,9 @@ To prove the harness end to end, before the freeze: `MODE=smoke MODEL=qwen` (job
 ILAAS, both arms, on 5 development items of `B/items.json` that are not among the 546 (`make_smoke.py`, one per
 template: Q42.1300, Q49.48, Q11.1900, Q2.1774, Q50.184). Both arms ran all 5 to an accepted final answer, the query was run
 again and scored: S EX 2/5 (2 to 4 steps), N EX 2/5 (3 to 7 steps), the same two items right. No error. These are
-unscored and are not part of the comparison; the records are in `results/smoke-unscored/qwen38-27b-ilaas/`.
+unscored and are not part of the comparison; the records are in `results/smoke-unscored/qwen38-27b-ilaas/`. The smoke test
+runs again on the pinned engine and the final harness before the freeze (tag `qwen38-27b-ilaas-<engine>`); result:
+**[written at the freeze]**.
 
 ## Limits said now
 
