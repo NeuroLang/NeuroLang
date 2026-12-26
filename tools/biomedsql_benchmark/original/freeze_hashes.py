@@ -2,6 +2,10 @@
 
     python freeze_hashes.py            # writes results/hashes_now.txt
     python freeze_hashes.py --freeze   # writes FROZEN.sha256 (at the freeze only)
+    python freeze_hashes.py --r2 [--freeze]   # the second freeze
+                                     # (PROTOCOL_R2.md): FILES_R2, written to
+                                     # results/r2-e8c166cac/hashes_now.txt or
+                                     # FROZEN_R2.sha256
 
 Names are relative to this folder, the format of ``sha256sum``.
 """
@@ -19,12 +23,23 @@ FILES = [
     "oracle_nl.py", "ties.py", "results/ties.txt", "leaks.py",
     "analysis.py", "margaret/agent.sbatch",
 ]
+# The second freeze: the same files, with its engine, protocol amendment,
+# run wrapper and job script in place of ENGINE and margaret/agent.sbatch.
+FILES_R2 = [f for f in FILES if f not in ("ENGINE", "margaret/agent.sbatch")
+            ] + ["ENGINE_R2", "PROTOCOL_R2.md", "run_r2.py",
+                 "margaret/agent_r2.sbatch"]
 
 
 def main(*args):
-    text = "".join(f"{sha256(HERE / name)}  {name}\n" for name in FILES)
-    path = HERE / "FROZEN.sha256" if "--freeze" in args else (
-        RESULTS / "hashes_now.txt")
+    r2 = "--r2" in args
+    text = "".join(f"{sha256(HERE / name)}  {name}\n"
+                   for name in (FILES_R2 if r2 else FILES))
+    if r2:
+        path = HERE / "FROZEN_R2.sha256" if "--freeze" in args else (
+            RESULTS / "r2-e8c166cac" / "hashes_now.txt")
+    else:
+        path = HERE / "FROZEN.sha256" if "--freeze" in args else (
+            RESULTS / "hashes_now.txt")
     path.write_text(text)
     print(text, end="")
 
