@@ -1,0 +1,5 @@
+# Amendment 27, written by amend27_dev.py: 12 development questions, one run, not a result
+Sonnet 5.5, SQL with the advice: 12 of 12 right; wrong none; no answer none
+Sonnet 5.5, NeuroLang: 12 of 12 right; wrong none; no answer none
+qwen-3.8-27b, SQL with the advice: 10 of 12 right; wrong twoplus-n8, reverse-n8; no answer none
+qwen-3.8-27b, NeuroLang: 12 of 12 right; wrong none; no answer none
