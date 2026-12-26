@@ -47,6 +47,7 @@ from nl_core.utils.relational_algebra_set import (
     NamedRelationalAlgebraFrozenSet,
     RelationalAlgebraFrozenSet,
 )
+from ..deterministic_frontend import NeurolangDL
 from ..probabilistic_frontend import NeurolangPDL
 
 
@@ -4347,6 +4348,7 @@ def test_aggregation_variable_named_like_a_session_function():
     [
         ("x", "ans(x, PROB) :- pr(x)", {("a", 0.5), ("b", 0.3)}),
         ("x", "ans(x, sum(y)) :- e(x, y)", {("a", 3), ("b", 5)}),
+        ("y", "ans(x, sum(y)) :- e(x, y)", {("a", 3), ("b", 5)}),
         ("k", "ans(k, PROB) :- pr(x), (x == k)", {("a", 0.5), ("b", 0.3)}),
     ],
 )
@@ -4430,6 +4432,7 @@ def test_session_constant_in_a_query_of_one_atom():
     assert set(res) == {("a",)}
 
 
+@pytest.mark.parametrize("engine", [NeurolangDL, NeurolangPDL])
 @pytest.mark.parametrize("as_rule", [False, True])
 @pytest.mark.parametrize(
     "body, expected",
@@ -4439,8 +4442,10 @@ def test_session_constant_in_a_query_of_one_atom():
         ("d(x), ~exists(one; e(x, one))", {(3,)}),
     ],
 )
-def test_session_constant_in_first_order_logic(body, expected, as_rule):
-    nl = NeurolangPDL()
+def test_session_constant_in_first_order_logic(
+    body, expected, as_rule, engine
+):
+    nl = engine()
     nl.add_tuple_set([(1,), (2,), (3,)], name="d")
     nl.add_tuple_set([(1, 1), (2, 1), (2, 2)], name="e")
     nl.add_symbol(1, name="one")
@@ -4449,6 +4454,23 @@ def test_session_constant_in_first_order_logic(body, expected, as_rule):
         program = f"w(x) :- {body}\nans(x) :- w(x)"
 
     assert set(nl.execute_datalog_program(program)) == expected
+
+
+@pytest.mark.parametrize("query", [
+    "ans(v) :- p(v), contains(roi, v)",
+    "ans(v) :- p(v), contains(roi, v), (v == w | v != w), p(w)",
+    "ans(v, u) :- PROB[a(v)] = u, contains(roi, v)",
+    "ans(i, j, k) :- p((i, j, k)), contains(roi, (i, j, k))",
+])
+def test_session_region_in_contains(query):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([((0, 0, 1),), ((1, 1, 1),)], name="p")
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, (0, 0, 1)), (0.4, (1, 1, 1))], name="a"
+    )
+    nl.add_symbol(ExplicitVBR(np.array([[0, 0, 1]]), np.eye(4)), name="roi")
+
+    assert len(nl.execute_datalog_program(query)) == 1
 
 
 @pytest.mark.parametrize("rule, expected", [
