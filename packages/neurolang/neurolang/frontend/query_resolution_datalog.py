@@ -116,6 +116,34 @@ class NamesOfRules(ew.ExpressionWalker):
         return expression
 
 
+def check_variable_names(formulas, program):
+    """
+    Refuse a rule or query of *formulas* that uses one name for both a
+    predicate and a variable, or names a variable like a function of the
+    engine or one registered in *program*.
+    """
+    functions = {f.name for f in program.builtins()}
+    for formula in formulas:
+        if not isinstance(
+            formula, (logic.Implication, ir.Query, RightImplication)
+        ):
+            continue
+        names = NamesOfRules()
+        names.walk(formula)
+        clashes = sorted(names.variables & names.predicates)
+        if clashes:
+            raise ForbiddenExpressionError(
+                "A rule cannot use a name for both a predicate and a "
+                f"variable: rename the variable {', '.join(clashes)}."
+            )
+        clashes = sorted(names.variables & functions)
+        if clashes:
+            raise ForbiddenExpressionError(
+                "A variable cannot be named like a function: rename the "
+                f"variable {', '.join(clashes)}."
+            )
+
+
 class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
     """
     Complements QueryBuilderBase with query capabilities,
@@ -424,7 +452,9 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
                 f for f in formulas if not isinstance(f, first)
             )), self.symbol_table
         )
-        self._check_variable_names(intermediate_representation.formulas)
+        check_variable_names(
+            intermediate_representation.formulas, self.program_ir
+        )
         queries = [
             rule
             for rule in intermediate_representation.formulas
@@ -466,26 +496,6 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
                 show_rewritten=show_rewritten, dry_run=dry_run,
                 show_ra=show_ra,
             )
-
-    @staticmethod
-    def _check_variable_names(formulas):
-        """
-        Refuse a rule or query of *formulas* that uses one name for both a
-        predicate and a variable.
-        """
-        for formula in formulas:
-            if not isinstance(
-                formula, (logic.Implication, ir.Query, RightImplication)
-            ):
-                continue
-            names = NamesOfRules()
-            names.walk(formula)
-            clashes = sorted(names.variables & names.predicates)
-            if clashes:
-                raise ForbiddenExpressionError(
-                    "A rule cannot use a name for both a predicate and a "
-                    f"variable: rename the variable {', '.join(clashes)}."
-                )
 
     def _execute_named_queries(
         self, intermediate_representation, queries, counts,
