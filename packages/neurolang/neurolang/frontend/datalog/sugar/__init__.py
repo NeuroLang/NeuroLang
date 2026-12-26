@@ -530,18 +530,15 @@ def join_known_to_counted(x, event, known, outside):
     c(s))`` knowing ``exists(s; c(s))``. ``COUNT(x)`` of ``a(s, x) // c(s)``
     is thus that of ``a(s, x), c(s) // c(t)``, with t a new name of s.
     """
-    shared = (
-        extract_logic_free_variables(event)
-        & extract_logic_free_variables(known)
-    ) - outside
-    if x in shared:
+    projected = extract_logic_free_variables(known) - outside
+    if x in projected:
         raise NeuroLangFrontendException(
             f"{x.name} is counted by the event, so it cannot be in what is "
             "known: give it another name there"
         )
-    if not shared:
+    if not projected & extract_logic_free_variables(event):
         return event, known
-    apart = ReplaceExpressionWalker({v: Symbol.fresh() for v in shared})
+    apart = ReplaceExpressionWalker({v: Symbol.fresh() for v in projected})
     return Conjunction(
         extract_conjuncts(event) + extract_conjuncts(known)
     ), apart.walk(known)

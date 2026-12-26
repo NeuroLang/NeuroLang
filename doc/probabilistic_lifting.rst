@@ -122,6 +122,12 @@ plans`_, its proof.
    world, so :math:`q(0) = 1`, the constant of the complements, is a rule of
    its own (:math:`P[c \mid c]` when :math:`c` is known) rather than read
    from the rows of :math:`Q_1`.
+   When :math:`c` has a projected variable that :math:`a` has too, the event
+   counted is :math:`a, c` and what is known is :math:`c` with its projected
+   variables renamed. This is an equivalence, since :math:`\exists \bar y\,
+   (a \wedge c)` is the event whose probability :math:`P[a \mid c]` divides
+   by that of :math:`c`, and :math:`\exists \bar y\, c` does not depend on
+   the names of :math:`\bar y`.
    A node that is not a conjunct of a rule body (under a
    negation, a disjunction or an ``exists``), ``REL_RISK`` included, is
    refused, since its value

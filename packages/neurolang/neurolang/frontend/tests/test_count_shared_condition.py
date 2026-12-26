@@ -112,6 +112,17 @@ def test_a_group_shared_with_what_is_known(solve):
     })
 
 
-def test_what_is_known_cannot_hold_the_counted_variable(solve):
+@pytest.mark.parametrize("program", [
+    "ans(p) :- PROB[COUNT(x; a(s, x)) >= 2 // a(t, x)] = p",
+    "ans(p) :- PROB[COUNT(x; k(s)) >= 1 // a(s, x)] = p",
+    "ans(n) :- EXPECT[COUNT(x; k(s)) // a(s, x)] = n",
+])
+def test_what_is_known_cannot_hold_the_counted_variable(solve, program):
     with pytest.raises(NeuroLangFrontendException, match="counted"):
-        solve("ans(p) :- PROB[COUNT(x; a(s, x)) >= 2 // a(t, x)] = p")
+        solve(program)
+
+
+def test_a_variable_only_known_is_renamed(solve):
+    """Knowing some a(s, y), the count of a(s, x) is at least one."""
+    found = solve("ans(p) :- PROB[COUNT(x; a(s, x)) == 0 // a(s, y)] = p")
+    assert found.get((), 0.) == pytest.approx(0., abs=1e-9)
