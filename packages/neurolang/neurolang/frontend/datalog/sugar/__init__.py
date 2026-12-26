@@ -39,7 +39,7 @@ from nl_expr.expression_walker import (
     ReplaceSymbolWalker,
 )
 from nl_expr.expressions import (
-    Constant, FunctionApplication, Query, Symbol,
+    Constant, FunctionApplication, Query, Statement, Symbol,
 )
 from nl_expr.config import config
 from nl_expr.logic.expression_processing import extract_conjuncts
@@ -593,20 +593,25 @@ class AggregatesAsRules(ew.ExpressionWalker):
     ``P(g) :- r(g), AGGREGATE[g](a(g, x) @ sum(x)) = n`` is the rules
     ``F(g, sum(x)) :- a(g, x)`` and ``P(g) :- r(g), F(g, n)``. An ``x`` out
     of the brackets that occurs elsewhere in the rule is refused, but for a
-    constant of *symbol_table*. A rule of the AGGREGATE alone is a single
-    one: ``P(g, sum(x)) :- a(g, x)``.
+    constant of *symbol_table*, or of the program, ``w := 3``. A rule of the
+    AGGREGATE alone is a single one: ``P(g, sum(x)) :- a(g, x)``.
     """
 
     def __init__(self, symbol_table):
         self.symbol_table = symbol_table
+        self.names = set()
 
     def variables(self, expression):
-        return extract_logic_free_variables(expression) - session_values(
-            expression, self.symbol_table
-        ).keys()
+        return extract_logic_free_variables(expression) - self.names - (
+            session_values(expression, self.symbol_table).keys()
+        )
 
     @ew.add_match(Union)
     def program(self, program):
+        # when it is only looked at, the session does not have them yet
+        self.names |= {
+            f.lhs for f in program.formulas if isinstance(f, Statement)
+        }
         return Union(chain.from_iterable(
             f.formulas if isinstance(f, Union) else (f,)
             for f in self.walk(program.formulas)
@@ -661,10 +666,13 @@ class AggregatesAsRules(ew.ExpressionWalker):
     def refuse_shared_variables(self, aggregate, head, others):
         if isinstance(head, ProbabilisticPredicate):
             head = Conjunction(head.unapply())
-        shared = self.variables(aggregate.rule.antecedent) & (
+        *groups, function = aggregate.rule.consequent.args
+        # the one aggregated is a variable, also if a constant has its name
+        inside = self.variables(aggregate.rule.antecedent)
+        shared = (inside | extract_logic_free_variables(function)) & (
             extract_logic_free_variables(Conjunction(others))
             | (extract_logic_free_variables(head) - {aggregate.result})
-        ) - set(aggregate.atom.args[:-1])
+        ) - {*groups}
         if shared:
             names = ", ".join(sorted(v.name for v in shared))
             raise ForbiddenExpressionError(

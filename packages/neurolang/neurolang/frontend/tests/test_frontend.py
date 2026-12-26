@@ -2061,6 +2061,8 @@ def test_aggregate_in_a_yes_or_no_question(bound, expected):
         "ans(n) :- AGGREGATE[](d(x) @ count(x)) = n, "
         "AGGREGATE[](d(n) @ sum(n)) = m", "n",
     ),
+    # aggregated, so a variable, though a constant of the program is so named
+    ("x := 2\nans(g, n) :- w(g, x), AGGREGATE[g](w(g, x) @ sum(x)) = n", "x"),
     # the result has the name of a variable inside, and is read elsewhere
     ("ans(g, x) :- AGGREGATE[g](w(g, x) @ count(x)) = x, d(x)", "x"),
     ("h(g) :: x / 10 :- AGGREGATE[g](w(g, x) @ sum(x)) = n", "x"),
@@ -2081,6 +2083,7 @@ def test_aggregate_refuses_a_variable_used_inside_and_outside(query, variable):
     "ans(g) :- (r(g), AGGREGATE[g](w(g, x) @ sum(x)) = n) // r(g)",
     "ans(p) :- PROB[r(g), AGGREGATE[g](w(g, x) @ sum(x)) > 3] = p",
     "ans(m) :- AGGREGATE[](AGGREGATE[g](w(g, x) @ sum(x)) = n @ max(n)) = m",
+    "q(g, m) :- AGGREGATE[g](AGGREGATE[g](w(g, x) @ sum(x)) = n @ max(n)) = m",
     "(r(g), AGGREGATE[g](w(g, x) @ sum(x)) > 3) -: h(g)",
 ])
 def test_aggregate_out_of_a_conjunct_is_refused(query):
@@ -2173,18 +2176,35 @@ def test_a_constant_is_used_inside_and_outside_of_aggregate(program, expected):
 def test_a_constant_of_a_module_is_used_inside_and_outside_of_aggregate(
     tmp_path
 ):
-    """Also in the program that imports it, and in the module."""
+    """Also in the program that imports it, and in a module that does."""
+    (tmp_path / "bound.dl").write_text("bound := 3")
     (tmp_path / "m.dl").write_text(
-        "bound := 3\n"
+        ".import('bound.dl')\n"
         "q(g, bound) :- AGGREGATE[g](w(g, x) @ sum(x)) = bound"
     )
     result = _weighed().execute_datalog_program(
         f".import('{tmp_path / 'm.dl'}')\n"
         "p(g, bound) :- AGGREGATE[g](w(g, x) @ sum(x)) = bound\n"
-        "ans(g) :- p(g, n), q(g, n), "
+        "ans(g, h) :- p(g, n), q(h, m), "
         "AGGREGATE[g](w(g, x), x < bound @ sum(x)) >= bound"
     )
-    assert set(result.to_unnamed()) == {("a",)}
+    assert set(result.to_unnamed()) == {("a", "a")}
+
+
+@pytest.mark.parametrize("rule, expected", [
+    ("{}(g, x) :- AGGREGATE[g](w(g, x) @ sum(x)) = x", set(SUMS.items())),
+    ("{}(g, y) :- AGGREGATE[g, y](w(g, x), d(y) @ max(x)) = y",
+     {("a", 2), ("b", 3)}),
+])
+def test_the_result_of_aggregate_has_the_name_of_another_variable(
+    rule, expected
+):
+    """Of the one aggregated, or of a group, which it selects."""
+    for program in (
+        rule.format("ans"), rule.format("q") + "\nans(g, n) :- q(g, n)"
+    ):
+        result = _weighed().execute_datalog_program(program)
+        assert set(result.to_unnamed()) == expected
 
 
 def test_a_rule_of_an_aggregate_alone_leaves_no_other_rule():

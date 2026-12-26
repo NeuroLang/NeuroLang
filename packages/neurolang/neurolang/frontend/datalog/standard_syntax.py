@@ -23,7 +23,7 @@ from nl_expr.expressions import (
 from nl_expr.config import config
 from nl_expr.exceptions import NeuroLangFrontendException, ParserError
 from nl_expr.expression_pattern_matching import add_match
-from nl_expr.expression_walker import PatternWalker, expression_iterator
+from nl_expr.expression_walker import PatternWalker
 from nl_expr.logic import TRUE, Disjunction, ExistentialPredicate
 from nl_expr.logic.expression_processing import (
     extract_logic_atoms,
@@ -491,8 +491,8 @@ class DatalogTransformer(Transformer):
         # groups if the brackets are empty
         *groups, event, function = ast
         if any(
-            isinstance(e, (Expectation, ProbabilityOfCount, RelativeRisk))
-            for _, e in expression_iterator(event)
+            isinstance(f, (Expectation, ProbabilityOfCount, RelativeRisk))
+            for f in event.formulas
         ):
             raise NeuroLangFrontendException(
                 "PROB[COUNT(...)], REL_RISK and EXPECT cannot be inside an "
@@ -500,9 +500,7 @@ class DatalogTransformer(Transformer):
                 "m(g, e) :- EXPECT[x // a(g, x)] = e, and aggregate that "
                 "rule: AGGREGATE[g](m(g, e) @ sum(e)) = n."
             )
-        head = Symbol.fresh()(
-            *dict.fromkeys(groups[0] if groups else ()), function
-        )
+        head = Symbol.fresh()(*sum(groups, ()), function)
         return Aggregate(Implication(head, event), Symbol.fresh())
 
     def agg_group_vars(self, ast):
