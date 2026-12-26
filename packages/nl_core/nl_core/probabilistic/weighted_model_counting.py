@@ -673,8 +673,13 @@ class SDDWMCSemiRingSolver(
             previous_probability = 0
             previous_expression = self.one()
             tag_expressions = []
+            # 1 but for the tolerance of a choice
+            total = df[prob_column].sum()
             for probability in df[prob_column]:
-                adjusted_probability = probability / (1 - previous_probability)
+                # given that no option before it holds; 0 / 0 is 0
+                adjusted_probability = probability and probability / max(
+                    probability, total - previous_probability
+                )
                 previous_probability += probability
                 previous_expression = self.generate_sdd_expression(
                     adjusted_probability, tag_expressions, previous_expression
@@ -876,6 +881,9 @@ def solve_succ_query_sdd_direct(
         probabilities = sdd_solver_global_model(solver, values)
 
     df[prob_set_result.provenance_column.value] = probabilities
+    if semiring is None or isinstance(semiring, SDDSemiring):
+        # what has probability 0 is not in the answer, as when lifted
+        df = df[df[prob_set_result.provenance_column.value] > 0]
 
     new_ras = type(prob_set_result.relation.value)(
         prob_set_result.relation.value.columns,

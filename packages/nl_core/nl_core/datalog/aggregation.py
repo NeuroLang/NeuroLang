@@ -196,6 +196,14 @@ class DatalogWithAggregationMixin(PatternWalker):
         seen_aggregations = 0
         for arg in consequent.args:
             if isinstance(arg, AggregationApplication):
+                if not arg.args and is_builtin_aggregation_functor(
+                    arg.functor
+                ):
+                    name = arg.functor.name
+                    raise ForbiddenExpressionError(
+                        f"{name}() has no argument: name the variable of the "
+                        f"body it aggregates, as {name}(x)"
+                    )
                 seen_aggregations += 1
                 aggregation_functor_symbols |= arg.functor._symbols
             elif not isinstance(arg, (Constant, Symbol)):
@@ -304,10 +312,10 @@ class ChaseAggregationMixin:
             for arg in rule.consequent.args
         ):
             return None
-        groupby = tuple(
+        groupby = tuple(dict.fromkeys(
             str2columnstr_constant(arg.name) for arg in rule.consequent.args
             if isinstance(arg, Symbol)
-        )
+        ))
         members = tuple(
             FunctionApplicationListMember(
                 FunctionApplication(
@@ -338,7 +346,7 @@ class ChaseAggregationMixin:
                     fun
                 )
             )
-        return group_vars, output_args
+        return list(dict.fromkeys(group_vars)), output_args
 
     def _obtain_aggregations(self, arg):
         if (

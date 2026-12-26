@@ -2,6 +2,9 @@
 
 import io
 
+import pytest
+
+from neurolang.frontend.datalog.standard_syntax import strip_comment
 from neurolang_apps.utils import query_highlight
 from neurolang_apps.utils.query_highlight import ansi, highlight, tokens
 
@@ -26,6 +29,21 @@ def test_comments():
     assert kinds("a(s, '50%') % note") == [
         ("predicate", "a"), ("string", "'50%'"), ("comment", "% note"),
     ]
+
+
+@pytest.mark.parametrize("line, said", [
+    ("`a%b`(x) % `c`", [("predicate", "`a%b`")]),
+    ("d(x), `ans`(x)", [("predicate", "d"), ("predicate", "`ans`")]),
+    ("<http://a.org/b%20c>(x) % c", [("predicate", "<http://a.org/b%20c>")]),
+    ("d(x, <http://a.org/b%20c>)", [("predicate", "d")]),
+    ("d(x), `a % c", [("predicate", "d")]),
+    ("p(x), (x < 3) % c", [
+        ("predicate", "p"), ("operator", "<"), ("number", "3"),
+    ]),
+])
+def test_a_percent_starts_a_comment_where_the_parser_reads_one(line, said):
+    comment = line[len(strip_comment(line)):]
+    assert kinds(line) == said + ([("comment", comment)] if comment else [])
 
 
 def test_ansi_keeps_the_lines():

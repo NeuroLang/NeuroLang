@@ -98,6 +98,7 @@ from nl_expr.logic import (
     TRUE, Conjunction, Implication, Negation, Union, Symbol,
 )
 from nl_expr.logic.expression_processing import (
+    ExtractRelationalAtoms,
     extract_logic_atoms,
     extract_logic_free_variables,
 )
@@ -163,6 +164,7 @@ from .datalog.sugar.spatial import (
     TranslateRegionDestroy,
 )
 from .datalog.sugar.tuples import (
+    EQ,
     DesugarTuplesMixin,
     session_values,
 )
@@ -775,7 +777,9 @@ class NeurolangPDL(QueryBuilderDatalog):
                     continue
                 translated, needed = rule_to_datalog(rule, self.symbol_table)
                 resolved, more = self._resolve_types(translated)
-                resolved_rules += [resolved] + needed + more
+                resolved_rules += (
+                    [resolved] + self._typed_rules(needed) + more
+                )
         return resolved_rules
 
     def _resolve_types(self, rule):
@@ -815,13 +819,13 @@ class NeurolangPDL(QueryBuilderDatalog):
             rules = [
                 Implication(
                     rule.consequent,
-                    Conjunction(tuple(
+                    Conjunction((EQ(k, Constant[str](iri)), *(
                         Symbol(self._class_names[iri])(v) if f is atom
                         else ReplaceExpressionWalker(
                             {k: Constant[str](iri)}
                         ).walk(f)
                         for f in formulas
-                    )),
+                    ))),
                 )
                 for iri, in sorted(rows)
             ]
@@ -999,10 +1003,13 @@ class NeurolangPDL(QueryBuilderDatalog):
                 head, predicate, show_rewritten=show_rewritten,
                 dry_run=dry_run, show_ra=show_ra,
             )
-        if contains_expectation(predicate.expression) or contains_probability(
-            predicate.expression
+        if (
+            contains_expectation(predicate.expression)
+            or contains_probability(predicate.expression)
+            or session_values(predicate.expression, self.symbol_table)
         ):
-            # an expectation or a probability, which only a rule rewrites
+            # an expectation, a probability or a constant of the session,
+            # which only a rule rewrites
             return self._execute_query_computing_terms(
                 head, predicate, show_rewritten, dry_run, show_ra
             )
@@ -1454,7 +1461,7 @@ class NeurolangPDL(QueryBuilderDatalog):
             ] or bodies
         atoms = [
             a for antecedent in bodies
-            for a in extract_logic_atoms(antecedent)
+            for a in ExtractRelationalAtoms().walk(antecedent)
             if not a.functor.is_fresh
             and is_probabilistic_predicate_symbol(a.functor, self.program_ir)
         ] or [atom]
@@ -2788,10 +2795,13 @@ def _solved_as_query_rule(head, symbol_entry) -> bool:
 
 def _computes_terms(head) -> bool:
     """Whether the query's *head* computes a term other than a probability,
-    such as the aggregate ``count(s)``, or has a constant."""
-    return isinstance(head, tuple) and any(
-        isinstance(h.expression, ir.Constant)
-        or isinstance(h.expression, ir.FunctionApplication)
-        and h.expression.functor != PROB
-        for h in head
+    such as the aggregate ``count(s)``, or has a constant or a repeated
+    variable."""
+    return isinstance(head, tuple) and (
+        len({h.expression for h in head}) < len(head) or any(
+            isinstance(h.expression, ir.Constant)
+            or isinstance(h.expression, ir.FunctionApplication)
+            and h.expression.functor != PROB
+            for h in head
+        )
     )

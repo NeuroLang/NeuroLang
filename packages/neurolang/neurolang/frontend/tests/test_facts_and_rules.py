@@ -105,21 +105,6 @@ def test_rules_in_any_order(engine, query, rules, expected):
 
 
 @pytest.mark.parametrize("engine", [NeurolangDL, NeurolangPDL])
-def test_command_keeps_its_place_among_rules(engine, tmp_path):
-    module = tmp_path / "m.dl"
-    module.write_text("w(x) :- u(x)\n")
-    program = (
-        "u(x) :- sub(x, y)\n"
-        f'.import("{module}")\n'
-        "ans(x) :- w(x)"
-    )
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
-        result = _solve(program, engine)
-    assert result == {("c2",), ("c3",), ("c4",)}
-
-
-@pytest.mark.parametrize("engine", [NeurolangDL, NeurolangPDL])
 def test_negation_of_a_predicate_with_facts_and_rules(engine):
     program = (
         "u('a').\nu(x) :- sub(x, y).\nans(x) :- r(x), ~u(x)."

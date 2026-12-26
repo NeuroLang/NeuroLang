@@ -1,4 +1,5 @@
 import re
+from collections import Counter
 from contextlib import contextmanager
 from importlib import resources
 from pathlib import Path
@@ -14,8 +15,11 @@ from nl_expr.exceptions import (
     UnsupportedProgramError,
 )
 from nl_expr.expression_pattern_matching import add_match
-from nl_expr.expression_walker import PatternWalker
-from nl_expr.expressions import Command, Constant, Query, Symbol
+from nl_expr.expression_walker import PatternWalker, ReplaceExpressionWalker
+from nl_expr.expressions import (
+    Command, Constant, Lambda, Query, Statement, Symbol,
+)
+from nl_expr.logic import Union
 from .atlases import FETCHERS, Atlas
 from .regions import ExplicitVBR
 from .confine import ConfinedError, check_read, confined_roots
@@ -57,6 +61,60 @@ class DatalogModuleError(InvalidCommandExpression):
 
 class CommandsMixin(PatternWalker):
     protected_keywords = {IMPORTED_MODULES.name}
+
+    @add_match(
+        Union,
+        lambda union: any(isinstance(f, Statement) for f in union.formulas),
+    )
+    def union_with_statements(self, union):
+        """Define the names ``w := 0.3`` of a program and run its commands,
+        as a module they import may use and name values too, in their order,
+        before its facts and rules, wherever they are written."""
+        first = (Command, Statement)
+        for name, times in Counter(
+            f.lhs for f in union.formulas if isinstance(f, Statement)
+        ).items():
+            if times > 1:
+                raise UnsupportedProgramError(
+                    f"{name.name} := ... is given twice: a name has one "
+                    "value in a program."
+                )
+        for formula in union.formulas:
+            if isinstance(formula, first):
+                self.walk(formula)
+        self.walk(Union(tuple(
+            f for f in union.formulas if not isinstance(f, first)
+        )))
+        return union
+
+    @add_match(Statement(Symbol, ...))
+    def statement(self, statement):
+        """Give the name of ``w := 0.3`` its value in the session, as
+        ``add_symbol`` does, or that of ``f(x) := x + 1`` its function."""
+        name = statement.lhs
+        value = statement.rhs
+        if isinstance(value, Lambda):
+            # its arguments are not the session's nor a rule's variables
+            value = ReplaceExpressionWalker({
+                arg: Symbol[arg.type].fresh() for arg in value.args
+            }).walk(value)
+        value = self.walk(value)
+        if not isinstance(value, (Constant, Lambda)) or value._symbols:
+            unknown = ", ".join(sorted(s.name for s in value._symbols))
+            raise UnsupportedProgramError(
+                f"{name.name} := ... has no value: its expression uses "
+                f"{unknown or 'a name'}, neither a constant nor a function "
+                "defined before it."
+            )
+        if isinstance(
+            self.symbol_table.get(name), (Union, Constant[AbstractSet])
+        ):
+            raise UnsupportedProgramError(
+                f"{name.name} is a relation: {name.name} := ... cannot "
+                "give it a value. Use another name."
+            )
+        self.symbol_table[name.cast(value.type)] = value
+        return statement
 
     @add_match(Command(Symbol("load_csv"), ..., ...))
     def load_csv(self, command):
@@ -385,11 +443,21 @@ class CommandsMixin(PatternWalker):
             raise DatalogModuleError(f"Import cycle: {cycle} -> {path}")
         if str(path) in self.imported_modules():
             return
+        from .frontend.datalog.sugar import AggregatesAsRules
+
         program = _parse_module(path)
         before = dict(self.symbol_table._symbols)
         with self.importing_from(path):
             try:
-                self.walk(program)
+                # its names have their values when its rules are translated
+                names, rules = (
+                    Union(tuple(
+                        f for f in program.formulas
+                        if isinstance(f, (Command, Statement)) is named
+                    )) for named in (True, False)
+                )
+                self.walk(names)
+                self.walk(AggregatesAsRules(self.symbol_table).walk(rules))
             except DatalogModuleError:
                 raise
             except NeuroLangException as e:
@@ -484,10 +552,7 @@ def _parse_module(path):
     try:
         program = parser(path.read_text(encoding="utf-8"))
     except DatalogParserError as e:
-        message = re.sub(
-            r",? at line \d+,? col(umn)? \d+\.?$", "",
-            str(e).strip().splitlines()[0],
-        )
+        message = re.sub(r" at line \d+, column \d+", "", str(e))
         where = "" if e.line is None else f", line {e.line}, column {e.column}"
         raise DatalogModuleError(
             f"In the Datalog module {path}{where}: {message}"

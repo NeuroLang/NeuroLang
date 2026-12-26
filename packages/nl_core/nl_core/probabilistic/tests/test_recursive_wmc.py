@@ -420,6 +420,14 @@ def test_other_semiring_gives_the_most_probable_derivation():
     assert result == pytest.approx(expected)
 
 
+def test_value_0_of_another_semiring_is_kept():
+    """Its values need not be probabilities."""
+    edges = {("a", "b"): 0.}
+    assert solve(
+        PATH_RULES, ans(x, y), path(x, y), semiring=MaxProduct, edge=edges
+    ) == edges
+
+
 NON_LINEAR = (
     Implication(path(x, y), edge(x, y)),
     Implication(path(x, y), Conjunction((path(x, z), path(z, y)))),

@@ -375,6 +375,48 @@ def test_inspect_does_not_count_the_rule_of_an_aggregation_itself(session):
     assert (rule["rule"], rule["rows"]) == (1, 1)
 
 
+def test_inspect_cuts_a_query_with_a_probability(tmp_path):
+    def engine():
+        nl = _engine()
+        nl.add_probabilistic_facts_from_tuples([(.5, "bob")], name="ill")
+        return nl
+
+    result = McpSession("", engine, results_dir=tmp_path).inspect(
+        "ans(n, p) :- PROB[ill(n)] = p, person(n, 99)"
+    )
+    assert result.structured_content["rules"][-1]["empty_at"] == (
+        "person(n, 99)"
+    )
+
+
+def test_inspect_and_why_read_the_values_of_the_program(tmp_path):
+    def engine():
+        nl = _engine()
+        nl.add_probabilistic_facts_from_tuples(
+            [(.5, "alice"), (.4, "bob")], name="ill"
+        )
+        nl.add_symbol(2, name="limit")
+        return nl
+
+    session = McpSession("", engine, results_dir=tmp_path)
+    query = "limit := 4\nans(n) :- person(n, a), (a > limit)"
+    [rule] = session.inspect(query).structured_content["rules"]
+    assert rule["rows"] == 2
+    assert session.why(query, ["alice"]).is_error
+    # the session keeps its own
+    query = "ans(n) :- person(n, a), (a > limit)"
+    assert not session.why(query, ["alice"]).is_error
+    query = "least := 2\nans(p) :- PROB[COUNT(n; ill(n)) >= least] = p"
+    [rule] = session.inspect(query).structured_content["rules"]
+    assert rule["rows"] == 1
+    assert "(probabilistic)" in _said(session.why(query, [0.2]))
+    module = tmp_path / "m.dl"
+    module.write_text("one := 1\n")
+    query = f'.import("{module}")\nleast := one + 1\n{query.splitlines()[1]}'
+    [rule] = session.inspect(query).structured_content["rules"]
+    assert rule["rows"] == 1
+
+
 def test_inspect_probes_with_the_rules_and_the_atoms_of_a_prefix(tmp_path):
     session = McpSession("", _pets, results_dir=tmp_path)
     result = session.inspect(
@@ -429,6 +471,38 @@ class TestWhy:
             "n_people(count(n)) :- person(n, a)\nans(c) :- n_people(c)", [3],
         )
         assert "count(n) = 3  aggregate" in _said(result)
+        result = session.why("ans(count(n)) :- PROB[person(n, a)] = p", [3])
+        assert "count(n) = 3  aggregate" in _said(result)
+
+    @pytest.mark.parametrize("query, row, said", [
+        ("ans(n, c) :- AGGREGATE[n](pet(n, k) @ count(k)) = c", ["alice", 1], [
+            "ans('alice', 1)  rule 1",
+            "  count(k) = 1  aggregate",
+        ]),
+        ("ans(c) :- AGGREGATE[](pet(n, k) @ count(k)) = c", [2], [
+            "ans(2)  rule 1", "  count(k) = 2  aggregate",
+        ]),
+        ("ans(n) :- AGGREGATE[n](pet(n, k) @ count(k)) = 1", ["alice"], [
+            "ans('alice')  rule 1",
+            "  count(k) = 1  aggregate",
+        ]),
+        ("c(m) :- AGGREGATE[n](pet(n, k) @ count(k)) = m\n"
+         "ans(m) :- c(m), (m > 0)", [1], [
+            "ans(1)  rule 2", "  c(1)  rule 1",
+            "    count(k) = 1  aggregate",
+            "  1 > 0  builtin",
+        ]),
+    ])
+    def test_an_aggregation_is_told_as_the_user_wrote_it(
+        self, tmp_path, query, row, said
+    ):
+        def pets():
+            nl = _owners()
+            nl.add_tuple_set([("alice", "cat"), ("zed", "dog")], name="pet")
+            return nl
+
+        session = McpSession("", pets, results_dir=tmp_path)
+        assert _said(session.why(query, row)).splitlines() == said
 
     def test_an_aggregate_not_in_the_result_is_an_error(self, tmp_path):
         session = McpSession("", _owners, results_dir=tmp_path)
@@ -505,6 +579,7 @@ class TestWhy:
             nl.add_probabilistic_facts_from_tuples(
                 [(0.5, "alice")], name="reliable"
             )
+            nl.add_tuple_set([("alice", 3)], name="person")
             return nl
 
         session = McpSession("", engine, results_dir=tmp_path)
@@ -512,6 +587,11 @@ class TestWhy:
             "ans(n, p) :- PROB[reliable(n)] = p", ["alice", 0.5]
         )
         assert "… (probabilistic)" in _said(result)
+        result = session.why(
+            "ans(n, p) :- PROB[reliable(n)] = p, person(n, a)", ["alice", 0.5]
+        )
+        assert not result.is_error
+        assert "person('alice', 3)  fact" in _said(result)
 
 
 class TestServer:

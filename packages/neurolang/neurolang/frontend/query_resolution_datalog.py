@@ -78,7 +78,9 @@ from nl_core.datalog.wrapped_collections import (
 )
 from . import query_resolution_expressions as fe
 from .datalog.sugar.tuples import DesugarTuples
-from .datalog.syntax_preprocessing import rule_to_datalog
+from .datalog.syntax_preprocessing import (
+    probabilities_as_rules, rule_to_datalog,
+)
 from .show_ra import (
     generated_query_symbol,
     print_deterministic_ra_plan,
@@ -414,6 +416,17 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             code if isinstance(code, ir.Expression)
             else self.datalog_parser(code)
         )
+        counts = self._rule_counts()
+        # the names that a program, or a module it imports, gives a value
+        # hold in all of it: they are defined before it is translated
+        first = (ir.Statement, ir.Command)
+        formulas = intermediate_representation.formulas
+        self._walk_program([f for f in formulas if isinstance(f, first)])
+        intermediate_representation = probabilities_as_rules(
+            logic.Union(tuple(
+                f for f in formulas if not isinstance(f, first)
+            )), self.symbol_table
+        )
         self._check_variable_names(intermediate_representation.formulas)
         queries = [
             rule
@@ -431,7 +444,6 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             rule, helpers = rule_to_datalog(logic.Implication(
                 queries[0].head, queries[0].body
             ), self.symbol_table)
-            counts = self._rule_counts()
             # The rules of the program come first: the types of the query
             # are resolved with them.
             self._walk_program(self._typed_rules([
@@ -441,7 +453,7 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             ]))
             rule, types = self._resolve_types(rule)
             query = ir.Query(rule.consequent, rule.antecedent)
-            self._walk_program(helpers + types)
+            self._walk_program(self._typed_rules(helpers) + types)
             self._warn_added_rules(counts)
             query = self.frontend_translator.walk(
                 self._expand_resamplings(query)
@@ -453,7 +465,7 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             )
         else:
             return self._execute_named_queries(
-                intermediate_representation, queries,
+                intermediate_representation, queries, counts,
                 show_rewritten=show_rewritten, dry_run=dry_run,
                 show_ra=show_ra,
             )
@@ -479,8 +491,8 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
                 )
 
     def _execute_named_queries(
-        self, intermediate_representation, queries, show_rewritten=False,
-        dry_run=False, show_ra=False,
+        self, intermediate_representation, queries, counts,
+        show_rewritten=False, dry_run=False, show_ra=False,
     ):
         """
         Execute the several queries of a program, ``ans[name](...) :-
@@ -499,7 +511,6 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
                     )
                 )
             )
-        counts = self._rule_counts()
         self._walk_program(
             [
                 rule
@@ -740,7 +751,9 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         """
         # All the following code before return is mandatory to retrieve
         # the query symbols without actually running the query
-        intermediate_representation = self.datalog_parser(code)
+        intermediate_representation = probabilities_as_rules(
+            self.datalog_parser(code), self.symbol_table
+        )
         queries = [
             rule
             for rule in intermediate_representation.formulas
