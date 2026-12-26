@@ -61,6 +61,11 @@ Unreleased
   ``AttributeError``, the second was ignored and the last ignored its body.
   Write ``PROB[h(x)] :- p(x)`` or ``PROB[h(x)] :- p(x) // q(x)``.
 
+**Changes:**
+
+- The polars backend is experimental: for now it is neither tested nor
+  benchmarked. Its tests run with ``pytest --runpolars``.
+
 **Bug fixes:**
 
 - An answer of probability 0 has no row, whichever solver answers: weighted
@@ -104,6 +109,10 @@ Unreleased
 - ``PROB[COUNT(x; a(g, x)) θ k]`` has no row for a group of probability 0,
   as ``PROB``; it had one for ``<``, ``<=``, ``==`` and ``!=``, not for
   ``>=`` and ``>``.
+- A count without its event inside the event of ``PROB``,
+  ``PROB[(COUNT(x) >= 2) // a(x)]`` or ``PROB[a(x), COUNT(x) >= 2 // b]``, is
+  refused when read, with the form to write, ``PROB[COUNT(x; a(x)) >= 2]``: it passed the check of the query and
+  failed with an internal error when solved.
 - A query with an aggregate in its head and ``PROB`` in its body, as
   ``ans(count(x)) :- PROB[a(x)] = p``, failed with
   *WrongArgumentsInPredicateError*.
@@ -113,6 +122,14 @@ Unreleased
 - ``PROB[COUNT(y; ...) >= k]`` over a disjunction guarded by an atom with
   a variable of its own, as ``rs(y, u), (y == 'a' | y > 'a')``, failed with
   a ``KeyError``: that variable is now renamed apart in each copy.
+- Memory no longer grows with every query: the compiled Python function of
+  an expression was stored in a module, which kept alive all it used, such
+  as the whole weighted model counting solver and its diagrams.
+- With the polars backend, ordinary weighted model counting queries failed,
+  at first with *'RelationalAlgebraFrozenSet' object has no attribute
+  'rename_columns'*: the columns of an unnamed set are now positions, as with
+  pandas, and the union and the null replacement of columns of objects work.
+  Queries over empty or recursive predicates can still fail with polars.
 - A constant before a repeated variable, as ``e('a', x, x)``, compared the
   wrong columns and could give wrong rows.
 - A power of a negative number or of a negated variable, as ``(-2) ** x``,
@@ -333,6 +350,12 @@ Unreleased
   ``1 / (B + 1)`` (Knijnenburg et al., 2009; Winkler et al., 2016; Peschel et
   al., 2026).  The rules are in ``doc/tutorial_neurosynth_tests.rst``.
 
+- Query assistant: the syntax reference says how to ask about the element a
+  probabilistic choice picks: name it with the choice, and write what is known
+  of it after ``//``, not in the event. The reference is now of the language
+  alone, the same for every dataset: its examples have no neuroscience, and
+  what is particular to a dataset is in the ``assistant_guidance`` of its
+  engine.
 - Query assistant: corrected maps of a term.  The ``neurosynth`` bank has two
   examples, a map controlling the false discovery rate (the default) and one
   corrected for the family-wise error (Bonferroni, when asked), by the exact
