@@ -112,8 +112,8 @@ rule : (head | query) IMPLICATION (condition | body | agg_assign)
 IMPLICATION : ":-" | "\N{LEFTWARDS ARROW}"
 
 // PROB[pred] :- body  —  declare a probabilistic rule. A condition goes in
-// the body, PROB[pred] :- body // cond
-prob_head_rule : "PROB" "[" (predicate | bare_disjunction) "]" IMPLICATION (condition | body)
+// the body, PROB[pred] :- body // cond; anything but one atom is refused
+prob_head_rule : "PROB" "[" bracketed_conjunction "]" IMPLICATION (condition | body)
 
 query : "ans" "(" [ arguments ] ")"
       | "ans" "[" cmd_identifier "]" "(" [ arguments ] ")" -> named_query
@@ -224,7 +224,7 @@ PROB_SEP : "//"
 // MARG and SUCC head rules  —  refused: the error says what to write
 refused_head_rule : "MARG" "[" bracketed_conjunction (PROB_SEP bracketed_conjunction)? "]" IMPLICATION (condition | body)
                   | "SUCC" "[" SUCC_INNER "]" IMPLICATION (condition | body)
-                  | "PROB" "[" (predicate | bare_disjunction) PROB_SEP bracketed_conjunction "]" IMPLICATION (condition | body)
+                  | "PROB" "[" bracketed_conjunction PROB_SEP bracketed_conjunction "]" IMPLICATION (condition | body)
 
 id_application : int_ext_identifier "(" [ arguments ] ")"
 
@@ -463,26 +463,21 @@ class DatalogTransformer(Transformer):
         )
 
     def prob_head_rule(self, ast):
-        # PROB[pred] :- body → [pred, IMPLICATION_token, body]
-        pred = ast[0]
-        body = ast[2]
-        prob_vars = tuple(
-            v for v in extract_logic_free_variables(pred)
+        # PROB[pred] :- body → [Conjunction((pred,)), IMPLICATION_token, body]
+        head, _, body = ast
+        pred, *others = getattr(head, "formulas", (head,))
+        if others or not isinstance(getattr(pred, "functor", None), Symbol):
+            self.refused_head_rule(ast)
+        prob = FunctionApplication(
+            PROB, tuple(extract_logic_free_variables(pred))
         )
-        prob_head = self._add_prob_arg_to_predicate(pred, prob_vars)
-        return Implication(prob_head, body)
-
-    @staticmethod
-    def _add_prob_arg_to_predicate(pred, prob_vars):
-        """Add PROB(prob_vars) as an extra argument to a predicate."""
-        if isinstance(pred, FunctionApplication) and hasattr(pred, 'args'):
-            return pred.functor(*pred.args, FunctionApplication(PROB, prob_vars))
-        return pred
+        return Implication(pred.functor(*pred.args, prob), body)
 
     def refused_head_rule(self, ast):
         raise ParserError(
-            "MARG[...], SUCC[...] and PROB[... // ...] cannot be the head of "
-            "a rule: write PROB[h(x)] :- p(x) and, for a conditional "
+            "MARG[...], SUCC[...], PROB[... // ...] and the PROB[...] of "
+            "anything but one atom cannot be the head of a rule: write "
+            "PROB[h(x)] :- p(x) and, for a conditional "
             "probability, PROB[h(x)] :- p(x) // q(x), which is "
             "h(x, PROB(x)) :- p(x) // q(x); write one rule for each atom of "
             "the head, and put several atoms on a side of // in parentheses",

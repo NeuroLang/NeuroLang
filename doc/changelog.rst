@@ -76,7 +76,9 @@ Unreleased
 - ``MARG[h(x)] :- p(x)``, ``SUCC[h(x)] :- p(x)`` and
   ``PROB[h(x) // q(x)] :- p(x)`` are refused: the first failed with an
   ``AttributeError``, the second was ignored and the last ignored its body.
-  Write ``PROB[h(x)] :- p(x)`` or ``PROB[h(x)] :- p(x) // q(x)``.
+  Write ``PROB[h(x)] :- p(x)`` or ``PROB[h(x)] :- p(x) // q(x)``. So is the
+  ``PROB`` of anything but one atom, as ``PROB[~h(x)] :- p(x)``, which failed
+  with an ``AttributeError``; ``PROB[(h(x))] :- p(x)`` is accepted.
 
 **Changes:**
 

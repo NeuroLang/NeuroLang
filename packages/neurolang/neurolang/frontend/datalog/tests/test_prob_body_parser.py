@@ -1543,16 +1543,6 @@ def test_start_single_expression():
     assert len(result.formulas) == 1
 
 
-def test_add_prob_arg_to_predicate_non_fa():
-    """_add_prob_arg_to_predicate with a non-FunctionApplication returns it
-    unchanged (line 321)."""
-    constant = Constant(True)
-    result = DatalogTransformer._add_prob_arg_to_predicate(
-        constant, (Symbol("x"),)
-    )
-    assert result is constant
-
-
 def test_prob_body_rule_prob_marker():
     """prob_body_rule with a PROB body predicate (non-MARG) hits the
     __PROB__ marker path (lines 540-545)."""
