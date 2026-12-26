@@ -85,6 +85,10 @@ Unreleased
 
 **Bug fixes:**
 
+- An answer of probability 0 has no row, whichever solver answers: weighted
+  model counting gave a row of probability 0, as for ``ans(PROB) :- ~q('a')``
+  where ``q('a')`` has probability 1 or in recursive programs, that rules,
+  counts and means over the answer then used.
 - In ``PROB[exists(x; a(x)) // b(x)]``, and with the ``exists`` as what is
   known, the ``x`` outside of the ``exists`` was taken for the one inside, so
   the probability was that of ``exists(x; a(x), b(x))``. They are two variables.
