@@ -647,8 +647,8 @@ does not,
     = \frac{P(a \land b) / P(b)}{\big(P(a) - P(a \land b)\big) / \big(1 - P(b)\big)}.
 
 Write it with ``REL_RISK``, not as two ``PROB`` results divided in the rule, and
-not as ``PROB[a // ~b]``, which negates an existential: the lifted solvers
-often decline it. ``a`` and ``b`` are events as in ``PROB`` (conjunctions,
+not as ``PROB[a // ~b]``, which the lifted solvers decline when ``b`` repeats
+a relation. ``a`` and ``b`` are events as in ``PROB`` (conjunctions,
 deterministic atoms, comparisons, ``exists``); the variables of either
 that occur elsewhere in the rule are the groups :math:`g`, one row each,
 and the others are projected in their event, as in ``PROB``. The result

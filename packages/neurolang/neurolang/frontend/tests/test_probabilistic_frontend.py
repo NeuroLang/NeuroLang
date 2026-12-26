@@ -2480,7 +2480,10 @@ def test_argument_types_of_probabilistic_relations(kind):
 def test_model_counting_of_a_choice_ending_with_almost_0(last):
     """The options before the last sum to 1, so that nothing is left to divide
     by for the last one: it raised a ZeroDivisionError."""
-    nl = NeurolangPDL()
+    nl = NeurolangPDL(
+        probabilistic_solvers=(weighted_model_counting.solve_succ_query,),
+        probabilistic_marg_solvers=(weighted_model_counting.solve_marg_query,)
+    )
     nl.add_probabilistic_choice_from_tuples(
         [(.4, "a"), (.6, "b"), (last, "c")], name="h"
     )
@@ -5177,7 +5180,6 @@ def test_no_row_of_probability_0(solvers, program, expected):
 
 
 @pytest.mark.parametrize("program, expected", [
-    ("ans(PROB) :- ~q(0)", set()),
     (
         "t(x) :- p(x)\nt(x) :- t(y), s(x, y)\nans(x, PROB) :- t(x)",
         {(1, .5)}
@@ -5187,6 +5189,38 @@ def test_no_row_of_probability_0_of_model_counting(program, expected):
     """Queries that the default solvers leave to model counting."""
     result = _possible_and_impossible_facts().execute_datalog_program(program)
     _assert_same_rows(result, expected)
+
+
+@pytest.mark.parametrize("solver", [
+    dalvi_suciu_lift, weighted_model_counting
+])
+@pytest.mark.parametrize("body, expected", [
+    ("~q(1)", .6),
+    ("~q(1), ~p(1)", .6 * .5),
+    ("d(0), ~q(1)", .6),
+    ("~p(0), ~p(1)", .5),
+    ("~exists(x; p(x), q(x))", 1 - .5 * .4),
+    ("~exists(x; q(x), (x > 0) | p(x))", .6 * .5),
+    ("~exists(x; q(x), (x > 0), (x == 1))", .6),
+    ("~(q(1), ~p(1))", 1 - .4 * .5),
+    ("~q(1) | p(1)", 1 - .4 * .5),
+    # h is a choice
+    ("~exists(x; h(x), q(x))", 1 - .4 * .4),
+    # a condition
+    ("~q(1) // ~p(1)", .6),
+    ("p(1) // ~q(1)", .5),
+    # what is impossible or not in the relation, and what is certain
+    ("~p(0)", 1.),
+    ("~q(7)", 1.),
+    ("~q(0)", None),
+    ("~q(0), ~p(1)", None),
+])
+def test_closed_negations(solver, body, expected):
+    """A body without a positive atom of a probabilistic relation."""
+    result = _possible_and_impossible_facts(solver).execute_datalog_program(
+        f"ans(PROB) :- {body}"
+    )
+    _assert_same_rows(result, set() if expected is None else {(expected,)})
 
 
 def test_count_over_a_disjunction_guarded_by_another_variable():

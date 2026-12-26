@@ -321,6 +321,10 @@ Unreleased
   directly: ``ans(g) :- r(g), AGGREGATE[g](d(g, x) @ sum(x)) > 3``; it was
   the whole body. A variable inside its parentheses, not in its brackets,
   that is used elsewhere in the rule is refused.
+- A body of negations only, as ``ans(PROB) :- ~q('a')`` or
+  ``~exists(x; q(x), p(x))``, is lifted when it is non-repeating and
+  hierarchical; it was left to weighted model counting (see
+  :ref:`probabilistic-lifting`, *Planning non-repeating queries*).
 - A variable that several ``PROB``, ``MARG``, ``EXPECT`` or ``REL_RISK`` of one
   rule project, each its own, and that the rule has nowhere else, is warned
   of, as ``x`` in ``ans(u, v) :- PROB[p(x)] = u, PROB[q(x)] = v``; the answer
@@ -769,7 +773,7 @@ Unreleased
   with no negation, since :math:`P(a \land \lnot b) = P(a) - P(a \land
   b)`, and a rule that combines them. It is solved by the lifted solvers
   exactly when the three ``PROB`` rules are, where the hand-written
-  ``PROB[a // ~b]``, a negated existential, is declined. A group where
+  ``PROB[a // ~b]`` can be declined. A group where
   :math:`P(b)` is 0 or 1 or :math:`P(a \land \lnot b)` is 0 has no row; a
   variable shared by the two events and projected in both is refused. The
   query assistant's syntax reference describes it, and the highlighting,
