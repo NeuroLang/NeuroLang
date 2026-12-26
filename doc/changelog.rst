@@ -166,6 +166,12 @@ Unreleased
   unsafe formula as Datalog text, and a predicate lost by a rewriting of the
   engine is reported as an internal error (``LostPredicateError``), not as an
   undefined symbol of the program.
+- A name that is not a function, applied in an expression, as ``g`` in
+  ``(z == g(x))``, raises an error that names it, also if it is a relation. It
+  was a ``TypeError`` or another internal error, and the comparison was
+  ignored when nothing used ``z``.
+  Only the rules a query uses are checked, or all of them with
+  ``solve_all``.
 - With the pandas backend, the union, the intersection and the equality of
   two relations failed with a ``ValueError`` when a column held text in one
   and nulls only in the other; the null stays a null.

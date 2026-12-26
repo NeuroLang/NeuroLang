@@ -13,7 +13,9 @@ from ... import frontend
 from nl_core.datalog import DatalogProgram, Fact, Implication
 from nl_core.datalog.horn_clauses import Fol2DatalogTranslationException
 from nl_expr.exceptions import (
+    ForbiddenExpressionError,
     NeuroLangException,
+    SymbolNotFoundError,
     UnsupportedProgramError,
     WrongArgumentsInPredicateError,
 )
@@ -2050,6 +2052,77 @@ def test_a_false_condition_gives_no_row(program, constraint):
         with nl.environment as e:
             nl.add_constraint(e.zz1[e.x], e.zz2[e.x])
     assert set(nl.execute_datalog_program(program)) == set()
+
+
+DETERMINISTIC_USES_OF_G = [
+    "ans(x, z) :- d(x), (z == g(x))",
+    "ans(x) :- d(x), (z == g(x))",
+    "ans(x) :- d(x), (x > g(x))",
+    "ans(x) :- d(x), (x == 1 + g(x))",
+    "ans(x) :- d(x), ~(x == g(x))",
+    "ans(x) :- d(x), ((x == g(x)) | (x == 1))",
+    "ans(x) :- d(x), ~exists(z; d(z), (z == g(x)))",
+    "r(x) :- d(x), (z == g(x))\nans(x) :- r(x)",
+]
+PROBABILISTIC_USES_OF_G = [
+    "ans(x, PROB) :- p(x), (x == g(x))",
+    "ans(x, PROB) :- p(x), (z == g(x))",
+    "ans(x, u) :- PROB[p(x), (x == g(x))] = u",
+    "ans(m) :- EXPECT[g(x); p(x)] = m",
+]
+
+
+def engine_for_functions(engine):
+    nl = engine()
+    nl.add_tuple_set([(1,), (2,), (3,)], name="d")
+    if engine is frontend.NeurolangPDL:
+        nl.add_probabilistic_facts_from_tuples([(0.5, 1), (0.4, 2)], name="p")
+    return nl
+
+
+@pytest.mark.parametrize("engine, program", [
+    (engine, program)
+    for engine in (frontend.NeurolangDL, frontend.NeurolangPDL)
+    for program in DETERMINISTIC_USES_OF_G
+] + [
+    (frontend.NeurolangPDL, program) for program in PROBABILISTIC_USES_OF_G
+])
+def test_an_undefined_function_is_named(engine, program):
+    with pytest.raises(SymbolNotFoundError, match="g is not a function"):
+        engine_for_functions(engine).execute_datalog_program(program)
+
+
+@pytest.mark.parametrize("engine", [
+    frontend.NeurolangDL, frontend.NeurolangPDL
+])
+@pytest.mark.parametrize("statement, error, name", [
+    ("g(1)", ForbiddenExpressionError, "g"),
+    ("g := 3", SymbolNotFoundError, "3"),
+])
+def test_a_relation_or_constant_used_as_a_function_is_told(
+    engine, statement, error, name
+):
+    with pytest.raises(error, match=f"^{name} is not a function"):
+        engine_for_functions(engine).execute_datalog_program(
+            f"{statement}\nans(x) :- d(x), (z == g(x))"
+        )
+
+
+@pytest.mark.parametrize("engine", [
+    frontend.NeurolangDL, frontend.NeurolangPDL
+])
+def test_a_rule_can_be_added_before_its_function(engine):
+    nl = engine_for_functions(engine)
+    nl.execute_datalog_program("r(x, z) :- d(x), (z == g(x))")
+    assert len(nl.execute_datalog_program("ans(x) :- d(x), (x == u)")) == 3
+
+    def g(x: int) -> int:
+        return x + 1
+
+    nl.add_symbol(g)
+    assert set(nl.execute_datalog_program("ans(x, z) :- r(x, z)")) == {
+        (1, 2), (2, 3), (3, 4)
+    }
 
 
 @pytest.mark.parametrize(
