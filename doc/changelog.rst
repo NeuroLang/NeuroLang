@@ -113,6 +113,9 @@ Unreleased
   any comparison: it failed with a *NeuroLangPatternMatchingNoMatch*. The
   aggregate ``count`` in its place, which failed with a ``TypeError``, is
   refused with an error that says to write ``COUNT``.
+- ``PROB[COUNT(x; a(g, x)) θ k]`` has no row for a group of probability 0,
+  as ``PROB``; it had one for ``<``, ``<=``, ``==`` and ``!=``, not for
+  ``>=`` and ``>``.
 - A count without its event inside the event of ``PROB``,
   ``PROB[(COUNT(x) >= 2) // a(x)]`` or ``PROB[a(x), COUNT(x) >= 2 // b]``, is
   refused when read, with the form to write, ``PROB[COUNT(x; a(x)) >= 2]``: it passed the check of the query and
