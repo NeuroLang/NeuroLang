@@ -1058,8 +1058,11 @@ def _is_contains_atom(atom):
     if not (is_contains and len(atom.args) >= 1):
         return False
     container = atom.args[0]
-    if isinstance(container, Constant):  # a tuple, named to be a column
-        return isinstance(container.value, tuple)
+    if isinstance(container, Constant):  # named, to be a column
+        return isinstance(container.value, tuple) or (
+            isinstance(container.value, ExplicitVBR)
+            and isinstance(atom.args[-1], Symbol)
+        )
     return isinstance(container, Symbol) and is_leq_informative(
         container.type, ExplicitVBR
     )
