@@ -872,7 +872,7 @@ def test_a_statement_holds_in_the_programs_after_it():
 @pytest.mark.parametrize(
     "program, match",
     [
-        ("w := v + 1", "w := ... has no value"),
+        ("w := v + 1", "w := ... has no value: its expression uses v,"),
         ("w := d", "w := ... has no value"),
         ("f(x) := x + v", "f := ... has no value"),
         ("d := 3", "d is a relation"),
