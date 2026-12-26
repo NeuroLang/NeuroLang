@@ -4,21 +4,20 @@ Names of a rule
 
 The variable of an ``exists`` and a variable of the same name outside of
 it are two variables, but read as one. A rule that has both is warned of,
-and shown as the engine reads it: with the outer variable quantified too,
+and its body shown as the engine reads it: with the outer variable quantified too,
 in the smallest ``exists`` that keeps the meaning of the rule or, where
 there is none, with the inner one renamed.
 """
 import warnings
 from itertools import count
+from operator import floordiv
 
-from nl_core.datalog.constraints_representation import RightImplication
+from nl_core.datalog.horn_clauses import head_aggregates
 from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
 from nl_core.probabilistic.expressions import (
     Condition,
     EventStatistic,
     Expectation,
-    ProbabilisticChoice,
-    ProbabilisticFact,
     ProbabilisticPredicate,
     ProbabilityNode,
     RelativeRisk,
@@ -31,35 +30,6 @@ from nl_expr.logic.expression_processing import extract_logic_free_variables
 from nl_expr.logic.transformations import ExtractBoundVariables
 
 from ..resampling import RESAMPLE_MARKER
-
-
-class NamesOfRules(ew.ExpressionWalker):
-    """
-    Collect the names that the rule walked uses for predicates, those of
-    its atoms, and for variables, its other symbols.
-    """
-
-    def __init__(self):
-        self.predicates = set()
-        self.variables = set()
-        self._in_term = False
-
-    @ew.add_match(ir.FunctionApplication)
-    def application(self, expression):
-        in_term, self._in_term = self._in_term, True
-        if not isinstance(expression.functor, ir.Symbol):
-            self.walk(expression.functor)
-        elif not in_term:
-            self.predicates.add(expression.functor.name)
-        for argument in expression.args:
-            self.walk(argument)
-        self._in_term = in_term
-        return expression
-
-    @ew.add_match(ir.Symbol)
-    def symbol(self, expression):
-        self.variables.add(expression.name)
-        return expression
 
 
 class NestedQuantifiers(ExtractBoundVariables):
@@ -83,12 +53,17 @@ class NestedQuantifiers(ExtractBoundVariables):
         return inner | {expression.head}
 
 
+class NoSmallestExists(Exception):
+    """No ``exists`` of the variable keeps the meaning of the formula."""
+
+
 class SmallestExists(ew.PatternWalker):
     """
     Quantify ``variable``, free in the formula walked, in the smallest
-    ``exists`` that keeps the meaning of the formula. Return None where
-    there is none: the variable is shared by the two sides of ``//`` or by
-    a ``PROB`` and other atoms, counted, or summed by ``EXPECT``.
+    ``exists`` that keeps the meaning of the formula. Raise
+    `NoSmallestExists` where there is none: the variable is shared by the
+    two sides of ``//`` or by a ``PROB`` and other atoms, counted, or
+    summed by ``EXPECT``.
     """
 
     def __init__(self, variable):
@@ -98,24 +73,19 @@ class SmallestExists(ew.PatternWalker):
         return self.variable in extract_logic_free_variables(expression)
 
     def walk_users(self, formulas):
-        """*formulas*, those using the variable walked, or None."""
-        walked = tuple(
-            self.walk(f) if self.uses(f) else f for f in formulas
-        )
-        return None if any(f is None for f in walked) else walked
+        """*formulas*, those using the variable walked."""
+        return tuple(self.walk(f) if self.uses(f) else f for f in formulas)
 
     def walk_only(self, expression, events):
         """
         *expression* with the variable quantified in the only one of its
-        *events* that uses it; None if it is used elsewhere too.
+        *events* that uses it.
         """
         args = expression.unapply()
         users = [arg for arg in args if self.uses(arg)]
         if len(users) != 1 or not any(users[0] is event for event in events):
-            return None
+            raise NoSmallestExists
         walked = self.walk(users[0])
-        if walked is None:
-            return None
         return expression.apply(*(
             walked if arg is users[0] else arg for arg in args
         ))
@@ -127,13 +97,10 @@ class SmallestExists(ew.PatternWalker):
         statistics = [isinstance(f, EventStatistic) for f in users]
         # each PROB projects its own variable; atoms share theirs
         if len(users) == 1 or all(statistics):
-            walked = self.walk_users(formulas)
-            return None if walked is None else logic.Conjunction(walked)
+            return logic.Conjunction(self.walk_users(formulas))
         if any(statistics):
-            return None
+            raise NoSmallestExists
         joined = self.quantify(logic.Conjunction(tuple(users)))
-        if joined is None:
-            return None
         return logic.Conjunction(tuple(
             joined if f is users[0] else f
             for f in formulas if f is users[0] or not self.uses(f)
@@ -141,15 +108,11 @@ class SmallestExists(ew.PatternWalker):
 
     @ew.add_match(logic.Disjunction)
     def disjunction(self, expression):
-        walked = self.walk_users(expression.formulas)
-        return None if walked is None else logic.Disjunction(walked)
+        return logic.Disjunction(self.walk_users(expression.formulas))
 
     @ew.add_match(logic.ExistentialPredicate)
     def existential(self, expression):
-        body = self.walk(expression.body)
-        return None if body is None else expression.apply(
-            expression.head, body
-        )
+        return expression.apply(expression.head, self.walk(expression.body))
 
     @ew.add_match(Condition)
     def condition(self, expression):
@@ -176,31 +139,28 @@ class SmallestExists(ew.PatternWalker):
     @ew.add_match(ir.Expression)
     def quantify(self, expression):
         if self.variable in NestedQuantifiers().walk(expression):
-            return None
+            raise NoSmallestExists
         return logic.ExistentialPredicate(self.variable, expression)
 
 
 class RenameQuantified(ew.ExpressionWalker):
     """
-    Rename the variable of each quantifier of ``variable`` to a name that
-    is not among those ``taken``.
+    Rename the variable of each quantifier of ``variable`` to the next of
+    ``names``.
     """
 
-    def __init__(self, variable, taken):
+    def __init__(self, variable, names):
         self.variable = variable
-        self.names = (
-            name for name in (f"{variable.name}{i}" for i in count(1))
-            if name not in taken
-        )
+        self.names = names
 
     @ew.add_match(logic.Quantifier)
     def quantifier(self, expression):
-        head = expression.head
-        renamed = head == self.variable
-        # named before the body is walked: in the order of the rule
-        new = ir.Symbol[head.type](next(self.names)) if renamed else head
+        head = new = expression.head
+        if head == self.variable:
+            # named before the body is walked: in the order of the rule
+            new = ir.Symbol[head.type](next(self.names))
         body = self.walk(expression.body)
-        if renamed:
+        if new != head:
             body = ew.ReplaceVariables({head: new}).walk(body)
         elif body is expression.body:
             # an ExpressionWalker walks again what was rebuilt
@@ -210,8 +170,7 @@ class RenameQuantified(ew.ExpressionWalker):
 
 class ParsableDatalogPrinter(DatalogPrettyPrinter):
     """
-    Print a rule in the Datalog that the parser reads, on one line: the
-    ``∃x.``, ``≤``... of `DatalogPrettyPrinter` are for display only.
+    `DatalogPrettyPrinter` writing what the parser reads where it does not.
     """
 
     infix_symbols = OPERATOR_STRING
@@ -222,8 +181,7 @@ class ParsableDatalogPrinter(DatalogPrettyPrinter):
             # the fresh variables of a source rule are its "_"
             return "_"
         name = expression.name
-        # "ans[name]" is the head of a named query
-        if name.isidentifier() or name.endswith("]"):
+        if name.isidentifier():
             return name
         # the predicates of ontologies are IRIs, or names in backticks
         return f"<{name}>" if ":" in name else f"`{name}`"
@@ -234,57 +192,17 @@ class ParsableDatalogPrinter(DatalogPrettyPrinter):
         quote = '"' if "'" in expression.value else "'"
         return f"{quote}{expression.value}{quote}"
 
-    @ew.add_match(logic.Implication)
-    def format_implication(self, expression):
-        return "{} :- {}".format(
-            self.walk(expression.consequent),
-            self.walk(expression.antecedent),
-        )
-
-    @ew.add_match(RightImplication)
-    def format_constraint(self, expression):
-        # without the parentheses the parser reads a fact first
-        return "({}) -: {}".format(
-            self.walk(expression.antecedent),
-            self.walk(expression.consequent),
-        )
-
-    @ew.add_match(ProbabilisticFact)
-    def format_probabilistic_fact(self, expression):
-        return self._format_probabilistic(expression, "::")
-
-    @ew.add_match(ProbabilisticChoice)
-    def format_probabilistic_choice(self, expression):
-        return self._format_probabilistic(expression, "^")
-
-    def _format_probabilistic(self, expression: ProbabilisticPredicate, op):
-        return "{} {} {}".format(
-            self.walk(expression.body), op, self.walk(expression.probability)
-        )
-
-    @ew.add_match(logic.Conjunction)
-    def format_conjunction(self, expression):
-        return ", ".join(map(self._walk_operand, expression.formulas))
-
-    @ew.add_match(logic.Disjunction)
-    def format_disjunction(self, expression):
-        return " | ".join(map(self._walk_operand, expression.formulas))
-
-    @ew.add_match(logic.Negation)
-    def format_negation(self, expression):
-        return f"~({self.walk(expression.formula)})"
-
     @ew.add_match(logic.ExistentialPredicate)
     def format_exists(self, expression):
-        head, body = expression.head, expression.body
-        if head.is_fresh:
+        if expression.head.is_fresh:
             # the "_" of a negation or of a disjunct
-            return self.walk(body)
-        formulas = (
-            body.formulas if isinstance(body, logic.Conjunction) else (body,)
-        )
+            return self.walk(expression.body)
+        body = expression.body
+        formulas = getattr(body, "formulas", None)
         return "exists({}; {})".format(
-            self.walk(head), ", ".join(map(self._walk_operand, formulas))
+            self.walk(expression.head),
+            ", ".join(map(self._walk_operand, formulas))
+            if isinstance(body, logic.Conjunction) else self.walk(body),
         )
 
     @ew.add_match(logic.UniversalPredicate)
@@ -304,85 +222,52 @@ class ParsableDatalogPrinter(DatalogPrettyPrinter):
         )
 
 
-def warn_reused_quantified_names(antecedent, outer, write):
+def warn_reused_quantified_names(rule):
     """
-    Warn if a rule uses the name of a quantified variable outside of its
-    quantifier.
-
-    Parameters
-    ----------
-    antecedent : Expression
-        the body of the rule.
-    outer : Iterable[Expression]
-        the rest of the rule, as its head: a variable used there cannot
-        be quantified in the body.
-    write : Callable[[Expression], str]
-        the Datalog of the rule with a given body.
+    Warn if *rule*, an ``Implication`` or a ``RightImplication``, uses the
+    name of a quantified variable outside of its quantifier, and return it.
     """
+    antecedent, consequent = rule.antecedent, rule.consequent
+    if getattr(getattr(antecedent, "functor", None), "value", 0) is floordiv:
+        # "//" as the query builder writes it
+        antecedent = Condition(*antecedent.args)
     nesting = NestedQuantifiers()
     quantified = nesting.walk(antecedent)
     if not quantified:
-        return
+        return rule
+    free = extract_logic_free_variables(antecedent)
+    outer = (consequent,)
+    if isinstance(consequent, ProbabilisticPredicate):
+        outer = consequent.unapply()
+        consequent = consequent.body
     used_outside = set().union(*map(extract_logic_free_variables, outer))
+    if head_aggregates(consequent):
+        used_outside |= free
     reused = sorted(
-        (
-            variable for variable in quantified
-            if variable in nesting.nested
-            or variable in used_outside
-            or variable in extract_logic_free_variables(antecedent)
-        ),
+        quantified & (nesting.nested | used_outside | free),
         key=lambda variable: variable.name,
     )
     if not reused:
-        return
+        return rule
+    taken = {
+        node.name for _, node in ew.expression_iterator(rule)
+        if isinstance(node, ir.Symbol)
+    }
     for variable in reused:
-        read_as = None
-        if variable not in nesting.nested and variable not in used_outside:
-            read_as = SmallestExists(variable).walk(antecedent)
-        if read_as is None:
-            names = NamesOfRules()
-            for expression in (antecedent, *outer):
-                names.walk(expression)
-            read_as = RenameQuantified(
-                variable, names.predicates | names.variables
+        try:
+            if variable in nesting.nested | used_outside:
+                raise NoSmallestExists
+            antecedent = SmallestExists(variable).walk(antecedent)
+        except NoSmallestExists:
+            names = (f"{variable.name}{i}" for i in count(1))
+            antecedent = RenameQuantified(
+                variable, (name for name in names if name not in taken)
             ).walk(antecedent)
-        antecedent = read_as
     warnings.warn(
         "The variable of an exists(...), or of a forall, and one of the "
         "same name outside of it are two variables, here "
         f"{', '.join(variable.name for variable in reused)}. "
-        f"The rule is read as:\n    {write(antecedent)}"
-    )
-
-
-def warn_rule_reusing_names(rule):
-    """
-    `warn_reused_quantified_names` for *rule*, an ``Implication`` or a
-    ``RightImplication``, which is returned.
-    """
-    consequent = rule.consequent
-    warn_reused_quantified_names(
-        rule.antecedent,
-        consequent.unapply()
-        if isinstance(consequent, ProbabilisticPredicate)
-        else (consequent,),
-        lambda antecedent: ParsableDatalogPrinter().walk(rule.apply(*(
-            antecedent if arg is rule.antecedent else arg
-            for arg in rule.unapply()
-        ))),
+        "The body of the rule is read as:\n    "
+        f"{ParsableDatalogPrinter().walk(antecedent)}"
     )
     return rule
-
-
-def write_aggregate_rule(
-    head, group_vars, agg_fn_call, result_var, conjunction
-):
-    """The Datalog of an ``AGGREGATE`` rule."""
-    printer = ParsableDatalogPrinter()
-    return "{} :- AGGREGATE[{}]({} @ {}) = {}".format(
-        printer.walk(head),
-        ", ".join(map(printer.walk, group_vars)),
-        printer.walk(conjunction),
-        printer.walk(agg_fn_call),
-        printer.walk(result_var),
-    )

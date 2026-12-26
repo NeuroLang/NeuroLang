@@ -88,7 +88,7 @@ Unreleased
 - A rule or query that uses the name of an ``exists`` outside of it, as ``r``
   in ``PROB[exists(r; a(s, r)), b(r)]``, warns that the two are different
   variables, and shows the rule as it is read:
-  ``PROB[exists(r; a(s, r)), exists(r; b(r))]``.
+  ``PROB[exists(r; a(s, r)) ∧ exists(r; b(r))]``.
 
 **Bug fixes:**
 

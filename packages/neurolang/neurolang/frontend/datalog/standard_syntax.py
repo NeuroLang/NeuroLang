@@ -47,11 +47,7 @@ from nl_core.probabilistic.shattering import SWAPPED
 from ...utils.interactive_parsing import LarkCompleter
 from ..resampling import RESAMPLE_MARKER
 from .keywords import AGGREGATION_FUNCS, COUNT
-from .quantified_names import (
-    warn_reused_quantified_names,
-    warn_rule_reusing_names,
-    write_aggregate_rule,
-)
+from .quantified_names import warn_reused_quantified_names
 from .sugar import TranslateProbability
 from .sugar.tuples import tuple_term
 from .lark_errors import lark_errors_as_neurolang
@@ -464,7 +460,7 @@ class DatalogTransformer(Transformer):
         head = ast[0]
         probability = ast[2]
         body = ast[4]
-        return warn_rule_reusing_names(Implication(
+        return warn_reused_quantified_names(Implication(
             ProbabilisticFact(probability, head),
             body,
         ))
@@ -477,7 +473,7 @@ class DatalogTransformer(Transformer):
             v for v in extract_logic_free_variables(pred)
         )
         prob_head = self._add_prob_arg_to_predicate(pred, prob_vars)
-        return warn_rule_reusing_names(Implication(prob_head, body))
+        return warn_reused_quantified_names(Implication(prob_head, body))
 
     @staticmethod
     def _add_prob_arg_to_predicate(pred, prob_vars):
@@ -527,20 +523,18 @@ class DatalogTransformer(Transformer):
 
         if isinstance(body_or_cond, tuple):
             group_vars, conjunction, agg_fn_call, result_var = body_or_cond
-            warn_reused_quantified_names(
-                conjunction,
-                (head, *group_vars, agg_fn_call, result_var),
-                functools.partial(
-                    write_aggregate_rule,
-                    head, group_vars, agg_fn_call, result_var,
+            warn_reused_quantified_names(Implication(
+                head.functor(
+                    *head.args, *group_vars, agg_fn_call, result_var
                 ),
-            )
+                conjunction,
+            ))
             result = self._build_aggregate_rule(
                 head, group_vars, conjunction, agg_fn_call, result_var
             )
             return self._ans_main_rule_as_query(head, result)
 
-        warn_rule_reusing_names(Implication(head, body_or_cond))
+        warn_reused_quantified_names(Implication(head, body_or_cond))
         if isinstance(body_or_cond, Conjunction) and any(
             isinstance(f, EventStatistic) for f in body_or_cond.formulas
         ):
@@ -834,7 +828,7 @@ class DatalogTransformer(Transformer):
         return Condition(conditioned, condition)
 
     def constraint(self, ast):
-        return warn_rule_reusing_names(RightImplication(ast[0], ast[2]))
+        return warn_reused_quantified_names(RightImplication(ast[0], ast[2]))
 
     def conjunction(self, ast):
         conj = []
@@ -994,7 +988,7 @@ class DatalogTransformer(Transformer):
         head = ast[0]
         probability = ast[2]
         body = ast[4]
-        return warn_rule_reusing_names(Implication(
+        return warn_reused_quantified_names(Implication(
             ProbabilisticChoice(probability, head),
             body,
         ))

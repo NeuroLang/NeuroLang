@@ -2,7 +2,7 @@
 A rule cannot use one name for both a predicate and a variable, as ``b`` in
 ``exists(b; b(b))``: it is confusing. A variable of a rule can be named like a relation that the rule
 does not use. The name of an ``exists`` used outside of it is another
-variable, which a warning tells, with the rule as the engine reads it.
+variable, which a warning tells, with the body as the engine reads it.
 """
 import re
 import warnings
@@ -224,6 +224,7 @@ def _execute(program):
     nl.add_tuple_set([("a",), ("c",)], name="d")
     nl.add_tuple_set([("b",), ("c",)], name="d2")
     nl.add_tuple_set([("a", "b"), ("c", "a"), ("c", "c")], name="dd")
+    nl.add_tuple_set([("a", 1)], name="w")
     for name, probabilities in UNCERTAIN.items():
         if name != "q":
             nl.add_probabilistic_facts_from_tuples(
@@ -247,149 +248,149 @@ def _execute(program):
     # the outer variable goes in the smallest exists
     (
         "ans(y) :- exists(x; d(x)), dd(x, y).",
-        "ans(y) :- exists(x; d(x)), exists(x; dd(x, y))",
+        "exists(x; d(x)) ∧ exists(x; dd(x, y))",
     ),
     (
         "ans(y) :- d(x), r(y), ~d2(x), exists(x; d(x)).",
-        "ans(y) :- exists(x; d(x), ~(d2(x))), r(y), exists(x; d(x))",
+        "exists(x; d(x), ¬(d2(x))) ∧ r(y) ∧ exists(x; d(x))",
     ),
     (
         "ans(y) :- n(y), n(x), x + 1 == y, exists(x; d(x)).",
-        "ans(y) :- n(y), exists(x; n(x), x + 1 == y), exists(x; d(x))",
+        "n(y) ∧ exists(x; n(x), x + 1 == y) ∧ exists(x; d(x))",
     ),
     (
         "ans(y) :- r(y), (dd(x, y) | d(y)), exists(x; d(x)).",
-        "ans(y) :- r(y), (exists(x; dd(x, y)) | d(y)), exists(x; d(x))",
+        "r(y) ∧ (exists(x; dd(x, y)) ∨ d(y)) ∧ exists(x; d(x))",
     ),
     (
         "ans(y) :- r(y), exists(z; dd(z, x), d(z)), exists(x; d(x)).",
-        "ans(y) :- r(y), exists(z; exists(x; dd(z, x)), d(z)), "
-        "exists(x; d(x))",
+        "r(y) ∧ exists(z; exists(x; dd(z, x)), d(z)) ∧ exists(x; d(x))",
     ),
     (
         "ans(p) :- PROB[exists(x; q(x)), r(x)] = p.",
-        "ans(p) :- PROB[exists(x; q(x)), exists(x; r(x))] = p",
+        "PROB[exists(x; q(x)) ∧ exists(x; r(x))] = p",
     ),
     (
         "ans(p) :- PROB[exists(x; q(x)) // r(x)] = p.",
-        "ans(p) :- PROB[exists(x; q(x)) // exists(x; r(x))] = p",
+        "PROB[exists(x; q(x)) // exists(x; r(x))] = p",
     ),
     (
         "ans(p) :- PROB[q(x), q2(x) // exists(x; e(s, x))] = p.",
-        "ans(p) :- PROB[exists(x; q(x), q2(x)) // exists(x; e(s, x))] = p",
+        "PROB[exists(x; q(x), q2(x)) // exists(x; e(s, x))] = p",
     ),
     (
         "ans(p) :- PROB[(q(x) | q2(x)), ~exists(x; s(x))] = p.",
-        "ans(p) :- PROB[(exists(x; q(x)) | exists(x; q2(x))), "
-        "~(exists(x; s(x)))] = p",
+        "PROB[(exists(x; q(x)) ∨ exists(x; q2(x))) ∧ ¬(exists(x; s(x)))] = "
+        "p",
     ),
     (
         "ans(p, t) :- PROB[q(x)] = p, PROB[q2(x)] = t, exists(x; r(x)).",
-        "ans(p, t) :- PROB[exists(x; q(x))] = p, "
-        "PROB[exists(x; q2(x))] = t, exists(x; r(x))",
+        "PROB[exists(x; q(x))] = p ∧ PROB[exists(x; q2(x))] = t ∧ "
+        "exists(x; r(x))",
     ),
     (
         "ans(p) :- r(x), PROB[exists(x; q(x))] = p.",
-        "ans(p) :- exists(x; r(x)), PROB[exists(x; q(x))] = p",
+        "exists(x; r(x)) ∧ PROB[exists(x; q(x))] = p",
     ),
     (
         "ans(PROB) :- q(x) // exists(x; q2(x)).",
-        "ans(PROB()) :- exists(x; q(x)) // exists(x; q2(x))",
+        "exists(x; q(x)) // exists(x; q2(x))",
     ),
     (
         "ans(p) :- PROB[COUNT(y; e(y, x), exists(x; q(x))) >= 1] = p.",
-        "ans(p) :- PROB[COUNT(y; exists(x; e(y, x)), exists(x; q(x))) "
-        ">= 1] = p",
+        "PROB[COUNT(y; exists(x; e(y, x)) ∧ exists(x; q(x))) >= 1] = p",
     ),
     (
         "ans(t) :- EXPECT[z; n(z) // q(x), exists(x; q2(x))] = t.",
-        "ans(t) :- EXPECT[z; n(z) // exists(x; q(x)), exists(x; q2(x))] = t",
+        "EXPECT[z; n(z) // exists(x; q(x)) ∧ exists(x; q2(x))] = t",
     ),
     (
         "PROB[h(y)] :- dd(y, x), exists(x; r(x)).\nans(y, p) :- h(y, p).",
-        "h(y, PROB(y)) :- exists(x; dd(y, x)), exists(x; r(x))",
+        "exists(x; dd(y, x)) ∧ exists(x; r(x))",
     ),
     (
         "h(y) :: 0.5 :- dd(x, y), exists(x; r(x)).\nans(y, PROB) :- h(y).",
-        "h(y) :: 0.5 :- exists(x; dd(x, y)), exists(x; r(x))",
+        "exists(x; dd(x, y)) ∧ exists(x; r(x))",
     ),
     (
         "ans(y, count(z)) :- dd(z, y), d(x), exists(x; r(x)).",
-        "ans(y, count(z)) :- dd(z, y), exists(x; d(x)), exists(x; r(x))",
+        "dd(z, y) ∧ d(x) ∧ exists(x1; r(x1))",
     ),
     (
-        "ans(y, c) :- "
-        "AGGREGATE[y](dd(z, y), d(x), exists(x; r(x)) @ count(z)) = c.",
-        "ans(y, c) :- AGGREGATE[y](dd(z, y), exists(x; d(x)), "
-        "exists(x; r(x)) @ count(z)) = c",
+        "ans(y, c) :- AGGREGATE[y](dd(z, y), d(x), exists(x; r(x)) @ count(z)) "
+        "= c.",
+        "dd(z, y) ∧ d(x) ∧ exists(x1; r(x1))",
     ),
     (
         "ans(y) :- r(y), ~dd(y, _), dd(y, x), exists(x; d(x)).",
-        "ans(y) :- r(y), ~(dd(y, _)), exists(x; dd(y, x)), exists(x; d(x))",
+        "r(y) ∧ ¬(dd(y, _)) ∧ exists(x; dd(y, x)) ∧ exists(x; d(x))",
     ),
-    # the strings of the syntax have no escapes
     (
         "ans(y) :- r(y), y != 'a\\b', d(x), exists(x; d(x)).",
-        "ans(y) :- r(y), y != 'a\\b', exists(x; d(x)), exists(x; d(x))",
+        "r(y) ∧ y != 'a\\b' ∧ exists(x; d(x)) ∧ exists(x; d(x))",
     ),
     (
-        """ans(y) :- r(y), y != "it's", d(x), exists(x; d(x)).""",
-        """ans(y) :- r(y), y != "it's", exists(x; d(x)), exists(x; d(x))""",
+        'ans(y) :- r(y), y != "it\'s", d(x), exists(x; d(x)).',
+        "r(y) ∧ y != \"it's\" ∧ exists(x; d(x)) ∧ exists(x; d(x))",
     ),
     (
-        "ans(y) :- <urn:x:y>(y), d(x), exists(x; d(x)).\n"
-        "<urn:x:y>(x) :- r(x).",
-        "ans(y) :- <urn:x:y>(y), exists(x; d(x)), exists(x; d(x))",
+        "ans(y) :- <urn:x:y>(y), d(x), exists(x; d(x)).\n<urn:x:y>(x) :- r(x).",
+        "<urn:x:y>(y) ∧ exists(x; d(x)) ∧ exists(x; d(x))",
     ),
     (
-        "ans(y) :- <http://ex.org/a?b=c>(y), d(x), exists(x; d(x)).\n"
-        "<http://ex.org/a?b=c>(x) :- r(x).",
-        "ans(y) :- <http://ex.org/a?b=c>(y), exists(x; d(x)), exists(x; d(x))",
+        "ans(y) :- <http://ex.org/a?b=c>(y), d(x), exists(x; "
+        "d(x)).\n<http://ex.org/a?b=c>(x) :- r(x).",
+        "<http://ex.org/a?b=c>(y) ∧ exists(x; d(x)) ∧ exists(x; d(x))",
     ),
     (
         "ans(y) :- `a.b`(y), d(x), exists(x; d(x)).\n`a.b`(x) :- r(x).",
-        "ans(y) :- `a.b`(y), exists(x; d(x)), exists(x; d(x))",
+        "`a.b`(y) ∧ exists(x; d(x)) ∧ exists(x; d(x))",
     ),
     (
         "ans[q](y) :- r(y), d(x), exists(x; d(x)).",
-        "ans[q](y) :- r(y), exists(x; d(x)), exists(x; d(x))",
+        "r(y) ∧ exists(x; d(x)) ∧ exists(x; d(x))",
     ),
     # where it cannot, the variable of the exists is renamed
     (
         "ans(x) :- exists(x; d(x)), r(x).",
-        "ans(x) :- exists(x1; d(x1)), r(x)",
+        "exists(x1; d(x1)) ∧ r(x)",
     ),
     (
         "ans(count(x)) :- r(x), exists(x; d(x)).",
-        "ans(count(x)) :- r(x), exists(x1; d(x1))",
+        "r(x) ∧ exists(x1; d(x1))",
     ),
     (
         "ans(y) :- r(y), exists(x; dd(x, y), exists(x; d(x))).",
-        "ans(y) :- r(y), exists(x1; dd(x1, y), exists(x2; d(x2)))",
+        "r(y) ∧ exists(x1; dd(x1, y), exists(x2; d(x2)))",
     ),
     (
         "ans(y) :- r(y), r(x), (d(x) | exists(x; d2(x))), dd(x, y).",
-        "ans(y) :- r(y), r(x), (d(x) | exists(x1; d2(x1))), dd(x, y)",
+        "r(y) ∧ r(x) ∧ (d(x) ∨ exists(x1; d2(x1))) ∧ dd(x, y)",
     ),
     (
         "ans(p) :- PROB[q(x) // r(x), exists(x; q2(x))] = p.",
-        "ans(p) :- PROB[q(x) // r(x), exists(x1; q2(x1))] = p",
+        "PROB[q(x) // r(x) ∧ exists(x1; q2(x1))] = p",
     ),
     (
         "ans(p) :- r(x), PROB[q(x), exists(x; s(x))] = p.",
-        "ans(p) :- r(x), PROB[q(x), exists(x1; s(x1))] = p",
+        "r(x) ∧ PROB[q(x) ∧ exists(x1; s(x1))] = p",
     ),
     (
         "ans(t) :- EXPECT[z; n(z), q(x), exists(x; q2(x))] = t.",
-        "ans(t) :- EXPECT[z; n(z), q(x), exists(x1; q2(x1))] = t",
+        "EXPECT[z; n(z) ∧ q(x) ∧ exists(x1; q2(x1))] = t",
     ),
     (
         "ans(p) :- PROB[COUNT(x; q(x), exists(x; q2(x))) >= 1] = p.",
-        "ans(p) :- PROB[COUNT(x; q(x), exists(x1; q2(x1))) >= 1] = p",
+        "PROB[COUNT(x; q(x) ∧ exists(x1; q2(x1))) >= 1] = p",
     ),
     (
         "ans(p) :- PROB[exists(x; q(x)), r(x) // ch(x)] = p.",
-        "ans(p) :- PROB[exists(x1; q(x1)), r(x) // ch(x)] = p",
+        "PROB[exists(x1; q(x1)) ∧ r(x) // ch(x)] = p",
+    ),
+    # an aggregate reads a value once per variable of its body
+    (
+        "ans(y, sum(v)) :- w(y, v), d(x), exists(x; r(x)).",
+        "w(y, v) ∧ d(x) ∧ exists(x1; r(x1))",
     ),
 ])
 def test_a_name_of_an_exists_used_outside_of_it_warns(program, read_as):
@@ -398,8 +399,14 @@ def test_a_name_of_an_exists_used_outside_of_it_warns(program, read_as):
     [message] = messages
     shown = message.split("\n")[-1].strip()
     assert shown == read_as
-    # the rule shown is the program it is read as, and is clear
-    rewritten = "\n".join([shown] + program.split("\n")[1:])
+    # the rule with the body shown is the program it is read as, and clear
+    rule, *others = program.split("\n")
+    if " @ " in rule:
+        start, end = rule.index("](") + 2, rule.index(" @ ")
+        rule = rule[:start] + shown + rule[end:]
+    else:
+        rule = f"{rule.split(' :- ')[0]} :- {shown}."
+    rewritten = "\n".join([rule] + others)
     again, messages = _execute(rewritten)
     assert not messages
     assert [row for row in again] == [
@@ -424,7 +431,7 @@ def test_a_constraint_using_the_name_of_its_exists_outside_warns():
     program = "(q(x), exists(x; r(x))) -: s(y)."
 
     with pytest.warns(UserWarning, match=re.escape(
-        "(exists(x; q(x)), exists(x; r(x))) -: s(y)"
+        "exists(x; q(x)) ∧ exists(x; r(x))"
     )):
         _engine().execute_datalog_program(program)
 
@@ -455,10 +462,55 @@ def test_the_query_builder_warns_of_a_name_of_an_exists(declare):
         str(w.message) for w in caught
         if str(w.message).startswith(WARNING)
     ]
-    assert re.search(
-        r"(ans|h)\(y\) :- r\(y\), exists\(x; d\(x\)\), exists\(x; d2\(x\)\)$",
-        message,
+    assert message.endswith("r(y) ∧ exists(x; d(x)) ∧ exists(x; d2(x))")
+
+
+@pytest.mark.parametrize("declare", [
+    lambda nl, e, body: nl.query((e.y, e.PROB[e.y]), body),
+    lambda nl, e, body: e.h.__setitem__((e.y, e.PROB[e.y]), body),
+])
+def test_the_query_builder_warns_of_a_name_of_an_exists_beside_a_given(
+    declare
+):
+    nl = _engine()
+    nl.add_tuple_set([("a",), ("c",)], name="d")
+
+    with pytest.warns(UserWarning, match=re.escape(
+        "(exists(x; r(x)) ∧ q(y)) // exists(x; d(x))"
+    )):
+        with nl.scope as e:
+            declare(nl, e, (
+                nl.exists(e.x, nl.symbols.r(e.x)) & nl.symbols.q(e.y)
+            ) // nl.symbols.d(e.x))
+
+
+def test_the_query_builder_warns_of_a_name_of_a_forall():
+    nl = _engine()
+
+    with pytest.warns(UserWarning, match=WARNING):
+        with nl.scope as e:
+            nl.add_constraint(
+                nl.symbols.r(e.x) & nl.all(e.x, nl.symbols.q(e.x)),
+                nl.symbols.s(e.y),
+            )
+
+
+def test_each_of_several_queries_warns_once():
+    program = (
+        "ans[a](y) :- r(y), d(x), exists(x; d2(x)).\n"
+        "ans[b](y) :- r(y)."
     )
+    nl = _engine()
+    nl.add_tuple_set([("a",), ("c",)], name="d")
+    nl.add_tuple_set([("b",), ("c",)], name="d2")
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        nl.execute_datalog_program(program)
+
+    assert len([
+        w for w in caught if str(w.message).startswith(WARNING)
+    ]) == 1
 
 
 def test_a_constraint_of_the_query_builder_warns_of_a_name_of_an_exists():

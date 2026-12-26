@@ -519,6 +519,17 @@ class TranslateHornClausesToDatalog(LogicExpressionWalker):
         return Implication(exp.head, self.walk(exp.body))
 
 
+def head_aggregates(head):
+    """
+    Whether an argument of *head* is computed, as an aggregate is: the
+    body is then read a value once per each of its variables.
+    """
+    return any(
+        isinstance(arg, FunctionApplication) and arg.functor != PROB
+        for arg in getattr(head, "args", ())
+    )
+
+
 def fol_query_to_datalog_program(head, exp, symbol_table=None):
     """
     Returns a datalog program for a given query in first order logic.
@@ -535,10 +546,7 @@ def fol_query_to_datalog_program(head, exp, symbol_table=None):
     # into the disjuncts, and y need be bound only in those that have it.
     # An aggregate reads a value once per y, so there y is not quantified.
     local_variables = set()
-    if not any(
-        isinstance(arg, FunctionApplication) and arg.functor != PROB
-        for arg in head.args
-    ):
+    if not head_aggregates(head):
         local_variables = (
             extract_logic_free_variables(exp)
             - extract_logic_free_variables(head)

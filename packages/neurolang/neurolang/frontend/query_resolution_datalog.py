@@ -63,15 +63,11 @@ from nl_core.utils.relational_algebra_set import (
 )
 from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
 from .resampling import uses_resampling
-from .datalog.quantified_names import (
-    NamesOfRules,
-    warn_rule_reusing_names,
-)
+from .datalog.quantified_names import warn_reused_quantified_names
 from .datalog.standard_syntax import (
     documentation_command,
     parser as datalog_parser,
     query_name,
-    query_symbol,
 )
 from .query_resolution import NeuroSynthMixin, QueryBuilderBase, RegionMixin
 from nl_core.datalog import DatalogProgram
@@ -88,6 +84,35 @@ from .show_ra import (
 )
 
 __all__ = ["QueryBuilderDatalog"]
+
+
+class NamesOfRules(ew.ExpressionWalker):
+    """
+    Collect the names that the rule walked uses for predicates, those of
+    its atoms, and for variables, its other symbols.
+    """
+
+    def __init__(self):
+        self.predicates = set()
+        self.variables = set()
+        self._in_term = False
+
+    @ew.add_match(ir.FunctionApplication)
+    def application(self, expression):
+        in_term, self._in_term = self._in_term, True
+        if not isinstance(expression.functor, ir.Symbol):
+            self.walk(expression.functor)
+        elif not in_term:
+            self.predicates.add(expression.functor.name)
+        for argument in expression.args:
+            self.walk(argument)
+        self._in_term = in_term
+        return expression
+
+    @ew.add_match(ir.Symbol)
+    def symbol(self, expression):
+        self.variables.add(expression.name)
+        return expression
 
 
 class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
@@ -289,20 +314,21 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         antecedent = self.translate_expression_to_datalog.walk(
             antecedent.expression
         )
-        # the head of a query is a predicate that the builder names
-        shown = consequent
-        if (
-            isinstance(consequent, ir.FunctionApplication)
-            and isinstance(consequent.functor, ir.Symbol)
-            and not consequent.functor.name.isidentifier()
-        ):
-            shown = query_symbol()(*consequent.args)
-        warn_rule_reusing_names(logic.Implication(shown, antecedent))
         rule = DesugarTuples(self.symbol_table).walk(
             datalog.Implication(consequent, antecedent)
         )
         self.program_ir.walk(rule)
         return rule
+
+    def _warn_reused_names(self, head, predicate):
+        """
+        `warn_reused_quantified_names` for the rule *head* :- *predicate*
+        of front-end expressions that a user writes.
+        """
+        warn_reused_quantified_names(logic.Implication(*(
+            self.translate_expression_to_datalog.walk(e.expression)
+            for e in (head, predicate)
+        )))
 
     def add_constraint(
         self, antecedent: fe.Expression, consequent: fe.Expression
@@ -344,7 +370,7 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         antecedent = self.translate_expression_to_datalog.walk(
             antecedent.expression
         )
-        rule = warn_rule_reusing_names(
+        rule = warn_reused_quantified_names(
             RightImplication(antecedent, consequent)
         )
         self.program_ir.walk(rule)
@@ -430,7 +456,7 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             query = self.frontend_translator.walk(
                 self._expand_resamplings(query)
             )
-            return self.query(
+            return self._answer_query(
                 query.head.arguments, query.body,
                 show_rewritten=show_rewritten, dry_run=dry_run,
                 show_ra=show_ra,
@@ -506,7 +532,7 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             answers = []
             for name, (head, body) in zip(names, heads_and_bodies):
                 print(f"── {name} ──")
-                answers.append(self.query(
+                answers.append(self._answer_query(
                     head, body, show_rewritten=show_rewritten,
                     dry_run=dry_run, show_ra=show_ra,
                 ))
@@ -736,8 +762,7 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             self.program_ir.walk(program)
         else:
             self.program_ir.walk(intermediate_representation)
-        with warnings.catch_warnings(action="ignore"):
-            res = self.datalog_parser(autocompletion_code, None, None, True)
+        res = self.datalog_parser(autocompletion_code, None, None, True)
         return res
 
     def query(
@@ -787,6 +812,24 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         ...     s2 = nl.query((e.x,), e.l2[e.x, e.y])
         ...     s3 = nl.query(e.l3[e.x], e.l2[e.x, e.y])
         """
+        if len(args) == 2 and isinstance(args[1], fe.Expression):
+            head = args[0]
+            if isinstance(head, tuple):
+                head = self.new_symbol()(*head)
+            elif isinstance(head.expression, ir.Symbol):
+                head = self.new_symbol()(head)
+            self._warn_reused_names(head, args[1])
+        elif len(args) == 1:
+            self._warn_reused_names(self.new_symbol()(), args[0])
+        return self._answer_query(
+            *args, show_rewritten=show_rewritten, dry_run=dry_run,
+            show_ra=show_ra,
+        )
+
+    def _answer_query(
+        self, *args, show_rewritten=False, dry_run=False, show_ra=False
+    ):
+        """:meth:`query`, for a query whose names were already checked."""
         if len(args) == 1:
             predicate = args[0]
             head = tuple()
