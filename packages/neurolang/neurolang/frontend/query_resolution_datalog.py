@@ -436,7 +436,7 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             )
             return
         elif len(queries) == 1:
-            # The rules of the program come first: the types and the resamplings
+            # The rules of the program come first: the types and resamplings
             # of the query are resolved with them.
             self._walk_program(self._typed_rules([
                 rule
