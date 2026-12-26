@@ -1,0 +1,50 @@
+{
+ "counts": {
+  "qwen sql": {
+   "right answers": 441,
+   "wrong programs, 81 databases": 313,
+   "wrong programs, 101 databases": 320
+  },
+  "qwen provsql": {
+   "right answers": 264,
+   "wrong programs, 81 databases": 47,
+   "wrong programs, 101 databases": 49
+  },
+  "qwen neurolang": {
+   "right answers": 505,
+   "wrong programs, 81 databases": 41,
+   "wrong programs, 101 databases": 41
+  },
+  "sonnet sql": {
+   "right answers": 108,
+   "wrong programs, 81 databases": 58,
+   "wrong programs, 101 databases": 58
+  },
+  "sonnet provsql": {
+   "right answers": 106,
+   "wrong programs, 81 databases": 40,
+   "wrong programs, 101 databases": 40
+  },
+  "sonnet neurolang": {
+   "right answers": 70,
+   "wrong programs, 81 databases": 19,
+   "wrong programs, 101 databases": 19
+  }
+ },
+ "newly wrong": {
+  "qwen sql": [
+   "h:H7-0|sql|1",
+   "h:H7-3|sql|0",
+   "h:H7-3|sql|2",
+   "h:H7-4|sql|0",
+   "h:H7-4|sql|1",
+   "h:H7-5|sql|0",
+   "h:H7-5|sql|1"
+  ],
+  "qwen provsql": [
+   "h:H7-2|provsql|0",
+   "h:H7-4|provsql|0"
+  ]
+ },
+ "programs run again": 171
+}

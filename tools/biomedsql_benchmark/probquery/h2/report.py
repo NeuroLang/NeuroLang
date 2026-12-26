@@ -74,4 +74,7 @@ mac = {"hTwoSql": pct(r["primary"]["sql"]), "hTwoProvsql": pct(r["primary"]["pro
        "hTwoLow": f"{100 * r['primary']['low']:.1f}", "hTwoHigh": f"{100 * r['primary']['high']:.1f}",
        "hTwoWrongLabels": len(wrong), "hTwoRealSql": pct(r["real errors"]["sql"]),
        "hTwoRealProvsql": pct(r["real errors"]["provsql"]), "hTwoRealNeurolang": pct(r["real errors"]["neurolang"])}
+luck = json.load(open(H / "right_by_luck_posthoc.json"))["counts"]
+for l, name in zip(LANGS, ("Sql", "Provsql", "Neurolang")):
+    mac |= {f"luckWrong{name}": luck[f"qwen {l}"]["wrong programs, 101 databases"], f"luckRight{name}": luck[f"qwen {l}"]["right answers"]}
 (H / "h2_macros.tex").write_text("".join(f"\\newcommand{{\\{k}}}{{{v}}}\n" for k, v in mac.items()))

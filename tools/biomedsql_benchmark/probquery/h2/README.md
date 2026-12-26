@@ -18,6 +18,7 @@
 | Results | `analyse.py` | `results.json` |
 | Post hoc: databases for the disputed labels | `tangled.py` | db81 to db100, values in `labels/tangled.jsonl.gz` |
 | Post hoc: the fixed analysis with corrected labels | `posthoc.py` | `results_posthoc.json` |
+| Post hoc: right answers from wrong programs, counted again | `recount.py` | `right_by_luck_posthoc.json`, from `labels/stored_tangled.jsonl.gz` |
 | Results in words | `report.py` | `RESULTS_H2.md`, `h2_macros.tex` |
 
 `LABELS`, `TEST` and `STORED` are directories with `gold_*.jsonl` and the values of the programs: unpack `labels/gold.jsonl.gz`
