@@ -35,11 +35,13 @@ export async function loadWords(url = "highlight.json") {
   }
 }
 
+// A word may be an IRI or a name in backticks (\x60), which are read whole.
 const TOKEN = new RegExp(
   String.raw`(?<string>"[^"]*"?|'[^']*'?)` +
     String.raw`|(?<comment>%.*)` +
     String.raw`|(?<number>\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)` +
-    String.raw`|(?<word>[A-Za-z_][A-Za-z0-9_]*)(?<call>\s*\()?` +
+    String.raw`|(?<word>[A-Za-z_][A-Za-z0-9_]*|\x60[0-9a-zA-Z/#%._:\-]+\x60` +
+    String.raw`|<[a-zA-Z][a-zA-Z0-9+.\-]*:[^<>"{}\|^\x60\\\s]*>)(?<call>\s*\()?` +
     String.raw`|(?<operator>:~:|:-|::|:=|-:|//|==|<=|>=|!=|\*\*|[^\w\s])`,
   "gu",
 );

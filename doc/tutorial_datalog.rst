@@ -156,7 +156,8 @@ than ``|``, and parentheses group:
 
 stands for three rules, one per disjunct.  Each disjunct must bind the
 variables of the head, and those of its negated atoms.  ``a(x), b(x) | c(x)``
-is ``(a(x), b(x)) | c(x)``.  A comparison is a formula of its own, so that
+is ``(a(x), b(x)) | c(x)``, also in ``exists(x; a(x), b(x) | c(x))``.  A
+comparison is a formula of its own, so that
 values are alternatives of a variable::
 
     ans(i, t) :- cogat_term(i, t), (t == 'motor execution' | t == 'motor planning')
@@ -254,6 +255,25 @@ Constants are written inline:
 String literals use single quotes ``'...'``.  Numeric constants are written
 directly: ``42``, ``3.14``.  The ``==`` operator tests equality and works for
 both strings and numbers (see Part 8 for more comparisons).
+
+``:=`` names a constant, or a function:
+
+.. code-block:: neurolang
+
+    threshold := 0.3
+    double(x) := x * 2
+    ans(x) :- size(x, a), (a > double(threshold)).
+
+The name holds in the whole program, wherever it is written, in the modules
+imported below it, and in the programs after it, until another ``:=`` changes
+it (in the REPL, a program with a query keeps its names, as its rules, to
+itself); a rule keeps the value it was written with.  It is then no longer a
+variable of the rules, except as an argument of a head that has ``PROB`` or an
+aggregate, where it stays one unless it is also inside a ``PROB``, ``EXPECT``
+or ``REL_RISK`` of the body of a query, and as the ``x`` of ``count(x)`` or of
+another aggregate.  An argument of a fact is a value, not a name.  A name has
+one value in a program, and a predicate cannot be given one.  It can be the
+probability of a fact, ``threshold::p('a')``.
 
 
 .. _datalog-doc-comments:
@@ -438,6 +458,14 @@ probability of a predicate after marginalising over all unbound variables:
 This binds ``p_r`` to :math:`P(\mathtt{active\_region}(r))` —
 the fraction of selected studies that activate region ``r``.
 
+A bracket is compared directly when its value is not needed:
+``PROB[active_region(r)] > 0.3`` is ``PROB[active_region(r)] = p, p > 0.3``,
+with any comparison, on either side (``0.3 < PROB[...]``) and between two
+brackets, and so are ``MARG``, ``PROB[COUNT(x; ...) >= k]``, ``EXPECT``,
+``EXPECT_NORM`` and ``REL_RISK`` (below). What cannot happen has no
+probability, so it has no row: ``PROB[a(x)] < 0.3`` keeps only the ``x`` that
+can happen, and ``PROB[a(x)] == 0`` never holds.
+
 The equivalent in the Bayes Factor program:
 
 .. code-block:: neurolang
@@ -459,6 +487,12 @@ i.e. the fraction of the studies mentioning *face* that activate ``r``.
 Either side of ``//`` may be a conjunction, in parentheses or not:
 ``PROB[(a(x, s), (x < y)) // (b(s), c(s))] = p`` is
 ``PROB[a(x, s), (x < y) // b(s), c(s)] = p``.
+
+What has probability 0 is not in the answer: there is no row with ``p`` 0
+for a region that no selected study activates, nor for an event and a
+condition that exclude each other. A rule that uses ``p`` has no row for it
+either, even if the rule does not return ``p``. A probability that is 0 only
+up to the rounding of floating-point numbers may keep a row, of some 1e-16.
 
 5.2.1 PROB[COUNT] — Probability of a Count
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -505,13 +539,12 @@ three answers are 0.666, 0.306 and 0.334; for ``v``, :math:`P(0, 1, 2) =
 (for ``k`` greater than 0). This differs from SQL's ``HAVING``, whose
 groups are those with at least one row. A group has a row when ``a`` has an
 answer of positive probability for it, knowing the condition where there is
-one; groups without one have none, as for
-``PROB``, whatever the comparison. Without a group variable there is one
+one, and the comparison a positive probability; the others have none, as for
+``PROB``. Without a group variable there is one
 group, which always exists: an event with no possible row has the count 0
 with probability 1. A row of a comparison that is a
-complement (``<``, ``<=``, ``==``, ``!=``) may have the probability 0,
-or a value off by the rounding of floating-point numbers, where ``PROB``
-leaves out the rows of probability 0.
+complement (``<``, ``<=``, ``==``, ``!=``) may have a value off by the
+rounding of floating-point numbers, also where the exact one is 0.
 
 **Knowing a count.** What is known can be any comparison of the count of the
 same event. With the facts above, :math:`P[N_g \ge 2 \mid N_g \ge 1]` is
@@ -614,8 +647,8 @@ does not,
     = \frac{P(a \land b) / P(b)}{\big(P(a) - P(a \land b)\big) / \big(1 - P(b)\big)}.
 
 Write it with ``REL_RISK``, not as two ``PROB`` results divided in the rule, and
-not as ``PROB[a // ~b]``, which negates an existential: the lifted solvers
-often decline it. ``a`` and ``b`` are events as in ``PROB`` (conjunctions,
+not as ``PROB[a // ~b]``, which the lifted solvers decline when ``b`` repeats
+a relation. ``a`` and ``b`` are events as in ``PROB`` (conjunctions,
 deterministic atoms, comparisons, ``exists``); the variables of either
 that occur elsewhere in the rule are the groups :math:`g`, one row each,
 and the others are projected in their event, as in ``PROB``. The result
@@ -1247,10 +1280,14 @@ Supported functions: ``count``, ``sum``, ``max``, ``min``, ``mean``,
 ``count(y)`` counts the distinct values of ``y`` in each group, and
 ``count(y, z)`` the distinct pairs: ``count(s)`` over
 ``schaefer_activated(l, s)`` counts each study once, however many parcels
-``l`` it activates.  The other functions take a value per row of the body:
+``l`` it activates.  There is no ``count()``: a count names what it counts.
+The other functions take a value per row of the body:
 ``sum(w)`` over ``weight(s, w)`` adds the weights of all the studies ``s``,
 equal or not, and ``mean(v)`` over the replicates ``rep(b, v)`` of a
 resampling averages all of them.
+The rows are the bindings of the free variables of the body, those of an
+``exists`` left out: ``sum(w)`` over ``exists(s; weight(s, w))`` adds each
+weight once.
 
 Example — count studies per region:
 
@@ -1265,6 +1302,24 @@ Global aggregation (no group-by) uses empty brackets:
 
     total_studies(cnt) :-
         AGGREGATE[](study(s) @ count(s)) = cnt.
+
+``AGGREGATE`` is a conjunct of the body as any other, once or several times,
+and is compared directly as ``PROB`` is (5.2):
+
+.. code-block:: neurolang
+
+    often(r, cnt) :-
+        cortical(r), AGGREGATE[r](activates(s, r) @ count(s)) = cnt, cnt > 100.
+    more_than_the_mean(r) :-
+        AGGREGATE[r](activates(s, r) @ count(s))
+        > AGGREGATE[](study_count(q, n) @ mean(n)).
+
+A variable inside the parentheses that is not in the brackets, as ``s``, is
+of that ``AGGREGATE`` only: used elsewhere in the rule, it is refused, to be
+added to the brackets or renamed, but for a constant of the session.
+``AGGREGATE`` cannot be under ``~``, ``|`` or ``exists``, nor inside another
+bracket. A group without rows has no result: ``AGGREGATE[r](...) < 5`` leaves
+out the regions of no study.
 
 An aggregation can also be written directly in the head of a rule, the
 variables of the head being the group-by variables.  This form accepts
@@ -1285,7 +1340,7 @@ Arithmetic in the head of a rule, ``ans(x, n / 2) :- r(x, n)``, is not an
 aggregation, and is refused: a value computed from each row is computed in
 the body, and named in the head,
 ``ans(x, v) :- r(x, n), (v == n / 2)``; a value computed from an
-aggregation, by a rule of its own over the aggregation's rule.
+aggregation of the head, by a rule of its own over the aggregation's rule.
 
 10.2 Existential Predicates
 ----------------------------
@@ -1302,6 +1357,9 @@ This is equivalent to:
 .. code-block:: neurolang
 
     has_activations(r) :- region(r), activates(s, r).
+
+but not in the body of an aggregation, which reads a value for each ``s`` of
+the second (§10.1).
 
 The ``;`` separates the existential variable from the body predicates.
 The variable is that of its ``exists`` alone: a rule that uses the name

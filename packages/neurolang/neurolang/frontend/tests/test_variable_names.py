@@ -102,6 +102,16 @@ def _not_e(db):
     }
 
 
+def test_a_probability_named_like_its_predicate():
+    """The predicate is in the rule of the ``PROB``, not in the query."""
+    query = "(q) :- PROB[q('a')] = q.\n"
+    assert set(_engine().execute_datalog_program("ans" + query)) == {(.5,)}
+    answers = _engine().execute_datalog_program(
+        f"ans[one]{query}ans[two]{query}"
+    )
+    assert set(answers["one"]) == set(answers["two"]) == {(.5,)}
+
+
 @pytest.mark.parametrize("program, answers", [
     (
         "g(x) :- q(x), ~q2(x).\nans(p) :- PROB[g(q2)] = p.",
@@ -312,7 +322,11 @@ def _execute(program):
     (
         "ans(y, c) :- AGGREGATE[y](dd(z, y), d(x), exists(x; r(x)) @ "
         "count(z)) = c.",
-        "dd(z, y) ∧ d(x) ∧ exists(x1; r(x1))",
+        "AGGREGATE[y](dd(z, y) ∧ d(x) ∧ exists(x1; r(x1)) @ count(z)) = c",
+    ),
+    (
+        "ans(y) :- r(y), d(x), PROB[q(y)] > 0.1, exists(x; d(x)).",
+        "r(y) ∧ d(x) ∧ PROB[q(y)] = p1 ∧ p1 > 0.1 ∧ exists(x1; d(x1))",
     ),
     # an aggregate reads a value once per variable of its body
     (
@@ -358,11 +372,7 @@ def test_a_name_of_an_exists_used_outside_of_it_warns(program, read_as):
     assert shown == read_as
     # the rule with the body shown is the program it is read as, and clear
     rule, *others = program.split("\n")
-    if " @ " in rule:
-        start, end = rule.index("](") + 2, rule.index(" @ ")
-        rule = rule[:start] + shown + rule[end:]
-    else:
-        rule = f"{rule.split(' :- ')[0]} :- {shown}."
+    rule = f"{rule.split(' :- ')[0]} :- {shown}."
     rewritten = "\n".join([rule] + others)
     again, messages = _execute(rewritten)
     assert not messages

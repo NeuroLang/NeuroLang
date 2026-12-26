@@ -66,17 +66,20 @@ from lark.exceptions import LarkError
 
 from nl_core.datalog import WrappedRelationalAlgebraSet
 from nl_expr.exceptions import NeuroLangException
-from nl_expr.expressions import Command, Symbol
+from nl_expr.expressions import Command, Statement, Symbol
 from neurolang.frontend import NeurolangPDL
 from neurolang.frontend.datalog.standard_syntax import (
     DOCUMENT_COMMAND,
     parser as datalog_parser,
 )
 from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
+from neurolang.frontend.datalog.syntax_preprocessing import (
+    probabilities_as_rules,
+)
 from neurolang.frontend.error_formatting import print_formatted_error
 from neurolang.frontend.resampling import is_resample_marker
 from neurolang.frontend.show_ra import ShowRAOptions
-from nl_expr.logic import ExistentialPredicate
+from nl_expr.logic import ExistentialPredicate, Union
 from nl_core.probabilistic.expressions import Condition, EventStatistic
 from neurolang_apps.utils import engine_registry, query_highlight
 from neurolang_apps.utils.sort_hints import sort_notes
@@ -181,11 +184,22 @@ def _declared_columns(engine_name: str) -> dict:
     }
 
 
-def parse_to_look(parse, program: str):
+def parse_to_look(parse, program: str, nl=None):
     """The *program* parsed by *parse* only to look at it, not to run it:
-    the warnings of its rules are left to its run."""
+    the warnings of its rules are left to its run. With the session *nl*,
+    each ``PROB`` of a query is a rule of its own, before it, as in its
+    run, with the names that the session, the program or a module it
+    imports gives a value."""
     with warnings.catch_warnings(action="ignore"):
-        return parse(program)
+        parsed = parse(program)
+        if nl is None:
+            return parsed
+        with nl.scope:
+            nl.program_ir.walk(Union(tuple(
+                f for f in parsed.formulas
+                if isinstance(f, (Command, Statement))
+            )))
+            return probabilities_as_rules(parsed, nl.symbol_table)
 
 
 def _body_atoms(formula):

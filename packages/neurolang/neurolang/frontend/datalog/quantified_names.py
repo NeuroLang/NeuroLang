@@ -13,6 +13,7 @@ from operator import floordiv
 from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
 from nl_core.probabilistic.expressions import (
     Condition,
+    EventStatistic,
     ProbabilisticPredicate,
 )
 from nl_core.relational_algebra.relational_algebra import OPERATOR_STRING
@@ -23,6 +24,7 @@ from nl_expr.logic.expression_processing import extract_logic_free_variables
 from nl_expr.logic.transformations import ExtractBoundVariables
 
 from ..resampling import RESAMPLE_MARKER
+from .sugar import Aggregate
 
 
 class NestedQuantifiers(ExtractBoundVariables):
@@ -46,6 +48,15 @@ class NestedQuantifiers(ExtractBoundVariables):
         return inner | {expression.head}
 
 
+def new_name(prefix, taken):
+    """*prefix* numbered so that it is not in *taken*, and add it there."""
+    name = next(
+        name for i in count(1) if (name := f"{prefix}{i}") not in taken
+    )
+    taken.add(name)
+    return name
+
+
 class RenameQuantified(ew.ExpressionWalker):
     """
     Give each quantifier of one of ``variables`` a variable of its own,
@@ -61,12 +72,7 @@ class RenameQuantified(ew.ExpressionWalker):
         head = new = expression.head
         if head in self.variables:
             # named before the body is walked: in the order of the rule
-            name = next(
-                name for i in count(1)
-                if (name := f"{head.name}{i}") not in self.taken
-            )
-            self.taken.add(name)
-            new = ir.Symbol[head.type](name)
+            new = ir.Symbol[head.type](new_name(head.name, self.taken))
         body = self.walk(expression.body)
         if new != head:
             body = ew.ReplaceVariables({head: new}).walk(body)
@@ -113,6 +119,16 @@ class ParsableDatalogPrinter(DatalogPrettyPrinter):
             if isinstance(body, logic.Conjunction) else self.walk(body),
         )
 
+    @ew.add_match(Aggregate)
+    def format_aggregate(self, expression):
+        *groups, function = expression.rule.consequent.args
+        return "AGGREGATE[{}]({} @ {}) = {}".format(
+            ", ".join(map(self.walk, groups)),
+            self.walk(expression.rule.antecedent),
+            self.walk(function),
+            self.walk(expression.result),
+        )
+
     @ew.add_match(logic.UniversalPredicate)
     def format_forall(self, expression):
         # the syntax has no forall
@@ -146,6 +162,14 @@ def warn_reused_quantified_names(rule):
     outer = (antecedent, consequent)
     if isinstance(consequent, ProbabilisticPredicate):
         outer = (antecedent, *consequent.unapply())
+    statistics = [
+        f for f in getattr(antecedent, "formulas", ())
+        if isinstance(f, EventStatistic)
+    ]
+    # the variables grouped or aggregated by an AGGREGATE are used too
+    outer += tuple(
+        f.rule.consequent for f in statistics if isinstance(f, Aggregate)
+    )
     reused = quantified & nesting.nested.union(
         *map(extract_logic_free_variables, outer)
     )
@@ -156,6 +180,12 @@ def warn_reused_quantified_names(rule):
         if isinstance(node, ir.Symbol)
     }
     antecedent = RenameQuantified(reused, taken).walk(antecedent)
+    # PROB[a(x)] > 0.3 is read with a result, which needs a name to be shown
+    antecedent = ew.ReplaceVariables({
+        f.result: ir.Symbol[f.result.type](new_name("p", taken))
+        for f in statistics
+        if isinstance(f.result, ir.Symbol) and f.result.is_fresh
+    }).walk(antecedent)
     warnings.warn(
         "The variable of an exists(...), or of a forall, and one of the "
         "same name outside of it are two variables, here "

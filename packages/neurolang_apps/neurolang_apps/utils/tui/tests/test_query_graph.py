@@ -308,6 +308,14 @@ def test_aggregations_have_no_fresh_names(nl):
     assert not any("fresh" in n.label for n in graph.nodes)
 
 
+def test_an_aggregate_beside_other_atoms_is_shown_by_what_it_computes(nl):
+    graph = query_graph(
+        nl, "ans(r) :- AGGREGATE[r](activated(r, s) @ count(s)) > 1",
+    )
+    assert not any("fresh" in n.label for n in graph.nodes)
+    assert "…(r, count(s))" in {n.label for n in graph.nodes}
+
+
 class _Outline(HTMLParser):
     """The viewport of a page, and the landmarks its h1 is in."""
 

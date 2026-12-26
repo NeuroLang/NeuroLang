@@ -13,7 +13,7 @@ quantified variable equal to a term is replaced by it,
 
 * a conjunction is the join of its positive conjuncts, from which its
   negated conjuncts are removed with ``Difference``,
-  P[A ∧ ¬B] = P[A] (1 - P[B]);
+  P[A ∧ ¬B] = P[A] (1 - P[B]), A being what is certain if there is none;
 * a disjunction of formulas with the same free variables is their
   independent union;
 * ``∃v (φ ∨ ψ)`` is ``∃v φ ∨ ∃v ψ``;
@@ -67,6 +67,7 @@ from nl_expr.logic.transformations import (
 )
 from ..relational_algebra import str2columnstr_constant
 from .expression_processing import is_comparison
+from .query_resolution import certain_succ_answer
 from .shattering import EQ
 from .probabilistic_ra_utils import (
     is_atom_a_deterministic_relation,
@@ -152,6 +153,10 @@ class NonRepeatingPlanner(PatternWalker):
     def conjunction(self, conjunction):
         return self._conjunction_plan(conjunction.formulas)
 
+    @add_match(Negation)
+    def negation(self, negation):
+        return self._conjunction_plan((negation,))
+
     @add_match(Disjunction)
     def disjunction(self, disjunction):
         free_variables = extract_logic_free_variables(disjunction)
@@ -224,13 +229,14 @@ class NonRepeatingPlanner(PatternWalker):
 
     def _positive_plans(self, positives, plans):
         """`plans` followed by the plans of the formulas `positives`, with
-        their columns, or None if one cannot be planned."""
+        their columns, or what is certain if there is none; None if one
+        cannot be planned."""
         for formula in positives:
             plan = self.walk(formula)
             if plan is None:
                 return None
             plans.append((plan, extract_logic_free_variables(formula)))
-        return plans
+        return plans or [(certain_succ_answer(), set())]
 
     def _without_negations(self, plan, columns, negations):
         """`plan` from which the plans of the negated formulas of

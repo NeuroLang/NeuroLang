@@ -76,7 +76,9 @@ Unreleased
 - ``MARG[h(x)] :- p(x)``, ``SUCC[h(x)] :- p(x)`` and
   ``PROB[h(x) // q(x)] :- p(x)`` are refused: the first failed with an
   ``AttributeError``, the second was ignored and the last ignored its body.
-  Write ``PROB[h(x)] :- p(x)`` or ``PROB[h(x)] :- p(x) // q(x)``.
+  Write ``PROB[h(x)] :- p(x)`` or ``PROB[h(x)] :- p(x) // q(x)``. So is the
+  ``PROB`` of anything but one atom, as ``PROB[~h(x)] :- p(x)``, which failed
+  with an ``AttributeError``; ``PROB[(h(x))] :- p(x)`` is accepted.
 
 **Changes:**
 
@@ -92,12 +94,29 @@ Unreleased
 
 **Bug fixes:**
 
+- An answer of probability 0 has no row, whichever solver answers: weighted
+  model counting gave a row of probability 0, as for ``ans(PROB) :- ~q('a')``
+  where ``q('a')`` has probability 1 or in recursive programs, that rules,
+  counts and means over the answer then used.
 - In ``PROB[exists(x; a(x)) // b(x)]``, and with the ``exists`` as what is
   known, the ``x`` outside of the ``exists`` was taken for the one inside, so
   the probability was that of ``exists(x; a(x), b(x))``. They are two variables.
 - A probabilistic query over only deterministic atoms that hold, as
   ``PROB[d('a')] = p`` or a condition ``p(x) // exists(z; d(z))``, failed with
   *unhashable type*.
+- A constant of the session, as ``nl.add_symbol(1, name="one")``, is its value
+  inside ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM`` and ``REL_RISK`` too,
+  under ``|``, ``~`` and ``~exists``, in the body of a constraint, and in a
+  query of one atom of ``NeurolangPDL``, also where the head names it.
+  ``ans(u, one) :- PROB[p(one)] = u`` listed every row of ``p``,
+  ``EXPECT[COUNT(x; p(x, one))]`` counted all of them, and
+  ``PROB[COUNT(x; p(x)) >= one]``, ``d(x), ~exists(y; e(x, y), (y > one))``
+  and the query ``ans(x, one) :- d(x)`` were refused.
+- ``w := 0.3`` gives ``w`` its value, as ``add_symbol`` does, in the whole
+  program and the later ones, and ``f(x) := x + 1`` its function: they were
+  read and ignored, so that ``w := 3`` with ``ans(x) :- d(x), (x == w)`` listed
+  all of ``d``. A constant of the session can be the probability of a fact or a
+  choice, ``w::p('a')``.
 - Rules printed back as Datalog keep the parentheses of their arithmetic
   (``x * (x - 1)`` was printed as ``x × x − 1``), and write ``**`` and
   tuples as such, not as ``⟨pow⟩`` and ``⟨tuple_literal⟩``.
@@ -110,10 +129,15 @@ Unreleased
   now groups; it was projected, which gave a wrong value or an error.
 - ``PROB[COUNT(x; a(x)) θ k]`` without a group variable gave no row when
   ``a`` had no possible row; the count is then 0.
+- Weighted model counting failed with a ``ZeroDivisionError`` on a choice
+  whose last options have a probability of 0, or a very small one.
 - ``PROB[2 <= COUNT(x; a(x))]`` is ``PROB[COUNT(x; a(x)) >= 2]``, for
   any comparison: it failed with a *NeuroLangPatternMatchingNoMatch*. The
   aggregate ``count`` in its place, which failed with a ``TypeError``, is
   refused with an error that says to write ``COUNT``.
+- ``PROB[COUNT(x; a(g, x)) θ k]`` has no row for a group of probability 0,
+  as ``PROB``; it had one for ``<``, ``<=``, ``==`` and ``!=``, not for
+  ``>=`` and ``>``.
 - A count without its event inside the event of ``PROB``,
   ``PROB[(COUNT(x) >= 2) // a(x)]`` or ``PROB[a(x), COUNT(x) >= 2 // b]``, is
   refused when read, with the form to write, ``PROB[COUNT(x; a(x)) >= 2]``: it passed the check of the query and
@@ -139,6 +163,10 @@ Unreleased
   wrong columns and could give wrong rows.
 - A power of a negative number or of a negated variable, as ``(-2) ** x``,
   lost its parentheses and was computed as ``-(2 ** x)``.
+- The error of a value computed from the ``PROB`` of a head, as in
+  ``ans(PROB * 2) :- p(x)``, says to compute it in the body,
+  ``ans(v) :- PROB[p(x)] = u, (v == u * 2)``, not that the variable ``PROB``
+  is missing from it.
 - A repeated variable around a constant, as ``e(x, 'a', x)``, raised a
   ``RecursionError``.
 - A probabilistic query over a rule with a disjunct that is always false,
@@ -147,10 +175,24 @@ Unreleased
 - A query that simplifies away the variable of a quantifier in an
   inequality or a ``forall`` could fail with *Symbol should be a free
   variable on the predicate*.
+- The body of ``exists`` reads as that of a rule: a disjunction needs no
+  parentheses, ``exists(z; a(z), b(z) | c(z))``, and ``&`` is accepted; both
+  were syntax errors.
 - Error messages name what was written: an unknown aggregate by its name, an
   unsafe formula as Datalog text, and a predicate lost by a rewriting of the
   engine is reported as an internal error (``LostPredicateError``), not as an
   undefined symbol of the program.
+- A name that is not a function, applied in an expression, as ``g`` in
+  ``(z == g(x))``, raises an error that names it, also if it is a relation. It
+  was a ``TypeError`` or another internal error, and the comparison was
+  ignored when nothing used ``z``.
+  Only the rules a query uses are checked, or all of them with
+  ``solve_all``.
+- A syntax error shows what the program has at that place and what may stand
+  there, *a name*, *a number*, ``')'``, not the terminals of the grammar
+  (``Token('SUCC_INNER', 'st) ')``, ``CMD_IDENTIFIER``).
+- ``st``, ``ans``, ``exists`` or ``AGGREGATE`` used as a name, as in
+  ``st(x) :- d(x)``, is said to be a reserved word by the syntax error.
 - With the pandas backend, the union, the intersection and the equality of
   two relations failed with a ``ValueError`` when a column held text in one
   and nulls only in the other; the null stays a null.
@@ -178,8 +220,19 @@ Unreleased
   refused, as is one of the head that is neither in the brackets nor the
   result, which was added to the groups, and a computed result, as
   ``= n + 1``.
+- An aggregate over a body with an ``exists``, as
+  ``ans(sum(x)) :- exists(g; d(g, x))``, read ``x`` once per ``g``: it reads
+  each ``x`` once.
 - A predicate defined with a repeated head variable, as ``p(y, y)``, beside
   another rule could lose rows.
+- The body of a constraint was not read as the body of a rule. A comparison,
+  as in ``(d(x), (x > 1)) -: c(x)``, or an ``exists`` or a negation in it
+  made the constraint be ignored or raised an error. A body that is not only
+  atoms is now a rule and a constraint of one atom, and a query on a
+  probabilistic predicate outside ``PROB`` no longer raises an
+  ``AttributeError`` when a rule or constraint it uses has a comparison.
+- ``NeurolangDL`` refuses a constraint, which it ignored; ``NeurolangPDL``
+  applies them.
 - A tuple of constants was compared element by element with the rows of a
   relation, so that ``(y == ('z', 'w'))`` could keep every row of ``y``, and
   was refused or gave wrong values in other queries.
@@ -194,6 +247,9 @@ Unreleased
 - A negated formula whose variables an equality binds, as in
   ``~bad(x), (x == 1)``, was refused, also with ``PROB``, and so was a
   negated group of negations, as ``i(x), ~(~a(x), ~b(x))``.
+- ``count()`` in the head of a rule or a query, which gave 0 for each group,
+  is refused, as are ``sum()``, ``max()``, ``min()``, ``mean()``, ``avg()``
+  and ``std()``: write ``count(x)``.
 - ``PROB`` of a rule with ``contains`` failed.
 - Lifted inference could give wrong probabilities for a negation with a
   variable bound outside of it, as ``t(x), k(s), ~n(s, x)``.
@@ -227,7 +283,8 @@ Unreleased
 - A condition on ``log(x, 2)`` was computed as one on ``log(x)``, and one on a
   text with a new line failed.
 - A ``%`` in a name in backticks, as ```a%b`(1)``, was read as the start of
-  a comment, and the program did not parse.
+  a comment, and the program did not parse. The terminal, the REPL page and
+  the documentation no longer colour it, nor one in an IRI, as a comment.
 
 - Equalities between variables, two equalities of one variable and false
   conditions such as ``(1 == 2)`` could be ignored or drop a relation.
@@ -238,6 +295,11 @@ Unreleased
   failed with an ``AttributeError``: the answer has a column with it.
 - A constant beside ``PROB`` in the head of a rule or a query, as
   ``ans('a', PROB) :- p('a')``, was refused.
+- A variable repeated in a head beside ``PROB`` or an aggregate, as
+  ``ans(x, x, PROB) :- p(x)``, or in a query over a rule, failed with a
+  ``ValueError``.
+- An ``AGGREGATE`` whose result is read by an aggregation of the head, as
+  ``q(n, count(g)) :- AGGREGATE[g](d(g, x) @ sum(x)) = n``, gave wrong rows.
 - A probabilistic query true in every possible world, as
   ``ans(PROB) :- kn(1)`` over a deterministic ``kn``, failed.
 
@@ -256,6 +318,20 @@ Unreleased
 
 **New features:**
 
+- A bracket is compared directly: ``PROB[a(x)] > 0.3`` is
+  ``PROB[a(x)] = p, p > 0.3``, with any comparison, on either side and
+  between two brackets, for ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM``
+  and ``REL_RISK``. An ``x`` that cannot happen has no probability, and no
+  row in ``PROB[a(x)] < 0.3``. A variable cannot be named as a bracket on the
+  right of a comparison, ``x > PROB``, as it could not on the left.
+- ``AGGREGATE`` is joined with the other conjuncts of a rule, and compared
+  directly: ``ans(g) :- r(g), AGGREGATE[g](d(g, x) @ sum(x)) > 3``; it was
+  the whole body. A variable inside its parentheses, not in its brackets,
+  that is used elsewhere in the rule is refused.
+- A body of negations only, as ``ans(PROB) :- ~q('a')`` or
+  ``~exists(x; q(x), p(x))``, is lifted when it is non-repeating and
+  hierarchical; it was left to weighted model counting (see
+  :ref:`probabilistic-lifting`, *Planning non-repeating queries*).
 - A variable that several ``PROB``, ``MARG``, ``EXPECT`` or ``REL_RISK`` of one
   rule project, each its own, and that the rule has nowhere else, is warned
   of, as ``x`` in ``ans(u, v) :- PROB[p(x)] = u, PROB[q(x)] = v``; the answer
@@ -552,7 +628,8 @@ Unreleased
 - ``execute_datalog_program`` takes the expression of a program, as the
   parser gives it (``nl.datalog_parser(text)``), as well as its text.
 - The MCP server's ``why`` tool gives the derivation of one row of a
-  query's result as an indented tree of rules, facts and comparisons.
+  query's result as an indented tree of rules, facts and comparisons; that
+  of an ``AGGREGATE`` is told as the aggregate of a head.
 - The limits of the MCP server (rows, cells, answer rows and images,
   probes…) are written in the ``mcp:`` section of ``llm/defaults.yaml``,
   not in the code, and ``mcp.yaml`` may override each. A new one,
@@ -703,7 +780,7 @@ Unreleased
   with no negation, since :math:`P(a \land \lnot b) = P(a) - P(a \land
   b)`, and a rule that combines them. It is solved by the lifted solvers
   exactly when the three ``PROB`` rules are, where the hand-written
-  ``PROB[a // ~b]``, a negated existential, is declined. A group where
+  ``PROB[a // ~b]`` can be declined. A group where
   :math:`P(b)` is 0 or 1 or :math:`P(a \land \lnot b)` is 0 has no row; a
   variable shared by the two events and projected in both is refused. The
   query assistant's syntax reference describes it, and the highlighting,
