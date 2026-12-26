@@ -727,11 +727,11 @@ def test_a_rule_with_a_count_is_read_for_some_groups():
         0.2::p(2)
         d('a', 1)
         d('b', 2)
-        m(g, x, w) :- d(g, x), PROB[COUNT(y; p(y), y <= x) >= 1] = w
+        m(g, x, w) :- d(g, x), PROB[COUNT(y; p(y), y <= x) < 1] = w
         k('b')
     """)
     [row] = nl.execute_datalog_program("ans(g, x, w) :- k(g), m(g, x, w)")
-    assert tuple(row) == ("b", 2, pytest.approx(.6))
+    assert tuple(row) == ("b", 2, pytest.approx(.4))
 
 
 def test_the_tutorial_block():
