@@ -180,6 +180,8 @@ Unreleased
 - A syntax error shows what the program has at that place and what may stand
   there, *a name*, *a number*, ``')'``, not the terminals of the grammar
   (``Token('SUCC_INNER', 'st) ')``, ``CMD_IDENTIFIER``).
+- ``st``, ``ans``, ``exists`` or ``AGGREGATE`` used as a name, as in
+  ``st(x) :- d(x)``, is said to be a reserved word by the syntax error.
 - With the pandas backend, the union, the intersection and the equality of
   two relations failed with a ``ValueError`` when a column held text in one
   and nulls only in the other; the null stays a null.
