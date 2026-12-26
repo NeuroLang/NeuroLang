@@ -349,8 +349,6 @@ def solve_within_language_prob_query(
         adornment = getattr(rule.consequent.functor, "adornment", None)
         if adornment == CONDITION_ADORNMENT:
             provset = _possible_conditions(provset, query, cpl)
-    # what has probability 0 is not in the answer, whichever solver gave it
-    provset = FilterZeroProbability().walk(provset)
     relation = construct_within_language_succ_result(provset, rule)
     return relation
 
