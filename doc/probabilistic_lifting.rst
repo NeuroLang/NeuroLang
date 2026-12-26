@@ -1791,10 +1791,11 @@ Clauses of the conjunctive normal form
    as a clause is not a disjunction, and is the difference of a
    conjunction.
 
-   A clause whose disjuncts are all negations is rewritten first
-   (``FactorNegationsOfDisjunctions``), by the equivalence :math:`\lnot A
-   \lor \lnot B \equiv \lnot (A \land B)`, into a negation alone. A
-   deterministic atom inside a negation gives such clauses: in
+   A disjunction whose disjuncts are all negations, a whole clause or a
+   part of one, is rewritten first (``FactorNegationsOfDisjunctions``), by
+   the equivalence :math:`\lnot A \lor \lnot B \equiv \lnot (A \land B)`,
+   into one negation. A deterministic atom inside a negation, usually the
+   magic sets guard of a ``PROB[...] = p`` query, gives such clauses: in
    :math:`C(s) \land \exists r\, A(s, r) \land \lnot (C(s) \land \exists
    t\, B(s, t))`, the clause :math:`\lnot C(s) \lor \lnot \exists t\, B(s,
    t)`, judged as a disjunction, is not safe range, and the normal form was
@@ -2607,9 +2608,9 @@ Independent negation
 
 Variables bound outside of a negation
    A part :math:`Q \land \lnot N` of a query :math:`A \land Q \land \lnot N`
-   planned apart from the conjunction :math:`A`, by a separator projection
-   or as a component, negated or not, can have a variable :math:`x` of
-   :math:`N` that only :math:`A` binds, as in :math:`A(x) \land \exists u\,
+   planned apart from the conjunction :math:`A`, by a separator projection,
+   as a negated component or as a quantified positive one, can have a
+   variable :math:`x` of :math:`N` that only :math:`A` binds, as in :math:`A(x) \land \exists u\,
    (K(u) \land \lnot N(x, u))`. Let :math:`D` have the values of :math:`x`
    in the tuples of the relation of an atom of :math:`A`, or of the atoms of
    a disjunction of :math:`A`, a relation whose constants were shattered
@@ -2619,8 +2620,16 @@ Variables bound outside of a negation
    and :math:`D \land Q` binds :math:`x`: the subtraction is then that of
    *Independent negation* or *Negation by subtraction*. :math:`D` being
    deterministic, it shares no probabilistic relation with the other parts
-   and does not change their independence. A part with a variable that no such atom has is declined
-   (``components_plan``), ``Difference`` having no column for it.
+   and does not change their independence. A part with a variable that no such
+   atom has is declined (``components_plan``), ``Difference`` having no
+   column for it.
+
+   A positive component of a conjunction gets :math:`D` only when it is
+   quantified, :math:`D` then being under its quantifier. Without one,
+   :math:`D` would be a conjunct beside the others, split off again as a
+   component of its own, and the same part given a new :math:`D`, without
+   end. Under a quantifier, :math:`D` is split off only once a quantified
+   variable has been projected out, of which there are finitely many.
 
 Negation by subtraction
    :math:`A\theta` is the disjoint union of :math:`(A \land N)\theta` and

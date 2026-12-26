@@ -9,7 +9,12 @@ from ...datalog.range_restriction import binds_its_variables
 from ...datalog.translate_to_named_ra import TranslateToNamedRA
 from nl_expr.expression_walker import ReplaceExpressionWalker, ReplaceVariables
 from nl_expr.expressions import Constant, FunctionApplication, Symbol
-from nl_expr.logic import Conjunction, Implication, Negation
+from nl_expr.logic import (
+    Conjunction,
+    ExistentialPredicate,
+    Implication,
+    Negation,
+)
 from nl_expr.logic.expression_processing import (
     ExtractRelationalAtoms,
     extract_logic_atoms,
@@ -245,8 +250,11 @@ def components_plan(
             ), symbol_table)
             negative_formulas.append(formula)
         else:
-            if negative_operation is not None:
-                # The components of a conjunction, not of a union.
+            # Not a union. Only under a quantifier: at the top, `D` is
+            # split off again and the same component bound, forever.
+            if negative_operation is not None and isinstance(
+                component, ExistentialPredicate
+            ):
                 component = bind_negations(component, Conjunction(tuple(
                     c for c in positive if c is not component
                 )), symbol_table)
