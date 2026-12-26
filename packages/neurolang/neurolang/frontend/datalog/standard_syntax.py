@@ -503,7 +503,7 @@ class DatalogTransformer(Transformer):
         # Children: [cmd_identifier_symbol, argument_expression]
         fn_sym = ast[0]     # Symbol, e.g. Symbol("count")
         arg_expr = ast[1]   # argument expression, e.g. Symbol("s")
-        return fn_sym(arg_expr)
+        return AggregationApplication(fn_sym, (arg_expr,))
 
     def rule(self, ast):
         head = ast[0]
