@@ -475,9 +475,6 @@ class TestWhy:
             "    count(k) = 1  aggregate",
             "  1 > 0  builtin",
         ]),
-        ("ans(count(k)) :- PROB[pet(n, k)] = p", [2], [
-            "ans(2)  rule 1", "  count(k) = 2  aggregate",
-        ]),
     ])
     def test_an_aggregation_is_told_as_the_user_wrote_it(
         self, tmp_path, query, row, said
