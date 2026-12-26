@@ -4,7 +4,8 @@ This package makes the dataset
 https://gitlab.inria.fr/dwasserm/neurolang-hcp-connectivity (see its
 README for what it holds and how to acknowledge it), whose tables the
 NeuroLang engines download (the `relations` of `structural_connectivity`
-and `functional_connectivity`, at a tag, with their md5):
+and `functional_connectivity`, from a copy in a release of NeuroLang, with
+their md5):
 
 - the **structural** connectivity: the high-resolution structural
   connectomes of Mansour et al. (2021), one 59,412 × 59,412 sparse matrix
