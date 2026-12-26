@@ -16,27 +16,27 @@ DATALOG_REFERENCE = """\
 NeuroLang Datalog: a program is a sequence of rules `head :- body`, one
 per line; the query is the rule whose head is `ans(...)`.
 - The variables of `ans` name the columns of the answer: name them after
-  what they hold, `ans(region, probability)`, not `ans(l, p)`. A
+  what they hold, `ans(city, probability)`, not `ans(l, p)`. A
   column computed in a head (an aggregation, a percentile) has no name:
   compute it in a rule of its own, which `ans` reads with named
   variables.
 - Several answers are named queries, `ans[name](...)`, one per kind of
-  rows: `ans[parcels](parcel) :- ...` and
-  `ans[concepts](concept, probability) :- ...`.
+  rows: `ans[cities](city) :- ...` and
+  `ans[books](book, probability) :- ...`.
 - Variables are lower-case identifiers; numbers are written as is.
 - In a rule, a variable cannot have the name of one of its predicates:
-  `ans(s) :- study(s)`, not `ans(study) :- study(study)`.
+  `ans(b) :- book(b)`, not `ans(book) :- book(book)`.
 - {strings}.
-- The body is a conjunction separated by `,`: `ans(s) :-
-  study(s), mentions(s, 'pain')`. Disjunction with `|`, looser than
-  `,`: `ans(s) :- (mentions(s, 'pain') | mentions(s, 'ache')),
-  study(s)`. Inside `PROB[...]`, `EXPECT[...]` or `REL_RISK[...]` it
+- The body is a conjunction separated by `,`: `ans(b) :-
+  book(b), tagged(b, 'poetry')`. Disjunction with `|`, looser than
+  `,`: `ans(b) :- (tagged(b, 'poetry') | tagged(b, 'verse')),
+  book(b)`. Inside `PROB[...]`, `EXPECT[...]` or `REL_RISK[...]` it
   goes in parentheses: `PROB[(a(x) | b(x))] = p`.
-- Negation: `~mentions(s, 'pain')`; its variables must be bound by a
+- Negation: `~tagged(b, 'poetry')`; its variables must be bound by a
   positive atom of the body.
 - Comparisons and arithmetic are body atoms: `w > 0.1`, `c != 0`,
   `bf == a / b` binds bf. After `~` they go in parentheses: `~(w > 0.1)`.
-- Functions are called as predicates: `startswith('lh', n)`.
+- Functions are called as predicates: `startswith('the', n)`.
 - `.import('dir/module.dl')`, a line of its own, adds the rules of a
   Datalog module; `'package:module.dl'` is one of a Python package.
 - A yes/no question is a query without variables: `ans() :- body`.
@@ -54,20 +54,20 @@ per line; the query is the rule whose head is `ans(...)`.
 - Aggregation, in the query or in a rule that it then reads, over a
   single atom (define a conjunction in a rule first), grouped by the
   variables other than the aggregated one:
-  `term_count(t, n) :- AGGREGATE[t](mentions(s, t) @ count(s)) = n` and
-  `ans(term, studies) :- term_count(term, studies)`; without group
-  `AGGREGATE[](study(s) @ count(s)) = n` (count, sum, max, min, mean).
+  `tag_count(t, n) :- AGGREGATE[t](tagged(b, t) @ count(b)) = n` and
+  `ans(tag, books) :- tag_count(tag, books)`; without group
+  `AGGREGATE[](book(b) @ count(b)) = n` (count, sum, max, min, mean).
   It can be joined with other atoms and compared directly:
-  `ans(t) :- topic(t), AGGREGATE[t](mentions(s, t) @ count(s)) > 10`; the
-  variables inside its parentheses that are not in its brackets, as s, are
+  `ans(t) :- genre(t), AGGREGATE[t](tagged(b, t) @ count(b)) > 10`; the
+  variables inside its parentheses that are not in its brackets, as b, are
   used nowhere else in the rule.
 - Probabilities over probabilistic relations (e.g. a probabilistic
   choice). A probabilistic relation cannot be queried as plain data: to
   see its rows, query them with their probabilities,
-  `ans(term, probability) :-
-  PROB[mentioned_term(term)] = probability`, conditional
+  `ans(city, probability) :-
+  PROB[rainy(city)] = probability`, conditional
   `PROB[a(x) // b(x)] = p`; a probability can be compared like any value:
-  `ans(term, bf) :- bayes_factor(term, bf), (bf > 3.16)`, and a bracket
+  `ans(tag, bf) :- bayes_factor(tag, bf), (bf > 3.16)`, and a bracket
   directly when its value is not asked: `ans(x) :- PROB[a(x)] > 0.3`; an x
   that cannot happen has no row, in `PROB[a(x)] < 0.3` neither.
 - In PROB, MARG, EXPECT, EXPECT_NORM and REL_RISK, `//` always means
@@ -77,8 +77,15 @@ per line; the query is the rule whose head is `ans(...)`.
   and `b` what is known, optional except in REL_RISK. Never write `|` as
   "given": it is only a disjunction, in parentheses,
   `EXPECT[1; (a(x) | b(x))]`.
+- A probabilistic choice, one tuple of which holds, is the random element
+  the question speaks of ("an s", "a random s"): name s with its choice, as
+  `chosen` in `PROB[a(s, x) // chosen(s)]`. A variable s without the choice
+  means "some s", over all of them at once. What the question takes as
+  given of that element ("an s with c", "among the s with c") goes after
+  `//` together with the choice, in a count or an expected number too; in
+  the event, it gives the probability of both.
 - An expected number or value over a probabilistic relation:
-  `ans(n) :- EXPECT[1; term_association(s, t)] = n` sums the value
+  `ans(n) :- EXPECT[1; rainy_day(c, d)] = n` sums the value
   before `;` over the answers of the event, each weighted by its
   probability: the sum is over ALL the named variables of the event that
   are not in the answer, so project the ones that must not be summed with
@@ -99,10 +106,9 @@ per line; the query is the rule whose head is `ans(...)`.
   `exists`, not inside PROB, MARG, AGGREGATE or another EXPECT; put it
   in a rule of its own and use that rule's result.
 - The probability of a count of uncertain tuples (probabilistic facts,
-  not the choice of a study, whose count you take before the
-  probability): `ans(label, p) :-
-  PROB[COUNT(s; schaefer400_covered(label, s)) >= 3] = p` is the
-  probability that at least 3 studies cover a region; the comparison is
+  not those of a probabilistic choice, one of which holds):
+  `ans(city, p) :- PROB[COUNT(d; rainy_day(city, d)) >= 3] = p` is the
+  probability that at least 3 days are rainy in a city; the comparison is
   any of >=, >, ==, !=, <, <=, the number an integer (at most about 19),
   and the counted variable occurs nowhere else in the rule.
 - How much more likely a is given b than given not b:
@@ -124,20 +130,20 @@ per line; the query is the rule whose head is `ans(...)`.
   P(a and b) (1 - P(b)) / ((P(a) - P(a and b)) P(b)). Still write the
   construct, never this arithmetic over PROB results: the engine lifts the
   construct exactly.
-- Distances: `(euclidean(i, j, k, 74, 130, 52) < 6)` keeps the points
+- Distances: `(euclidean(x, y, z, 10, 20, 30) < 6)` keeps the points
   within 6 of a point; between the points of two relations it is fast
   only when both are stored relations, not rules.
-- A Bayes factor of a term T for a region R, over the choice of a study,
-  is `REL_RISK[T(s) // R(s2)] = bf`, each event with its own study
-  variable: P(T | R) / P(T | not R).
+- A Bayes factor of a for b, over the element that a choice picks, is
+  `REL_RISK[a(s) // b(s2)] = bf`, each event with its own variable:
+  P(a | b) / P(a | not b).
 """
 
 RESTRICTED_STRINGS = (
-    "Strings are in single quotes ('pain') and hold only letters, digits\n"
+    "Strings are in single quotes ('poetry') and hold only letters, digits\n"
     "  and spaces"
 )
 RDF_STRINGS = (
-    "Strings are in single quotes ('pain') and hold any character but\n"
+    "Strings are in single quotes ('poetry') and hold any character but\n"
     "  the quote. An IRI is written <http://example.org/a>, and a\n"
     "  predicate named prefix:local is written as is: pv:name(e, n)"
 )
@@ -161,10 +167,10 @@ def reference(language: str) -> str:
 
 SCHEMA_NOTE = """\
 Each predicate is listed with its columns, in order: write a variable or
-a constant for each column, e.g. reports(s, i, j, k), mentions(s, 'pain')."""
+a constant for each column, e.g. tagged(b, 'poetry')."""
 
 ROLE = """\
-You translate questions on neuroimaging data into queries of NeuroLang,
+You translate questions on a dataset into queries of NeuroLang,
 a probabilistic logic programming language. Answer in {language} only,
 use only the predicates listed below, with their exact names and number
 of columns, and write string constants as the engine stores them."""
@@ -193,7 +199,7 @@ Work in steps:
    its explanation only: the query you ran last is the answer (give
    `query` only to answer with another one). Return what the question asks for and, as answers of
    their own, the entities it names that the answer is computed over
-   (the regions at the ends of a tract, the parcels of a network): one
+   (the cities of a country, the books of a series): one
    named answer per kind of rows (`ans[name](...)`)."""
 
 TEXT_PROTOCOL = """\
