@@ -46,7 +46,7 @@ from nl_core.probabilistic.shattering import SWAPPED
 from ...utils.interactive_parsing import LarkCompleter
 from ..resampling import RESAMPLE_MARKER
 from .keywords import AGGREGATION_FUNCS, COUNT
-from .sugar import Aggregate, AggregatesAsRules, NameBrackets
+from .sugar import Aggregate, NameBrackets
 from .sugar.tuples import tuple_term
 from .lark_errors import lark_errors_as_neurolang
 
@@ -450,9 +450,7 @@ class DatalogTransformer(Transformer):
                     all_formulas.extend(item.formulas)
                 elif isinstance(item, Expression):
                     all_formulas.append(item)
-            return AggregatesAsRules(self.locals).walk(
-                Union(tuple(all_formulas))
-            )
+            return Union(tuple(all_formulas))
         else:
             ast = ast[0]
         return Union(ast)
@@ -1211,7 +1209,8 @@ class _DocumentedHead(PatternWalker):
 
     @add_match(Union)
     def union(self, union):
-        return self.walk(union.formulas[-1])
+        heads = (self.walk(formula) for formula in union.formulas)
+        return next((head for head in heads if head is not None), None)
 
     @add_match(Implication(ProbabilisticFact(..., FunctionApplication), ...))
     def probabilistic_fact(self, implication):
@@ -1312,12 +1311,12 @@ def _documentation(expression, lines, line):
     return (documentation_command(name, description, arguments or ()),)
 
 
-def _transform(tree, docs, symbol_table):
+def _transform(tree, docs):
     """
     Return the expressions of the parse *tree*, each statement preceded
     by the command documenting it when *docs* has a block for its line.
     """
-    transformer = DatalogTransformer(symbol_table)
+    transformer = DatalogTransformer()
     if not docs:
         return transformer.transform(tree)
     formulas = []
@@ -1369,8 +1368,7 @@ def _mark_left_tuples(code):
 
 def parser(code, locals=None, globals=None, interactive=False):
     """
-    Return the expressions of the Datalog program *code*; *locals* is the
-    symbol table of the session, whose constants are not variables.
+    Return the expressions of the Datalog program *code*.
 
     A ``%%`` block documenting a statement (see :func:`_doc_blocks`) is
     read as a ``.document`` command before it (see
@@ -1386,7 +1384,7 @@ def parser(code, locals=None, globals=None, interactive=False):
             code = _mark_left_tuples(_preprocess(code))
             # Keep leading blank lines so error positions match the input.
             jp = compiled_grammar().parse(code.rstrip())
-            return _transform(jp, docs, locals)
+            return _transform(jp, docs)
 
 
 def parse_rules():

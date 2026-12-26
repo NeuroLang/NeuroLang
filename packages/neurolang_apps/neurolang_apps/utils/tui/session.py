@@ -38,6 +38,7 @@ from nl_core.datalog.ontologies_parser import NAMING_STYLES
 from nl_core.datalog.wrapped_collections import WrappedRelationalAlgebraSet
 from nl_expr.expressions import Command, Query, Symbol
 from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
+from neurolang.frontend.datalog.sugar import AggregatesAsRules
 from neurolang.frontend.datalog.standard_syntax import (
     DOCUMENT_COMMAND,
     documentation_command,
@@ -1235,7 +1236,9 @@ def _print_datalog_of(app, name: str) -> None:
 def _print_datalog_program(app, program: str) -> None:
     """Print the rules and the query of the Datalog *program*."""
     printer = DatalogPrettyPrinter()
-    parsed = parse_to_look(app._nl.datalog_parser, program)
+    parsed = AggregatesAsRules(app._nl.symbol_table).walk(
+        parse_to_look(app._nl.datalog_parser, program)
+    )
     for formula in getattr(parsed, "formulas", (parsed,)):
         label = (
             "query" if isinstance(formula, Query)

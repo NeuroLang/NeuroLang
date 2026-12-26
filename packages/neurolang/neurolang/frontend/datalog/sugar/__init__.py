@@ -39,7 +39,7 @@ from nl_expr.expression_walker import (
     ReplaceSymbolWalker,
 )
 from nl_expr.expressions import (
-    Constant, FunctionApplication, Query, Statement, Symbol,
+    Constant, FunctionApplication, Query, Symbol,
 )
 from nl_expr.config import config
 from nl_expr.logic.expression_processing import extract_conjuncts
@@ -593,23 +593,20 @@ class AggregatesAsRules(ew.ExpressionWalker):
     ``P(g) :- r(g), AGGREGATE[g](a(g, x) @ sum(x)) = n`` is the rules
     ``F(g, sum(x)) :- a(g, x)`` and ``P(g) :- r(g), F(g, n)``. An ``x`` out
     of the brackets that occurs elsewhere in the rule is refused, but for a
-    constant, of *symbol_table* or that the program defines. A rule of the
-    AGGREGATE alone is a single one: ``P(g, sum(x)) :- a(g, x)``.
+    constant of *symbol_table*. A rule of the AGGREGATE alone is a single
+    one: ``P(g, sum(x)) :- a(g, x)``.
     """
 
     def __init__(self, symbol_table):
         self.symbol_table = symbol_table
-        self.defined = set()
 
-    def constants(self, expression):
-        values = session_values(expression, self.symbol_table)
-        return values.keys() | self.defined
+    def variables(self, expression):
+        return extract_logic_free_variables(expression) - session_values(
+            expression, self.symbol_table
+        ).keys()
 
     @ew.add_match(Union)
     def program(self, program):
-        self.defined = {
-            f.lhs for f in program.formulas if isinstance(f, Statement)
-        }
         return Union(chain.from_iterable(
             f.formulas if isinstance(f, Union) else (f,)
             for f in self.walk(program.formulas)
@@ -619,10 +616,9 @@ class AggregatesAsRules(ew.ExpressionWalker):
     def rule_of_an_aggregate(self, rule):
         head, (aggregate,) = rule.consequent, rule.antecedent.formulas
         columns = dict(zip(aggregate.atom.args, aggregate.rule.consequent.args))
-        variables = extract_logic_free_variables(head) - self.constants(head)
         if not (
             1 < len(columns) == len(aggregate.atom.args)
-            and {*head.args} == {*columns} == {*variables}
+            and {*head.args} == {*columns} == {*self.variables(head)}
         ):
             return self.rule(rule)
         return Implication(
@@ -665,12 +661,10 @@ class AggregatesAsRules(ew.ExpressionWalker):
     def refuse_shared_variables(self, aggregate, head, others):
         if isinstance(head, ProbabilisticPredicate):
             head = Conjunction(head.unapply())
-        shared = extract_logic_free_variables(aggregate.rule.antecedent) & (
+        shared = self.variables(aggregate.rule.antecedent) & (
             extract_logic_free_variables(Conjunction(others))
             | (extract_logic_free_variables(head) - {aggregate.result})
-        ) - self.constants(aggregate.rule.antecedent) - set(
-            aggregate.atom.args[:-1]
-        )
+        ) - set(aggregate.atom.args[:-1])
         if shared:
             names = ", ".join(sorted(v.name for v in shared))
             raise ForbiddenExpressionError(

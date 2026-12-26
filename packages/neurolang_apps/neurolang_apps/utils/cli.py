@@ -190,7 +190,7 @@ def parse_to_look(parse, program: str, symbol_table=None):
     of the session, each ``PROB`` of a query is a rule of its own, before
     it, as in its run."""
     with warnings.catch_warnings(action="ignore"):
-        parsed = parse(program, symbol_table)
+        parsed = parse(program)
         if symbol_table is None:
             return parsed
         return probabilities_as_rules(parsed, symbol_table)

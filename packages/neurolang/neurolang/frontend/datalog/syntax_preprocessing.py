@@ -24,7 +24,7 @@ from nl_core.probabilistic.expressions import (
     contains_probability,
 )
 
-from .sugar import TranslateProbability
+from .sugar import AggregatesAsRules, TranslateProbability
 from .sugar.tuples import with_session_values
 
 
@@ -194,7 +194,7 @@ def probabilities_as_rules(program, symbol_table):
     *symbol_table* are values.
     """
     formulas = []
-    for formula in program.formulas:
+    for formula in AggregatesAsRules(symbol_table).walk(program).formulas:
         if isinstance(formula, Query):
             rule, probabilities = rule_to_datalog(
                 Implication(formula.head, formula.body), symbol_table,
