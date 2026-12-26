@@ -39,7 +39,7 @@ for case, (arms, want) in CASES.items():
     cmd = [sys.executable, "analyse28.py", "--model", "qwen", "--results", d, "--outcomes", d / "outcomes.npz", "--draws", "1000", "--made-up"]
     r = subprocess.run(cmd, cwd=HERE, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
-    line = next(x for x in r.stdout.splitlines() if x.startswith("PRIMARY"))
+    line = next(x for x in r.stdout.splitlines() if x.startswith("SECONDARY, second model"))
     print(case, "| wanted", want, "|", line, "|", "ok" if want in line else "WRONG")
     if case == "better":
         print(r.stdout)

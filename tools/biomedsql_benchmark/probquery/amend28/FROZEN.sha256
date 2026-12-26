@@ -33,7 +33,7 @@ ecff5bdd5fe76acd82716873476ace09ab262376be19dc9f8c500f4017431495  results/power_
 bedb9f4621c72a7e0884faddc556140299c94cc6d75f0f50b0f4f08fd01adad5  results/stub28.txt
 2eaa242f20d9471fbc1c070b6ac5e2b8f97990599a297482c9fa3005863cfaf4  runs28.py
 66b25240f10fcb430bc9126cd862c951e733dd5fa104248c129f0ab0d65e9742  stub28.py
-a026d6e0d8c5b4a954c4c712a4f86ae5b28b7ef7720aff5fa75ada1576bf8568  test28.py
+a004123895947479e3ee54e6ae29efb03af77cc24f7d4a1833eee17db3ec4779  test28.py
 f3c03faaa9c2ed4036c87e0f41d90f380bd59d3b20be27a337d79bbae6ab543c  ../../../../private/tmp/nl-a27-engine/tools/biomedsql_benchmark/probquery/schema_n3.txt
 1c19b388221432e9a91b2e36c20e39a68f7cfbe5f40e259a8db59e6892cff8cb  ../../../../private/tmp/nl-a27-engine/tools/biomedsql_benchmark/probquery/schema_datalog_n3.txt
 94200703a529e96bdaa18ef2f7215ee5f6cf42d062639e77e0b4f5ffb76ac7bc  ../../../../private/tmp/nl-a27-engine/tools/biomedsql_benchmark/probquery/n3_harness.py
