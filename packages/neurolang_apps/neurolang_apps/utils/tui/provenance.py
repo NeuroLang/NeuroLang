@@ -165,7 +165,7 @@ def _datalog_queries(nl, program: str) -> tuple:
     program with several queries has a result by the name of each, that
     of ``ans[name](...)``, or ``ans``.
     """
-    parsed = parse_to_look(nl.datalog_parser, program)
+    parsed = parse_to_look(nl.datalog_parser, program, nl.symbol_table)
     formulas = getattr(parsed, "formulas", (parsed,))
     rules = [f for f in formulas if isinstance(f, Implication)]
     found = [f for f in formulas if isinstance(f, Query)]

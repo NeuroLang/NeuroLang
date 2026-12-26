@@ -9,7 +9,9 @@ sets and has support for constraints.
 from typing import Iterable, Tuple
 
 from .expression_processing import extract_logic_atoms, iter_implications
-from .basic_representation import DatalogProgramMixin
+from .basic_representation import (
+    DatalogProgramMixin, check_head_is_a_predicate,
+)
 from nl_expr.expression_walker import (
     ExpressionWalker,
     PatternWalker,
@@ -17,7 +19,9 @@ from nl_expr.expression_walker import (
     expression_iterator,
 )
 from nl_expr.expressions import Constant, Symbol
-from nl_expr.logic import Implication, LogicOperator, Negation, Union
+from nl_expr.logic import (
+    TRUE, Conjunction, Implication, LogicOperator, Negation, Union,
+)
 
 class RightImplication(LogicOperator):
     """
@@ -53,6 +57,12 @@ class DatalogConstraintsMixin(PatternWalker):
 
     @add_match(RightImplication)
     def add_logic_constraint(self, expression):
+        check_head_is_a_predicate(
+            expression.consequent, expression.consequent, self.symbol_table
+        )
+        expression = RightImplication(*self.resolve_session_symbols(
+            TRUE, Conjunction((expression.antecedent, expression.consequent))
+        ).formulas)
         sym_constraints = Symbol("__constraints__")
         if (
             isinstance(expression, RightImplication)

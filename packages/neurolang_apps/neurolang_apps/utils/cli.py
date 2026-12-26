@@ -73,6 +73,9 @@ from neurolang.frontend.datalog.standard_syntax import (
     parser as datalog_parser,
 )
 from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
+from neurolang.frontend.datalog.syntax_preprocessing import (
+    probabilities_as_rules,
+)
 from neurolang.frontend.error_formatting import print_formatted_error
 from neurolang.frontend.resampling import is_resample_marker
 from neurolang.frontend.show_ra import ShowRAOptions
@@ -181,11 +184,16 @@ def _declared_columns(engine_name: str) -> dict:
     }
 
 
-def parse_to_look(parse, program: str):
+def parse_to_look(parse, program: str, symbol_table=None):
     """The *program* parsed by *parse* only to look at it, not to run it:
-    the warnings of its rules are left to its run."""
+    the warnings of its rules are left to its run. With the *symbol_table*
+    of the session, each ``PROB`` of a query is a rule of its own, before
+    it, as in its run."""
     with warnings.catch_warnings(action="ignore"):
-        return parse(program)
+        parsed = parse(program)
+        if symbol_table is None:
+            return parsed
+        return probabilities_as_rules(parsed, symbol_table)
 
 
 def _body_atoms(formula):

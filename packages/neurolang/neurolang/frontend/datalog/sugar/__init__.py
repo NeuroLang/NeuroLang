@@ -53,6 +53,7 @@ from nl_expr.logic.transformations import (
     standardise_apart,
 )
 from ..keywords import COUNT
+from .tuples import with_session_values
 from nl_core.probabilistic.containment import is_contained
 from nl_core.probabilistic.expressions import (
     CONDITION_ADORNMENT,
@@ -576,6 +577,7 @@ def translate_body_nodes(walker, implication, node_class, rules_of):
     statistic, and as the result of one), and the rule with the atom
     ``rules_of`` gives in its place; walked by *walker*.
     """
+    implication = with_session_values(implication, walker.symbol_table)
     head = implication.consequent
     formulas = implication.antecedent.formulas
     others = tuple(f for f in formulas if not isinstance(f, node_class))
@@ -964,9 +966,11 @@ class TranslateProbabilityMixin(ew.PatternWalker):
 
 
 class TranslateProbability(TranslateProbabilityMixin, ew.ExpressionWalker):
-    """`TranslateProbabilityMixin` on rules out of a program: the parser
-    translates with it the rule of a query, ``ans(x, p) :- PROB[...] = p``,
-    which a query cannot hold."""
+    """`TranslateProbabilityMixin` on rules out of a program, with the
+    constants of *symbol_table*."""
+
+    def __init__(self, symbol_table):
+        self.symbol_table = symbol_table
 
 
 class TranslateExpectationMixin(ew.PatternWalker):

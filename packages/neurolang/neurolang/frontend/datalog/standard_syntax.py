@@ -39,7 +39,6 @@ from nl_core.probabilistic.expressions import (
     ProbabilisticFact,
     EventStatistic,
     Probability,
-    ProbabilityNode,
     ProbabilityOfCount,
     RelativeRisk,
 )
@@ -47,7 +46,6 @@ from nl_core.probabilistic.shattering import SWAPPED
 from ...utils.interactive_parsing import LarkCompleter
 from ..resampling import RESAMPLE_MARKER
 from .keywords import AGGREGATION_FUNCS, COUNT
-from .sugar import TranslateProbability
 from .sugar.tuples import tuple_term
 from .lark_errors import lark_errors_as_neurolang
 
@@ -549,7 +547,8 @@ class DatalogTransformer(Transformer):
         body an EXPECT, which only rules rewrite, so a main formula
         ``ans(t, count(s)) :- body`` becomes ``fresh(t, count(s)) :- body``
         queried as ``ans(t, n) :- fresh(t, n)``. The ``PROB`` of a query
-        body are translated here, by `TranslateProbability`.
+        body are translated by `probabilities_as_rules`, which knows the
+        constants of the session.
         """
         if not is_query_head(head):
             return result
@@ -559,12 +558,6 @@ class DatalogTransformer(Transformer):
         main = formulas[-1]
         if not isinstance(main, Implication):
             return result
-        if any(
-            isinstance(f, ProbabilityNode)
-            for f in getattr(main.antecedent, "formulas", ())
-        ):
-            formulas[-1:] = TranslateProbability().walk(main)
-            main = formulas[-1]
         aggregation = any(
             isinstance(arg, AggregationApplication)
             for arg in main.consequent.args

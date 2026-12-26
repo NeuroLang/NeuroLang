@@ -1003,10 +1003,13 @@ class NeurolangPDL(QueryBuilderDatalog):
                 head, predicate, show_rewritten=show_rewritten,
                 dry_run=dry_run, show_ra=show_ra,
             )
-        if contains_expectation(predicate.expression) or contains_probability(
-            predicate.expression
+        if (
+            contains_expectation(predicate.expression)
+            or contains_probability(predicate.expression)
+            or session_values(predicate.expression, self.symbol_table)
         ):
-            # an expectation or a probability, which only a rule rewrites
+            # an expectation, a probability or a constant of the session,
+            # which only a rule rewrites
             return self._execute_query_computing_terms(
                 head, predicate, show_rewritten, dry_run, show_ra
             )

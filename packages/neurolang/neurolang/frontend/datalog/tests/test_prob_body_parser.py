@@ -5,7 +5,6 @@ predicates and related constructs without executing through the solver.
 """
 
 import operator
-from itertools import chain
 from operator import eq
 
 import pytest
@@ -60,6 +59,7 @@ from ..standard_syntax import (
     parse_rules,
     parser,
 )
+from ..syntax_preprocessing import probabilities_as_rules
 
 
 EQ = Constant(eq)
@@ -305,16 +305,18 @@ y_ = Symbol("y")
 z_ = Symbol("z")
 
 
-def _parse(code):
+def parse_translated(code):
     """The program, its PROB and MARG translated into rules as the engine
     translates them."""
-    walked = (
-        TranslateProbability().walk(formula)
-        for formula in parser(code).formulas
-    )
-    return Union(tuple(chain.from_iterable(
-        rules if isinstance(rules, tuple) else (rules,) for rules in walked
-    )))
+    formulas = []
+    for formula in probabilities_as_rules(parser(code), {}).formulas:
+        if isinstance(formula, Implication):
+            formula = TranslateProbability({}).walk(formula)
+        formulas.extend(formula if isinstance(formula, tuple) else [formula])
+    return Union(tuple(formulas))
+
+
+_parse = parse_translated
 
 
 def test_marg_single_predicate():
@@ -1675,7 +1677,7 @@ def test_an_event_that_cannot_be_classified_is_refused():
         Conjunction((Probability(Symbol("event"), TRUE, Symbol("p")),)),
     )
     with pytest.raises(NeuroLangFrontendException, match="event"):
-        TranslateProbability().walk(rule)
+        TranslateProbability({}).walk(rule)
 
 
 @pytest.mark.parametrize("keyword", ["PROB", "MARG"])

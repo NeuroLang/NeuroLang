@@ -1607,12 +1607,46 @@ def test_rdf_type_beside_an_exists_in_an_aggregate(body, expected):
         }
 
 
+def test_an_aggregate_of_probabilities_beside_rdf_type():
+    nl = _labelled_deans()
+    nl.add_probabilistic_facts_from_tuples([(.5, "Ana")], name="funded")
+    assert _rows(nl, TYPED_BY_LABEL + (
+        "ans(sum(p)) :- PROB[funded(x)] = p, rdf:type(x, k), "
+        "rdfs:label(k, 'professor')"
+    )) == {(.5,)}
+
+
 def test_the_class_that_rdf_type_names_is_counted():
     """It is a value as another, not the text of its IRI."""
     assert _rows(
         _labelled_deans(), TYPED_BY_LABEL
         + "ans(x, count(k)) :- rdf:type(x, k), rdfs:label(k, 'professor')"
     ) == {("http://ex.org/Juan", 1), ("Ana", 1), ("Luis", 1)}
+
+
+def test_rdf_type_and_a_session_constant_in_an_aggregate():
+    nl = _labelled_deans()
+    nl.add_tuple_set([("Ana", 3), ("Luis", 4)], name="age")
+    nl.add_symbol(2, name="two")
+    assert _rows(
+        nl, TYPED_BY_LABEL + "r(sum(a * two)) :- rdf:type(x, k), "
+        "rdfs:label(k, 'professor'), exists(n; staff(x, n)), age(x, a)\n"
+        "ans(n) :- r(n)"
+    ) == {(14,)}
+
+
+def test_rdf_type_and_a_session_constant_in_a_condition():
+    nl = _labelled_deans()
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, "Ana"), (0.4, "Luis")], name="ill"
+    )
+    nl.add_tuple_set([(1, "Ana"), (2, "Luis")], name="e")
+    nl.add_symbol(1, name="one")
+    assert _rows(
+        nl, TYPED_BY_LABEL + "h(x, PROB) :- ill(x) // (rdf:type(x, k), "
+        "rdfs:label(k, 'professor'), ~exists(y; e(y, x), (y > one)))\n"
+        "ans(x) :- h(x, u)"
+    ) == {("Ana",)}
 
 
 def test_rdf_type_from_a_predicate_the_ontology_constrains_is_refused():
