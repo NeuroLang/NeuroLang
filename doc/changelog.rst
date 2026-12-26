@@ -63,6 +63,10 @@ Unreleased
 
 **Bug fixes:**
 
+- An event with the absence of another one, whose element a deterministic atom
+  or a constant restricts, as in ``PROB[a(s), ~b(s) // chosen(s), c(s)]`` with
+  an ``exists`` in each event, is lifted: the lifted solvers refused it with a
+  *NotUnateException*.
 - ``PROB[COUNT(x) θ k | a(x)]`` without a group variable gave no row when
 - A probabilistic query over only deterministic atoms that hold, as
   ``PROB[d('a')] = p`` or a condition ``p(x) // exists(z; d(z))``, failed with
