@@ -10,7 +10,8 @@
 #   smoke items;
 # - venv/: uv venv (Python 3.12, installed in python/: compute nodes do
 #   not see store3) with the four NeuroLang packages of
-#   ENGINE_COMMIT (not editable), duckdb and sqlglot pinned; uv's caches in
+#   ENGINE_COMMIT (from code/packages; uv installs three of them editable,
+#   in place in code/, which is the archive), duckdb and sqlglot pinned; uv's caches in
 #   scratch (B/uv_cache). The install runs on a compute node (srun);
 #   only mkdir, rsync and srun run on the login node.
 set -euo pipefail

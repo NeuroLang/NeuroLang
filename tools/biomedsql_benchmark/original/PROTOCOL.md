@@ -130,24 +130,32 @@ in lower case word by word; (2) no text an arm receives has five words in a row 
 answer, a gold UUID, or a decimal number that is a value of a gold result or of a reference answer; (3) no worked example;
 (4) the questions that name a value of the schema's sample rows. It runs in the oracle job on the dumped prompts of the
 pinned engine. Any finding in (1) to (3) stops the freeze. Result on the pinned engine (`results/leaks.txt`):
-**[written at the freeze]**. On the text of pull request 1811 alone (engine `e0e08bf17`, below; `results/leaks_1811.txt`):
-**[written when the check has run]**.
+**[written at the freeze]**. On the text of pull request 1811 (engine `e0e08bf17`, below; job 1089484,
+`results/precheck-e0e08bf17/leaks.txt`): the syntax reference names no table or column (as written or in lower case), shares
+no five words in a row with a question, holds no reference answer, gold UUID or decimal number of a gold result, and has
+no worked example. S's prompt: only 'UUID', from the answer sentence. N's whole prompt: the table and column names of its
+relation listing, and nine decimal numbers that are values of the schema's sample rows, which both arms read (that run
+of `leaks.py` did not yet find the schema text where N's prompt puts it on one line; `leaks.py` now does). 81 questions name
+a value of the sample rows.
 
 ## Engine
 
-**To pin: the first upstream NeuroLang master commit that contains pull requests 1811 and 1839**, unmodified; its sha is
-written in `ENGINE` and in this section at the freeze. On 2026-12-26 neither pull request is merged (upstream master is
-`031e847f5`, the merge of pull request 1813); the freeze waits for that commit.
+NeuroLang **`7d391a862a7f1e0f5cfa4ad0d434af9dcd0019a3`** (`ENGINE`), branch `pin/given-syntax` of NeuroLang/NeuroLang,
+unmodified: master `031e847f5` with pull requests 1839, 1810, 1811, 1812, 1836 and 1837 merged into it (none of them merged
+upstream on 2026-12-26; their heads then: 1839 `b306bd305`, 1810 `268a892f0`, 1811 `14416e19f`, 1812 `c6c229c1f`, 1836
+`903e27737`, 1837 `dff74ce05`). The reference text that arm N receives is the `DATALOG_REFERENCE` of this same commit. This
+engine differs from the one of stage 1 (master `031e847f5`, oracle job 1088778).
 
-Until then, the checks before the freeze (leak check, oracles, smoke test) run on **`e0e08bf17f484658d288ffe86613e622cae288f6`**
-(now in `ENGINE`), the build of the Amendment 25 region-activation test (`B/probquery/PROTOCOL.md`): master `031e847f5` with
-the heads of pull requests 1811 (`9b87045de`), 1812 (`1a612ed03`), 1836 (`8e6267408`) and 1837 (`dff74ce05`) merged into it
-(merge commits `32835d1a7`, `d0c3460f7`, `e0e08bf17`). Its `prompts.py` is that of pull request 1811's head.
+Checks before the pin ran on `e0e08bf17f484658d288ffe86613e622cae288f6`, the build of the Amendment 25 region-activation test
+(`B/probquery/PROTOCOL.md`: master `031e847f5` with the heads of pull requests 1811 `9b87045de`, 1812 `1a612ed03`, 1836
+`8e6267408` and 1837 `dff74ce05`): oracles, leak check and prompts in `results/precheck-e0e08bf17/` (job 1089484), smoke test
+below. Between `e0e08bf17` and `7d391a862` the reference differs only in the sentences on `PROB`, `MARG`, `EXPECT` and
+`EXPECT_NORM` (the forms of pull request 1839); its deterministic sentences are the same.
 
 The engine contains no `biomedsql` engine folder; `nl_engine.py` builds the five relations itself. On Margaret: a `git
 archive` of the engine commit, this folder laid over it (`margaret/setup.sh`), and a venv whose packages are listed in
-`venv_freeze.txt`. The oracle job checks that the installed packages are those of the archive, and every job that
-`code/SHA` equals `ENGINE`.
+`venv_freeze.txt` (the NeuroLang packages installed from the archive, three of them in place). Every job checks that
+`code/SHA` equals `ENGINE`, and the oracle job that the installed packages are those of the archive.
 
 **Oracles on the pinned engine.** Both oracles run again on it, as an sbatch job (`margaret/oracle.sbatch`), before the
 freeze. The Datalog oracle must give 524/544 as on `031e847f5`; any difference is reported before going on.
@@ -265,7 +273,9 @@ template: Q42.1300, Q49.48, Q11.1900, Q2.1774, Q50.184). Both arms ran all 5 to 
 again and scored: S EX 2/5 (2 to 4 steps), N EX 2/5 (3 to 7 steps), the same two items right. No error. These are
 unscored and are not part of the comparison; the records are in `results/smoke-unscored/qwen38-27b-ilaas/`. The smoke test
 runs again on the pinned engine and the final harness before the freeze (tag `qwen38-27b-ilaas-<engine>`); result:
-**[written at the freeze]**.
+**[written at the freeze]**. On engine `e0e08bf17` with this harness (jobs 1089485 N, 1089486 S): all 5 accepted and
+scored in both arms, no error; N EX 3/5 (3 to 5 steps), S EX 2/5 (2 to 5 steps); N's two clients and the run log
+worked (`results/smoke-unscored/qwen38-27b-ilaas-e0e08bf17/`).
 
 ## Limits said now
 
