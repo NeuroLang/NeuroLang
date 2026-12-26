@@ -2170,6 +2170,23 @@ def test_a_constant_is_used_inside_and_outside_of_aggregate(program, expected):
     assert set(nl.execute_datalog_program(program).to_unnamed()) == expected
 
 
+def test_a_constant_of_a_module_is_used_inside_and_outside_of_aggregate(
+    tmp_path
+):
+    """Also in the program that imports it, and in the module."""
+    (tmp_path / "m.dl").write_text(
+        "bound := 3\n"
+        "q(g, bound) :- AGGREGATE[g](w(g, x) @ sum(x)) = bound"
+    )
+    result = _weighed().execute_datalog_program(
+        f".import('{tmp_path / 'm.dl'}')\n"
+        "p(g, bound) :- AGGREGATE[g](w(g, x) @ sum(x)) = bound\n"
+        "ans(g) :- p(g, n), q(g, n), "
+        "AGGREGATE[g](w(g, x), x < bound @ sum(x)) >= bound"
+    )
+    assert set(result.to_unnamed()) == {("a",)}
+
+
 def test_a_rule_of_an_aggregate_alone_leaves_no_other_rule():
     nl = _weighed()
     nl.execute_datalog_program("q(n, g) :- AGGREGATE[g](w(g, x) @ sum(x)) = n")
