@@ -673,8 +673,13 @@ class SDDWMCSemiRingSolver(
             previous_probability = 0
             previous_expression = self.one()
             tag_expressions = []
+            # 1 but for the tolerance of a choice
+            total = df[prob_column].sum()
             for probability in df[prob_column]:
-                adjusted_probability = probability / (1 - previous_probability)
+                # given that no option before it holds; 0 / 0 is 0
+                adjusted_probability = probability and probability / max(
+                    probability, total - previous_probability
+                )
                 previous_probability += probability
                 previous_expression = self.generate_sdd_expression(
                     adjusted_probability, tag_expressions, previous_expression

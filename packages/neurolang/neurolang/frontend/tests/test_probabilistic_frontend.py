@@ -2408,6 +2408,30 @@ def test_argument_types_of_probabilistic_relations(kind):
         assert probabilities[value] == pytest.approx(p)
 
 
+@pytest.mark.parametrize("last", [0., 1e-6])
+def test_model_counting_of_a_choice_ending_with_almost_0(last):
+    """The options before the last sum to 1, so that nothing is left to divide
+    by for the last one: it raised a ZeroDivisionError."""
+    nl = NeurolangPDL()
+    nl.add_probabilistic_choice_from_tuples(
+        [(.4, "a"), (.6, "b"), (last, "c")], name="h"
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(.5, "a"), (.25, "b"), (1., "c")], name="q"
+    )
+    ((p,),) = nl.execute_datalog_program(
+        "ans(PROB) :- ~exists(x; h(x), q(x))"
+    )
+    assert p == pytest.approx(1 - .4 * .5 - .6 * .25, abs=1e-5)
+    # the last option keeps its probability, and its row if it has one
+    result = nl.execute_datalog_program(
+        "ans(PROB) :- ~exists(x; h(x), (x != 'c'))"
+    )
+    assert [p for (p,) in result] == [
+        pytest.approx(p, rel=1e-5, abs=0.) for p in (last,) if p
+    ]
+
+
 @pytest.mark.parametrize("program, expected", (
     (
         "q(PROB) :- selected_study(s), "
