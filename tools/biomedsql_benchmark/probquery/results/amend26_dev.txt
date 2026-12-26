@@ -1,0 +1,4 @@
+# Amendment 26, written by amend26_dev.py: 24 development questions, one run, not a result
+SQL with the advice: 22 of 24 right; wrong reverse-n8, giventwo-n8; no answer none
+NeuroLang, earlier syntax: 17 of 24 right; wrong any-n9, both-n9, twoplus-n8, twoplus-n9, expected-n8, given-n8, given-n9; no answer none
+NeuroLang, // always given: 21 of 24 right; wrong both-n9, expected-n9, twoconcepts-n9; no answer none

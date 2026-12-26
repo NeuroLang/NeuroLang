@@ -1,0 +1,1495 @@
+## qgs run 1 any-n1 (other): answer 0.849059928393212, reference 0.0226872
+Give the probability that a study on deception, drawn at random, activates a parcel or more of the left auditory cortex.
+ans(p) :- PROB[exists(r; region_active(s, r)), region_label(r, 'left auditory cortex') // selected_study(s), concept_of(s, 'deception')] = p
+
+## qgs run 1 both-n6 (other): answer 0.8228728868977654, reference 0.00659563
+We draw a study on prospective memory at random. With what probability are both areas active in it, the right somatomotor cortex and the right intraparietal sulcus? An area is active when at least one of its parcels is.
+ans(p) :- PROB[exists(r1; region_active(s, r1)), exists(r2; region_active(s, r2)) // selected_study(s), concept_of(s, 'prospective memory'), region_label(r1, 'right somatomotor cortex'), region_label(r2, 'right intraparietal sulcus')] = p.
+
+## qgs run 1 onlyfirst-n0 (other): answer 0.02404207034534867, reference 0.0221061
+We draw a study on planning at random. With what probability is at least one parcel of the left temporal pole active in it while every parcel of the left inferior parietal lobule is inactive?
+tp(r) :- region_label(r, 'left temporal pole')
+ipl(r) :- region_label(r, 'left inferior parietal lobule')
+ans(p) :- PROB[exists(r; region_active(s, r), tp(r)) // selected_study(s), concept_of(s, 'planning'), ~exists(r2; region_active(s, r2), ipl(r2))] = p
+
+## qgs run 1 expected-n4 (other): answer 3.11103123681964, reference 0.0361748
+We draw a study on verbal memory at random. On average, how many parcels of the right temporo-occipital cortex are active in it?
+ans(n) :- EXPECT[1; region_active(study, region), selected_study(study), region_label(region, 'right temporo-occipital cortex') // selected_study(study), concept_of(study, 'verbal memory')] = n
+
+## qgs run 1 expected-n5 (no study chosen): answer 5.26456707053584, reference 0.159532
+Give the average number of parcels of the right medial prefrontal cortex that a study on auditory feedback, drawn at random, activates.
+ans(n) :- EXPECT[1; region_active(study, region), region_label(region, 'right medial prefrontal cortex') // concept_of(study, 'auditory feedback')] = n
+
+## qgs run 1 expected-n6 (joint): answer 0.0007069828204696959, reference 0.315513
+We draw a study on long term memory at random. On average, how many parcels of the DefaultB network are active in it?
+ans(n) :- EXPECT[1; region_active(s, r), concept_of(s, 'long term memory'), region_network(r, 'DefaultB'), selected_study(s)] = n
+
+## qgs run 1 given-n0 (no answer): answer None, reference 0.0153023
+We draw a study on divided attention at random and see at least one parcel of the right retrosplenial cortex active in it. With what probability is at least one parcel of the right temporo-occipital cortex active in it as well?
+div_study(s) :- selected_study(s), concept_of(s, 'divided attention')
+ans(p) :- PROB[COUNT(r; region_active(s, r)) >= 1 // div_study(s)] = p
+no final answer after 25 steps
+
+## qgs run 1 either-n1 (joint): answer 0.00017008739693468477, reference 0.0495718
+Give the probability that a study on metacognition, drawn at random, activates one parcel or more in the left intraparietal sulcus and the right parieto-occipital cortex taken together.
+target_region(r) :- region_label(r, name), (name == 'left intraparietal sulcus' | name == 'right parieto-occipital cortex')
+active_target(s, r) :- region_active(s, r), target_region(r)
+metacog_active(s, r) :- active_target(s, r), concept_of(s, 'metacognition')
+ans(p) :- PROB[COUNT(r; metacog_active(s, r)) >= 1 // selected_study(s)] = p
+
+## qgs run 1 either-n4 (joint): answer 0.0005748115089552201, reference 0.0954521
+We draw a study on verbal memory at random. With what probability is at least one parcel of the left inferior parietal lobule, or at least one parcel of the right retrosplenial cortex, active in it? Both may be.
+lip_parcel(r) :- region_label(r, 'left inferior parietal lobule')
+rsc_parcel(r) :- region_label(r, 'right retrosplenial cortex')
+ans(p) :- PROB[exists(s; selected_study(s), concept_of(s, 'verbal memory'), exists(r; (lip_parcel(r) | rsc_parcel(r)), region_active(s, r)))] = p
+
+## qgs run 1 giventwo-n4 (other): answer 0.03408292879347031, reference 0.370643
+We draw a study on auditory feedback at random and see at least one parcel of the right intraparietal sulcus and at least one parcel of the left inferior parietal lobule active in it. With what probability is at least one parcel of the right frontal eye field active in it as well?
+ans(p) :-
+  PROB[
+    (exists(r3; region_active(s, r3)))
+    // (selected_study(s),
+        concept_of(s, 'auditory feedback'),
+        exists(r1; region_active(s, r1)),
+        exists(r2; region_active(s, r2)),
+        region_label(r1, 'right intraparietal sulcus'),
+        region_label(r2, 'left inferior parietal lobule'),
+        region_label(r3, 'right frontal eye field'))
+  ] = p
+
+## qgs run 2 any-n1 (other): answer 0.849059928393212, reference 0.0226872
+Give the probability that a study on deception, drawn at random, activates a parcel or more of the left auditory cortex.
+ans(p) :- PROB[exists(r; region_active(s, r)), region_label(r, 'left auditory cortex') // selected_study(s), concept_of(s, 'deception')] = p
+
+## qgs run 2 both-n1 (other): answer 0.7129812360189255, reference 0.00638049
+Give the probability that a study on cognition, drawn at random, activates a parcel or more of the left inferior parietal lobule together with a parcel or more of the right temporo-occipital cortex.
+ans(p) :- PROB[exists(r1; region_active(s, r1)), exists(r2; region_active(s, r2)), region_label(r1, 'left inferior parietal lobule'), region_label(r2, 'right temporo-occipital cortex') // selected_study(s), concept_of(s, 'cognition')] = p
+
+## qgs run 2 both-n7 (joint): answer 5.6409877692761157e-05, reference 0.00551774
+Give the probability that a study on auditory perception, drawn at random, activates a parcel or more of the left lateral prefrontal cortex together with a parcel or more of the right parieto-occipital cortex.
+ans(p) :- PROB[exists(s, r1, r2; selected_study(s), concept_of(s, 'auditory perception'), region_active(s, r1), region_label(r1, 'left lateral prefrontal cortex'), region_active(s, r2), region_label(r2, 'right parieto-occipital cortex'))] = p
+
+## qgs run 2 onlyfirst-n0 (other): answer 0.025659739657146158, reference 0.0221061
+We draw a study on planning at random. With what probability is at least one parcel of the left temporal pole active in it while every parcel of the left inferior parietal lobule is inactive?
+tp_parcel(r) :- region_label(r, 'left temporal pole')
+ipl_parcel(r) :- region_label(r, 'left inferior parietal lobule')
+tp_active(s) :- region_active(s, r), tp_parcel(r)
+no_ipl(s) :- ipl_parcel(r), ~region_active(s, r)
+ans(p) :- PROB[(tp_active(s), no_ipl(s)) // (selected_study(s), concept_of(s, 'planning'))] = p
+
+## qgs run 2 expected-n1 (joint): answer 3.258251358126542e-05, reference 0.0132946
+Give the average number of parcels of the left parietal operculum that a study on prospective memory, drawn at random, activates.
+active_parcel(s, r) :- region_active(s, r), region_label(r, 'left parietal operculum'), selected_study(s), concept_of(s, 'prospective memory')
+ans(n) :- EXPECT[COUNT(r; active_parcel(s, r))] = n
+
+## qgs run 2 expected-n7 (joint): answer 0.0009717245613656641, reference 0.355826
+Give the average number of parcels of the VisCent network that a study on retrieval, drawn at random, activates.
+ans(n) :- EXPECT[1; region_active(s, r), region_network(r, 'VisCent'), selected_study(s), concept_of(s, 'retrieval')] = n
+
+## qgs run 2 reverse-n2 (no answer): answer None, reference 0.00829222
+We draw a study at random and see at least one parcel of the LimbicB network active in it. With what probability is the study on verbal memory?
+
+LLMError: openai-compatible: cannot reach the API (Server disconnected without sending a response.).
+
+## qgs run 2 reverse-n5 (no study chosen): answer 0.999998423368694, reference 0.00899915
+Give the probability that a study, drawn at random and found to activate a parcel or more of the left dorsal prefrontal cortex, is on anticipation.
+ans(p) :- PROB[concept_of(s, 'anticipation') // exists(r; region_active(s, r), region_label(r, 'left dorsal prefrontal cortex'))] = p
+
+## qgs run 2 either-n3 (other): answer 0.0054370424819759665, reference 0.117286
+Give the probability that a study on verbal memory, drawn at random, activates one parcel or more in the left medial prefrontal cortex and the left frontal eye field taken together.
+ans(p) :- PROB[exists(r1; region_label(r1, 'left medial prefrontal cortex'), region_active(s, r1)), exists(r2; region_label(r2, 'left frontal eye field'), region_active(s, r2)) // selected_study(s), concept_of(s, 'verbal memory')] = p
+
+## qgs run 2 three-n1 (other): answer 0.8259893744174381, reference 0.0122456
+Give the probability that a study on word generation, drawn at random, activates a parcel or more of the left frontal operculum, a parcel or more of the left lateral prefrontal cortex and a parcel or more of the left superior parietal lobule, all in that same study.
+ans(p) :-
+  PROB[
+    (exists(r1; region_active(s, r1)),
+     exists(r2; region_active(s, r2)),
+     exists(r3; region_active(s, r3)))
+    // (selected_study(s), concept_of(s, 'word generation'),
+        region_label(r1, 'left frontal operculum'),
+        region_label(r2, 'left lateral prefrontal cortex'),
+        region_label(r3, 'left superior parietal lobule'))
+  ] = p
+
+## qgs run 2 three-n5 (other): answer 0.7668445308006658, reference 0.00698019
+Give the probability that a study on vigilance, drawn at random, activates a parcel or more of the left insula, a parcel or more of the right lateral prefrontal cortex and a parcel or more of the right precuneus and posterior cingulate cortex, all in that same study.
+ans(p) :- PROB[(exists(r1; region_active(s, r1)), region_label(r1, 'left insula'), exists(r2; region_active(s, r2)), region_label(r2, 'right lateral prefrontal cortex'), exists(r3; region_active(s, r3)), region_label(r3, 'right precuneus and posterior cingulate cortex')) // selected_study(s), concept_of(s, 'vigilance')] = p
+
+## qgs run 2 twoconcepts-n3 (other): answer 0.7829152330999611, reference 0.116802
+Among the studies on both encoding and episodic memory, give the probability that one drawn at random activates a parcel or more of the DorsAttnB network.
+ans(p) :- PROB[exists(r; region_active(s, r)), region_network(r, 'DorsAttnB') // selected_study(s), concept_of(s, 'encoding'), concept_of(s, 'episodic memory')] = p
+
+## qgs run 3 any-n7 (other): answer 0.7399931922183821, reference 0.135806
+Give the probability that a study on declarative memory, drawn at random, activates a parcel or more of the SomMotB network.
+ans(p) :- PROB[exists(r; region_active(s, r)), region_network(r, 'SomMotB') // selected_study(s), concept_of(s, 'declarative memory')] = p
+
+## qgs run 3 both-n7 (joint): answer 5.6409877692761157e-05, reference 0.00551774
+Give the probability that a study on auditory perception, drawn at random, activates a parcel or more of the left lateral prefrontal cortex together with a parcel or more of the right parieto-occipital cortex.
+ans(p) :- PROB[exists(s, r1, r2; selected_study(s), concept_of(s, 'auditory perception'), region_active(s, r1), region_label(r1, 'left lateral prefrontal cortex'), region_active(s, r2), region_label(r2, 'right parieto-occipital cortex'))] = p
+
+## qgs run 3 either-n1 (other): answer 0.0006418963256033967, reference 0.0495718
+Give the probability that a study on metacognition, drawn at random, activates one parcel or more in the left intraparietal sulcus and the right parieto-occipital cortex taken together.
+left_ips_active(study) :- region_active(study, r), region_label(r, 'left intraparietal sulcus')
+right_po_active(study) :- region_active(study, r), region_label(r, 'right parieto-occipital cortex')
+ans(p) :- PROB[left_ips_active(study), right_po_active(study) // selected_study(study), concept_of(study, 'metacognition')] = p
+
+## qgs run 3 three-n5 (other): answer 0.0028996292040638564, reference 0.00698019
+Give the probability that a study on vigilance, drawn at random, activates a parcel or more of the left insula, a parcel or more of the right lateral prefrontal cortex and a parcel or more of the right precuneus and posterior cingulate cortex, all in that same study.
+ans(p) :- PROB[exists(r1; region_active(s, r1)), exists(r2; region_active(s, r2)), exists(r3; region_active(s, r3)), concept_of(s, 'vigilance'), region_label(r1, 'left insula'), region_label(r2, 'right lateral prefrontal cortex'), region_label(r3, 'right precuneus and posterior cingulate cortex') // selected_study(s)] = p
+
+## qgs run 3 twoconcepts-n7 (other): answer 0.8247847247594857, reference 0.25942
+Among the studies on both problem solving and planning, give the probability that one drawn at random activates a parcel or more of the DorsAttnA network.
+ans(p) :- PROB[exists(r; region_active(s, r)), region_network(r, 'DorsAttnA') // selected_study(s), concept_of(s, 'problem solving'), concept_of(s, 'planning')] = p
+
+## qgt run 1 both-n2 (joint): answer 0.00010647211892808284, reference 0.0292409
+We draw a study on encoding at random. With what probability are both areas active in it, the right inferior parietal lobule and the left precuneus and posterior cingulate cortex? An area is active when at least one of its parcels is.
+ans(p) :-
+  PROB[exists(s; selected_study(s), concept_of(s, 'encoding'),
+    exists(r1; region_label(r1, 'right inferior parietal lobule'), region_active(s, r1)),
+    exists(r2; region_label(r2, 'left precuneus and posterior cingulate cortex'), region_active(s, r2)))] = p
+
+## qgt run 1 onlyfirst-n0 (joint): answer 8.358845980716253e-05, reference 0.0221061
+We draw a study on planning at random. With what probability is at least one parcel of the left temporal pole active in it while every parcel of the left inferior parietal lobule is inactive?
+tp(r) :- region_label(r, 'left temporal pole')
+ipl(r) :- region_label(r, 'left inferior parietal lobule')
+ans(p) :- PROB[COUNT(r) >= 1 // selected_study(s), concept_of(s, 'planning'), region_active(s, r), tp(r), ~exists(r2; ipl(r2), region_active(s, r2))] = p
+
+## qgt run 1 onlyfirst-n6 (joint): answer 0.0003862021171121423, reference 0.157581
+We draw a study on prospective memory at random. With what probability is at least one parcel of the right medial prefrontal cortex active in it while every parcel of the right frontal operculum is inactive?
+ans(p) :-
+  PROB[COUNT(r) >= 1 // selected_study(s), concept_of(s, 'prospective memory'), region_label(r, 'right medial prefrontal cortex'), region_active(s, r), ~exists(o; region_label(o, 'right frontal operculum'), region_active(s, o))] = p
+
+## qgt run 1 twoplus-n0 (joint): answer 7.023075016944746e-05, reference 0.0204687
+We draw a study on metacognition at random. With what probability are at least two different parcels of the left lateral prefrontal cortex active in it?
+ans(p) :- PROB[COUNT(region) >= 2 // selected_study(s), concept_of(s, 'metacognition'), region_active(s, region), region_label(region, 'left lateral prefrontal cortex')] = p
+
+## qgt run 1 twoplus-n1 (joint): answer 8.018655675342159e-05, reference 0.0212064
+Give the probability that a study on vigilance, drawn at random, activates two or more parcels of the left lateral prefrontal cortex.
+ans(p) :- PROB[COUNT(r) >= 2 // selected_study(s), concept_of(s, 'vigilance'), region_active(s, r), region_label(r, 'left lateral prefrontal cortex')] = p
+
+## qgt run 1 twoplus-n2 (joint): answer 0.0004365014048103781, reference 0.155842
+We draw a study on divided attention at random. With what probability are at least two different parcels of the ContA network active in it?
+ans(p) :- PROB[COUNT(r) >= 2 // selected_study(s), concept_of(s, 'divided attention'), region_active(s, r), region_network(r, 'ContA')] = p
+
+## qgt run 1 twoplus-n4 (joint): answer 7.451257389888452e-05, reference 0.0332536
+We draw a study on attention shifting at random. With what probability are at least two different parcels of the left superior parietal lobule active in it?
+ans(p) :- PROB[COUNT(r) >= 2 // selected_study(s), concept_of(s, 'attention shifting'), region_active(s, r), region_label(r, 'left superior parietal lobule')] = p
+
+## qgt run 1 twoplus-n5 (joint): answer 0.0001673118550604158, reference 0.0597345
+Give the probability that a study on divided attention, drawn at random, activates two or more parcels of the right lateral prefrontal cortex.
+ans(p) :- PROB[COUNT(r) >= 2 // selected_study(s), concept_of(s, 'divided attention'), region_label(r, 'right lateral prefrontal cortex'), region_active(s, r)] = p
+
+## qgt run 1 twoplus-n7 (joint): answer 0.000140116379017331, reference 0.0370556
+Give the probability that a study on vigilance, drawn at random, activates two or more parcels of the DefaultB network.
+ans(p) :- PROB[COUNT(region) >= 2 // selected_study(study), concept_of(study, 'vigilance'), region_active(study, region), region_network(region, 'DefaultB')] = p
+
+## qgt run 1 expected-n5 (joint): answer 0.00036864134658188077, reference 0.159532
+Give the average number of parcels of the right medial prefrontal cortex that a study on auditory feedback, drawn at random, activates.
+ans(n) :- EXPECT[COUNT(region) // selected_study(study), concept_of(study, 'auditory feedback'), region_active(study, region), region_label(region, 'right medial prefrontal cortex')] = n
+
+## qgt run 1 expected-n6 (other): answer 10.096421659127728, reference 0.315513
+We draw a study on long term memory at random. On average, how many parcels of the DefaultB network are active in it?
+ans(n) :- EXPECT[1 // region_active(s, r), region_network(r, 'DefaultB') // selected_study(s), concept_of(s, 'long term memory')] = n
+
+## qgt run 1 either-n1 (other): answer 0.0006418963256033967, reference 0.0495718
+Give the probability that a study on metacognition, drawn at random, activates one parcel or more in the left intraparietal sulcus and the right parieto-occipital cortex taken together.
+lis_region(r) :- region_label(r, 'left intraparietal sulcus')
+rpoc_region(r) :- region_label(r, 'right parieto-occipital cortex')
+ans(p) :- PROB[ (exists(r1; region_active(s, r1), lis_region(r1)), exists(r2; region_active(s, r2), rpoc_region(r2))) // selected_study(s), concept_of(s, 'metacognition') ] = p
+
+## qgt run 1 either-n3 (other): answer 0.0054370424819759665, reference 0.117286
+Give the probability that a study on verbal memory, drawn at random, activates one parcel or more in the left medial prefrontal cortex and the left frontal eye field taken together.
+ans(p) :- PROB[exists(r1; region_active(s, r1), region_label(r1, 'left medial prefrontal cortex'), exists(r2; region_active(s, r2), region_label(r2, 'left frontal eye field'))) // selected_study(s), concept_of(s, 'verbal memory')] = p
+
+## qgt run 1 either-n5 (joint): answer 0.0005259248301853943, reference 0.214592
+Give the probability that a study on prospective memory, drawn at random, activates one parcel or more in the left postcentral cortex and the left superior parietal lobule taken together.
+ans(p) :- PROB[COUNT(r) >= 1 // selected_study(s), concept_of(s, 'prospective memory'), region_active(s, r), (region_label(r, 'left postcentral cortex') | region_label(r, 'left superior parietal lobule'))] = p
+
+## qgt run 1 three-n1 (other): answer 0.0030075938288429927, reference 0.0122456
+Give the probability that a study on word generation, drawn at random, activates a parcel or more of the left frontal operculum, a parcel or more of the left lateral prefrontal cortex and a parcel or more of the left superior parietal lobule, all in that same study.
+ans(p) :-
+  PROB[
+    exists(r1; region_active(s, r1)),
+    exists(r2; region_active(s, r2)),
+    exists(r3; region_active(s, r3)),
+    region_label(r1, 'left frontal operculum'),
+    region_label(r2, 'left lateral prefrontal cortex'),
+    region_label(r3, 'left superior parietal lobule'),
+    concept_of(s, 'word generation'),
+    selected_study(s)
+  ] = p
+
+## qgt run 1 three-n5 (other): answer 0.7668445308006656, reference 0.00698019
+Give the probability that a study on vigilance, drawn at random, activates a parcel or more of the left insula, a parcel or more of the right lateral prefrontal cortex and a parcel or more of the right precuneus and posterior cingulate cortex, all in that same study.
+ans(p) :- PROB[exists(r1; region_active(s, r1)), exists(r2; region_active(s, r2)), exists(r3; region_active(s, r3)) // selected_study(s), concept_of(s, 'vigilance'), region_label(r1, 'left insula'), region_label(r2, 'right lateral prefrontal cortex'), region_label(r3, 'right precuneus and posterior cingulate cortex')] = p
+
+## qgt run 1 giventwo-n3 (other): answer 0.21850289898968517, reference 0.191069
+Give the probability that a study on set shifting, drawn at random and found to activate both a parcel or more of the left superior parietal lobule and a parcel or more of the left somatomotor cortex, also activates a parcel or more of the right insula.
+left_spl(r) :- region_label(r, 'left superior parietal lobule')
+left_somato(r) :- region_label(r, 'left somatomotor cortex')
+right_ins(r) :- region_label(r, 'right insula')
+ans(p) :- PROB[exists(r3; region_active(s, r3)) // selected_study(s), concept_of(s, 'set shifting'), exists(r1; region_active(s, r1)), exists(r2; region_active(s, r2)), left_spl(r1), left_somato(r2), right_ins(r3)] = p
+
+## qgt run 1 twoconcepts-n7 (other): answer 0.8247847247594857, reference 0.25942
+Among the studies on both problem solving and planning, give the probability that one drawn at random activates a parcel or more of the DorsAttnA network.
+ans(p) :- PROB[exists(r; region_active(s, r)), region_network(r, 'DorsAttnA') // selected_study(s), concept_of(s, 'problem solving'), concept_of(s, 'planning')] = p
+
+## qgt run 2 any-n3 (joint): answer 0.0010088837610834444, reference 0.098684
+Give the probability that a study on auditory perception, drawn at random, activates a parcel or more of the VisCent network.
+ans(p) :- PROB[COUNT(r) >= 1 // selected_study(s), concept_of(s, 'auditory perception'), region_active(s, r), region_network(r, 'VisCent')] = p
+
+## qgt run 2 both-n2 (joint): answer 0.00010647211892808284, reference 0.0292409
+We draw a study on encoding at random. With what probability are both areas active in it, the right inferior parietal lobule and the left precuneus and posterior cingulate cortex? An area is active when at least one of its parcels is.
+ans(p) :-
+  PROB[exists(s; selected_study(s), concept_of(s, 'encoding'),
+    exists(r1; region_label(r1, 'right inferior parietal lobule'), region_active(s, r1)),
+    exists(r2; region_label(r2, 'left precuneus and posterior cingulate cortex'), region_active(s, r2)))] = p
+
+## qgt run 2 onlyfirst-n2 (other): answer 0.00044471958073783927, reference 0.0335926
+We draw a study on anticipation at random. With what probability is at least one parcel of the right frontal operculum active in it while every parcel of the right medial prefrontal cortex is inactive?
+ans(p) :- PROB[COUNT(r) >= 1 // selected_study(s), concept_of(s, 'anticipation'), region_label(r, 'right frontal operculum'), region_active(s, r), region_label(r2, 'right medial prefrontal cortex'), ~region_active(s, r2)] = p
+
+## qgt run 2 twoplus-n0 (joint): answer 7.023075016944746e-05, reference 0.0204687
+We draw a study on metacognition at random. With what probability are at least two different parcels of the left lateral prefrontal cortex active in it?
+ans(p) :- PROB[COUNT(region) >= 2 // selected_study(study), concept_of(study, 'metacognition'), region_active(study, region), region_label(region, 'left lateral prefrontal cortex')] = p
+
+## qgt run 2 twoplus-n3 (joint): answer 0.0003764815545193505, reference 0.103395
+Give the probability that a study on encoding, drawn at random, activates two or more parcels of the VisCent network.
+ans(p) :- PROB[COUNT(r) >= 2 // selected_study(s), concept_of(s, 'encoding'), region_active(s, r), region_network(r, 'VisCent')] = p
+
+## qgt run 2 twoplus-n4 (joint): answer 7.451257389888452e-05, reference 0.0332536
+We draw a study on attention shifting at random. With what probability are at least two different parcels of the left superior parietal lobule active in it?
+ans(p) :- PROB[COUNT(r) >= 2 // selected_study(s), concept_of(s, 'attention shifting'), region_active(s, r), region_label(r, 'left superior parietal lobule')] = p
+
+## qgt run 2 twoplus-n5 (joint): answer 0.0001673118550604158, reference 0.0597345
+Give the probability that a study on divided attention, drawn at random, activates two or more parcels of the right lateral prefrontal cortex.
+ans(p) :- PROB[COUNT(r) >= 2 // selected_study(s), concept_of(s, 'divided attention'), region_active(s, r), region_label(r, 'right lateral prefrontal cortex')] = p
+
+## qgt run 2 twoplus-n6 (joint): answer 0.00011858037977957261, reference 0.0413036
+We draw a study on interference resolution at random. With what probability are at least two different parcels of the TempPar network active in it?
+ans(p) :- PROB[COUNT(region) >= 2 // selected_study(study), concept_of(study, 'interference resolution'), region_network(region, 'TempPar'), region_active(study, region)] = p
+
+## qgt run 2 expected-n3 (joint): answer 0.0007868808076816983, reference 0.229336
+Give the average number of parcels of the ContA network that a study on metacognition, drawn at random, activates.
+ans(n) :- EXPECT[COUNT(region) // selected_study(study), concept_of(study, 'metacognition'), region_active(study, region), region_network(region, 'ContA')] = n
+
+## qgt run 2 expected-n4 (joint): answer 0.00021784407512216516, reference 0.0361748
+We draw a study on verbal memory at random. On average, how many parcels of the right temporo-occipital cortex are active in it?
+ans(n) :- EXPECT[COUNT(r) // selected_study(s), concept_of(s, 'verbal memory'), region_active(s, r), region_label(r, 'right temporo-occipital cortex')] = n
+
+## qgt run 2 expected-n7 (joint): answer 0.0009717245613656641, reference 0.355826
+Give the average number of parcels of the VisCent network that a study on retrieval, drawn at random, activates.
+ans(n) :- EXPECT[COUNT(region) // selected_study(study), concept_of(study, 'retrieval'), region_active(study, region), region_network(region, 'VisCent')] = n
+
+## qgt run 2 either-n4 (joint): answer 0.0005748115089552201, reference 0.0954521
+We draw a study on verbal memory at random. With what probability is at least one parcel of the left inferior parietal lobule, or at least one parcel of the right retrosplenial cortex, active in it? Both may be.
+ans(p) :- PROB[COUNT(r) >= 1 // selected_study(s), concept_of(s, 'verbal memory'), region_active(s, r), (region_label(r, 'left inferior parietal lobule') | region_label(r, 'right retrosplenial cortex'))] = p
+
+## qgt run 3 any-n2 (joint): answer 0.000841405369592246, reference 0.353415
+We draw a study on action selection at random. With what probability is at least one parcel of the DorsAttnB network active in it?
+ans(p) :- PROB[COUNT(r) >= 1 // selected_study(study), concept_of(study, 'action selection'), region_network(r, 'DorsAttnB'), region_active(study, r)] = p
+
+## qgt run 3 onlyfirst-n1 (other): answer 0.00044901903627968015, reference 0.0697031
+Give the probability that a study on verbal memory, drawn at random, activates a parcel or more of the left inferior parietal lobule but not a single parcel of the right lateral temporal cortex.
+ans(p) :- PROB[COUNT(r) >= 1 // selected_study(s), concept_of(s, 'verbal memory'), region_active(s, r), region_label(r, 'left inferior parietal lobule'), region_label(r2, 'right lateral temporal cortex'), ~(region_active(s, r2))] = p
+
+## qgt run 3 twoplus-n1 (joint): answer 8.018655675342159e-05, reference 0.0212064
+Give the probability that a study on vigilance, drawn at random, activates two or more parcels of the left lateral prefrontal cortex.
+ans(p) :- PROB[COUNT(r) >= 2 // selected_study(s), concept_of(s, 'vigilance'), region_active(s, r), region_label(r, 'left lateral prefrontal cortex')] = p
+
+## qgt run 3 twoplus-n2 (joint): answer 0.0004365014048103781, reference 0.155842
+We draw a study on divided attention at random. With what probability are at least two different parcels of the ContA network active in it?
+ans(p) :- PROB[COUNT(r) >= 2 // selected_study(s), concept_of(s, 'divided attention'), region_active(s, r), region_network(r, 'ContA')] = p
+
+## qgt run 3 twoplus-n4 (joint): answer 7.451257389888452e-05, reference 0.0332536
+We draw a study on attention shifting at random. With what probability are at least two different parcels of the left superior parietal lobule active in it?
+ans(p) :- PROB[COUNT(r) >= 2 // selected_study(s), concept_of(s, 'attention shifting'), region_active(s, r), region_label(r, 'left superior parietal lobule')] = p
+
+## qgt run 3 expected-n6 (joint): answer 0.0007069828204696959, reference 0.315513
+We draw a study on long term memory at random. On average, how many parcels of the DefaultB network are active in it?
+ans(n) :- EXPECT[1 // selected_study(study), concept_of(study, 'long term memory'), region_active(study, region), region_network(region, 'DefaultB')] = n
+
+## qgt run 3 expected-n7 (joint): answer 0.0009717245613656641, reference 0.355826
+Give the average number of parcels of the VisCent network that a study on retrieval, drawn at random, activates.
+ans(n) :- EXPECT[COUNT(region) // selected_study(study), concept_of(study, 'retrieval'), region_active(study, region), region_network(region, 'VisCent')] = n
+
+## qgt run 3 either-n1 (joint): answer 0.0001700873969346848, reference 0.0495718
+Give the probability that a study on metacognition, drawn at random, activates one parcel or more in the left intraparietal sulcus and the right parieto-occipital cortex taken together.
+target_region(r) :- region_label(r, name), (name == 'left intraparietal sulcus' | name == 'right parieto-occipital cortex')
+ans(p) :- PROB[COUNT(r) >= 1 // selected_study(s), concept_of(s, 'metacognition'), region_active(s, r), target_region(r)] = p
+
+## qgt run 3 either-n2 (joint): answer 0.0004377431032181631, reference 0.0726908
+We draw a study on verbal memory at random. With what probability is at least one parcel of the right frontal eye field, or at least one parcel of the right intraparietal sulcus, active in it? Both may be.
+ans(probability) :- PROB[COUNT(r) >= 1 // selected_study(s), concept_of(s, 'verbal memory'), region_active(s, r), (r == 282 | r == 283 | r == 284 | r == 325 | r == 326 | r == 327 | r == 328)] = probability
+
+## qgt run 3 three-n4 (no study chosen): answer 0.2860221627497975, reference 0.00654246
+We draw a study on visual memory at random. With what probability are all three areas active in it, the right dorsal prefrontal cortex, the right lateral prefrontal cortex and the right medial prefrontal cortex? An area is active when at least one of its parcels is.
+area_dorsal(s) :- region_active(s, r), region_label(r, 'right dorsal prefrontal cortex').
+area_lateral(s) :- region_active(s, r), region_label(r, 'right lateral prefrontal cortex').
+area_medial(s) :- region_active(s, r), region_label(r, 'right medial prefrontal cortex').
+ans(p) :- PROB[area_dorsal(s), area_lateral(s), area_medial(s) // concept_of(s, 'visual memory')] = p.
+
+## qgt run 3 twoconcepts-n2 (joint): answer 4.1501720220283885e-05, reference 0.0423347
+We draw at random a study that is on intentionality and on theory of mind. With what probability is at least one parcel of the LimbicA network active in it?
+ans(p) :- PROB[COUNT(r) >= 1 // selected_study(s), concept_of(s, 'intentionality'), concept_of(s, 'theory of mind'), region_active(s, r), region_network(r, 'LimbicA')] = p
+
+## s1ep run 1 one-n2 (joint): answer 4.218259495513037e-05, reference 0.0188253
+We draw a study on attention shifting at random. With what probability is parcel 279 active in it?
+SELECT SUM(ra.prob) / (SELECT COUNT(*) FROM selected_study) AS p
+FROM region_active ra
+JOIN concept_of co ON co.study = ra.study
+WHERE co.concept = 'attention shifting' AND ra.region = 279
+
+## s1ep run 1 one-n6 (other): answer 0.034601162176439514, reference 0.00593163
+We draw a study on fear at random. With what probability is parcel 218 active in it?
+SELECT SUM(ra.prob) / (SELECT COUNT(*) FROM selected_study) AS p
+FROM region_active ra
+JOIN concept_of co ON co.study = ra.study
+WHERE ra.region = 218 AND co.concept = 'fear'
+
+## s1ep run 1 any-n1 (other): answer 0.025707408309192582, reference 0.0226872
+Give the probability that a study on deception, drawn at random, activates a parcel or more of the left auditory cortex.
+WITH per_study AS (
+  SELECT s.study,
+         1.0 - (1 - COALESCE(SUM(ra.prob),0)) AS p_any
+  FROM selected_study s
+  JOIN concept_of c ON c.study = s.study AND c.concept = 'deception'
+  LEFT JOIN region_active ra ON ra.study = s.study AND ra.region IN (44,45,49,50)
+  GROUP BY s.study
+)
+SELECT COUNT(*), SUM(p_any) FROM per_study
+
+## s1ep run 1 any-n2 (other): answer 0.3876164542950601, reference 0.353415
+We draw a study on action selection at random. With what probability is at least one parcel of the DorsAttnB network active in it?
+WITH ds AS (SELECT s.study FROM selected_study s JOIN concept_of c ON c.study=s.study WHERE c.concept='action selection'),
+reg AS (SELECT region FROM region_network WHERE network='DorsAttnB'),
+per AS (
+  SELECT d.study,
+         1 - EXP(SUM(LN(1 - ra.prob))) AS p_atleast
+  FROM ds d
+  JOIN reg r ON 1=1
+  JOIN region_active ra ON ra.study=d.study AND ra.region=r.region
+  GROUP BY d.study
+)
+SELECT AVG(p_atleast) FROM per
+
+## s1ep run 1 any-n7 (other): answer 0.739993192218382, reference 0.135806
+Give the probability that a study on declarative memory, drawn at random, activates a parcel or more of the SomMotB network.
+WITH dm AS (
+  SELECT study FROM concept_of WHERE concept='declarative memory'
+),
+sm AS (
+  SELECT region FROM region_network WHERE network='SomMotB'
+),
+per_study AS (
+  SELECT d.study,
+         COALESCE(EXP(SUM(LN(1 - ra.prob))), 1.0) AS p_none
+  FROM dm d
+  LEFT JOIN region_active ra ON ra.study = d.study
+  LEFT JOIN sm ON sm.region = ra.region
+  GROUP BY d.study
+)
+SELECT COUNT(*) AS n_studies,
+       SUM(CASE WHEN p_none < 1.0 THEN 1 ELSE 0 END) AS n_with_rows,
+       AVG(1 - p_none) AS prob
+FROM per_study
+
+## s1ep run 1 both-n1 (other): answer 0.0007918273482979938, reference 0.00638049
+Give the probability that a study on cognition, drawn at random, activates a parcel or more of the left inferior parietal lobule together with a parcel or more of the right temporo-occipital cortex.
+WITH cog AS (
+  SELECT study FROM concept_of WHERE concept = 'cognition'
+),
+l AS (
+  SELECT ra.study, 1 - SUM(EXP(LN(1 - ra.prob))) AS p
+  FROM region_active ra
+  WHERE ra.region IN (136,137,138,149,150,173,174,188)
+  GROUP BY ra.study
+),
+r AS (
+  SELECT ra.study, 1 - SUM(EXP(LN(1 - ra.prob))) AS p
+  FROM region_active ra
+  WHERE ra.region IN (259,260,261,273)
+  GROUP BY ra.study
+)
+SELECT SUM(COALESCE(l.p,0) * COALESCE(r.p,0)) / (SELECT COUNT(*) FROM selected_study)
+FROM cog c
+LEFT JOIN l ON l.study = c.study
+LEFT JOIN r ON r.study = c.study
+
+## s1ep run 1 both-n2 (other): answer 0.05932283155106537, reference 0.0292409
+We draw a study on encoding at random. With what probability are both areas active in it, the right inferior parietal lobule and the left precuneus and posterior cingulate cortex? An area is active when at least one of its parcels is.
+WITH enc AS (
+  SELECT DISTINCT study FROM concept_of WHERE concept='encoding'
+),
+ra AS (
+  SELECT a.study, a.region, a.prob
+  FROM region_active a JOIN enc e ON a.study=e.study
+),
+p_right AS (
+  SELECT study, 1 - (1 - SUM(CASE WHEN region IN (SELECT region FROM region_label WHERE name='right inferior parietal lobule') THEN prob ELSE 0 END)) AS p
+  FROM ra GROUP BY study
+),
+p_left AS (
+  SELECT study, 1 - (1 - SUM(CASE WHEN region IN (SELECT region FROM region_label WHERE name='left precuneus and posterior cingulate cortex') THEN prob ELSE 0 END)) AS p
+  FROM ra GROUP BY study
+)
+SELECT AVG(p_right.p * p_left.p) FROM p_right JOIN p_left USING(study)
+
+## s1ep run 1 both-n4 (other): answer 0.1338279138822243, reference 0.00571513
+We draw a study on uncertainty at random. With what probability are both areas active in it, the right precuneus and posterior cingulate cortex and the left lateral prefrontal cortex? An area is active when at least one of its parcels is.
+WITH
+area1 AS (SELECT region FROM region_label WHERE name='right precuneus and posterior cingulate cortex'),
+area2 AS (SELECT region FROM region_label WHERE name='left lateral prefrontal cortex'),
+per_study AS (
+  SELECT s.study,
+    (1 - COALESCE(EXP(SUM(LN(1 - COALESCE(a1.prob,0)))),1)) AS p1,
+    (1 - COALESCE(EXP(SUM(LN(1 - COALESCE(a2.prob,0)))),1)) AS p2
+  FROM selected_study s
+  LEFT JOIN (SELECT study, region, prob FROM region_active WHERE region IN (SELECT region FROM area1)) a1
+    ON s.study=a1.study
+  LEFT JOIN (SELECT study, region, prob FROM region_active WHERE region IN (SELECT region FROM area2)) a2
+    ON s.study=a2.study
+  GROUP BY s.study
+)
+SELECT AVG(p1*p2) FROM per_study
+
+## s1ep run 1 both-n5 (other): answer 0.20518859537625492, reference 0.0225998
+Give the probability that a study on prospective memory, drawn at random, activates a parcel or more of the right dorsal prefrontal cortex together with a parcel or more of the right inferior parietal lobule.
+WITH pm AS (SELECT study FROM concept_of WHERE concept='prospective memory'),
+r AS (SELECT study, region, prob FROM region_active
+      WHERE study IN (SELECT study FROM pm)
+        AND region IN (329,361,362,377,378,379,380,381,304,338,339,340,341,359,360,385,386)),
+per AS (SELECT study,
+               1 - EXP(SUM(CASE WHEN region IN (329,361,362,377,378,379,380,381) THEN LN(1-prob) ELSE 0 END)) AS pA,
+               1 - EXP(SUM(CASE WHEN region IN (304,338,339,340,341,359,360,385,386) THEN LN(1-prob) ELSE 0 END)) AS pB
+        FROM r GROUP BY study)
+SELECT SUM(1 - (1 - pA)*(1 - pB)) / (SELECT COUNT(*) FROM pm) AS ans
+FROM per
+
+## s1ep run 1 both-n6 (other): answer 0.16000443833145228, reference 0.00659563
+We draw a study on prospective memory at random. With what probability are both areas active in it, the right somatomotor cortex and the right intraparietal sulcus? An area is active when at least one of its parcels is.
+WITH
+sm AS (SELECT study, (1 - SUM(1 - prob)) AS p
+       FROM region_active
+       WHERE study IN (SELECT study FROM concept_of WHERE concept='prospective memory')
+         AND region IN (247,248,250,251,252,253,254,255,256,257,258)
+       GROUP BY study),
+ip AS (SELECT study, (1 - SUM(1 - prob)) AS p
+       FROM region_active
+       WHERE study IN (SELECT study FROM concept_of WHERE concept='prospective memory')
+         AND region IN (325,326,327,328)
+       GROUP BY study),
+studies AS (SELECT study FROM concept_of WHERE concept='prospective memory')
+SELECT SUM(
+  (SELECT COALESCE(MAX(p),0) FROM sm WHERE sm.study = s.study) *
+  (SELECT COALESCE(MAX(p),0) FROM ip WHERE ip.study = s.study)
+) / (SELECT COUNT(*) FROM studies) FROM studies s
+
+## s1ep run 1 onlyfirst-n4 (other): answer 0.09969831548690324, reference 0.0409313
+We draw a study on nociception at random. With what probability is at least one parcel of the left intraparietal sulcus active in it while every parcel of the left temporo-occipital cortex is inactive?
+WITH noc AS (
+  SELECT DISTINCT s.study
+  FROM selected_study s
+  JOIN concept_of c ON c.study = s.study
+  WHERE c.concept = 'nociception'
+),
+ips AS (SELECT region FROM region_label WHERE name='left intraparietal sulcus'),
+toc AS (SELECT region FROM region_label WHERE name='left temporo-occipital cortex'),
+ips_prod AS (
+  SELECT n.study,
+    COALESCE(EXP(SUM(LN(1 - ra.prob))), 1.0) AS p_none_ips
+  FROM noc n
+  LEFT JOIN region_active ra ON ra.study = n.study
+  JOIN ips i ON i.region = ra.region
+  GROUP BY n.study
+),
+toc_prod AS (
+  SELECT n.study,
+    COALESCE(EXP(SUM(LN(1 - ra.prob))), 1.0) AS p_all_toc_inactive
+  FROM noc n
+  LEFT JOIN region_active ra ON ra.study = n.study
+  JOIN toc t ON t.region = ra.region
+  GROUP BY n.study
+)
+SELECT AVG((1 - ip.p_none_ips) * tp.p_all_toc_inactive) AS prob
+FROM noc n
+JOIN ips_prod ip ON ip.study = n.study
+JOIN toc_prod tp ON tp.study = n.study
+
+## s1ep run 1 onlyfirst-n6 (other): answer 0.20759237248483564, reference 0.157581
+We draw a study on prospective memory at random. With what probability is at least one parcel of the right medial prefrontal cortex active in it while every parcel of the right frontal operculum is inactive?
+WITH pm AS (
+  SELECT study FROM concept_of WHERE concept = 'prospective memory'
+),
+m AS (
+  SELECT pm.study,
+         COALESCE(SUM(CASE WHEN ra.region IN (296,299,302,303,311,312,350,368,369,370,371,372,373) THEN ra.prob ELSE 0 END),0) AS p_m,
+         COALESCE(SUM(CASE WHEN ra.region IN (293,294,295) THEN ra.prob ELSE 0 END),0) AS p_o
+  FROM pm
+  LEFT JOIN region_active ra ON ra.study = pm.study
+  GROUP BY pm.study
+)
+SELECT AVG( (1 - EXP(LN(1 - p_m) + LN(1 - p_o))) ) AS ans
+FROM m
+
+## s1ep run 1 onlyfirst-n7 (joint): answer 0.00012731125479286794, reference 0.0586494
+Give the probability that a study on perceptual learning, drawn at random, activates a parcel or more of the left temporo-occipital cortex but not a single parcel of the right orbitofrontal cortex.
+WITH per_study AS (
+  SELECT
+    ss.study,
+    EXP(SUM(CASE WHEN rl.name = 'left temporo-occipital cortex' THEN LN(1 - ra.prob) ELSE 0 END)) AS p_none_left,
+    EXP(SUM(CASE WHEN rl.name = 'right orbitofrontal cortex' THEN LN(1 - ra.prob) ELSE 0 END)) AS p_none_right
+  FROM selected_study ss
+  JOIN concept_of co ON co.study = ss.study AND co.concept = 'perceptual learning'
+  JOIN region_active ra ON ra.study = ss.study
+  JOIN region_label rl ON rl.region = ra.region
+    AND rl.name IN ('left temporo-occipital cortex','right orbitofrontal cortex')
+  GROUP BY ss.study
+)
+SELECT
+  SUM((1 - p_none_left) * p_none_right) / (SELECT COUNT(*) FROM selected_study)
+FROM per_study
+
+## s1ep run 1 twoplus-n0 (other): answer 0.03343217810566266, reference 0.0204687
+We draw a study on metacognition at random. With what probability are at least two different parcels of the left lateral prefrontal cortex active in it?
+WITH met AS (
+  SELECT DISTINCT study FROM concept_of WHERE concept = 'metacognition'
+),
+p AS (
+  SELECT ra.study, ra.prob
+  FROM region_active ra
+  JOIN met m ON ra.study = m.study
+  JOIN region_label rl ON ra.region = rl.region
+  WHERE rl.name = 'left lateral prefrontal cortex'
+),
+per_study AS (
+  SELECT study,
+         EXP(SUM(LN(1.0 - prob))) AS p0,
+         SUM(prob / (1.0 - prob)) AS s
+  FROM p
+  GROUP BY study
+)
+SELECT AVG(1.0 - p0 * (1.0 + s)) AS ans FROM per_study
+
+## s1ep run 1 twoplus-n2 (other): answer 0.1833434282969708, reference 0.155842
+We draw a study on divided attention at random. With what probability are at least two different parcels of the ContA network active in it?
+SELECT COUNT(*) FROM concept_of c
+WHERE c.concept='divided attention'
+AND c.study NOT IN (SELECT study FROM selected_study)
+
+## s1ep run 1 twoplus-n5 (other): answer 0.13112518732458966, reference 0.0597345
+Give the probability that a study on divided attention, drawn at random, activates two or more parcels of the right lateral prefrontal cortex.
+WITH s AS (SELECT study FROM concept_of WHERE concept='divided attention'),
+p AS (SELECT ra.study, ra.prob FROM region_active ra
+      JOIN s ON s.study=ra.study
+      JOIN region_label rl ON rl.region=ra.region
+      WHERE rl.name='right lateral prefrontal cortex'),
+per AS (SELECT study, SUM(prob) AS S, SUM(prob*prob) AS Q FROM p GROUP BY study)
+SELECT SUM(S - Q) / 2.0 / (SELECT COUNT(*) FROM s) FROM per
+
+## s1ep run 1 twoplus-n7 (other): answer 0.050025050218662624, reference 0.0370556
+Give the probability that a study on vigilance, drawn at random, activates two or more parcels of the DefaultB network.
+WITH
+vig AS (
+  SELECT DISTINCT study FROM concept_of WHERE concept = 'vigilance'
+),
+db AS (
+  SELECT region FROM region_network WHERE network = 'DefaultB'
+),
+rows AS (
+  SELECT v.study, ra.prob
+  FROM vig v
+  JOIN region_active ra ON ra.study = v.study
+  JOIN db ON db.region = ra.region
+),
+p0 AS (
+  SELECT study, EXP(SUM(LN(1 - prob))) AS p0
+  FROM rows
+  GROUP BY study
+),
+w AS (
+  SELECT study, prob, SUM(LN(1 - prob)) OVER (PARTITION BY study) AS s
+  FROM rows
+),
+p1 AS (
+  SELECT study, SUM(prob * EXP(s - LN(1 - prob))) AS p1
+  FROM w
+  GROUP BY study
+)
+SELECT AVG(1 - p0.p0 - p1.p1) AS prob_ge2
+FROM p0
+JOIN p1 ON p0.study = p1.study
+
+## s1ep run 1 expected-n6 (other): answer 0.403856866365109, reference 0.315513
+We draw a study on long term memory at random. On average, how many parcels of the DefaultB network are active in it?
+SELECT SUM(ra.prob) / COUNT(DISTINCT c.study) AS expected
+FROM concept_of c
+JOIN region_active ra ON ra.study = c.study
+JOIN region_network rn ON rn.region = ra.region
+WHERE c.concept = 'long term memory' AND rn.network = 'DefaultB'
+
+## s1ep run 1 given-n2 (other): answer 0.0334813848589527, reference 0.0195405
+We draw a study on perceptual learning at random and see at least one parcel of the right intraparietal sulcus active in it. With what probability is at least one parcel of the left orbitofrontal cortex active in it as well?
+WITH
+studies AS (SELECT DISTINCT study FROM concept_of WHERE concept='perceptual learning'),
+r AS (SELECT study, region, prob FROM region_active
+      WHERE region IN (325,326,327,328,107,109,110,111,112,113)),
+per_study AS (
+  SELECT study,
+    (1 - EXP(SUM(CASE WHEN region IN (325,326,327,328) THEN LN(1-prob) ELSE 0 END))) AS pR,
+    (1 - EXP(SUM(CASE WHEN region IN (107,109,110,111,112,113) THEN LN(1-prob) ELSE 0 END))) AS pL
+  FROM r GROUP BY study
+)
+SELECT COUNT(*) AS n, SUM(CASE WHEN pR>0 THEN 1 ELSE 0 END) AS withR,
+       SUM(pR*pL)/SUM(pR) AS ans
+FROM per_study
+
+## s1ep run 1 given-n4 (other): answer 0.4654400716617382, reference 0.132427
+We draw a study on proprioception at random and see at least one parcel of the left superior parietal lobule active in it. With what probability is at least one parcel of the right medial prefrontal cortex active in it as well?
+WITH
+studies AS (SELECT study FROM concept_of WHERE concept = 'proprioception'),
+l AS (SELECT study, region, prob FROM region_active
+      WHERE region IN (SELECT region FROM region_label WHERE name = 'left superior parietal lobule')),
+r AS (SELECT study, region, prob FROM region_active
+      WHERE region IN (SELECT region FROM region_label WHERE name = 'right medial prefrontal cortex')),
+pl AS (SELECT study, 1 - EXP(SUM(LN(1 - prob))) AS p_l FROM l GROUP BY study),
+pboth AS (SELECT study, 1 - EXP(SUM(LN(1 - prob))) AS p_lr FROM (SELECT * FROM l UNION ALL SELECT * FROM r) GROUP BY study)
+SELECT SUM(p.p_l * pb.p_lr) / SUM(p.p_l) AS ans
+FROM studies s
+JOIN pl p ON p.study = s.study
+JOIN pboth pb ON pb.study = s.study
+
+## s1ep run 1 given-n6 (other): answer 0.07649333706133524, reference 0.0540413
+We draw a study on fear at random and see at least one parcel of the right inferior parietal lobule active in it. With what probability is at least one parcel of the left auditory cortex active in it as well?
+WITH fear AS (SELECT study FROM concept_of WHERE concept='fear'),
+r AS (SELECT study, 1-PRODUCT(1-prob) AS p FROM region_active WHERE region IN (304,338,339,340,341,359,360,385,386) GROUP BY study),
+l AS (SELECT study, 1-PRODUCT(1-prob) AS p FROM region_active WHERE region IN (44,45,49,50) GROUP BY study)
+SELECT SUM(r.p*l.p)/SUM(r.p) FROM fear f JOIN r ON f.study=r.study JOIN l ON f.study=l.study
+
+## s1ep run 1 either-n4 (other): answer 0.2487540351330151, reference 0.0954521
+We draw a study on verbal memory at random. With what probability is at least one parcel of the left inferior parietal lobule, or at least one parcel of the right retrosplenial cortex, active in it? Both may be.
+WITH vm AS (
+  SELECT s.study
+  FROM selected_study s
+  JOIN concept_of c ON c.study = s.study
+  WHERE c.concept = 'verbal memory'
+),
+regions AS (
+  SELECT region FROM region_label
+  WHERE name IN ('left inferior parietal lobule','right retrosplenial cortex')
+),
+per_study AS (
+  SELECT v.study,
+         1 - COALESCE(EXP(SUM(LN(1 - a.prob))), 1) AS p_any
+  FROM vm v
+  LEFT JOIN region_active a ON a.study = v.study
+  JOIN regions r ON r.region = a.region
+  GROUP BY v.study
+)
+SELECT AVG(p_any) FROM per_study
+
+## s1ep run 1 three-n6 (other): answer 0.02751196847393932, reference 0.00655047
+We draw a study on intentionality at random. With what probability are all three areas active in it, the right parieto-occipital cortex, the right precuneus and posterior cingulate cortex and the right dorsal prefrontal cortex? An area is active when at least one of its parcels is.
+WITH
+studies AS (SELECT s.study FROM selected_study s JOIN concept_of c ON c.study=s.study WHERE c.concept='intentionality'),
+areas AS (
+  SELECT l.name, ra.study, ra.prob
+  FROM region_active ra
+  JOIN region_label l ON l.region=ra.region
+  WHERE l.name IN ('right parieto-occipital cortex','right precuneus and posterior cingulate cortex','right dorsal prefrontal cortex')
+    AND ra.study IN (SELECT study FROM studies)
+),
+per_study AS (
+  SELECT a.study,
+    (1-EXP(SUM(LN(1-prob)) FILTER (WHERE name='right parieto-occipital cortex'))) AS p1,
+    (1-EXP(SUM(LN(1-prob)) FILTER (WHERE name='right precuneus and posterior cingulate cortex'))) AS p2,
+    (1-EXP(SUM(LN(1-prob)) FILTER (WHERE name='right dorsal prefrontal cortex'))) AS p3
+  FROM areas a
+  GROUP BY a.study
+)
+SELECT AVG(p1*p2*p3) FROM per_study
+
+## s1ep run 1 giventwo-n1 (other): answer 0.39752544676341905, reference 0.213526
+Give the probability that a study on visual search, drawn at random and found to activate both a parcel or more of the right frontal operculum and a parcel or more of the left retrosplenial cortex, also activates a parcel or more of the right inferior parietal lobule.
+WITH vs AS (
+  SELECT study FROM concept_of WHERE concept = 'visual search'
+),
+p AS (
+  SELECT study,
+    SUM(CASE WHEN region IN (293,294,295) THEN prob ELSE 0 END) AS pF,
+    SUM(CASE WHEN region IN (189,190,191) THEN prob ELSE 0 END) AS pR,
+    SUM(CASE WHEN region IN (304,338,339,340,341,359,360,385,386) THEN prob ELSE 0 END) AS pI
+  FROM region_active
+  GROUP BY study
+)
+SELECT
+  COUNT(*) AS n_studies,
+  SUM((1-POWER(1-p.pF,2))*(1-POWER(1-p.pR,2))*(1-POWER(1-p.pI,2))) AS num,
+  SUM((1-POWER(1-p.pF,2))*(1-POWER(1-p.pR,2))) AS den
+FROM p JOIN vs ON p.study = vs.study
+
+## s1ep run 1 giventwo-n4 (other): answer 0.7627256474355613, reference 0.370643
+We draw a study on auditory feedback at random and see at least one parcel of the right intraparietal sulcus and at least one parcel of the left inferior parietal lobule active in it. With what probability is at least one parcel of the right frontal eye field active in it as well?
+WITH s AS (
+  SELECT study FROM concept_of WHERE concept='auditory feedback'
+),
+p AS (
+  SELECT s.study,
+    (1 - SUM(CASE WHEN ra.region IN (325,326,327,328) THEN 1 - ra.prob ELSE 0 END)) AS pRIPS,
+    (1 - SUM(CASE WHEN ra.region IN (136,137,138,149,150,173,174,188) THEN 1 - ra.prob ELSE 0 END)) AS pLIP,
+    (1 - SUM(CASE WHEN ra.region IN (282,283,284) THEN 1 - ra.prob ELSE 0 END)) AS pRFEF
+  FROM s
+  LEFT JOIN region_active ra ON ra.study = s.study
+  GROUP BY s.study
+)
+SELECT SUM(pRFEF * pRIPS * pLIP) / SUM(pRIPS * pLIP) FROM p
+
+## s1ep run 1 giventwo-n6 (other): answer 0.0678716667127266, reference 0.00903015
+We draw a study on uncertainty at random and see at least one parcel of the left auditory cortex and at least one parcel of the left lateral temporal cortex active in it. With what probability is at least one parcel of the left retrosplenial cortex active in it as well?
+WITH study_probs AS (
+  SELECT
+    s.study,
+    COALESCE(EXP(SUM(CASE WHEN ra.region IN (44,45,49,50) THEN LN(1 - ra.prob) ELSE 0 END)), 1) AS prod_A,
+    COALESCE(EXP(SUM(CASE WHEN ra.region IN (121,134,135,167,168,169,170,171,172) THEN LN(1 - ra.prob) ELSE 0 END)), 1) AS prod_L,
+    COALESCE(EXP(SUM(CASE WHEN ra.region IN (189,190,191) THEN LN(1 - ra.prob) ELSE 0 END)), 1) AS prod_R
+  FROM selected_study s
+  LEFT JOIN region_active ra ON s.study = ra.study
+  GROUP BY s.study
+)
+SELECT
+  SUM((1 - prod_A) * (1 - prod_L) * (1 - prod_R)) / SUM((1 - prod_A) * (1 - prod_L)) AS answer
+FROM study_probs
+
+## s1ep run 1 twoconcepts-n3 (joint): answer 8.996742320869651e-05, reference 0.116802
+Among the studies on both encoding and episodic memory, give the probability that one drawn at random activates a parcel or more of the DorsAttnB network.
+WITH target AS (
+  SELECT DISTINCT c1.study
+  FROM concept_of c1
+  JOIN concept_of c2 ON c1.study = c2.study
+  WHERE c1.concept = 'encoding' AND c2.concept = 'episodic memory'
+),
+dors AS (
+  SELECT region FROM region_network WHERE network = 'DorsAttnB'
+),
+per_study AS (
+  SELECT t.study,
+         1 - EXP(SUM(LN(1 - COALESCE(ra.prob, 0)))) AS p_any
+  FROM target t
+  CROSS JOIN dors d
+  LEFT JOIN region_active ra ON ra.study = t.study AND ra.region = d.region
+  GROUP BY t.study
+)
+SELECT (SELECT COUNT(*) FROM target) AS n_target,
+       (SELECT COUNT(*) FROM selected_study) AS n_total,
+       SUM(p_any) / (SELECT COUNT(*) FROM selected_study) AS prob
+FROM per_study
+
+## s1ep run 2 one-n3 (other): answer 0.053629218677762366, reference 0.00750809
+Give the probability that a study on visual memory, drawn at random, activates parcel 1.
+SELECT 
+  SUM(ra.prob) / COUNT(DISTINCT s.study) AS answer
+FROM selected_study s
+JOIN concept_of c ON s.study = c.study AND c.concept = 'visual memory'
+JOIN region_active ra ON s.study = ra.study AND ra.region = 1
+
+## s1ep run 2 both-n4 (other): answer 0.029652919981593685, reference 0.00571513
+We draw a study on uncertainty at random. With what probability are both areas active in it, the right precuneus and posterior cingulate cortex and the left lateral prefrontal cortex? An area is active when at least one of its parcels is.
+WITH a1 AS (SELECT region FROM region_label WHERE name='right precuneus and posterior cingulate cortex'),
+a2 AS (SELECT region FROM region_label WHERE name='left lateral prefrontal cortex'),
+s1 AS (
+  SELECT ra.study, EXP(SUM(LN(1-ra.prob))) AS q1
+  FROM region_active ra JOIN a1 ON ra.region=a1.region
+  GROUP BY ra.study
+),
+s2 AS (
+  SELECT ra.study, EXP(SUM(LN(1-ra.prob))) AS q2
+  FROM region_active ra JOIN a2 ON ra.region=a2.region
+  GROUP BY ra.study
+),
+per AS (
+  SELECT a.study,
+    COALESCE(1 - s1.q1, 0) AS p1,
+    COALESCE(1 - s2.q2, 0) AS p2
+  FROM selected_study a
+  LEFT JOIN s1 ON a.study=s1.study
+  LEFT JOIN s2 ON a.study=s2.study
+)
+SELECT AVG(p1*p2) FROM per
+
+## s1ep run 2 onlyfirst-n7 (other): answer 0.10689042952059574, reference 0.0586494
+Give the probability that a study on perceptual learning, drawn at random, activates a parcel or more of the left temporo-occipital cortex but not a single parcel of the right orbitofrontal cortex.
+WITH
+studies AS (SELECT study FROM concept_of WHERE concept='perceptual learning'),
+leftp AS (
+  SELECT s.study, SUM(ra.prob) AS sL
+  FROM studies s
+  JOIN region_active ra ON ra.study = s.study
+  WHERE ra.region IN (60,61,62,63)
+  GROUP BY s.study
+),
+rightp AS (
+  SELECT s.study, SUM(ra.prob) AS sR
+  FROM studies s
+  JOIN region_active ra ON ra.study = s.study
+  WHERE ra.region IN (313,314,315,316,317,318)
+  GROUP BY s.study
+)
+SELECT AVG(
+  (1 - POWER(1 - COALESCE(l.sL,0), 2))
+  * POWER(1 - COALESCE(r.sR,0), 2)
+)
+FROM studies s
+LEFT JOIN leftp l ON l.study = s.study
+LEFT JOIN rightp r ON r.study = s.study
+
+## s1ep run 2 twoplus-n0 (other): answer 0.033432178105662645, reference 0.0204687
+We draw a study on metacognition at random. With what probability are at least two different parcels of the left lateral prefrontal cortex active in it?
+WITH m AS (SELECT study FROM concept_of WHERE concept='metacognition'),
+a AS (SELECT ra.study, ra.prob FROM region_active ra
+      JOIN region_label rl ON rl.region=ra.region
+      WHERE rl.name='left lateral prefrontal cortex' AND ra.study IN (SELECT study FROM m)),
+s AS (SELECT study,
+             EXP(SUM(LN(1-prob))) AS p0,
+             SUM(prob/(1-prob)) AS s1
+      FROM a GROUP BY study)
+SELECT AVG(1 - p0 - p0*s1) AS ans FROM s
+
+## s1ep run 2 twoplus-n3 (other): answer 0.07212644257083978, reference 0.103395
+Give the probability that a study on encoding, drawn at random, activates two or more parcels of the VisCent network.
+WITH enc AS (SELECT study FROM concept_of WHERE concept='encoding'),
+vis AS (SELECT region FROM region_network WHERE network='VisCent'),
+n AS (SELECT COUNT(*) AS c FROM enc),
+p AS (SELECT ra.region, SUM(ra.prob) / (SELECT c FROM n) AS s
+       FROM region_active ra
+       WHERE ra.study IN (SELECT study FROM enc) AND ra.region IN (SELECT region FROM vis)
+       GROUP BY ra.region),
+agg AS (SELECT EXP(SUM(LN(1 - s))) AS p0, SUM(s / (1 - s)) AS r FROM p)
+SELECT p0, r, 1 - p0 AS p_ge1, 1 - p0 * (1 + r) AS p_ge2 FROM agg
+
+## s1ep run 2 twoplus-n5 (other): answer 0.0884955778562147, reference 0.0597345
+Give the probability that a study on divided attention, drawn at random, activates two or more parcels of the right lateral prefrontal cortex.
+WITH da AS (
+  SELECT DISTINCT study FROM concept_of WHERE concept = 'divided attention'
+),
+rl AS (
+  SELECT region FROM region_label WHERE name = 'right lateral prefrontal cortex'
+),
+p AS (
+  SELECT ra.study, ra.prob
+  FROM region_active ra
+  JOIN da ON da.study = ra.study
+  JOIN rl ON rl.region = ra.region
+),
+per_study AS (
+  SELECT study,
+         EXP(SUM(LN(1 - prob))) AS p0,
+         SUM(prob / (1 - prob)) AS ratio_sum
+  FROM p
+  GROUP BY study
+)
+SELECT AVG(1 - p0 - p0 * ratio_sum) AS prob_two_or_more
+FROM per_study
+
+## s1ep run 2 twoplus-n6 (other): answer 0.09408035575733756, reference 0.0413036
+We draw a study on interference resolution at random. With what probability are at least two different parcels of the TempPar network active in it?
+WITH studies AS (
+  SELECT DISTINCT study FROM concept_of WHERE concept = 'interference resolution'
+),
+tp AS (
+  SELECT DISTINCT ra.study AS study
+  FROM region_active ra
+  JOIN region_network rn ON ra.region = rn.region
+  WHERE rn.network = 'TempPar'
+)
+SELECT (SELECT COUNT(*) FROM studies) AS total,
+       (SELECT COUNT(*) FROM studies s JOIN tp ON s.study = tp.study) AS with_tp
+
+## s1ep run 2 twoplus-n7 (other): answer 0.05002505021866264, reference 0.0370556
+Give the probability that a study on vigilance, drawn at random, activates two or more parcels of the DefaultB network.
+WITH s AS (
+  SELECT DISTINCT study FROM concept_of WHERE concept = 'vigilance'
+),
+d AS (
+  SELECT rn.region FROM region_network rn WHERE rn.network = 'DefaultB'
+),
+per AS (
+  SELECT s.study,
+         SUM(ra.prob) AS S1,
+         SUM(POWER(ra.prob,2)) AS S2
+  FROM s
+  JOIN d ON 1=1
+  JOIN region_active ra ON ra.study = s.study AND ra.region = d.region
+  GROUP BY s.study
+)
+SELECT COUNT(*) AS n_studies,
+       AVG(S1) AS avg_S1,
+       AVG(S2) AS avg_S2,
+       AVG(1 - POWER(1 - S1, 2) - (S2 - POWER(S1,2))) AS ans
+FROM per
+
+## s1ep run 2 reverse-n0 (other): answer 0.004907402253669778, reference 0.00690869
+We draw a study at random and see at least one parcel of the left dorsal prefrontal cortex active in it. With what probability is the study on problem solving?
+WITH ps AS (SELECT study FROM concept_of WHERE concept='problem solving'),
+r AS (SELECT region FROM region_label WHERE name='left dorsal prefrontal cortex'),
+per AS (
+  SELECT s.study,
+         (1 - COALESCE(SUM(POWER(1 - a.prob, 1.0)), 0)) AS p_any
+  FROM selected_study s
+  LEFT JOIN region_active a ON a.study = s.study
+  LEFT JOIN r ON r.region = a.region
+  GROUP BY s.study
+)
+SELECT SUM(CASE WHEN p.study IS NOT NULL THEN per.p_any ELSE 0 END) / SUM(per.p_any)
+FROM per
+LEFT JOIN ps p ON p.study = per.study
+
+## s1ep run 2 reverse-n5 (other): answer 0.009919774770386929, reference 0.00899915
+Give the probability that a study, drawn at random and found to activate a parcel or more of the left dorsal prefrontal cortex, is on anticipation.
+WITH L AS (SELECT region FROM region_label WHERE name='left dorsal prefrontal cortex'),
+per_study AS (
+  SELECT s.study,
+         COALESCE(EXP(SUM(LN(1 - ra.prob))), 1.0) AS p_none
+  FROM selected_study s
+  LEFT JOIN region_active ra ON ra.study = s.study
+  LEFT JOIN L ON L.region = ra.region
+  GROUP BY s.study
+),
+antic AS (SELECT study FROM concept_of WHERE concept='anticipation')
+SELECT
+  SUM(CASE WHEN a.study IS NOT NULL THEN 1 - ps.p_none ELSE 0 END) /
+  SUM(1 - ps.p_none) AS ans
+FROM per_study ps
+LEFT JOIN antic a ON a.study = ps.study
+
+## s1ep run 2 either-n6 (other): answer 0.07278931641964227, reference 0.131535
+We draw a study on encoding at random. With what probability is at least one parcel of the right postcentral cortex, or at least one parcel of the right frontal operculum, active in it? Both may be.
+SELECT
+  (SUM(CASE WHEN c.study IS NOT NULL THEN 1 ELSE 0 END)
+   - SUM(CASE WHEN c.study IS NOT NULL THEN (1 - COALESCE(p.prob,0)) ELSE 0 END))
+  /
+  SUM(CASE WHEN c.study IS NOT NULL THEN 1 ELSE 0 END) AS ans
+FROM selected_study s
+LEFT JOIN concept_of c ON c.study = s.study AND c.concept = 'encoding'
+LEFT JOIN region_active p ON p.study = s.study
+  AND p.region IN (274,275,276,277,278,279,280,281,293,294,295)
+
+## s1ep run 2 three-n1 (other): answer 0.9810405908268897, reference 0.0122456
+Give the probability that a study on word generation, drawn at random, activates a parcel or more of the left frontal operculum, a parcel or more of the left lateral prefrontal cortex and a parcel or more of the left superior parietal lobule, all in that same study.
+WITH
+studies AS (SELECT s.study FROM selected_study s JOIN concept_of c ON c.study=s.study WHERE c.concept='word generation'),
+pfo AS (SELECT 1 - EXP(SUM(LN(1 - ra.prob))) AS p
+        FROM region_active ra
+        JOIN region_label rl ON rl.region=ra.region
+        JOIN studies st ON st.study=ra.study
+        WHERE rl.name='left frontal operculum'),
+plpc AS (SELECT 1 - EXP(SUM(LN(1 - ra.prob))) AS p
+        FROM region_active ra
+        JOIN region_label rl ON rl.region=ra.region
+        JOIN studies st ON st.study=ra.study
+        WHERE rl.name='left lateral prefrontal cortex'),
+pspl AS (SELECT 1 - EXP(SUM(LN(1 - ra.prob))) AS p
+        FROM region_active ra
+        JOIN region_label rl ON rl.region=ra.region
+        JOIN studies st ON st.study=ra.study
+        WHERE rl.name='left superior parietal lobule')
+SELECT (SELECT p FROM pfo) * (SELECT p FROM plpc) * (SELECT p FROM pspl) AS ans
+
+## s1ep run 2 three-n6 (other): answer 0.012798010079215664, reference 0.00655047
+We draw a study on intentionality at random. With what probability are all three areas active in it, the right parieto-occipital cortex, the right precuneus and posterior cingulate cortex and the right dorsal prefrontal cortex? An area is active when at least one of its parcels is.
+WITH s AS (
+  SELECT study FROM concept_of WHERE concept='intentionality'
+),
+ra AS (
+  SELECT study, region, prob FROM region_active WHERE study IN (SELECT study FROM s)
+),
+area AS (
+  SELECT 'A' AS a, region FROM region_label WHERE name='right parieto-occipital cortex'
+  UNION ALL
+  SELECT 'B', region FROM region_label WHERE name='right precuneus and posterior cingulate cortex'
+  UNION ALL
+  SELECT 'C', region FROM region_label WHERE name='right dorsal prefrontal cortex'
+),
+per AS (
+  SELECT s.study, a.a,
+         1 - (1 - COALESCE(SUM(ra.prob),0)) AS p_area
+  FROM s
+  CROSS JOIN area a
+  LEFT JOIN ra ON ra.study = s.study AND ra.region = a.region
+  GROUP BY s.study, a.a
+),
+per_study AS (
+  SELECT study,
+         MAX(CASE WHEN a='A' THEN p_area END)
+       * MAX(CASE WHEN a='B' THEN p_area END)
+       * MAX(CASE WHEN a='C' THEN p_area END) AS p_all
+  FROM per GROUP BY study
+)
+SELECT AVG(p_all) FROM per_study
+
+## s1ep run 2 giventwo-n2 (other): answer 0.10910898676919478, reference 0.135031
+We draw a study on divided attention at random and see at least one parcel of the right dorsal prefrontal cortex and at least one parcel of the left retrosplenial cortex active in it. With what probability is at least one parcel of the left orbitofrontal cortex active in it as well?
+WITH
+studies AS (SELECT s.study FROM selected_study s JOIN concept_of c ON c.study=s.study WHERE c.concept='divided attention'),
+right_dpf AS (SELECT region FROM region_label WHERE name='right dorsal prefrontal cortex'),
+left_retro AS (SELECT region FROM region_label WHERE name='left retrosplenial cortex'),
+left_ofc AS (SELECT region FROM region_label WHERE name='left orbitofrontal cortex'),
+per_study AS (
+  SELECT
+    st.study,
+    1 - COALESCE(EXP(SUM(LN(1-ra.prob) * (CASE WHEN rd.region IS NOT NULL THEN 1 ELSE 0 END))), 1) AS pR,
+    1 - COALESCE(EXP(SUM(LN(1-ra.prob) * (CASE WHEN lr.region IS NOT NULL THEN 1 ELSE 0 END))), 1) AS pL,
+    1 - COALESCE(EXP(SUM(LN(1-ra.prob) * (CASE WHEN lo.region IS NOT NULL THEN 1 ELSE 0 END))), 1) AS pO
+  FROM studies st
+  LEFT JOIN region_active ra ON ra.study = st.study
+  LEFT JOIN right_dpf rd ON rd.region = ra.region
+  LEFT JOIN left_retro lr ON lr.region = ra.region
+  LEFT JOIN left_ofc lo ON lo.region = ra.region
+  GROUP BY st.study
+)
+SELECT study, pR, pL, pO FROM per_study ORDER BY pR DESC LIMIT 20
+
+## s1ep run 2 giventwo-n4 (other): answer 0.705865991974638, reference 0.370643
+We draw a study on auditory feedback at random and see at least one parcel of the right intraparietal sulcus and at least one parcel of the left inferior parietal lobule active in it. With what probability is at least one parcel of the right frontal eye field active in it as well?
+WITH s AS (SELECT study FROM concept_of WHERE concept='auditory feedback'),
+A AS (SELECT 325 AS region UNION ALL SELECT 326 UNION ALL SELECT 327 UNION ALL SELECT 328),
+B AS (SELECT 136 AS region UNION ALL SELECT 137 UNION ALL SELECT 138 UNION ALL SELECT 149 UNION ALL SELECT 150 UNION ALL SELECT 173 UNION ALL SELECT 174 UNION ALL SELECT 188),
+F AS (SELECT 282 AS region UNION ALL SELECT 283 UNION ALL SELECT 284),
+p AS (SELECT s.study, ra.region, ra.prob FROM region_active ra JOIN s ON ra.study=s.study)
+SELECT
+  (SELECT AVG(1 - COALESCE((SELECT EXP(SUM(LN(1-p.prob))) FROM p WHERE p.region IN (SELECT region FROM A)),1)) FROM s)
+* (SELECT AVG(1 - COALESCE((SELECT EXP(SUM(LN(1-p.prob))) FROM p WHERE p.region IN (SELECT region FROM B)),1)) FROM s)
+* (SELECT AVG(1 - COALESCE((SELECT EXP(SUM(LN(1-p.prob))) FROM p WHERE p.region IN (SELECT region FROM F)),1)) FROM s)
+/
+( (SELECT AVG(1 - COALESCE((SELECT EXP(SUM(LN(1-p.prob))) FROM p WHERE p.region IN (SELECT region FROM A)),1)) FROM s)
+* (SELECT AVG(1 - COALESCE((SELECT EXP(SUM(LN(1-p.prob))) FROM p WHERE p.region IN (SELECT region FROM B)),1)) FROM s) )
+
+## s1ep run 2 giventwo-n6 (other): answer 0.07487016495497233, reference 0.00903015
+We draw a study on uncertainty at random and see at least one parcel of the left auditory cortex and at least one parcel of the left lateral temporal cortex active in it. With what probability is at least one parcel of the left retrosplenial cortex active in it as well?
+WITH per_study AS (
+  SELECT s.study,
+         (1 - SUM(CASE WHEN ra.region IN (44,45,49,50) THEN ra.prob ELSE 0 END)) AS pA,
+         (1 - SUM(CASE WHEN ra.region IN (121,134,135,167,168,169,170,171,172) THEN ra.prob ELSE 0 END)) AS pB,
+         (1 - SUM(CASE WHEN ra.region IN (189,190,191) THEN ra.prob ELSE 0 END)) AS pC
+  FROM selected_study s
+  LEFT JOIN region_active ra ON ra.study = s.study
+  GROUP BY s.study
+)
+SELECT SUM((1-pA)*(1-pB)*(1-pC)) / SUM((1-pA)*(1-pB)) AS ans
+FROM per_study
+
+## s1ep run 2 twoconcepts-n5 (other): answer 0.1227349694774676, reference 0.0592514
+Among the studies on both retrieval and encoding, give the probability that one drawn at random activates a parcel or more of the right dorsal prefrontal cortex.
+WITH target_studies AS (
+  SELECT s.study
+  FROM selected_study s
+  WHERE EXISTS (SELECT 1 FROM concept_of c WHERE c.study=s.study AND c.concept='retrieval')
+    AND EXISTS (SELECT 1 FROM concept_of c WHERE c.study=s.study AND c.concept='encoding')
+),
+rdp AS (
+  SELECT region FROM region_label WHERE name='right dorsal prefrontal cortex'
+),
+per_study AS (
+  SELECT t.study,
+         1 - COALESCE(EXP(SUM(LN(1 - a.prob))), 1) AS p_any
+  FROM target_studies t
+  LEFT JOIN region_active a ON a.study = t.study
+  JOIN rdp ON rdp.region = a.region
+  GROUP BY t.study
+)
+SELECT AVG(p_any) FROM per_study
+
+## s1ep run 2 twoconcepts-n6 (other): answer 0.22027688347573993, reference 0.113936
+We draw at random a study that is on encoding and on retrieval. With what probability is at least one parcel of the TempPar network active in it?
+WITH qual AS (
+  SELECT s.study
+  FROM selected_study s
+  WHERE EXISTS (SELECT 1 FROM concept_of c WHERE c.study=s.study AND c.concept='encoding')
+    AND EXISTS (SELECT 1 FROM concept_of c WHERE c.study=s.study AND c.concept='retrieval')
+),
+tp AS (
+  SELECT region FROM region_network WHERE network='TempPar'
+),
+per_study AS (
+  SELECT q.study,
+         1 - COALESCE(EXP(SUM(LN(1 - ra.prob))), 1) AS p_active
+  FROM qual q
+  LEFT JOIN region_active ra ON ra.study=q.study
+  JOIN tp ON tp.region=ra.region
+  GROUP BY q.study
+)
+SELECT SUM(p_active) / COUNT(*) AS ans
+FROM per_study
+
+## s1ep run 3 any-n6 (other): answer 0.8636424389105137, reference 0.237739
+We draw a study on encoding at random. With what probability is at least one parcel of the DefaultA network active in it?
+WITH enc AS (
+  SELECT DISTINCT study FROM concept_of WHERE concept = 'encoding'
+),
+per_study AS (
+  SELECT e.study,
+         COALESCE(1 - EXP(SUM(LN(1 - ra.prob))), 0) AS p
+  FROM enc e
+  LEFT JOIN region_active ra ON ra.study = e.study
+  LEFT JOIN region_network rn ON ra.region = rn.region AND rn.network = 'DefaultA'
+  GROUP BY e.study
+)
+SELECT study, p FROM per_study ORDER BY p LIMIT 10
+
+## s1ep run 3 any-n7 (other): answer 0.7399931922183819, reference 0.135806
+Give the probability that a study on declarative memory, drawn at random, activates a parcel or more of the SomMotB network.
+WITH dm AS (
+  SELECT study FROM concept_of WHERE concept = 'declarative memory'
+),
+sm AS (
+  SELECT region FROM region_network WHERE network = 'SomMotB'
+),
+per_study AS (
+  SELECT d.study,
+         1 - EXP(COALESCE(SUM(LN(1 - ra.prob)), 0)) AS p
+  FROM dm d
+  LEFT JOIN region_active ra ON ra.study = d.study
+  LEFT JOIN sm ON sm.region = ra.region
+  GROUP BY d.study
+)
+SELECT AVG(p) AS ans, COUNT(*) AS n FROM per_study
+
+## s1ep run 3 both-n1 (other): answer 0.17752012756435284, reference 0.00638049
+Give the probability that a study on cognition, drawn at random, activates a parcel or more of the left inferior parietal lobule together with a parcel or more of the right temporo-occipital cortex.
+WITH lip AS (SELECT study, 1 - SUM(POWER(1 - prob, 2)) AS p_lip
+              FROM region_active
+              WHERE region IN (136,137,138,149,150,173,174,188)
+              GROUP BY study),
+     rtoc AS (SELECT study, 1 - SUM(POWER(1 - prob, 2)) AS p_rtoc
+              FROM region_active
+              WHERE region IN (259,260,261,273)
+              GROUP BY study),
+     cog AS (SELECT study FROM concept_of WHERE concept = 'cognition')
+SELECT AVG(COALESCE(l.p_lip,0) * COALESCE(r.p_rtoc,0)) AS ans
+FROM cog c
+LEFT JOIN lip l ON l.study = c.study
+LEFT JOIN rtoc r ON r.study = c.study
+
+## s1ep run 3 both-n2 (other): answer 0.008853938129021322, reference 0.0292409
+We draw a study on encoding at random. With what probability are both areas active in it, the right inferior parietal lobule and the left precuneus and posterior cingulate cortex? An area is active when at least one of its parcels is.
+WITH enc AS (
+  SELECT s.study
+  FROM selected_study s
+  JOIN concept_of c ON s.study = c.study
+  WHERE c.concept = 'encoding'
+),
+r_ipl AS (
+  SELECT ra.study, ra.prob
+  FROM region_active ra
+  JOIN region_label rl ON ra.region = rl.region
+  WHERE rl.name = 'right inferior parietal lobule'
+),
+l_pcc AS (
+  SELECT ra.study, ra.prob
+  FROM region_active ra
+  JOIN region_label rl ON ra.region = rl.region
+  WHERE rl.name = 'left precuneus and posterior cingulate cortex'
+),
+p_ipl AS (
+  SELECT e.study, 1 - SUM(1 - r.prob) AS p
+  FROM enc e
+  LEFT JOIN r_ipl r ON e.study = r.study
+  GROUP BY e.study
+),
+p_pcc AS (
+  SELECT e.study, 1 - SUM(1 - l.prob) AS p
+  FROM enc e
+  LEFT JOIN l_pcc l ON e.study = l.study
+  GROUP BY e.study
+)
+SELECT SUM(i.p * c.p) / (SELECT COUNT(*) FROM selected_study) AS ans
+FROM p_ipl i
+JOIN p_pcc c ON i.study = c.study
+
+## s1ep run 3 both-n4 (other): answer 0.02965291998159368, reference 0.00571513
+We draw a study on uncertainty at random. With what probability are both areas active in it, the right precuneus and posterior cingulate cortex and the left lateral prefrontal cortex? An area is active when at least one of its parcels is.
+WITH
+r AS (SELECT study, region, prob FROM region_active
+      WHERE region IN (351,352,353,354,355,356,357,363,364,365,366,367)),
+l AS (SELECT study, region, prob FROM region_active
+      WHERE region IN (101,102,103,128,129,130,131,132,140,141,142,181,182,183,184,185,186,187)),
+pr AS (SELECT study, EXP(SUM(LN(1-prob))) AS p FROM r GROUP BY study),
+pl AS (SELECT study, EXP(SUM(LN(1-prob))) AS p FROM l GROUP BY study),
+pb AS (SELECT study, EXP(SUM(LN(1-prob))) AS p FROM (SELECT * FROM r UNION ALL SELECT * FROM l) GROUP BY study),
+s AS (SELECT s.study,
+             COALESCE(pr.p,1) AS pr,
+             COALESCE(pl.p,1) AS pl,
+             COALESCE(pb.p,1) AS pboth
+       FROM selected_study s
+       LEFT JOIN pr ON pr.study=s.study
+       LEFT JOIN pl ON pl.study=s.study
+       LEFT JOIN pb ON pb.study=s.study)
+SELECT AVG(1 - pr - pl + pboth) AS prob
+FROM s
+
+## s1ep run 3 both-n7 (other): answer 0.27758047705646466, reference 0.00551774
+Give the probability that a study on auditory perception, drawn at random, activates a parcel or more of the left lateral prefrontal cortex together with a parcel or more of the right parieto-occipital cortex.
+WITH aud AS (
+  SELECT study FROM concept_of WHERE concept = 'auditory perception'
+),
+leftp AS (
+  SELECT study, 1 - SUM(1 - prob) AS p_left
+  FROM region_active
+  WHERE study IN (SELECT study FROM aud)
+    AND region IN (SELECT region FROM region_label WHERE name = 'left lateral prefrontal cortex')
+  GROUP BY study
+),
+rightp AS (
+  SELECT study, 1 - SUM(1 - prob) AS p_right
+  FROM region_active
+  WHERE study IN (SELECT study FROM aud)
+    AND region IN (SELECT region FROM region_label WHERE name = 'right parieto-occipital cortex')
+  GROUP BY study
+)
+SELECT
+  SUM(CASE WHEN l.study IS NULL THEN 0 ELSE l.p_left END * CASE WHEN r.study IS NULL THEN 0 ELSE r.p_right END) / COUNT(*) AS prob
+FROM aud a
+LEFT JOIN leftp l ON l.study = a.study
+LEFT JOIN rightp r ON r.study = a.study
+
+## s1ep run 3 twoplus-n1 (other): answer 0.032718406199874664, reference 0.0212064
+Give the probability that a study on vigilance, drawn at random, activates two or more parcels of the left lateral prefrontal cortex.
+WITH vig AS (
+  SELECT DISTINCT study FROM concept_of WHERE concept='vigilance'
+),
+parcels AS (
+  SELECT region FROM region_label WHERE name='left lateral prefrontal cortex'
+),
+T AS (
+  SELECT ra.study, ra.region, ra.prob
+  FROM region_active ra
+  JOIN vig v ON v.study=ra.study
+  JOIN parcels p ON p.region=ra.region
+),
+S AS (
+  SELECT study, SUM(LN(1-prob)) AS s0, SUM(prob/(1-prob)) AS s1
+  FROM T GROUP BY study
+),
+P2 AS (
+  SELECT study, 1 - EXP(s0) - EXP(s0)*s1 AS p_ge2
+  FROM S
+)
+SELECT AVG(p_ge2) AS ans
+FROM P2
+
+## s1ep run 3 twoplus-n5 (other): answer 0.6675414893309556, reference 0.0597345
+Give the probability that a study on divided attention, drawn at random, activates two or more parcels of the right lateral prefrontal cortex.
+WITH target AS (
+  SELECT region FROM region_label WHERE name = 'right lateral prefrontal cortex'
+),
+studies AS (
+  SELECT study FROM concept_of WHERE concept = 'divided attention'
+),
+per_study AS (
+  SELECT s.study,
+         COALESCE(EXP(SUM(LN(1 - ra.prob))), 1) AS p0,
+         COALESCE(SUM(ra.prob / (1 - ra.prob)), 0) AS ratio_sum
+  FROM studies s
+  LEFT JOIN region_active ra ON ra.study = s.study
+  LEFT JOIN target t ON t.region = ra.region
+  GROUP BY s.study
+)
+SELECT study, p0, ratio_sum, 1 - p0 - p0*ratio_sum AS p2
+FROM per_study
+ORDER BY p2 DESC
+
+## s1ep run 3 twoplus-n6 (other): answer 0.09408035575733754, reference 0.0413036
+We draw a study on interference resolution at random. With what probability are at least two different parcels of the TempPar network active in it?
+WITH s AS (
+  SELECT DISTINCT co.study
+  FROM concept_of co
+  WHERE co.concept = 'interference resolution'
+),
+ra AS (
+  SELECT ra.study, ra.region, ra.prob
+  FROM region_active ra
+  JOIN region_network rn ON ra.region = rn.region
+  WHERE rn.network = 'TempPar'
+),
+p0t AS (
+  SELECT s.study, COALESCE(EXP(SUM(LN(1 - ra.prob))), 1) AS p0
+  FROM s
+  LEFT JOIN ra ON s.study = ra.study
+  GROUP BY s.study
+),
+p1t AS (
+  SELECT s.study, COALESCE(SUM(ra.prob * p0t.p0 / (1 - ra.prob)), 0) AS p1
+  FROM s
+  JOIN p0t ON s.study = p0t.study
+  JOIN ra ON s.study = ra.study
+  GROUP BY s.study
+)
+SELECT AVG(1 - p0t.p0 - p1t.p1) AS ans
+FROM p0t
+JOIN p1t ON p0t.study = p1t.study
+
+## s1ep run 3 given-n0 (no answer): answer None, reference 0.0153023
+We draw a study on divided attention at random and see at least one parcel of the right retrosplenial cortex active in it. With what probability is at least one parcel of the right temporo-occipital cortex active in it as well?
+WITH s AS (SELECT study FROM concept_of WHERE concept='divided attention'),
+rr AS (SELECT study, 1 - POWER(1 - prob, 1) AS p_r FROM region_active WHERE region IN (387,388) AND study IN (SELECT study FROM s) GROUP BY study, prob),
+rr2 AS (SELECT study, 1 - POWER(1 - prob, 1) AS p_r FROM region_active WHERE region IN (387,388) AND study IN (SELECT study FROM s) GROUP BY study, prob)
+SELECT * FROM rr2
+no answer after 25 steps
+
+## s1ep run 3 given-n7 (other): answer 0.2034100927850727, reference 0.129217
+Give the probability that a study on fear, drawn at random and found to activate a parcel or more of the right somatomotor cortex, also activates a parcel or more of the right retrosplenial cortex.
+WITH fear AS (
+  SELECT study FROM concept_of WHERE concept = 'fear'
+),
+sm AS (
+  SELECT study, 1 - (1 - SUM(prob)) AS p_sm
+  FROM region_active
+  WHERE region IN (247,248,250,251,252,253,254,255,256,257,258)
+  GROUP BY study
+),
+rs AS (
+  SELECT study, 1 - (1 - SUM(prob)) AS p_rs
+  FROM region_active
+  WHERE region IN (387,388)
+  GROUP BY study
+)
+SELECT
+  SUM(COALESCE(sm.p_sm,0) * COALESCE(rs.p_rs,0)) AS joint,
+  SUM(COALESCE(sm.p_sm,0)) AS marg,
+  SUM(COALESCE(sm.p_sm,0) * COALESCE(rs.p_rs,0)) / SUM(COALESCE(sm.p_sm,0)) AS ans
+FROM fear f
+LEFT JOIN sm ON sm.study = f.study
+LEFT JOIN rs ON rs.study = f.study
+
+## s1ep run 3 either-n2 (other): answer 0.22326461632352096, reference 0.0726908
+We draw a study on verbal memory at random. With what probability is at least one parcel of the right frontal eye field, or at least one parcel of the right intraparietal sulcus, active in it? Both may be.
+WITH target AS (
+  SELECT ra.study, ra.prob
+  FROM region_active ra
+  JOIN concept_of co ON ra.study = co.study
+  WHERE co.concept = 'verbal memory'
+    AND ra.region IN (282, 283, 284, 325, 326, 327, 328)
+),
+per_study AS (
+  SELECT study, 1 - EXP(SUM(LN(1 - prob))) as p_any
+  FROM target
+  GROUP BY study
+),
+all_vm AS (
+  SELECT DISTINCT study FROM concept_of WHERE concept = 'verbal memory'
+)
+SELECT AVG(p_any) as answer
+FROM all_vm a
+LEFT JOIN per_study p ON a.study = p.study
+
+## s1ep run 3 either-n3 (other): answer 0.6145843805206099, reference 0.117286
+Give the probability that a study on verbal memory, drawn at random, activates one parcel or more in the left medial prefrontal cortex and the left frontal eye field taken together.
+SELECT SUM(1 - COALESCE(p,0)) / COUNT(*) AS prob
+FROM (
+  SELECT s.study
+  FROM selected_study s
+  JOIN concept_of c ON c.study = s.study AND c.concept = 'verbal memory'
+) t
+LEFT JOIN (
+  SELECT ra.study,
+         (1 - SUM(ra.prob)) AS p
+  FROM region_active ra
+  WHERE ra.region IN (82,83,84,98,99,100,108,143,161,162,163,164,165,166)
+  GROUP BY ra.study
+) x ON x.study = t.study
+
+## s1ep run 3 three-n2 (other): answer 0.01214687464977454, reference 0.0100646
+We draw a study on prospective memory at random. With what probability are all three areas active in it, the left postcentral cortex, the right superior parietal lobule and the left insula? An area is active when at least one of its parcels is.
+WITH pm AS (SELECT study FROM concept_of WHERE concept='prospective memory'),
+a AS (
+  SELECT pm.study,
+    1 - COALESCE(EXP(SUM(LN(1 - ra.prob)) FILTER (WHERE rl.name='left postcentral cortex')),1) AS p1,
+    1 - COALESCE(EXP(SUM(LN(1 - ra.prob)) FILTER (WHERE rl.name='right superior parietal lobule')),1) AS p2,
+    1 - COALESCE(EXP(SUM(LN(1 - ra.prob)) FILTER (WHERE rl.name='left insula')),1) AS p3
+  FROM pm
+  JOIN region_active ra ON ra.study = pm.study
+  JOIN region_label rl ON rl.region = ra.region
+  WHERE rl.name IN ('left postcentral cortex','right superior parietal lobule','left insula')
+  GROUP BY pm.study
+)
+SELECT AVG(p1*p2*p3) FROM a
+
+## s1ep run 3 giventwo-n2 (other): answer 0.9928825653581586, reference 0.135031
+We draw a study on divided attention at random and see at least one parcel of the right dorsal prefrontal cortex and at least one parcel of the left retrosplenial cortex active in it. With what probability is at least one parcel of the left orbitofrontal cortex active in it as well?
+WITH da AS (SELECT study FROM concept_of WHERE concept='divided attention'),
+p AS (
+ SELECT a.study,
+  (1 - EXP(SUM(CASE WHEN a.region IN (329,361,362,377,378,379,380,381) THEN LN(1-a.prob) ELSE 0 END))) AS pR,
+  (1 - EXP(SUM(CASE WHEN a.region IN (189,190,191) THEN LN(1-a.prob) ELSE 0 END))) AS pL,
+  (1 - EXP(SUM(CASE WHEN a.region IN (107,109,110,111,112,113) THEN LN(1-a.prob) ELSE 0 END))) AS pO
+ FROM region_active a JOIN da ON da.study=a.study GROUP BY a.study
+)
+SELECT SUM((1-pR)*(1-pL)*(1-pO)) / SUM((1-pR)*(1-pL)) FROM p
+
+## s1ep run 3 giventwo-n6 (other): answer 0.0678716667127266, reference 0.00903015
+We draw a study on uncertainty at random and see at least one parcel of the left auditory cortex and at least one parcel of the left lateral temporal cortex active in it. With what probability is at least one parcel of the left retrosplenial cortex active in it as well?
+WITH
+aud AS (SELECT study, 1-EXP(SUM(LN(1-prob))) AS p FROM region_active WHERE region IN (44,45,49,50) GROUP BY study),
+lat AS (SELECT study, 1-EXP(SUM(LN(1-prob))) AS p FROM region_active WHERE region IN (121,134,135,167,168,169,170,171,172) GROUP BY study),
+ret AS (SELECT study, 1-EXP(SUM(LN(1-prob))) AS p FROM region_active WHERE region IN (189,190,191) GROUP BY study),
+per AS (
+  SELECT s.study,
+    COALESCE(a.p,0) AS pa,
+    COALESCE(l.p,0) AS pl,
+    COALESCE(r.p,0) AS pr
+  FROM selected_study s
+  LEFT JOIN aud a ON a.study=s.study
+  LEFT JOIN lat l ON l.study=s.study
+  LEFT JOIN ret r ON r.study=s.study
+)
+SELECT SUM(pa*pl*pr)/SUM(pa*pl) AS ans FROM per
+
+## s1ep run 3 twoconcepts-n2 (other): answer 0.9065837063119098, reference 0.0423347
+We draw at random a study that is on intentionality and on theory of mind. With what probability is at least one parcel of the LimbicA network active in it?
+WITH per_study AS (
+  SELECT s.study,
+         1 - COALESCE(EXP(SUM(LN(1 - ra.prob))), 1) AS p_active
+  FROM selected_study s
+  JOIN concept_of c1 ON c1.study = s.study AND c1.concept = 'intentionality'
+  JOIN concept_of c2 ON c2.study = s.study AND c2.concept = 'theory of mind'
+  LEFT JOIN region_active ra ON ra.study = s.study
+  LEFT JOIN region_network rn ON rn.region = ra.region AND rn.network = 'LimbicA'
+  GROUP BY s.study
+)
+SELECT AVG(p_active) FROM per_study
+
+## s1ep run 3 twoconcepts-n6 (other): answer 0.8232449140579784, reference 0.113936
+We draw at random a study that is on encoding and on retrieval. With what probability is at least one parcel of the TempPar network active in it?
+WITH qual AS (
+  SELECT study FROM concept_of
+  WHERE concept IN ('encoding','retrieval')
+  GROUP BY study HAVING COUNT(DISTINCT concept)=2
+),
+tp AS (SELECT region FROM region_network WHERE network='TempPar'),
+per_study AS (
+  SELECT q.study,
+         1 - COALESCE(EXP(SUM(LN(1 - ra.prob))), 1) AS p_active
+  FROM qual q
+  LEFT JOIN region_active ra ON ra.study = q.study
+  LEFT JOIN tp ON tp.region = ra.region
+  GROUP BY q.study
+)
+SELECT COUNT(*) AS n_studies, MIN(p_active), MAX(p_active) FROM per_study
+
+## s1ep run 3 twoconcepts-n7 (other): answer 0.3242752161987492, reference 0.25942
+Among the studies on both problem solving and planning, give the probability that one drawn at random activates a parcel or more of the DorsAttnA network.
+WITH s AS (
+  SELECT study FROM concept_of
+  WHERE concept IN ('problem solving','planning')
+  GROUP BY study HAVING COUNT(DISTINCT concept)=2
+),
+p AS (
+  SELECT s.study,
+         1 - COALESCE(EXP(SUM(LN(1 - ra.prob))), 1) AS p_any
+  FROM s
+  LEFT JOIN region_active ra ON ra.study = s.study
+  LEFT JOIN region_network rn ON rn.region = ra.region
+  WHERE rn.network='DorsAttnA'
+  GROUP BY s.study
+)
+SELECT AVG(p_any) FROM p

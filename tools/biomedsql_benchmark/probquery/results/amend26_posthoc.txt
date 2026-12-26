@@ -1,0 +1,9 @@
+# Amendment 26, written by amend26_posthoc.py, post hoc
+NeuroLang, earlier syntax: 41 wrong of 288
+  count or expected value, one // and the study after it: 0 right, 31 wrong
+  a name of exists(...) also used outside of it: 0 right, 4 wrong
+  records with a TypeError 2, with the error of a variable named like an aggregate 0
+NeuroLang, // always given: 27 wrong of 288
+  count or expected value, one // and the study after it: 53 right, 2 wrong
+  a name of exists(...) also used outside of it: 5 right, 11 wrong
+  records with a TypeError 0, with the error of a variable named like an aggregate 0
