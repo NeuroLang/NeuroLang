@@ -364,11 +364,12 @@ def _solve_for_probabilistic_rule(
 
 def solve_with_first_solver(solvers, solve):
     """Return ``solve`` of the first solver not raising
-    :class:`UnsupportedSolverError`; the last one's error propagates."""
+    :class:`UnsupportedSolverError`, nor :class:`RecursionError` on a query
+    too deep for it; the last one's error propagates."""
     for solver in solvers[:-1]:
         try:
             return solve(solver)
-        except UnsupportedSolverError:
+        except (UnsupportedSolverError, RecursionError):
             pass
     return solve(solvers[-1])
 

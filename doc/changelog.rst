@@ -85,6 +85,9 @@ Unreleased
 
 **Bug fixes:**
 
+- A probabilistic query too deep for the lifted solvers, as one of six negated
+  atoms of a rule with two atoms, is left to weighted model counting: it failed
+  with a *RecursionError*.
 - In ``PROB[exists(x; a(x)) // b(x)]``, and with the ``exists`` as what is
   known, the ``x`` outside of the ``exists`` was taken for the one inside, so
   the probability was that of ``exists(x; a(x), b(x))``. They are two variables.
