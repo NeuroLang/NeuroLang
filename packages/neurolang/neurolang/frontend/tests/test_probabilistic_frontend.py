@@ -1340,28 +1340,37 @@ def test_add_constraints_and_rewrite():
 
 
 CONSTRAINT_BODIES = [
-    lambda e: e.d(e.x) & (e.x > 1),
-    lambda e: (e.x != 2) & e.d(e.x),
-    lambda e: e.d(e.x) & (e.x == 2),
-    lambda e: e.d(e.x) & e.d(e.y) & (e.x < e.y),
-    lambda e: e.d(e.y) & (e.x == e.y + 1),
-    lambda e: e.d(e.x) & ~e.empty(e.x),
-    lambda e: e.d(e.x) | e.empty(e.x),
+    lambda nl, e: e.d(e.x) & (e.x > 1),
+    lambda nl, e: (e.x != 2) & e.d(e.x),
+    lambda nl, e: e.d(e.x) & (e.x == 2),
+    lambda nl, e: e.d(e.x) & e.d(e.y) & (e.x < e.y),
+    lambda nl, e: e.d(e.y) & (e.x == e.y + 1),
+    lambda nl, e: e.d(e.x) & (e.e(e.x) | (e.x > 2)),
+    lambda nl, e: e.d(e.x) & nl.exists(e.y, e.d2(e.x, e.y) & (e.y > 1)),
+    lambda nl, e: e.d(e.x) & ~nl.exists(e.y, e.d2(e.x, e.y) & (e.y > 1)),
+    lambda nl, e: e.d(e.x) & ((e.x < 2) | (e.x > 2)),
+    lambda nl, e: e.d(e.x) & ~((e.x < 2) | (e.x > 2)),
+    lambda nl, e: e.d(e.x) & (~e.e(e.x) | (e.x == 2)),
 ]
 
 
 @pytest.mark.parametrize("body, expected", list(zip(
     CONSTRAINT_BODIES,
-    [{2, 3}, {1, 3}, {2}, {1, 2}, {2, 3, 4}, {1, 2, 3}, {1, 2, 3}],
+    [
+        {2, 3}, {1, 3}, {2}, {1, 2}, {2, 3, 4}, {2, 3}, {1, 2}, {3},
+        {1, 3}, {2}, {1, 2, 3},
+    ],
 )))
 def test_constraint_applies_where_its_body_holds(body, expected):
-    """A comparison is no predicate to have facts, and a predicate without
-    them makes neither its negation nor a disjunction false."""
+    """The body of a constraint is read as the body of a rule: a comparison
+    needs no facts and may be under ``|``, ``exists`` or a negation."""
     nl = NeurolangPDL()
     nl.add_tuple_set([(1,), (2,), (3,)], name="d")
+    nl.add_tuple_set([(2,)], name="e")
+    nl.add_tuple_set([(1, 2), (2, 3), (3, 1)], name="d2")
     with nl.environment as e:
-        nl.add_constraint(body(e), e.c(e.x))
-        nl.add_constraint(body(e), e.has(e.x, e.z))
+        nl.add_constraint(body(nl, e), e.c(e.x))
+        nl.add_constraint(body(nl, e), e.has(e.x, e.z))
 
     for query in ("ans(x) :- c(x)", "ans(x) :- has(x, y)"):
         assert set(nl.execute_datalog_program(query)) == {
@@ -1369,15 +1378,17 @@ def test_constraint_applies_where_its_body_holds(body, expected):
         }
 
 
-def test_constraint_with_a_comparison_in_a_datalog_program():
+def test_constraints_chained_through_an_existential_head():
     nl = NeurolangPDL()
     nl.add_tuple_set([(1,), (2,), (3,)], name="d")
 
     res = nl.execute_datalog_program(
-        "(d(x), (x > 1)) -: c(x)\nans(x) :- c(x)"
+        "(d(x)) -: has(x, z)\n"
+        "(has(x, z), (x < 3)) -: g(x)\n"
+        "ans(x) :- g(x)"
     )
 
-    assert set(res) == {(2,), (3,)}
+    assert set(res) == {(1,), (2,)}
 
 
 def test_probabilistic_constraint_with_a_comparison():
@@ -4480,6 +4491,39 @@ def test_session_constant_in_a_constraint(body):
     res = nl.execute_datalog_program(f"({body}) -: c(x)\nans(x) :- c(x)")
 
     assert set(res) == {(2,), (3,)}
+
+
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        ("ans(x, one) :- d(x), ~exists(y; d2(x, y), (y > one))", {(3, 1)}),
+        ("ans(one) :- d2(x, one) | d2(x, two)", {(1,)}),
+    ],
+)
+def test_session_constant_named_in_the_head(program, expected):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,), (3,)], name="d")
+    nl.add_tuple_set([(1, 1), (2, 2), (1, 2), (3, 1)], name="d2")
+    nl.add_symbol(1, name="one")
+    nl.add_symbol(2, name="two")
+
+    assert set(nl.execute_datalog_program(program)) == expected
+
+
+def test_session_constant_named_in_the_head_and_in_a_probability():
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.7, 1, 1), (0.4, 2, 1), (0.5, 2, 2)], name="q"
+    )
+    nl.add_symbol(1, name="one")
+    nl.add_symbol(2, name="two")
+
+    res = nl.execute_datalog_program(
+        "ans(one, u) :- PROB[q(one, x)] = u, (x == one | x == two)"
+    )
+
+    assert_almost_equal(res, {(1, 0.7)})
+    assert len(res) == 1
 
 
 def test_probability_variable_named_like_a_session_function():

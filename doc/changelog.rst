@@ -72,8 +72,8 @@ Unreleased
 - A constant of the session, as ``nl.add_symbol(1, name="one")``, is its value
   inside ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM`` and ``REL_RISK`` too,
   under ``|``, ``~`` and ``~exists``, in the body of a constraint, and in a
-  query of one atom of ``NeurolangPDL``. ``ans(u, one) :- PROB[p(one)] = u`` listed every row of
-  ``p``, ``EXPECT[COUNT(x) // p(x, one)]`` counted all of them, and
+  query of one atom of ``NeurolangPDL``, also where the head names it.
+  ``ans(u, one) :- PROB[p(one)] = u`` listed every row of ``p``, ``EXPECT[COUNT(x) // p(x, one)]`` counted all of them, and
   ``PROB[COUNT(x) >= one // p(x)]`` and
   ``d(x), ~exists(y; e(x, y), (y > one))`` were refused.
 - ``w := 0.3`` gives ``w`` its value, as ``add_symbol`` does, in the whole
@@ -159,11 +159,12 @@ Unreleased
   each ``x`` once.
 - A predicate defined with a repeated head variable, as ``p(y, y)``, beside
   another rule could lose rows.
-- A constraint with a comparison, as ``(d(x), (x > 1)) -: c(x)``, or with an
-  empty predicate negated or in a disjunction, was ignored: its head had no
-  rows. With a negation and an existential variable, it raised an
-  ``AttributeError``, as did a query on a probabilistic predicate outside
-  ``PROB`` when a rule or constraint it uses has a comparison.
+- The body of a constraint was not read as the body of a rule. A comparison,
+  as in ``(d(x), (x > 1)) -: c(x)``, or an ``exists`` or a negation in it
+  made the constraint be ignored or raised an error. A body that is not only
+  atoms is now a rule and a constraint of one atom, and a query on a
+  probabilistic predicate outside ``PROB`` no longer raises an
+  ``AttributeError`` when a rule or constraint it uses has a comparison.
 - ``NeurolangDL`` refuses a constraint, which it ignored; ``NeurolangPDL``
   applies them.
 - A tuple of constants was compared element by element with the rows of a
