@@ -268,7 +268,8 @@ alternative backend is available:
 
 ``polars``
    Backed by `Polars <https://pola.rs>`_ lazy frames. Install the
-   ``ras-polars`` extra. It is usually faster on relations holding numbers
+   ``ras-polars`` extra. It is experimental: for now it is neither tested nor
+   benchmarked. It is usually faster on relations holding numbers
    and strings; see :doc:`performance` for details.
 
 The former ``dask`` (dask-sql) backend has been removed; selecting it raises
