@@ -64,34 +64,34 @@ per line; the query is the rule whose head is `ans(...)`.
   PROB[rainy(city)] = probability`, conditional
   `PROB[a(x) // b(x)] = p`; a probability can be compared like any value:
   `ans(tag, bf) :- bayes_factor(tag, bf), (bf > 3.16)`.
-- PROB, MARG, EXPECT, EXPECT_NORM and REL_RISK are written alike, with
-  `//` as their only separator: `PROB[a // b]`, `MARG[a // b]`,
-  `PROB[COUNT(x) >= k // a // b]`, `EXPECT[f // a // b]`,
-  `EXPECT_NORM[f // a // b]`, `REL_RISK[a // b]`, where `a` is the event
+- In PROB, MARG, EXPECT, EXPECT_NORM and REL_RISK, `//` always means
+  "given", and COUNT holds the event it counts: `PROB[a // b]`,
+  `MARG[a // b]`, `PROB[COUNT(x; a) >= k // b]`, `EXPECT[f; a // b]`,
+  `EXPECT_NORM[f; a // b]`, `REL_RISK[a // b]`, where `a` is the event
   and `b` what is known, optional except in REL_RISK. Never write `|` as
   "given": it is only a disjunction, in parentheses,
-  `EXPECT[1 // (a(x) | b(x))]`.
+  `EXPECT[1; (a(x) | b(x))]`.
 - A probabilistic choice, one tuple of which holds, is the random element
   the question speaks of ("an s", "a random s"): name s with its choice, as
   `chosen` in `PROB[a(s, x) // chosen(s)]`. A variable s without the choice
   means "some s", over all of them at once. What the question takes as
   given of that element ("an s with c", "among the s with c") goes after
-  the last `//` together with the choice, in a count or an expected number
-  too; in the event, it gives the probability of both.
+  `//` together with the choice, in a count or an expected number too; in
+  the event, it gives the probability of both.
 - An expected number or value over a probabilistic relation:
-  `ans(n) :- EXPECT[1 // rainy_day(c, d)] = n` sums the value
-  before `//` over the answers of the event, each weighted by its
+  `ans(n) :- EXPECT[1; rainy_day(c, d)] = n` sums the value
+  before `;` over the answers of the event, each weighted by its
   probability: the sum is over ALL the named variables of the event that
   are not in the answer, so project the ones that must not be summed with
-  `exists(d; ...)` or write them `_` (`EXPECT[1 // a(x, _)]` counts x).
+  `exists(d; ...)` or write them `_` (`EXPECT[1; a(x, _)]` counts x).
   To count the distinct values of x (the expected
-  number of x), write `EXPECT[COUNT(x) // a(x, y)] = n`: the other
-  variables are projected, as `EXPECT[1 // exists(y; a(x, y))]`, whereas
-  `EXPECT[1 // a(x, y)]` counts the (x, y) pairs; x occurs nowhere else
+  number of x), write `EXPECT[COUNT(x; a(x, y))] = n`: the other
+  variables are projected, as `EXPECT[1; exists(y; a(x, y))]`, whereas
+  `EXPECT[1; a(x, y)]` counts the (x, y) pairs; x occurs nowhere else
   in the rule, and there is no `EXPECT_NORM[COUNT(...)]`. The value uses
-  only variables the event binds: write `EXPECT[v // a(x), score(x, v)]`,
-  never `EXPECT[score(x) // a(x)]`. A conditional is
-  `EXPECT[f(x) // a(x) // b(y)] = e`, and
+  only variables the event binds: write `EXPECT[v; a(x), score(x, v)]`,
+  never `EXPECT[score(x); a(x)]`. A conditional is
+  `EXPECT[f(x); a(x) // b(y)] = e`, and
   `EXPECT_NORM[...]` is the mean knowing the event (it divides by the
   sum of the probabilities). Over a plain relation every tuple has
   probability 1, so it is the plain sum; it replaces a sum over a PROB
@@ -101,7 +101,7 @@ per line; the query is the rule whose head is `ans(...)`.
   in a rule of its own and use that rule's result.
 - The probability of a count of uncertain tuples (probabilistic facts,
   not those of a probabilistic choice, one of which holds):
-  `ans(city, p) :- PROB[COUNT(d) >= 3 // rainy_day(city, d)] = p` is the
+  `ans(city, p) :- PROB[COUNT(d; rainy_day(city, d)) >= 3] = p` is the
   probability that at least 3 days are rainy in a city; the comparison is
   any of >=, >, ==, !=, <, <=, the number an integer (at most about 19),
   and the counted variable occurs nowhere else in the rule.
@@ -112,14 +112,14 @@ per line; the query is the rule whose head is `ans(...)`.
   `exists(x; ...)` with different names for each.
 - What these constructs compute, in probabilities only: `PROB[a // b] = p`
   is P(a and b) / P(b), `MARG[a] = p` is the same probability, written
-  with a conjunction in the brackets; `EXPECT[f // a(x)]` is
+  with a conjunction in the brackets; `EXPECT[f; a(x)]` is
   sum_x f(x) P[a(x)], the variables that occur elsewhere being groups and
   `_` projected; `EXPECT_NORM` is sum_x f(x) P[a(x)] / sum_x P[a(x)];
-  `EXPECT[COUNT(x) // a(x, y)]` is sum_x P[exists y a(x, y)];
-  `PROB[COUNT(x) θ k // a(x)]` is the probability that the number of
-  distinct x for which a holds satisfies θ k (`COUNT(x) >= 1` is
+  `EXPECT[COUNT(x; a(x, y))]` is sum_x P[exists y a(x, y)];
+  `PROB[COUNT(x; a(x)) θ k]` is the probability that the number of
+  distinct x for which a holds satisfies θ k (`COUNT(x; a(x)) >= 1` is
   P[exists x a(x)]), and after `//` can come a count of the same event,
-  `PROB[COUNT(x) >= 3 // a(x) // COUNT(x) >= 1 // a(x)]`;
+  `PROB[COUNT(x; a(x)) >= 3 // COUNT(x; a(x)) >= 1]`;
   `REL_RISK[a // b]` is P(a | b) / P(a | not b) =
   P(a and b) (1 - P(b)) / ((P(a) - P(a and b)) P(b)). Still write the
   construct, never this arithmetic over PROB results: the engine lifts the
