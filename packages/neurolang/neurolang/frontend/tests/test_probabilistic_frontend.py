@@ -4349,6 +4349,7 @@ def test_aggregation_variable_named_like_a_session_function():
         ("x", "ans(x, PROB) :- pr(x)", {("a", 0.5), ("b", 0.3)}),
         ("x", "ans(x, sum(y)) :- e(x, y)", {("a", 3), ("b", 5)}),
         ("y", "ans(x, sum(y)) :- e(x, y)", {("a", 3), ("b", 5)}),
+        ("y", "ans(x, total(y)) :- e(x, y)", {("a", 3), ("b", 5)}),
         ("k", "ans(k, PROB) :- pr(x), (x == k)", {("a", 0.5), ("b", 0.3)}),
     ],
 )
@@ -4358,6 +4359,7 @@ def test_head_variable_named_like_a_session_constant(name, query, expected):
     nl.add_probabilistic_facts_from_tuples(
         [(0.5, "a"), (0.3, "b")], name="pr"
     )
+    nl.add_symbol(sum, name="total")
     nl.add_symbol("a", name=name)
 
     res = nl.execute_datalog_program(query)
@@ -4532,6 +4534,8 @@ def test_session_constant_in_a_constraint(body):
         ("ans(x, one + two) :- d(x)", {(1, 3), (2, 3), (3, 3)}),
         ("ans((one, x), count(y)) :- d2(x, y)",
          {((1, 1), 2), ((1, 2), 1), ((1, 3), 1)}),
+        ("ans((one, x), two) :- d(x)",
+         {((1, 1), 2), ((1, 2), 2), ((1, 3), 2)}),
     ],
 )
 def test_session_constant_named_in_the_head(program, expected):
