@@ -198,7 +198,7 @@ def test_a_reserved_word_used_as_a_name_is_said_to_be_one(code, word):
 
 @pytest.mark.parametrize("code", [
     "ans(x) :- d(x", "ans(x) :- d(x), exists(z", "ans(x) :- d(x) and k(x)",
-    "ans(x) :- d(x), )",
+    "ans(x) :- d(x), )", "ans(y) :- d(x), y == 3x",
 ])
 def test_no_reserved_word_is_named_in_another_syntax_error(code):
     with pytest.raises(ParserError) as error:
