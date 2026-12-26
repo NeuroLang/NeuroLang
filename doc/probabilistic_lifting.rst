@@ -285,7 +285,9 @@ whose expansion exceeds ``max_expansion_terms`` of the configuration
   has occurrences of atoms.
 
 The bound changes no answer. A query declined is solved exactly by the
-next solver, weighted model counting. A query planned is planned by rules
+next solver, weighted model counting; so is one below the bound but too deep
+for the walkers, on which a lifted solver raises a ``RecursionError``, as each
+solver starts from the same program. A query planned is planned by rules
 whose plans are exact whatever the bound, which only removes some of them:
 the rules after a skipped inclusion–exclusion, or, when a conversion is
 declined inside the planning of the Dalvi–Suciu solver, the planning of

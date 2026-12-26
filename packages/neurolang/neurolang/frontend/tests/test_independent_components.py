@@ -322,3 +322,28 @@ def test_the_default_solvers_multiply_the_atoms_of_the_answer_variable():
     )
     expected = _core_probability() * _any_u(0) ** atoms
     assert dict(result) == pytest.approx({w: expected for w in W_VALUES})
+
+
+def test_a_query_too_deep_for_lifting_goes_to_the_next_solver():
+    """The lifted solvers raise a RecursionError on six negated atoms of
+    a rule with two atoms, whose union has 528 quantifiers."""
+    relations = {
+        "te": {(d, g): (d + g) / 10 for d in (1, 2, 3) for g in (1, 2)},
+        "rel": {(1,): 0.9, (2,): 0.8, (3,): 0.7},
+    }
+    nl = NeurolangPDL()
+    for name, facts in relations.items():
+        nl.add_probabilistic_facts_from_tuples(
+            [(p,) + t for t, p in facts.items()], name=name
+        )
+    atoms = ", ".join(f"~b({g}, {d})" for g in (1, 2) for d in (1, 2, 3))
+    res = nl.execute_datalog_program(
+        f"b(g, d) :- te(d, g), rel(d)\nans(p) :- PROB[{atoms}] = p"
+    )
+    expected = sum(p for p, world in _worlds(relations) if not any(
+        ("te", (d, g)) in world and ("rel", (d,)) in world
+        for d, g in relations["te"]
+    ))
+    assert res.as_pandas_dataframe().values.tolist() == [
+        [pytest.approx(expected)]
+    ]
