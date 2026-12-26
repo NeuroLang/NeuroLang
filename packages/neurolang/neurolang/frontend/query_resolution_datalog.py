@@ -438,7 +438,7 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             ]))
             rule, types = self._resolve_types(rule)
             query = ir.Query(rule.consequent, rule.antecedent)
-            self._walk_program(helpers + types)
+            self._walk_program(self._typed_rules(helpers) + types)
             self._warn_added_rules(counts)
             query = self.frontend_translator.walk(
                 self._expand_resamplings(query)
