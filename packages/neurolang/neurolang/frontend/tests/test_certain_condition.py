@@ -63,7 +63,7 @@ def about_c(s, true):
     "ans(p) :- PROB[a(s, x) // exists(s; c(s))] = p",
     "d(s) :- c(s)\nans(p) :- PROB[a(s, x) // d(s)] = p",
     "ans(x, p) :- PROB[a(s, x) // c(s)] = p",
-    "ans(p) :- PROB[COUNT(x) == 1 // a(s, x) // c(t)] = p",
+    "ans(p) :- PROB[COUNT(x; a(s, x)) == 1 // c(t)] = p",
 ])
 def test_a_certain_condition_is_warned_of(program):
     # COUNT == 1 is two queries, with the same message
@@ -104,12 +104,12 @@ def test_other_conditions_are_not_warned_of(program):
 
 def test_expect_tied_to_its_condition_is_warned_of():
     ((tied,),), messages = solve(
-        "ans(n) :- EXPECT[1 // a(s, x) // chosen(s), c(s)] = n"
+        "ans(n) :- EXPECT[1; a(s, x) // chosen(s), c(s)] = n"
     )
     assert len(messages) == 1
     assert "s is summed" in messages[0]
     assert "write its probabilistic choice in the event too" in messages[0]
-    apart = "EXPECT[1 // chosen(s), a(s, x) // chosen(t), c(t)]"
+    apart = "EXPECT[1; chosen(s), a(s, x) // chosen(t), c(t)]"
     ((expected,),), messages = solve(f"ans(n) :- {apart} = n")
     assert messages == []
     assert expected == pytest.approx(enumerate_worlds(
@@ -123,5 +123,5 @@ def test_expect_tied_to_its_condition_is_warned_of():
 
 def test_expect_grouped_by_the_shared_variable_is_not_warned_of():
     assert solve(
-        "ans(s, n) :- EXPECT[1 // a(s, x) // chosen(s)] = n"
+        "ans(s, n) :- EXPECT[1; a(s, x) // chosen(s)] = n"
     )[1] == []
