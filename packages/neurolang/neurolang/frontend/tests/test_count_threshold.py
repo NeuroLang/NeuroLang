@@ -719,6 +719,21 @@ def test_a_count_without_a_group_of_probability_0_has_no_row():
     ) == []
 
 
+def test_a_rule_with_a_count_is_read_for_some_groups():
+    """The groups that the query binds reach the event of the count."""
+    nl = NeurolangPDL()
+    nl.execute_datalog_program("""
+        0.5::p(1)
+        0.2::p(2)
+        d('a', 1)
+        d('b', 2)
+        m(g, x, w) :- d(g, x), PROB[COUNT(y) >= 1 // p(y), y <= x] = w
+        k('b')
+    """)
+    [row] = nl.execute_datalog_program("ans(g, x, w) :- k(g), m(g, x, w)")
+    assert tuple(row) == ("b", 2, pytest.approx(.6))
+
+
 def test_the_tutorial_block():
     """The facts and the three queries of the tutorial, as written."""
     answers = NeurolangPDL().execute_datalog_program("""
