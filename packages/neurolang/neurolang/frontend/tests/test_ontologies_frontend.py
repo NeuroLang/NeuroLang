@@ -1594,6 +1594,8 @@ def test_rdf_type_in_a_question_names_the_class_by_its_label():
     ("exists(y, k; ex:headOf(x, y), rdf:type(y, k), rdfs:label(k, 'unit'))",
      2),
     ("rdf:type(x, k), rdfs:label(k, 'professor'), exists(n; staff(x, n))", 2),
+    # a rule for each class that `k` names
+    ("rdf:type(x, k), (rdfs:label(k, 'dean') | rdfs:label(k, 'unit'))", 2),
 ])
 def test_rdf_type_beside_an_exists_in_an_aggregate(body, expected):
     """The class is found also in the rule that projects the ``exists``."""
