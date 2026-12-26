@@ -1,0 +1,14 @@
+# Written by amend27_leaks.py
+
+## amend26/prompts_given.txt
+1. names of the dataset in the language part: language (concepts asked about: none)
+2. SQL prompt: five words in a row of a question: none; reference answers: none
+2. language part: five words in a row of a question: none; reference answers: none
+2. dataset part: five words in a row of a question: none; reference answers: none
+3. language part: 42 constructs, with the form of a question: none
+3. dataset part: 0 constructs, with the form of a question: none
+
+4. sample row value 'VisCent': asked in reverse-n7
+4. sample row value 'cognitive control': asked in any-n3, expected-n1, twoconcepts-n0, twoconcepts-n4
+4. sample row value 'left visual cortex': asked in no question
+4. sample row value 'working memory': asked in one-n7, onlyfirst-n7, given-n4, twoconcepts-n3, twoconcepts-n4, twoconcepts-n7

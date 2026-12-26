@@ -1,0 +1,758 @@
+[
+ {
+  "id": "one-n0",
+  "level": "one",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on distraction uniformly at random. How probable is it that parcel 373 is active in it?"
+ },
+ {
+  "id": "one-n1",
+  "level": "one",
+  "template": "V1",
+  "split": "scored",
+  "question": "Parcel 37: how likely is a randomly picked study on valence to have it active?"
+ },
+ {
+  "id": "one-n2",
+  "level": "one",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on visual perception uniformly at random. How probable is it that parcel 268 is active in it?"
+ },
+ {
+  "id": "one-n3",
+  "level": "one",
+  "template": "V1",
+  "split": "scored",
+  "question": "Parcel 88: how likely is a randomly picked study on emotion perception to have it active?"
+ },
+ {
+  "id": "one-n4",
+  "level": "one",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on visual perception uniformly at random. How probable is it that parcel 184 is active in it?"
+ },
+ {
+  "id": "one-n5",
+  "level": "one",
+  "template": "V1",
+  "split": "scored",
+  "question": "Parcel 218: how likely is a randomly picked study on interference resolution to have it active?"
+ },
+ {
+  "id": "one-n6",
+  "level": "one",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on motor execution uniformly at random. How probable is it that parcel 268 is active in it?"
+ },
+ {
+  "id": "one-n7",
+  "level": "one",
+  "template": "V1",
+  "split": "scored",
+  "question": "Parcel 341: how likely is a randomly picked study on spatial working memory to have it active?"
+ },
+ {
+  "id": "one-n8",
+  "level": "one",
+  "template": "V0",
+  "split": "dev",
+  "question": "Pick a study on learning uniformly at random. How probable is it that parcel 327 is active in it?"
+ },
+ {
+  "id": "any-n0",
+  "level": "any",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on emotion perception uniformly at random. How probable is it that one or more parcels of the left somatomotor cortex are active in it?"
+ },
+ {
+  "id": "any-n1",
+  "level": "any",
+  "template": "V1",
+  "split": "scored",
+  "question": "How likely is a randomly picked study on theory of mind to have some parcel of the right dorsal prefrontal cortex active?"
+ },
+ {
+  "id": "any-n2",
+  "level": "any",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on visual memory uniformly at random. How probable is it that one or more parcels of the TempPar network are active in it?"
+ },
+ {
+  "id": "any-n3",
+  "level": "any",
+  "template": "V1",
+  "split": "scored",
+  "question": "How likely is a randomly picked study on cognitive control to have some parcel of the ContB network active?"
+ },
+ {
+  "id": "any-n4",
+  "level": "any",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on auditory feedback uniformly at random. How probable is it that one or more parcels of the right frontal eye field are active in it?"
+ },
+ {
+  "id": "any-n5",
+  "level": "any",
+  "template": "V1",
+  "split": "scored",
+  "question": "How likely is a randomly picked study on sentence comprehension to have some parcel of the left lateral prefrontal cortex active?"
+ },
+ {
+  "id": "any-n6",
+  "level": "any",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on perception uniformly at random. How probable is it that one or more parcels of the VisPeri network are active in it?"
+ },
+ {
+  "id": "any-n7",
+  "level": "any",
+  "template": "V1",
+  "split": "scored",
+  "question": "How likely is a randomly picked study on spatial memory to have some parcel of the SalVentAttnB network active?"
+ },
+ {
+  "id": "any-n8",
+  "level": "any",
+  "template": "V0",
+  "split": "dev",
+  "question": "Pick a study on word generation uniformly at random. How probable is it that one or more parcels of the right intraparietal sulcus are active in it?"
+ },
+ {
+  "id": "both-n0",
+  "level": "both",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on familiarity uniformly at random. How probable is it that it has one or more parcels of the left temporo-occipital cortex active, and one or more parcels of the right temporal pole as well?"
+ },
+ {
+  "id": "both-n1",
+  "level": "both",
+  "template": "V1",
+  "split": "scored",
+  "question": "How likely is a randomly picked study on autobiographical memory to have some parcel of the right medial prefrontal cortex active and also some parcel of the left frontal operculum?"
+ },
+ {
+  "id": "both-n2",
+  "level": "both",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on mental rotation uniformly at random. How probable is it that it has one or more parcels of the right frontal operculum active, and one or more parcels of the left insula as well?"
+ },
+ {
+  "id": "both-n3",
+  "level": "both",
+  "template": "V1",
+  "split": "scored",
+  "question": "How likely is a randomly picked study on face recognition to have some parcel of the right precuneus and posterior cingulate cortex active and also some parcel of the right temporal pole?"
+ },
+ {
+  "id": "both-n4",
+  "level": "both",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on retrieval uniformly at random. How probable is it that it has one or more parcels of the left superior parietal lobule active, and one or more parcels of the left dorsal prefrontal cortex as well?"
+ },
+ {
+  "id": "both-n5",
+  "level": "both",
+  "template": "V1",
+  "split": "scored",
+  "question": "How likely is a randomly picked study on emotion to have some parcel of the right medial prefrontal cortex active and also some parcel of the left retrosplenial cortex?"
+ },
+ {
+  "id": "both-n6",
+  "level": "both",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on distraction uniformly at random. How probable is it that it has one or more parcels of the right inferior parietal lobule active, and one or more parcels of the right precuneus and posterior cingulate cortex as well?"
+ },
+ {
+  "id": "both-n7",
+  "level": "both",
+  "template": "V1",
+  "split": "scored",
+  "question": "How likely is a randomly picked study on sentence comprehension to have some parcel of the right medial prefrontal cortex active and also some parcel of the left insula?"
+ },
+ {
+  "id": "both-n8",
+  "level": "both",
+  "template": "V0",
+  "split": "dev",
+  "question": "Pick a study on visual imagery uniformly at random. How probable is it that it has one or more parcels of the left inferior parietal lobule active, and one or more parcels of the left lateral prefrontal cortex as well?"
+ },
+ {
+  "id": "onlyfirst-n0",
+  "level": "onlyfirst",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on visual search uniformly at random. How probable is it that it has one or more parcels of the right dorsal prefrontal cortex active and none of the right superior parietal lobule?"
+ },
+ {
+  "id": "onlyfirst-n1",
+  "level": "onlyfirst",
+  "template": "V1",
+  "split": "scored",
+  "question": "How likely is a randomly picked study on categorization to have some parcel of the right frontal eye field active, with the left medial prefrontal cortex entirely inactive?"
+ },
+ {
+  "id": "onlyfirst-n2",
+  "level": "onlyfirst",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on anticipation uniformly at random. How probable is it that it has one or more parcels of the right superior parietal lobule active and none of the right somatomotor cortex?"
+ },
+ {
+  "id": "onlyfirst-n3",
+  "level": "onlyfirst",
+  "template": "V1",
+  "split": "scored",
+  "question": "How likely is a randomly picked study on auditory feedback to have some parcel of the left intraparietal sulcus active, with the right frontal eye field entirely inactive?"
+ },
+ {
+  "id": "onlyfirst-n4",
+  "level": "onlyfirst",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on nociception uniformly at random. How probable is it that it has one or more parcels of the right postcentral cortex active and none of the right orbitofrontal cortex?"
+ },
+ {
+  "id": "onlyfirst-n5",
+  "level": "onlyfirst",
+  "template": "V1",
+  "split": "scored",
+  "question": "How likely is a randomly picked study on task switching to have some parcel of the right precuneus and posterior cingulate cortex active, with the left medial prefrontal cortex entirely inactive?"
+ },
+ {
+  "id": "onlyfirst-n6",
+  "level": "onlyfirst",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on speech production uniformly at random. How probable is it that it has one or more parcels of the right orbitofrontal cortex active and none of the left inferior parietal lobule?"
+ },
+ {
+  "id": "onlyfirst-n7",
+  "level": "onlyfirst",
+  "template": "V1",
+  "split": "scored",
+  "question": "How likely is a randomly picked study on spatial working memory to have some parcel of the right auditory cortex active, with the left lateral temporal cortex entirely inactive?"
+ },
+ {
+  "id": "onlyfirst-n8",
+  "level": "onlyfirst",
+  "template": "V0",
+  "split": "dev",
+  "question": "Pick a study on perceptual learning uniformly at random. How probable is it that it has one or more parcels of the right inferior parietal lobule active and none of the left lateral temporal cortex?"
+ },
+ {
+  "id": "twoplus-n0",
+  "level": "twoplus",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on emotion perception uniformly at random. How probable is it that two parcels of the left dorsal prefrontal cortex, or more, are active in it?"
+ },
+ {
+  "id": "twoplus-n1",
+  "level": "twoplus",
+  "template": "V1",
+  "split": "scored",
+  "question": "How likely is a randomly picked study on semantic processing to have more than one parcel of the left temporo-occipital cortex active?"
+ },
+ {
+  "id": "twoplus-n2",
+  "level": "twoplus",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on language production uniformly at random. How probable is it that two parcels of the ContB network, or more, are active in it?"
+ },
+ {
+  "id": "twoplus-n3",
+  "level": "twoplus",
+  "template": "V1",
+  "split": "scored",
+  "question": "How likely is a randomly picked study on social cognition to have more than one parcel of the VisPeri network active?"
+ },
+ {
+  "id": "twoplus-n4",
+  "level": "twoplus",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on cognitive effort uniformly at random. How probable is it that two parcels of the right superior parietal lobule, or more, are active in it?"
+ },
+ {
+  "id": "twoplus-n5",
+  "level": "twoplus",
+  "template": "V1",
+  "split": "scored",
+  "question": "How likely is a randomly picked study on spatial memory to have more than one parcel of the right inferior parietal lobule active?"
+ },
+ {
+  "id": "twoplus-n6",
+  "level": "twoplus",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on visual search uniformly at random. How probable is it that two parcels of the ContC network, or more, are active in it?"
+ },
+ {
+  "id": "twoplus-n7",
+  "level": "twoplus",
+  "template": "V1",
+  "split": "scored",
+  "question": "How likely is a randomly picked study on implicit memory to have more than one parcel of the DorsAttnB network active?"
+ },
+ {
+  "id": "twoplus-n8",
+  "level": "twoplus",
+  "template": "V0",
+  "split": "dev",
+  "question": "Pick a study on motor control uniformly at random. How probable is it that two parcels of the left precuneus and posterior cingulate cortex, or more, are active in it?"
+ },
+ {
+  "id": "expected-n0",
+  "level": "expected",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on social cognition uniformly at random. What is the expected count of active parcels of the right frontal operculum in it?"
+ },
+ {
+  "id": "expected-n1",
+  "level": "expected",
+  "template": "V1",
+  "split": "scored",
+  "question": "How many parcels of the right superior parietal lobule does a randomly picked study on cognitive control have active, in expectation?"
+ },
+ {
+  "id": "expected-n2",
+  "level": "expected",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on interference resolution uniformly at random. What is the expected count of active parcels of the DefaultC network in it?"
+ },
+ {
+  "id": "expected-n3",
+  "level": "expected",
+  "template": "V1",
+  "split": "scored",
+  "question": "How many parcels of the SalVentAttnB network does a randomly picked study on divergent thinking have active, in expectation?"
+ },
+ {
+  "id": "expected-n4",
+  "level": "expected",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on executive function uniformly at random. What is the expected count of active parcels of the right somatomotor cortex in it?"
+ },
+ {
+  "id": "expected-n5",
+  "level": "expected",
+  "template": "V1",
+  "split": "scored",
+  "question": "How many parcels of the right parietal operculum does a randomly picked study on face perception have active, in expectation?"
+ },
+ {
+  "id": "expected-n6",
+  "level": "expected",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on task switching uniformly at random. What is the expected count of active parcels of the SomMotB network in it?"
+ },
+ {
+  "id": "expected-n7",
+  "level": "expected",
+  "template": "V1",
+  "split": "scored",
+  "question": "How many parcels of the ContA network does a randomly picked study on retrieval have active, in expectation?"
+ },
+ {
+  "id": "expected-n8",
+  "level": "expected",
+  "template": "V0",
+  "split": "dev",
+  "question": "Pick a study on visual imagery uniformly at random. What is the expected count of active parcels of the right lateral temporal cortex in it?"
+ },
+ {
+  "id": "given-n0",
+  "level": "given",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on metacognition uniformly at random, and suppose that one or more parcels of the right temporo-occipital cortex are active in it. How probable is it that one or more parcels of the left somatomotor cortex are active in it too?"
+ },
+ {
+  "id": "given-n1",
+  "level": "given",
+  "template": "V1",
+  "split": "scored",
+  "question": "A randomly picked study on verbal fluency turns out to have some parcel of the left lateral prefrontal cortex active. How likely is it to have some parcel of the right intraparietal sulcus active too?"
+ },
+ {
+  "id": "given-n2",
+  "level": "given",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on color perception uniformly at random, and suppose that one or more parcels of the right superior parietal lobule are active in it. How probable is it that one or more parcels of the right parietal operculum are active in it too?"
+ },
+ {
+  "id": "given-n3",
+  "level": "given",
+  "template": "V1",
+  "split": "scored",
+  "question": "A randomly picked study on metacognition turns out to have some parcel of the left lateral prefrontal cortex active. How likely is it to have some parcel of the right postcentral cortex active too?"
+ },
+ {
+  "id": "given-n4",
+  "level": "given",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on spatial working memory uniformly at random, and suppose that one or more parcels of the left temporal pole are active in it. How probable is it that one or more parcels of the left parahippocampal cortex are active in it too?"
+ },
+ {
+  "id": "given-n5",
+  "level": "given",
+  "template": "V1",
+  "split": "scored",
+  "question": "A randomly picked study on speech processing turns out to have some parcel of the left parieto-occipital cortex active. How likely is it to have some parcel of the left postcentral cortex active too?"
+ },
+ {
+  "id": "given-n6",
+  "level": "given",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on sustained attention uniformly at random, and suppose that one or more parcels of the left postcentral cortex are active in it. How probable is it that one or more parcels of the right parieto-occipital cortex are active in it too?"
+ },
+ {
+  "id": "given-n7",
+  "level": "given",
+  "template": "V1",
+  "split": "scored",
+  "question": "A randomly picked study on emotion perception turns out to have some parcel of the right parieto-occipital cortex active. How likely is it to have some parcel of the left postcentral cortex active too?"
+ },
+ {
+  "id": "given-n8",
+  "level": "given",
+  "template": "V0",
+  "split": "dev",
+  "question": "Pick a study on visual imagery uniformly at random, and suppose that one or more parcels of the left precuneus and posterior cingulate cortex are active in it. How probable is it that one or more parcels of the left orbitofrontal cortex are active in it too?"
+ },
+ {
+  "id": "reverse-n0",
+  "level": "reverse",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick any study uniformly at random, and suppose that one or more parcels of the right inferior parietal lobule are active in it. How probable is it that the study is about decision making?"
+ },
+ {
+  "id": "reverse-n1",
+  "level": "reverse",
+  "template": "V1",
+  "split": "scored",
+  "question": "A randomly picked study turns out to have some parcel of the left somatomotor cortex active. How likely is it to be about nociception?"
+ },
+ {
+  "id": "reverse-n2",
+  "level": "reverse",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick any study uniformly at random, and suppose that one or more parcels of the ContC network are active in it. How probable is it that the study is about multisensory integration?"
+ },
+ {
+  "id": "reverse-n3",
+  "level": "reverse",
+  "template": "V1",
+  "split": "scored",
+  "question": "A randomly picked study turns out to have some parcel of the TempPar network active. How likely is it to be about inhibition?"
+ },
+ {
+  "id": "reverse-n4",
+  "level": "reverse",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick any study uniformly at random, and suppose that one or more parcels of the left parieto-occipital cortex are active in it. How probable is it that the study is about mental rotation?"
+ },
+ {
+  "id": "reverse-n5",
+  "level": "reverse",
+  "template": "V1",
+  "split": "scored",
+  "question": "A randomly picked study turns out to have some parcel of the left frontal operculum active. How likely is it to be about visual perception?"
+ },
+ {
+  "id": "reverse-n6",
+  "level": "reverse",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick any study uniformly at random, and suppose that one or more parcels of the ContC network are active in it. How probable is it that the study is about visual perception?"
+ },
+ {
+  "id": "reverse-n7",
+  "level": "reverse",
+  "template": "V1",
+  "split": "scored",
+  "question": "A randomly picked study turns out to have some parcel of the VisCent network active. How likely is it to be about mental rotation?"
+ },
+ {
+  "id": "reverse-n8",
+  "level": "reverse",
+  "template": "V0",
+  "split": "dev",
+  "question": "Pick any study uniformly at random, and suppose that one or more parcels of the left postcentral cortex are active in it. How probable is it that the study is about semantic memory?"
+ },
+ {
+  "id": "either-n0",
+  "level": "either",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on auditory perception uniformly at random. How probable is it that it has active parcels in the left orbitofrontal cortex, in the right frontal eye field, or in both?"
+ },
+ {
+  "id": "either-n1",
+  "level": "either",
+  "template": "V1",
+  "split": "scored",
+  "question": "How likely is a randomly picked study on proprioception to have some parcel of the left parahippocampal cortex or some parcel of the left postcentral cortex active, or both?"
+ },
+ {
+  "id": "either-n2",
+  "level": "either",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on episodic memory uniformly at random. How probable is it that it has active parcels in the right temporal pole, in the left auditory cortex, or in both?"
+ },
+ {
+  "id": "either-n3",
+  "level": "either",
+  "template": "V1",
+  "split": "scored",
+  "question": "How likely is a randomly picked study on loss aversion to have some parcel of the left parieto-occipital cortex or some parcel of the left lateral prefrontal cortex active, or both?"
+ },
+ {
+  "id": "either-n4",
+  "level": "either",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on self control uniformly at random. How probable is it that it has active parcels in the left frontal operculum, in the left temporo-occipital cortex, or in both?"
+ },
+ {
+  "id": "either-n5",
+  "level": "either",
+  "template": "V1",
+  "split": "scored",
+  "question": "How likely is a randomly picked study on inhibition to have some parcel of the left temporal pole or some parcel of the right inferior parietal lobule active, or both?"
+ },
+ {
+  "id": "either-n6",
+  "level": "either",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on motor execution uniformly at random. How probable is it that it has active parcels in the right somatomotor cortex, in the right superior parietal lobule, or in both?"
+ },
+ {
+  "id": "either-n7",
+  "level": "either",
+  "template": "V1",
+  "split": "scored",
+  "question": "How likely is a randomly picked study on theory of mind to have some parcel of the left temporal pole or some parcel of the left dorsal prefrontal cortex active, or both?"
+ },
+ {
+  "id": "either-n8",
+  "level": "either",
+  "template": "V0",
+  "split": "dev",
+  "question": "Pick a study on divided attention uniformly at random. How probable is it that it has active parcels in the left frontal operculum, in the right superior parietal lobule, or in both?"
+ },
+ {
+  "id": "three-n0",
+  "level": "three",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on speech production uniformly at random. How probable is it that the right lateral prefrontal cortex, the left insula and the left superior parietal lobule each have one or more parcels active in it?"
+ },
+ {
+  "id": "three-n1",
+  "level": "three",
+  "template": "V1",
+  "split": "scored",
+  "question": "How likely is a randomly picked study on empathy to have active parcels in all of these: the right lateral prefrontal cortex, the right parieto-occipital cortex and the left somatomotor cortex?"
+ },
+ {
+  "id": "three-n2",
+  "level": "three",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on face perception uniformly at random. How probable is it that the left lateral prefrontal cortex, the left precuneus and posterior cingulate cortex and the left insula each have one or more parcels active in it?"
+ },
+ {
+  "id": "three-n3",
+  "level": "three",
+  "template": "V1",
+  "split": "scored",
+  "question": "How likely is a randomly picked study on planning to have active parcels in all of these: the right frontal eye field, the right inferior parietal lobule and the right postcentral cortex?"
+ },
+ {
+  "id": "three-n4",
+  "level": "three",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on behavioral inhibition uniformly at random. How probable is it that the left lateral prefrontal cortex, the left medial prefrontal cortex and the right insula each have one or more parcels active in it?"
+ },
+ {
+  "id": "three-n5",
+  "level": "three",
+  "template": "V1",
+  "split": "scored",
+  "question": "How likely is a randomly picked study on verbal fluency to have active parcels in all of these: the left intraparietal sulcus, the right medial prefrontal cortex and the left dorsal prefrontal cortex?"
+ },
+ {
+  "id": "three-n6",
+  "level": "three",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on verbal fluency uniformly at random. How probable is it that the right lateral prefrontal cortex, the left medial prefrontal cortex and the right superior parietal lobule each have one or more parcels active in it?"
+ },
+ {
+  "id": "three-n7",
+  "level": "three",
+  "template": "V1",
+  "split": "scored",
+  "question": "How likely is a randomly picked study on inhibition to have active parcels in all of these: the left inferior parietal lobule, the right intraparietal sulcus and the right lateral prefrontal cortex?"
+ },
+ {
+  "id": "three-n8",
+  "level": "three",
+  "template": "V0",
+  "split": "dev",
+  "question": "Pick a study on fear uniformly at random. How probable is it that the left inferior parietal lobule, the right medial prefrontal cortex and the left lateral temporal cortex each have one or more parcels active in it?"
+ },
+ {
+  "id": "giventwo-n0",
+  "level": "giventwo",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on declarative memory uniformly at random, and suppose that the right somatomotor cortex and the left parietal operculum each have one or more parcels active in it. How probable is it that one or more parcels of the right lateral prefrontal cortex are active in it too?"
+ },
+ {
+  "id": "giventwo-n1",
+  "level": "giventwo",
+  "template": "V1",
+  "split": "scored",
+  "question": "A randomly picked study on emotion perception turns out to have active parcels in the left postcentral cortex and also in the right intraparietal sulcus. How likely is it to have some parcel of the left temporo-occipital cortex active too?"
+ },
+ {
+  "id": "giventwo-n2",
+  "level": "giventwo",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on error detection uniformly at random, and suppose that the left precuneus and posterior cingulate cortex and the right dorsal prefrontal cortex each have one or more parcels active in it. How probable is it that one or more parcels of the right orbitofrontal cortex are active in it too?"
+ },
+ {
+  "id": "giventwo-n3",
+  "level": "giventwo",
+  "template": "V1",
+  "split": "scored",
+  "question": "A randomly picked study on speech perception turns out to have active parcels in the left lateral temporal cortex and also in the right insula. How likely is it to have some parcel of the left lateral prefrontal cortex active too?"
+ },
+ {
+  "id": "giventwo-n4",
+  "level": "giventwo",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on visual search uniformly at random, and suppose that the left frontal eye field and the left orbitofrontal cortex each have one or more parcels active in it. How probable is it that one or more parcels of the right superior parietal lobule are active in it too?"
+ },
+ {
+  "id": "giventwo-n5",
+  "level": "giventwo",
+  "template": "V1",
+  "split": "scored",
+  "question": "A randomly picked study on metacognition turns out to have active parcels in the right precuneus and posterior cingulate cortex and also in the left temporo-occipital cortex. How likely is it to have some parcel of the right temporal pole active too?"
+ },
+ {
+  "id": "giventwo-n6",
+  "level": "giventwo",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study on cognition uniformly at random, and suppose that the left temporal pole and the left dorsal prefrontal cortex each have one or more parcels active in it. How probable is it that one or more parcels of the right orbitofrontal cortex are active in it too?"
+ },
+ {
+  "id": "giventwo-n7",
+  "level": "giventwo",
+  "template": "V1",
+  "split": "scored",
+  "question": "A randomly picked study on long term memory turns out to have active parcels in the left superior parietal lobule and also in the right parahippocampal cortex. How likely is it to have some parcel of the left parieto-occipital cortex active too?"
+ },
+ {
+  "id": "giventwo-n8",
+  "level": "giventwo",
+  "template": "V0",
+  "split": "dev",
+  "question": "Pick a study on emotional memory uniformly at random, and suppose that the right lateral prefrontal cortex and the right temporo-occipital cortex each have one or more parcels active in it. How probable is it that one or more parcels of the left parieto-occipital cortex are active in it too?"
+ },
+ {
+  "id": "twoconcepts-n0",
+  "level": "twoconcepts",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study that is about cognitive control and also about inhibition, uniformly at random. How probable is it that one or more parcels of the left parietal operculum are active in it?"
+ },
+ {
+  "id": "twoconcepts-n1",
+  "level": "twoconcepts",
+  "template": "V1",
+  "split": "scored",
+  "question": "Take the studies that are on decision making and on response inhibition at once. How likely is a randomly picked one to have some parcel of the right frontal eye field active?"
+ },
+ {
+  "id": "twoconcepts-n2",
+  "level": "twoconcepts",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study that is about task switching and also about response inhibition, uniformly at random. How probable is it that one or more parcels of the DefaultC network are active in it?"
+ },
+ {
+  "id": "twoconcepts-n3",
+  "level": "twoconcepts",
+  "template": "V1",
+  "split": "scored",
+  "question": "Take the studies that are on episodic memory and on working memory at once. How likely is a randomly picked one to have some parcel of the SomMotB network active?"
+ },
+ {
+  "id": "twoconcepts-n4",
+  "level": "twoconcepts",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study that is about working memory and also about cognitive control, uniformly at random. How probable is it that one or more parcels of the right frontal operculum are active in it?"
+ },
+ {
+  "id": "twoconcepts-n5",
+  "level": "twoconcepts",
+  "template": "V1",
+  "split": "scored",
+  "question": "Take the studies that are on theory of mind and on intentionality at once. How likely is a randomly picked one to have some parcel of the right lateral temporal cortex active?"
+ },
+ {
+  "id": "twoconcepts-n6",
+  "level": "twoconcepts",
+  "template": "V0",
+  "split": "scored",
+  "question": "Pick a study that is about semantic processing and also about categorization, uniformly at random. How probable is it that one or more parcels of the SalVentAttnB network are active in it?"
+ },
+ {
+  "id": "twoconcepts-n7",
+  "level": "twoconcepts",
+  "template": "V1",
+  "split": "scored",
+  "question": "Take the studies that are on selective attention and on working memory at once. How likely is a randomly picked one to have some parcel of the DefaultB network active?"
+ },
+ {
+  "id": "twoconcepts-n8",
+  "level": "twoconcepts",
+  "template": "V0",
+  "split": "dev",
+  "question": "Pick a study that is about attention and also about motor control, uniformly at random. How probable is it that one or more parcels of the right temporal pole are active in it?"
+ }
+]

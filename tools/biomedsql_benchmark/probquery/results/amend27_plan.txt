@@ -1,0 +1,10 @@
+# Amendment 27, plan (amend27_plan.py; no model call): 96 scored and 12 development questions, two arms
+Sonnet 5.5, list price 2 USD per million input tokens and 10 per million output tokens, no discount for cached input
+tokens per question = those of Qwen in Amendment 26 x (Sonnet / Qwen in Amendment 19, same arm); at most = those of Qwen in Amendment 26
+  SQL with the advice: 0.0156 USD per question expected, 0.0464 at most
+  NeuroLang: 0.0495 USD per question expected, 0.0666 at most
+  development and 1 run: 7.03 USD expected, 12.21 at most
+  development and 3 runs: 19.53 USD expected, 33.92 at most
+Qwen: billed 0 USD (ILAAS); three runs and development, 1.0 h with four clients
+Half-width of the 95% interval of NeuroLang minus SQL, from the spread of Qwen in Amendment 26:
+  one run 0.093, three runs 0.059
