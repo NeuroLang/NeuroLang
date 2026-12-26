@@ -74,6 +74,19 @@ def outcome(r):
     return "wrong" if ran else "no answer"
 
 
+def no_answer_kind(r):
+    e = (r.get("error") or "").lower()
+    if e.startswith("llmerror"):
+        return "error of the model's endpoint"
+    if "no final answer" in e or r.get("final_query") is None:
+        return "no accepted final query"
+    if "timed out" in e or ("took more than" in e and e.rstrip(".").endswith(" s")):
+        return "final query over the time limit"
+    if " mb" in e or "memory" in e:
+        return "final query over the memory limit"
+    return "final query gave no result"
+
+
 def intervals(d, groups, rng):
     """95% intervals of the mean of d: over templates, over questions."""
     d = np.asarray(d, float)
@@ -154,14 +167,13 @@ def main(tag, smoke=False):
             "ex_S": 100 * np.mean([S[i]["ex"] for i in ids if tmpl[i] == t])}
         for t in sorted({tmpl[i] for i in ids},
                         key=lambda t: int(t[1:]))}
-    errors = {}
-    for i in ids:
-        if outcome(N[i]) == "no answer":
-            e = re.sub(r"[0-9.]+", "#", (N[i].get("error") or
-                                         "no final query")[:60])
-            errors[e] = errors.get(e, 0) + 1
-    out["N_no_answer_kinds"] = dict(sorted(errors.items(),
-                                           key=lambda x: -x[1]))
+    out["no_answer_kinds"] = {arm: {} for arm in "NS"}
+    for arm, recs in (("N", N), ("S", S)):
+        kinds = out["no_answer_kinds"][arm]
+        for i in ids:
+            if outcome(recs[i]) == "no answer":
+                k = no_answer_kind(recs[i])
+                kinds[k] = kinds.get(k, 0) + 1
 
     a = out["all"]
     fmt = lambda c: f"[{c[0]:+.1f}, {c[1]:+.1f}]"  # noqa: E731
@@ -192,8 +204,10 @@ def main(tag, smoke=False):
             f"{p['input_tokens']:.0f} input and {p['output_tokens']:.0f} "
             f"output tokens, {p['seconds']:.0f} s, {p['list_usd']:.4f} USD "
             f"at list price (billed 0); {p['total_hours']:.1f} h in all")
-    lines += ["", "N, no answer, by kind:"] + [
-        f"  {n:4d}  {e}" for e, n in out["N_no_answer_kinds"].items()]
+    for arm in "NS":
+        lines += ["", f"{arm}, no answer, by kind:"] + [
+            f"  {n:4d}  {e}"
+            for e, n in out["no_answer_kinds"][arm].items()]
     lines += ["", "template    n   EX N   EX S"] + [
         f"{t:8s} {v['n']:4d}  {v['ex_N']:5.1f}  {v['ex_S']:5.1f}"
         for t, v in out["per_template"].items()]

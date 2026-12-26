@@ -1,4 +1,4 @@
-# Oracle: gold SQL translated to Datalog (oracle_nl.py), NeuroLang 0.0.0+031e847f5 (EX of the authors, ex_score.py)
+# Oracle: gold SQL translated to Datalog (oracle_nl.py), NeuroLang 0.0.0+7d391a862 (EX of the authors, ex_score.py)
 all 546: EX 526/546 = 96.3%; errors 0
 scored 544: EX 524/544 = 96.3%; errors 0
 

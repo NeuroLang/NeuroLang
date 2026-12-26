@@ -2,8 +2,8 @@
 
 Written on 2026-12-26, before any scored model call. Paths are relative to this folder (`original/`); `B/` is
 `tools/biomedsql_benchmark/`. Every number below is copied from a file that a script of this folder wrote, named next to it.
-**Not frozen yet: the freeze waits for the engine commit to pin** ("Engine"). The freeze is the commit of `PROTOCOL.at` and
-of `FROZEN.sha256` after that, and `run.py --scored` refuses to start without both.
+The freeze is the commit of `PROTOCOL.at` and of `FROZEN.sha256` with this file, and `run.py --scored` refuses to start
+without both.
 
 ## Choices of the user (2026-12-26)
 
@@ -77,8 +77,9 @@ Neither arm gets worked examples or any dataset guidance (see "Guidance"). The c
   longer (its syntax reference and relation listing). The prompts are in `results/prompts/` (`dump_prompts.py`), with their
   hashes in `FROZEN.sha256`.
 * **Cost of "the k first" in Datalog.** Written as the syntax reference writes it (count the rows before), it compares
-  every pair of candidate rows. In the oracle the largest case (Q50.1293, 20,757 candidate rows) took 970 s
-  (`results/oracle_nl.jsonl`) and the job peaked near 108 GB (`sacct -j 1088778`, MaxRSS, not written by a script). In the
+  every pair of candidate rows. In the oracle on the pinned engine the largest case (Q50.1293, 20,757 candidate rows) took
+  156 s (`results/oracle_nl.jsonl`; 970 s on stage 1's engine) and the job peaked near 113 GB (`sacct -j 1089622`, MaxRSS,
+  not written by a script). In the
   agent runs every query of either arm, and the final query, has 300 s (`QUERY_TIMEOUT` of `B/probquery/arms.py`); so the
   largest top-k questions may time out in N where DuckDB answers in a second. This is part of what is compared.
 * **Memory.** Every query of N, the agent's and the final one run again, runs in a child process that is stopped at 300 s
@@ -129,8 +130,13 @@ file is written for Amendment 25's questions): (1) the language part names no ta
 in lower case word by word; (2) no text an arm receives has five words in a row of one of the 546 questions, a reference
 answer, a gold UUID, or a decimal number that is a value of a gold result or of a reference answer; (3) no worked example;
 (4) the questions that name a value of the schema's sample rows. It runs in the oracle job on the dumped prompts of the
-pinned engine. Any finding in (1) to (3) stops the freeze. Result on the pinned engine (`results/leaks.txt`):
-**[written at the freeze]**. On the text of pull request 1811 (engine `e0e08bf17`, below; job 1089484,
+pinned engine. Any finding in (1) to (3) stops the freeze. Result on the pinned engine (job 1089622, `results/leaks.txt`):
+**clean**. The syntax reference (`results/prompts/N_syntax_reference.txt`, the `datalog_reference()` of `7d391a862`) names no
+table or column, as written or in lower case, shares no five words in a row with a question, holds no reference answer,
+gold UUID or decimal number of a gold result, and has no worked example. S's prompt names only 'UUID', from the answer
+sentence; N's whole prompt names the tables and columns in its relation listing and in the schema text only; neither
+prompt shares five words with a question or holds an answer, UUID or number of a gold result. 81 questions name a value
+of the schema's sample rows, which both arms read. On the text of pull request 1811 (engine `e0e08bf17`, below; job 1089484,
 `results/precheck-e0e08bf17/leaks.txt`): the syntax reference names no table or column (as written or in lower case), shares
 no five words in a row with a question, holds no reference answer, gold UUID or decimal number of a gold result, and has
 no worked example. S's prompt: only 'UUID', from the answer sentence. N's whole prompt: the table and column names of its
@@ -186,17 +192,20 @@ is in the no-UUID fallback, where pandas pads rows with NaN (`results/check_scor
 
 **Outcomes** (`analysis.py`): a question is **right** when EX is 1; **no answer** when the arm gave no accepted final query
 within 25 replies, or its final query, run again, gave no result (error, timeout, memory limit); **wrong** otherwise.
+No answer is reported by kind: no accepted final query, final query over the time limit, over the memory limit, final
+query gave no result, error of the model's endpoint.
 
 ## Oracles
 
-Both oracles ran in one Margaret job (1088778, 2026-12-26, harness `f4bd4cd41`, engine `031e847f5`). They run again on the
-pinned engine before the freeze ("Engine"); result: **[written at the freeze]**.
+Both oracles ran in one Margaret job (1088778, 2026-12-26, harness `f4bd4cd41`, engine `031e847f5`). They ran again on the
+pinned engine `7d391a862` (job 1089622, harness `be7f27a6d`) with the same result for every question (EX per question
+identical in both oracles); `results/oracle_*.{txt,jsonl}` are those of job 1089622 (log in `results/oracle-logs/`).
 
 * **S, the gold SQL in DuckDB** (`oracle_sql.py`: the authors' BigQuery SQL with the table names replaced and transpiled
   by sqlglot, booleans compared as text): **EX 528/546 (96.7%)**, 526/544 scored, no error (`results/oracle_sql.txt`).
 * **N, a gold Datalog program per question** (`oracle_nl.py`: one translation rule per construct of the 38 templates,
   "the k first" written by counting the rows before, as the syntax reference does): **EX 526/546 (96.3%)**, 524/544 scored,
-  no error, no timeout; the slowest question took 970 s (`results/oracle_nl.txt`).
+  no error, no timeout; the slowest question took 156 s on the pinned engine (970 s on stage 1's) (`results/oracle_nl.jsonl`).
 
 Neither reaches 100%. Every question that either oracle misses is one whose gold result is cut by its `LIMIT` where the
 cut does not follow from the query (`ties.py`, `results/ties.txt`). Of the 32 cut golds, 12 (all Q50, ordered by p) are
@@ -272,8 +281,8 @@ ILAAS, both arms, on 5 development items of `B/items.json` that are not among th
 template: Q42.1300, Q49.48, Q11.1900, Q2.1774, Q50.184). Both arms ran all 5 to an accepted final answer, the query was run
 again and scored: S EX 2/5 (2 to 4 steps), N EX 2/5 (3 to 7 steps), the same two items right. No error. These are
 unscored and are not part of the comparison; the records are in `results/smoke-unscored/qwen38-27b-ilaas/`. The smoke test
-runs again on the pinned engine and the final harness before the freeze (tag `qwen38-27b-ilaas-<engine>`); result:
-**[written at the freeze]**. On engine `e0e08bf17` with this harness (jobs 1089485 N, 1089486 S): all 5 accepted and
+ran again on the pinned engine and this harness (jobs 1089623 N, 1089624 S; tag `qwen38-27b-ilaas-7d391a862`): all 5
+accepted and scored in both arms, no error; N EX 1/5 (2 to 5 steps), S EX 2/5 (2 to 4 steps). On engine `e0e08bf17` with this harness (jobs 1089485 N, 1089486 S): all 5 accepted and
 scored in both arms, no error; N EX 3/5 (3 to 5 steps), S EX 2/5 (2 to 5 steps); N's two clients and the run log
 worked (`results/smoke-unscored/qwen38-27b-ilaas-e0e08bf17/`).
 

@@ -43,21 +43,21 @@ Q69       16/16
 Q80       4/4
 
 questions with EX 0:
-  Q7.539: gold 100 rows, returned 100; jaccard 0.235 
-  Q7.524: gold 100 rows, returned 100; jaccard 0.130 
-  Q7.235: gold 100 rows, returned 100; jaccard 0.695 
-  Q7.525: gold 100 rows, returned 100; jaccard 0.250 
-  Q6.66: gold 100 rows, returned 100; jaccard 0.724 
-  Q6.1293: gold 100 rows, returned 100; jaccard 0.143 
+  Q7.539: gold 100 rows, returned 100; jaccard 0.227 
+  Q7.524: gold 100 rows, returned 100; jaccard 0.163 
+  Q7.235: gold 100 rows, returned 100; jaccard 0.709 
+  Q7.525: gold 100 rows, returned 100; jaccard 0.282 
+  Q6.66: gold 100 rows, returned 100; jaccard 0.709 
+  Q6.1293: gold 100 rows, returned 100; jaccard 0.111 
   Q6.1119: gold 100 rows, returned 100; jaccard 0.130 
   Q6.276: gold 100 rows, returned 100; jaccard 0.136 
-  Q5.1033: gold 100 rows, returned 100; jaccard 0.399 
-  Q5.783: gold 100 rows, returned 100; jaccard 0.136 
+  Q5.1033: gold 100 rows, returned 100; jaccard 0.316 
+  Q5.783: gold 100 rows, returned 100; jaccard 0.099 
   Q34.583: gold 100 rows, returned 100; jaccard 0.136 
-  Q34.778: gold 100 rows, returned 100; jaccard 0.170 
-  Q34.1669: gold 100 rows, returned 100; jaccard 0.399 
+  Q34.778: gold 100 rows, returned 100; jaccard 0.124 
+  Q34.1669: gold 100 rows, returned 100; jaccard 0.351 
   Q34.1158: gold 100 rows, returned 100; jaccard 0.852 
   Q4.1503: gold 100 rows, returned 100; jaccard 0.961 
-  Q4.1508: gold 100 rows, returned 100; jaccard 0.961 
-  Q1.1503: gold 100 rows, returned 100; jaccard 0.961 
+  Q4.1508: gold 100 rows, returned 100; jaccard 0.980 
+  Q1.1503: gold 100 rows, returned 100; jaccard 0.980 
   Q1.1508: gold 100 rows, returned 100; jaccard 0.961 
