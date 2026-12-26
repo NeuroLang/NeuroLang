@@ -292,6 +292,12 @@ Unreleased
   ``1 / (B + 1)`` (Knijnenburg et al., 2009; Winkler et al., 2016; Peschel et
   al., 2026).  The rules are in ``doc/tutorial_neurosynth_tests.rst``.
 
+- Query assistant: the syntax reference says how to ask about the element a
+  probabilistic choice picks: name it with the choice, and write what is known
+  of it after ``//``, not in the event. The reference is now of the language
+  alone, the same for every dataset: its examples have no neuroscience, and
+  what is particular to a dataset is in the ``assistant_guidance`` of its
+  engine.
 - Query assistant: corrected maps of a term.  The ``neurosynth`` bank has two
   examples, a map controlling the false discovery rate (the default) and one
   corrected for the family-wise error (Bonferroni, when asked), by the exact
