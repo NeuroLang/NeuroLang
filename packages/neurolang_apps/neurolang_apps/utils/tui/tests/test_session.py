@@ -542,6 +542,11 @@ def test_naming_a_value_says_so(app):
     assert "defined w" in out and "defined next" in out
 
 
+def test_documenting_a_named_value_says_defined_only(app):
+    out = _submit(app, "%% the threshold\nw := 3")
+    assert "defined w" in out and "documented" not in out
+
+
 def test_failed_query_without_definitions_says_nothing_more(app):
     out = _submit(app, "ans(x) :- person(x, y)")
     assert app.failed

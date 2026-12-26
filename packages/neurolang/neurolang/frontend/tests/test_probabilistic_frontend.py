@@ -5215,3 +5215,30 @@ def test_tuple_pattern_beside_a_disjunction():
     )
 
     assert_almost_equal(res, {(1,)})
+
+
+def _nl_with_a_module(tmp_path):
+    module = tmp_path / "m.dl"
+    module.write_text("h(x) :- e(x)\n")
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,)], name="d")
+    nl.add_tuple_set([(3,)], name="e")
+    return nl, module
+
+
+def test_no_warning_of_rules_added_by_an_import_and_the_program(tmp_path):
+    nl, module = _nl_with_a_module(tmp_path)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", UserWarning)
+        nl.execute_datalog_program(
+            f'.import("{module}")\nh(x) :- d(x), (x == 1)\nans(x) :- h(x)'
+        )
+
+
+def test_warning_of_rules_added_to_the_program_before_an_import(tmp_path):
+    nl, module = _nl_with_a_module(tmp_path)
+    nl.execute_datalog_program("h(x) :- d(x), (x == 1)\nans(x) :- h(x)")
+
+    with pytest.warns(UserWarning, match="h already defined"):
+        nl.execute_datalog_program(f'.import("{module}")\nans(x) :- h(x)')
