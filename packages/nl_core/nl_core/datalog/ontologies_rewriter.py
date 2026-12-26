@@ -71,6 +71,7 @@ def constraints_that_can_hold(constraints, holds):
                 if all(
                     atom.functor in holding
                     for atom in extract_logic_atoms(sigma.antecedent)
+                    if isinstance(atom.functor, Symbol)  # not a function
                 )
             }
             for name, sigmas in constraints.items()
