@@ -1,6 +1,6 @@
 """
 ``COUNT(x)`` of an event that shares a projected variable with what is known,
-as the chosen ``s`` of ``PROB[COUNT(x) >= 2 // a(s, x) // chosen(s), c(s)]``,
+as the chosen ``s`` of ``PROB[COUNT(x; a(s, x)) >= 2 // chosen(s), c(s)]``,
 counts the x of an s that both hold of, knowing that such an s is known:
 compared with the enumeration of the possible worlds.
 """
@@ -81,22 +81,24 @@ KNOWN = {
 def test_probability_of_a_count(solve, count, holds, known):
     if solve.lifted and known == "k(s)" and count in (">= 2", "== 1", "< 2"):
         pytest.skip("not liftable: several s may be known at once")
-    found = solve(f"ans(p) :- PROB[COUNT(x) {count} // a(s, x) // {known}] = p")
+    found = solve(f"ans(p) :- PROB[COUNT(x; a(s, x)) {count} // {known}] = p")
     assert found[()] == pytest.approx(enumerate_worlds(holds, KNOWN[known]))
 
 
 @pytest.mark.parametrize("known", KNOWN)
 def test_expected_count(solve, known):
-    found = solve(f"ans(n) :- EXPECT[COUNT(x) // a(s, x) // {known}] = n")
+    found = solve(f"ans(n) :- EXPECT[COUNT(x; a(s, x)) // {known}] = n")
     assert found[()] == pytest.approx(enumerate_worlds(float, KNOWN[known]))
 
 
 def test_it_is_the_form_that_names_what_is_known_apart(solve):
-    shared = "a(s, x) // chosen(s), c(s)"
-    apart = "a(s, x), chosen(s), c(s) // chosen(t), c(t)"
-    for statistic in ("PROB[COUNT(x) >= 2 // {}]", "EXPECT[COUNT(x) // {}]"):
+    shared = "a(s, x)", "chosen(s), c(s)"
+    apart = "a(s, x), chosen(s), c(s)", "chosen(t), c(t)"
+    for statistic in (
+        "PROB[COUNT(x; {}) >= 2 // {}]", "EXPECT[COUNT(x; {}) // {}]"
+    ):
         first, second = (
-            solve(f"ans(p) :- {statistic.format(e)} = p")
+            solve(f"ans(p) :- {statistic.format(*e)} = p")
             for e in (shared, apart)
         )
         assert first == pytest.approx(second)
@@ -104,7 +106,7 @@ def test_it_is_the_form_that_names_what_is_known_apart(solve):
 
 def test_a_group_shared_with_what_is_known(solve):
     """An s of the answers stays a group: each s knows its own."""
-    found = solve("ans(s, n) :- EXPECT[COUNT(x) // a(s, x) // k(s)] = n")
+    found = solve("ans(s, n) :- EXPECT[COUNT(x; a(s, x)) // k(s)] = n")
     assert found == pytest.approx({
         (s,): sum(p for (t, _), p in A.items() if t == s) for s in K
     })
@@ -112,4 +114,4 @@ def test_a_group_shared_with_what_is_known(solve):
 
 def test_what_is_known_cannot_hold_the_counted_variable(solve):
     with pytest.raises(NeuroLangFrontendException, match="counted"):
-        solve("ans(p) :- PROB[COUNT(x) >= 2 // a(s, x) // a(t, x)] = p")
+        solve("ans(p) :- PROB[COUNT(x; a(s, x)) >= 2 // a(t, x)] = p")

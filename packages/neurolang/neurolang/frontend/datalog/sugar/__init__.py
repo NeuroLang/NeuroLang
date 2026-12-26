@@ -489,8 +489,8 @@ def count_groups(x, event, known, outside):
     ``COUNT(x)`` over ``event // known`` in a rule where *outside* are the
     variables occurring outside of it: ``g`` those of the event, and of
     what is known, that occur outside, ``Y`` the other variables of the
-    event than ``g`` and ``x``. ``PROB[COUNT(x) >= k // event]`` and
-    ``EXPECT[COUNT(x) // event]`` share it.
+    event than ``g`` and ``x``. ``PROB[COUNT(x; event) >= k]`` and
+    ``EXPECT[COUNT(x; event)]`` share it.
     """
     free = extract_logic_free_variables(event)
     known_free = (
@@ -537,7 +537,7 @@ def probability_rule(group, body, known=TRUE):
     The rule ``p(g, PROB(g)) :- body // known``, the probability of *body*
     knowing *known* for each value of the variables *group*, of a fresh
     symbol ``p``: returns ``p`` and the rule. ``PROB[...]``,
-    ``PROB[COUNT(x) >= k // ...]``, ``REL_RISK`` and ``EXPECT`` share it.
+    ``PROB[COUNT(x; ...) >= k]``, ``REL_RISK`` and ``EXPECT`` share it.
     """
     p = Symbol.fresh()
     if known != TRUE:
@@ -671,7 +671,7 @@ def is_same_count(x, event, known_x, known, outside):
 
 
 def count_rules(x, terms, known_terms, event, known, result_var, outside):
-    """Rules of ``PROB[COUNT(x) θ k // event // known] = result_var``, for
+    """Rules of ``PROB[COUNT(x; event) θ k // known] = result_var``, for
     the `count_terms` of the comparison.
 
     With the variables of the event that occur *outside* it as the
@@ -834,7 +834,7 @@ def probability_rules(probability, outside):
 
 
 def count_probability_rules(probability, outside):
-    """The rules of ``PROB[COUNT(x) θ k // event // known] = p``, by
+    """The rules of ``PROB[COUNT(x; event) θ k // known] = p``, by
     `count_rules`."""
     event = probability.event
     (x,) = probability.count.args[0].args
@@ -848,7 +848,7 @@ def count_probability_rules(probability, outside):
             raise NeuroLangFrontendException(
                 "the count after // must be of the event counted before it: "
                 "write the event as it is before //; that another event "
-                "holds for some y, COUNT(y) >= 1, is // exists(y; b(y)), "
+                "holds for some y, COUNT(y; b(y)) >= 1, is // exists(y; b(y)), "
                 "and for two values // exists(y, z; b(y), b(z), (y != z))"
             )
         known, known_terms = None, count_terms(known_count)
@@ -928,7 +928,7 @@ def relative_risk_rules(relative_risk, outside):
 class TranslateProbabilityMixin(ew.PatternWalker):
     """
     Translate a rule with ``PROB[a // c] = p`` (or ``MARG``) or
-    ``PROB[COUNT(x) θ k // a // c] = p`` in its body.
+    ``PROB[COUNT(x; a) θ k // c] = p`` in its body.
 
     The variables ``g`` of ``a`` (and of ``c``) that occur elsewhere in the
     rule are its grouping variables, the others are projected: the rule
@@ -940,7 +940,7 @@ class TranslateProbabilityMixin(ew.PatternWalker):
         F(g, PROB(g)) :- a(g, y) // c(g)
         P(g, p) :- B(g) & F(g, p)
 
-    the definition of ``PROB`` in a head. ``PROB[COUNT(x) θ k // a] = p`` is
+    the definition of ``PROB`` in a head. ``PROB[COUNT(x; a) θ k] = p`` is
     the sum, by group, of the probabilities that ``a`` holds for at least
     ``j`` pairwise different values of ``x`` (`count_rules`), and
     ``REL_RISK[a // b] = r`` the ratio of the probabilities of ``a``, ``b``
@@ -976,7 +976,7 @@ class TranslateProbability(TranslateProbabilityMixin, ew.ExpressionWalker):
 
 class TranslateExpectationMixin(ew.PatternWalker):
     """
-    Translate a rule with ``EXPECT[f // a // c] = e`` in its body: the
+    Translate a rule with ``EXPECT[f; a // c] = e`` in its body: the
     expected value of ``f`` summed over the answers of the event ``a``.
 
     The variables of ``a`` that occur elsewhere in the rule are its grouping
@@ -984,7 +984,7 @@ class TranslateExpectationMixin(ew.PatternWalker):
     the sum over ``x`` of ``f * p``, ``p`` the probability, knowing ``c``,
     of the answer ``(g, x)``, by linearity of the expectation. The rule
 
-        P(g, e) :- B(g) & EXPECT[f(g, x) // a(g, x)] = e
+        P(g, e) :- B(g) & EXPECT[f(g, x); a(g, x)] = e
 
     is translated to
 
@@ -995,8 +995,8 @@ class TranslateExpectationMixin(ew.PatternWalker):
     and, for ``EXPECT_NORM``, ``F2(g, sum(v), sum(p))`` is divided,
     ``e == n / d``, when ``d > 0``.
 
-    ``EXPECT[COUNT(x) // a(g, x, Y)] = e`` is
-    ``EXPECT[1 // exists(Y; a(g, x, Y))] = e``: the other variables ``Y`` of
+    ``EXPECT[COUNT(x; a(g, x, Y))] = e`` is
+    ``EXPECT[1; exists(Y; a(g, x, Y))] = e``: the other variables ``Y`` of
     the event than ``g`` and ``x`` are projected, and the sum over ``x`` of
     the probabilities of the indicators of ``exists Y a(g, x, Y)`` is the
     expected number of ``x``, by linearity of the expectation.
@@ -1016,9 +1016,9 @@ class TranslateExpectationMixin(ew.PatternWalker):
         if isinstance(f, FunctionApplication) and f.functor is COUNT:
             if expectation.normalised.value:
                 raise NeuroLangFrontendException(
-                    "EXPECT_NORM[COUNT(x) // event] is 1 whenever the event "
+                    "EXPECT_NORM[COUNT(x; event)] is 1 whenever the event "
                     "can hold: the count divided by itself. Use "
-                    "EXPECT[COUNT(x) // event] for the expected number of "
+                    "EXPECT[COUNT(x; event)] for the expected number of "
                     "values of x."
                 )
             event, known = join_known_to_counted(
@@ -1036,14 +1036,14 @@ class TranslateExpectationMixin(ew.PatternWalker):
             raise ForbiddenExpressionError(
                 "EXPECT cannot be inside the event of another EXPECT, which "
                 "must be a probabilistic query. Compute each EXPECT in a "
-                "rule of its own, m(e) :- EXPECT[x // a(x)] = e, and "
+                "rule of its own, m(e) :- EXPECT[x; a(x)] = e, and "
                 "combine their results in a rule that reads them."
             )
         if not variables:
             raise ForbiddenExpressionError(
                 "The event of EXPECT has no variable to sum over: write it "
                 "with the variable of the answers to sum, e.g. "
-                "EXPECT[1 // a(x)] = n, or use PROB[a('c')] = p for the "
+                "EXPECT[1; a(x)] = n, or use PROB[a('c')] = p for the "
                 "probability of a closed event."
             )
         if unbound:
@@ -1052,7 +1052,7 @@ class TranslateExpectationMixin(ew.PatternWalker):
                 "must bind every variable of f: f uses "
                 f"{', '.join(repr(v.name) for v in sorted(unbound, key=lambda v: v.name))}"
                 ", which the event does not bind. Add an atom that binds "
-                "it to the event, e.g. EXPECT[x + z // a(x), b(x, z)] = e."
+                "it to the event, e.g. EXPECT[x + z; a(x), b(x, z)] = e."
             )
         variables = tuple(sorted(variables, key=lambda v: v.name))
         group = tuple(v for v in variables if v in outside)
