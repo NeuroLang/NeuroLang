@@ -537,7 +537,7 @@ def _parse_module(path):
     try:
         program = parser(path.read_text(encoding="utf-8"))
     except DatalogParserError as e:
-        message = re.sub(r" at line \d+, column \d+", "", str(e), count=1)
+        message = re.sub(r" at line \d+, column \d+", "", str(e))
         where = "" if e.line is None else f", line {e.line}, column {e.column}"
         raise DatalogModuleError(
             f"In the Datalog module {path}{where}: {message}"
