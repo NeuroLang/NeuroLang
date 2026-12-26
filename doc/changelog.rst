@@ -258,7 +258,8 @@ Unreleased
   ``PROB[a(x)] = p, p > 0.3``, with any comparison, on either side and
   between two brackets, for ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM``
   and ``REL_RISK``. An ``x`` that cannot happen has no probability, and no
-  row in ``PROB[a(x)] < 0.3``.
+  row in ``PROB[a(x)] < 0.3``. A variable cannot be named as a bracket on the
+  right of a comparison, ``x > PROB``, as it could not on the left.
 - A variable that several ``PROB``, ``MARG``, ``EXPECT`` or ``REL_RISK`` of one
   rule project, each its own, and that the rule has nowhere else, is warned
   of, as ``x`` in ``ans(u, v) :- PROB[p(x)] = u, PROB[q(x)] = v``; the answer
