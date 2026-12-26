@@ -19,13 +19,10 @@
                 "'ChaseSemiNaive'"
             ],
             [
-                "'ChaseMGUMixin'",
-                "'ChaseNamedRelationalAlgebraMixin'",
-                "'ChaseRelationalAlgebraPlusCeriMixin'"
+                "'ChaseNamedRelationalAlgebraMixin'"
             ],
             [
-                "'pandas'",
-                "'polars'"
+                "'pandas'"
             ]
         ],
         "repeat": 0,
@@ -57,13 +54,10 @@
                 "'ChaseSemiNaive'"
             ],
             [
-                "'ChaseMGUMixin'",
-                "'ChaseNamedRelationalAlgebraMixin'",
-                "'ChaseRelationalAlgebraPlusCeriMixin'"
+                "'ChaseNamedRelationalAlgebraMixin'"
             ],
             [
-                "'pandas'",
-                "'polars'"
+                "'pandas'"
             ]
         ],
         "repeat": 0,
@@ -95,13 +89,10 @@
                 "'ChaseSemiNaive'"
             ],
             [
-                "'ChaseMGUMixin'",
-                "'ChaseNamedRelationalAlgebraMixin'",
-                "'ChaseRelationalAlgebraPlusCeriMixin'"
+                "'ChaseNamedRelationalAlgebraMixin'"
             ],
             [
-                "'pandas'",
-                "'polars'"
+                "'pandas'"
             ]
         ],
         "repeat": 0,
@@ -133,13 +124,10 @@
                 "'ChaseSemiNaive'"
             ],
             [
-                "'ChaseMGUMixin'",
-                "'ChaseNamedRelationalAlgebraMixin'",
-                "'ChaseRelationalAlgebraPlusCeriMixin'"
+                "'ChaseNamedRelationalAlgebraMixin'"
             ],
             [
-                "'pandas'",
-                "'polars'"
+                "'pandas'"
             ]
         ],
         "repeat": 0,
@@ -166,8 +154,7 @@
                 "3000"
             ],
             [
-                "'pandas'",
-                "'polars'"
+                "'pandas'"
             ]
         ],
         "repeat": 0,
@@ -194,8 +181,7 @@
                 "400"
             ],
             [
-                "'pandas'",
-                "'polars'"
+                "'pandas'"
             ]
         ],
         "repeat": 0,
@@ -227,8 +213,7 @@
                 "'right_of'"
             ],
             [
-                "'pandas'",
-                "'polars'"
+                "'pandas'"
             ]
         ],
         "repeat": 0,
@@ -255,8 +240,7 @@
                 "40"
             ],
             [
-                "'pandas'",
-                "'polars'"
+                "'pandas'"
             ]
         ],
         "repeat": 0,
@@ -269,7 +253,7 @@
         "warmup_time": -1
     },
     "probabilistic.TimeLiftableQuery.time_succ_query": {
-        "code": "class TimeLiftableQuery:\n    def time_succ_query(self, solver, n, backend):\n        \"\"\"``P(z(y))``, one probability per value of ``y``.\"\"\"\n        _solve(\n            self.nl,\n            \"z(y, PROB) :- q(x), p(x, y).\\n\"\n            \"ans(y, pr) :- z(y, pr).\",\n        )\n\n    def setup(self, solver, n, backend):\n        _skip_wmc_on_polars(solver, backend)\n        if solver == \"wmc\" and n > self.wmc_max_n:\n            raise NotImplementedError(\n                f\"WMC runs out of memory above n={self.wmc_max_n}\"\n            )\n        nl = _program(solver, backend)\n        nl.add_probabilistic_facts_from_tuples(\n            [(0.5, i, i % 20) for i in range(n)], name=\"p\"\n        )\n        nl.add_probabilistic_facts_from_tuples(\n            [(0.5, i) for i in range(n)], name=\"q\"\n        )\n        self.nl = nl",
+        "code": "class TimeLiftableQuery:\n    def time_succ_query(self, solver, n, backend):\n        \"\"\"``P(z(y))``, one probability per value of ``y``.\"\"\"\n        _solve(\n            self.nl,\n            \"z(y, PROB) :- q(x), p(x, y).\\n\"\n            \"ans(y, pr) :- z(y, pr).\",\n        )\n\n    def setup(self, solver, n, backend):\n        if solver == \"wmc\" and n > self.wmc_max_n:\n            raise NotImplementedError(\n                f\"WMC runs out of memory above n={self.wmc_max_n}\"\n            )\n        nl = _program(solver, backend)\n        nl.add_probabilistic_facts_from_tuples(\n            [(0.5, i, i % 20) for i in range(n)], name=\"p\"\n        )\n        nl.add_probabilistic_facts_from_tuples(\n            [(0.5, i) for i in range(n)], name=\"q\"\n        )\n        self.nl = nl",
         "min_run_count": 2,
         "name": "probabilistic.TimeLiftableQuery.time_succ_query",
         "number": 0,
@@ -289,8 +273,7 @@
                 "1000000"
             ],
             [
-                "'pandas'",
-                "'polars'"
+                "'pandas'"
             ]
         ],
         "repeat": 0,
@@ -299,7 +282,7 @@
         "timeout": 300,
         "type": "time",
         "unit": "seconds",
-        "version": "bf6b59068010dee550a4344ee5c79784a1cf6b9427eb23c4a6cea974e39b5990",
+        "version": "ea8256551fa281cdd7fc377fa5e960f408aeb4134e24a068c4e39d6e5c5a5417",
         "warmup_time": -1
     },
     "probabilistic.TimeNonLiftableQuery.time_succ_query": {
@@ -336,8 +319,7 @@
         ],
         "params": [
             [
-                "'pandas'",
-                "'polars'"
+                "'pandas'"
             ],
             [
                 "1000",
@@ -366,8 +348,7 @@
         ],
         "params": [
             [
-                "'pandas'",
-                "'polars'"
+                "'pandas'"
             ],
             [
                 "1000",
@@ -396,8 +377,7 @@
         ],
         "params": [
             [
-                "'pandas'",
-                "'polars'"
+                "'pandas'"
             ],
             [
                 "1000",
@@ -426,8 +406,7 @@
         ],
         "params": [
             [
-                "'pandas'",
-                "'polars'"
+                "'pandas'"
             ],
             [
                 "1000",
@@ -456,8 +435,7 @@
         ],
         "params": [
             [
-                "'pandas'",
-                "'polars'"
+                "'pandas'"
             ],
             [
                 "1000",
@@ -486,8 +464,7 @@
         ],
         "params": [
             [
-                "'pandas'",
-                "'polars'"
+                "'pandas'"
             ],
             [
                 "1000",
@@ -516,8 +493,7 @@
         ],
         "params": [
             [
-                "'pandas'",
-                "'polars'"
+                "'pandas'"
             ],
             [
                 "1000",
@@ -546,8 +522,7 @@
         ],
         "params": [
             [
-                "'pandas'",
-                "'polars'"
+                "'pandas'"
             ],
             [
                 "1000",
@@ -625,8 +600,7 @@
                 "0.75"
             ],
             [
-                "'pandas'",
-                "'polars'"
+                "'pandas'"
             ]
         ],
         "repeat": 0,
@@ -669,8 +643,7 @@
                 "0.75"
             ],
             [
-                "'pandas'",
-                "'polars'"
+                "'pandas'"
             ]
         ],
         "repeat": 0,
@@ -713,8 +686,7 @@
                 "0.75"
             ],
             [
-                "'pandas'",
-                "'polars'"
+                "'pandas'"
             ]
         ],
         "repeat": 0,
@@ -756,8 +728,7 @@
                 "0.75"
             ],
             [
-                "'pandas'",
-                "'polars'"
+                "'pandas'"
             ]
         ],
         "repeat": 0,
@@ -799,8 +770,7 @@
                 "0.75"
             ],
             [
-                "'pandas'",
-                "'polars'"
+                "'pandas'"
             ]
         ],
         "repeat": 0,
