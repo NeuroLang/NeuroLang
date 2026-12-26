@@ -216,7 +216,8 @@ marg_body_predicate : "MARG" "[" bracketed_conjunction "]" "=" argument
 
 // SUCC[...] = var  —  success probability query (skipped in execution)
 succ_body_predicate : "SUCC" "[" SUCC_INNER "]" "=" argument
-SUCC_INNER : /[a-zA-Z_*+.,()&@\\/ \t-]+/
+// Below the other terminals, which name what an error found
+SUCC_INNER.-1 : /[a-zA-Z_*+.,()&@\\/ \t-]+/
 
 // Separator of the conditional form, in a rule body and inside PROB/MARG
 PROB_SEP : "//"

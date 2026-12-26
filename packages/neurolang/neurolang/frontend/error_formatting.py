@@ -187,9 +187,32 @@ _QUOTED_WORD = re.compile(r"'\w+'")
 
 _GRAMMARS = {"Datalog": _datalog_grammar}
 
+# What to call the terminals of the Datalog grammar that are not one text
+_TERMINAL_WORDS = {
+    "$END": "the end of the program",
+    "CHOICE_OP": "'^'",
+    "CMD_IDENTIFIER": "a name",
+    "COMPARISON_OPERATOR": "a comparison operator",
+    "EXISTS_WORD": "'exists'",
+    "FALSE": "'False'",
+    "FLOAT": "a number",
+    "IDENTIFIER_REGEXP": "a name",
+    "IMPLICATION": "':-'",
+    "INT": "a number",
+    "IRI": "an IRI",
+    "OR_SYMBOL": "'|'",
+    "RIGHT_IMPLICATION": "'-:'",
+    "SUCC_INNER": "a formula",
+    "TEXT": "a text",
+    "TRUE": "'True'",
+    "TUPLE_LPAR": "'('",  # written by the parser, never by the user
+}
 
-def _describe_terminal(grammar, name: str) -> str:
-    """Return the literal text of terminal *name*, or *name* itself."""
+
+def describe_terminal(grammar, name: str) -> str:
+    """Return *name* in words, or its literal text, or *name* itself."""
+    if name in _TERMINAL_WORDS:
+        return _TERMINAL_WORDS[name]
     try:
         pattern = grammar.get_terminal(name).pattern
     except KeyError:
@@ -200,15 +223,10 @@ def _describe_terminal(grammar, name: str) -> str:
 def _format_expected(ctx: _Context, names: Iterable[str]) -> str:
     """Render a capped, de-duplicated list of expected terminals."""
     grammar = _GRAMMARS.get(ctx.language, _datalog_grammar)()
-    # Quoted keywords first: they are the most readable alternatives.
+    # Words, then quoted keywords: they are the most readable alternatives.
     shown = sorted(
-        # TUPLE_LPAR is written by the parser, never by the user
-        {
-            _describe_terminal(grammar, n)
-            for n in names
-            if n != "TUPLE_LPAR"
-        },
-        key=lambda e: (not _QUOTED_WORD.fullmatch(e), e),
+        {describe_terminal(grammar, n) for n in names},
+        key=lambda e: (e.startswith("'"), not _QUOTED_WORD.fullmatch(e), e),
     )
     if len(shown) > _MAX_EXPECTED:
         shown = shown[:_MAX_EXPECTED] + ["…"]
@@ -217,13 +235,29 @@ def _format_expected(ctx: _Context, names: Iterable[str]) -> str:
 
 def _lark_error_details(exc: UnexpectedInput) -> tuple:
     """Return (kind, found text, expected terminal names) of a Lark error."""
+    # "accepts", which only an error of the parser has, leaves out what
+    # another context takes
+    expected = getattr(exc, "accepts", None) or getattr(exc, "expected", None)
     if isinstance(exc, UnexpectedToken) and exc.token.type != "$END":
         # TUPLE_LPAR stands for the "(" of the program
         found = "(" if exc.token.type == "TUPLE_LPAR" else str(exc.token)
-        return "unexpected token", repr(found), exc.expected
+        if exc.token.type == "SUCC_INNER":  # the longest match, not a word
+            found = re.match(r"\w+|.", found)[0]
+        return "unexpected token", repr(found), expected
     if isinstance(exc, UnexpectedCharacters):
         return "unexpected character", repr(exc.char), exc.allowed
-    return "unexpected end of input", None, getattr(exc, "expected", None)
+    return "unexpected end of input", None, expected
+
+
+def lark_error_message(exc: UnexpectedInput) -> str:
+    """Return a Lark parse error in one line, without its source."""
+    kind, found, expected = _lark_error_details(exc)
+    message = " ".join(filter(None, (kind.capitalize(), found)))
+    message += f" at line {exc.line}, column {exc.column}."
+    if expected:
+        ctx = _Context([], "Datalog", (), _plain)
+        message += f" Expected: {_format_expected(ctx, expected)}"
+    return message
 
 
 def _format_lark_error(exc: UnexpectedInput, ctx: _Context) -> str:

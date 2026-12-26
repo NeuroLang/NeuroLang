@@ -177,6 +177,9 @@ Unreleased
   ignored when nothing used ``z``.
   Only the rules a query uses are checked, or all of them with
   ``solve_all``.
+- A syntax error shows what the program has at that place and what may stand
+  there, *a name*, *a number*, ``')'``, not the terminals of the grammar
+  (``Token('SUCC_INNER', 'st) ')``, ``CMD_IDENTIFIER``).
 - With the pandas backend, the union, the intersection and the equality of
   two relations failed with a ``ValueError`` when a column held text in one
   and nulls only in the other; the null stays a null.
