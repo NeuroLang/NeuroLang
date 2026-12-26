@@ -4529,6 +4529,9 @@ def test_session_constant_in_a_constraint(body):
         ("ans(x, one) :- d(x)", {(1, 1), (2, 1), (3, 1)}),
         ("ans(x, max(y + one)) :- d2(x, y)", {(1, 3), (2, 3), (3, 2)}),
         ("ans(x, max(y + one)) :- d2(x, y), d2(x, one)", {(1, 3), (3, 2)}),
+        ("ans(x, one + two) :- d(x)", {(1, 3), (2, 3), (3, 3)}),
+        ("ans((one, x), count(y)) :- d2(x, y)",
+         {((1, 1), 2), ((1, 2), 1), ((1, 3), 1)}),
     ],
 )
 def test_session_constant_named_in_the_head(program, expected):

@@ -1635,6 +1635,20 @@ def test_rdf_type_and_a_session_constant_in_an_aggregate():
     ) == {(14,)}
 
 
+def test_rdf_type_and_a_session_constant_in_a_condition():
+    nl = _labelled_deans()
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, "Ana"), (0.4, "Luis")], name="ill"
+    )
+    nl.add_tuple_set([(1, "Ana"), (2, "Luis")], name="e")
+    nl.add_symbol(1, name="one")
+    assert _rows(
+        nl, TYPED_BY_LABEL + "h(x, PROB) :- ill(x) // (rdf:type(x, k), "
+        "rdfs:label(k, 'professor'), ~exists(y; e(y, x), (y > one)))\n"
+        "ans(x) :- h(x, u)"
+    ) == {("Ana",)}
+
+
 def test_rdf_type_from_a_predicate_the_ontology_constrains_is_refused():
     nl = _labelled_deans()
     with pytest.raises(NeuroLangException, match="ontology constrains"):
