@@ -2490,6 +2490,13 @@ def test_model_counting_of_a_choice_ending_with_almost_0(last):
         "ans(PROB) :- ~exists(x; h(x), q(x))"
     )
     assert p == pytest.approx(1 - .4 * .5 - .6 * .25, abs=1e-5)
+    # the last option keeps its probability, and its row if it has one
+    result = nl.execute_datalog_program(
+        "ans(PROB) :- ~exists(x; h(x), (x != 'c'))"
+    )
+    assert [p for (p,) in result] == [
+        pytest.approx(p, rel=1e-5, abs=0.) for p in (last,) if p
+    ]
 
 
 @pytest.mark.parametrize("program, expected", (
