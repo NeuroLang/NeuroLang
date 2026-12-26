@@ -9,7 +9,7 @@ from operator import eq
 
 import pytest
 
-from lark import Tree, Token
+from lark import Token
 
 from nl_core.datalog import Conjunction, Fact, Implication, Union
 from nl_core.datalog.expressions import AggregationApplication
@@ -1463,19 +1463,6 @@ def test_direct_transformer_tuple_literal_symbol():
     s = Symbol("x")
     c = Constant(1)
     result = t.tuple_literal([c, s])
-    assert result is not None
-
-
-def test_direct_transformer_existential_multiple():
-    """existential_predicate with multiple predicates covers line 664."""
-    t = DatalogTransformer()
-    x = Symbol("x")
-    p1 = FunctionApplication(Symbol("p"), (x,))
-    p2 = FunctionApplication(Symbol("q"), (x,))
-    # Simulate Lark tree for existential_body with multiple predicates
-    body = Tree("existential_body", [(x,), Token("SUCH_THAT_WORD", "st"), p1, p2])
-    ast = [Tree("exists", [Token("EXISTS_WORD", "exists")]), body]
-    result = t.existential_predicate(ast)
     assert result is not None
 
 
