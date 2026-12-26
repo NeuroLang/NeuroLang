@@ -469,8 +469,9 @@ holds for at least ``k`` values of ``x``. The comparison is any of ``>=``,
 (``2 <= COUNT(x; a(g, x))``); ``k`` is an integer. ``COUNT`` holds the
 event it counts, after ``;`` as in ``exists(x; a(x))`` (a disjunction goes in
 parentheses: ``PROB[COUNT(x; (a(x) | b(x))) >= 2]`` counts the values of
-``a`` or ``b``), and ``//`` conditions as in ``PROB``. In a possible world, the count is the number of distinct values :math:`x` for
-which :math:`a(g, x)` holds, and the answer is
+``a`` or ``b``), and ``//`` conditions as in ``PROB``. In a possible world,
+the count is the number of distinct values :math:`x` for which :math:`a(g, x)`
+holds, and the answer is
 
 .. math::
 
@@ -731,9 +732,8 @@ expression of the variables of ``a`` (arithmetic, a function such as
 ``log(w)``, a constant); ``a`` is a query over probabilistic and deterministic relations, as the
 argument of ``PROB`` (the lifted solvers plan it as the ``PROB`` rule it is
 rewritten to, see below).
-``//`` separates ``f`` from ``a``, as it does in every probabilistic
-construct; a disjunction goes in parentheses (``EXPECT[f; (a | b)]`` is the
-expectation over ``a`` or ``b``).
+``;`` separates ``f`` from ``a``; a disjunction goes in parentheses
+(``EXPECT[f; (a | b)]`` is the expectation over ``a`` or ``b``).
 
 The variables of ``a`` that occur elsewhere in the rule (in its head or free
 in another conjunct of its body: an atom, a comparison, a negation, a
@@ -879,8 +879,9 @@ r)] = e`` has one expectation per ``r``). To know an event about the
 same random outcome without tying the values, name the variables of
 ``c`` apart: in ``EXPECT[1; active(l, s) // close('fear', t)]`` the
 study ``s`` of the answers is the chosen study and ``close('fear', t)``
-says that the chosen study is close to fear, so the expectation is the expected number of regions that the chosen study
-activates, knowing it is close to fear.
+says that the chosen study is close to fear, so the expectation is the
+expected number of regions that the chosen study activates, knowing it is
+close to fear.
 
 **Normalised expectation.** ``EXPECT_NORM[f; a] = e`` is the average of
 ``f`` under the distribution of :math:`x` that ``a`` defines,

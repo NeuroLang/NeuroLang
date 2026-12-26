@@ -173,14 +173,17 @@ prob_body_predicate : "PROB" "[" bracketed_conjunction "]" "=" argument
                     | "PROB" "[" bracketed_conjunction PROB_SEP bracketed_conjunction "]" "=" argument
                     | "PROB" "[" bracketed_conjunction PROB_SEP counted_event "]" "=" argument -> count_after_event
                     | "PROB" "[" counted_event [PROB_SEP (bracketed_conjunction | counted_event)] "]" "=" argument -> count_body_predicate
-                    | "PROB" "[" counted_event PROB_SEP bracketed_conjunction PROB_SEP (bracketed_conjunction | counted_event) "]" "=" argument -> event_after_separator
 counted_event : count_over COMPARISON_OPERATOR argument
               | argument COMPARISON_OPERATOR count_over -> swapped_counted_event
+              | count_without_event COMPARISON_OPERATOR argument [_event_outside]
+              | argument COMPARISON_OPERATOR count_without_event [_event_outside]
 
 // COUNT(x; event), the number of distinct values of x for which the event
 // holds, as exists(x; event) says that there is one
 count_over : "COUNT" "(" arguments ";" bracketed_conjunction ")"
-           | "COUNT" "(" arguments ")" -> count_without_event
+// refused, with the event after the ")" or without one
+count_without_event : "COUNT" "(" arguments ")"
+_event_outside : (PROB_SEP | ";") bracketed_conjunction
 
 // EXPECT[f; event] = e  —  the expected value of f summed over the answers
 // of the event, EXPECT[f; event // known] = e conditioned as PROB is;
@@ -190,7 +193,7 @@ expect_norm_body_predicate : "EXPECT_NORM" "[" expect_event "]" "=" argument
 expect_event : argument ";" bracketed_conjunction [PROB_SEP bracketed_conjunction]
              | count_over [PROB_SEP bracketed_conjunction] -> expected_count
              | argument PROB_SEP bracketed_conjunction [PROB_SEP bracketed_conjunction] -> event_after_separator
-             | count_over PROB_SEP bracketed_conjunction PROB_SEP bracketed_conjunction -> event_after_separator
+             | count_without_event [_event_outside [PROB_SEP bracketed_conjunction]]
 
 // REL_RISK[a // b] = r  —  the relative risk P(a | b) / P(a | not b), from
 // the probabilities of a, b and of a and b together, per group
