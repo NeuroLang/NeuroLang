@@ -57,8 +57,7 @@ error equals the value of its changed question on every altered database, and th
 on at least one. Databases that contradict the text of a question are left out for it, as are runs that the engine \
 refused or that passed the time limit, and at least 10 databases must remain. {dropped}
 
-**Versions.** NeuroLang is at commit {commit}: upstream master, the change after which `//` always means "given" \
-(pull request 1839), and five other changes that were open at that time (pull requests 1810, 1811, 1812, 1836 and 1837). Programs from earlier runs were written \
+**Versions.** NeuroLang is upstream master at commit {commit}, where `//` always means "given". Programs from earlier runs were written \
 in older forms, so we rewrite them mechanically: `|` becomes `//` in a condition, and the event of a count goes inside \
 it, as in `PROB[COUNT(d; evidence(d)) >= 2]`. Nothing else is changed, and every label comes from a run of the \
 rewritten program. The checker sees text only, so \
