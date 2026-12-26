@@ -70,7 +70,7 @@ def _holds(group, pr):
     ("ans(x) :- (e(x, k) | e(x, 'D')).", lambda x: (x, "C") in E),
     ("c(x) :- r(x) | (e(x, y), y == 'C').\nans(x) :- c(x).",
      lambda x: x in R or (x, "C") in E),
-    ("ans(x) :- r(x), exists(y; e(x, y), (y == 'B')), (e(x, y) | gr(x)).",
+    ("ans(x) :- r(x), exists(z; e(x, z), (z == 'B')), (e(x, y) | gr(x)).",
      lambda x: (x, "B") in E and x in R),
 ])
 def test_deterministic_disjunct_local_variable(engine, program, holds):

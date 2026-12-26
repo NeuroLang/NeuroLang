@@ -1320,6 +1320,9 @@ This is equivalent to:
     has_activations(r) :- region(r), activates(s, r).
 
 The ``;`` separates the existential variable from the body predicates.
+The variable is that of its ``exists`` alone, so a rule that uses the name
+outside of it too, as ``exists(s; a(s)), b(s)``, is refused: write ``b(s)``
+inside, or rename one of the two.
 Multiple existential variables can be stacked:
 
 .. code-block:: neurolang

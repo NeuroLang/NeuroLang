@@ -665,7 +665,7 @@ def test_the_same_event_knowing_its_count(
     ("p", "COUNT(x; solo(x)) >= 2", "COUNT(y; other(y)) >= 1",
      "exists(y; other(y))"),
     ("t, p", "COUNT(x; link(x, t)) >= 2", "COUNT(x; link(x, u)) >= 1",
-     "exists(x, u; link(x, u))"),
+     "exists(y, u; link(y, u))"),
     ("p", "COUNT(x; link(x, t), solo(x)) >= 2",
      "COUNT(y; link(y, z), solo(x)) >= 1", None),
     ("p", "COUNT(x; link(x, t)) >= 2", "COUNT(t; link(x, t)) >= 1", None),
