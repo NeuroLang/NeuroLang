@@ -24,3 +24,21 @@ It is not among the frozen files and changes none of them.
   the second freeze (`PROTOCOL_R2.md`, `PROTOCOL_R2.at`, `FROZEN_R2.sha256`).
 - The 209 and 420 records of the stopped run stay on Margaret, unscored and
   unanalysed.
+
+## 2026-12-26, second scored run on Qwen (second freeze): stopped, nothing scored
+
+- Jobs 1090122 (NeuroLang arm, 2 clients) and 1090123 (SQL arm, 2 clients)
+  started at 15:02:58 UTC on engine e8c166cac, after the second freeze
+  (`PROTOCOL_R2.at`, 2026-12-26T15:01:42Z).
+- The SQL arm ended at 15:36:16 UTC with all 544 records.
+- Job 1090122 was cancelled at 16:08:39 UTC under the stop rule of
+  `PROTOCOL_R2.md`: the reading of the NeuroLang records found an error of
+  the language or engine (class c) in one record of the NeuroLang arm.
+- Records at cancellation: 266 in the NeuroLang arm (130 and 136 in its two
+  files), 544 in the SQL arm. They are kept, unchanged, in
+  `results/qwen38-27b-ilaas-r2/` on Margaret.
+- The analysis script was not run. No score, interval or verdict was computed
+  from these records.
+- How the run continues is the owner's decision, one of the two ways of
+  `PROTOCOL_R2.md` (resume as frozen, or fix, freeze again and restart from
+  zero); it is recorded below when taken.
