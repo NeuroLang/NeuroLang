@@ -669,7 +669,7 @@ class AggregatesAsRules(ew.ExpressionWalker):
         *groups, function = aggregate.rule.consequent.args
         # the one aggregated is a variable, also if a constant has its name
         inside = self.variables(aggregate.rule.antecedent)
-        shared = (inside | extract_logic_free_variables(function)) & (
+        shared = (inside | {*function.args}) & (
             extract_logic_free_variables(Conjunction(others))
             | (extract_logic_free_variables(head) - {aggregate.result})
         ) - {*groups}

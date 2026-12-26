@@ -2165,6 +2165,12 @@ def test_a_constant_result_of_aggregate_selects(head, result):
         "ans(g) :- AGGREGATE[g](w(g, x), x < bound @ sum(x)) >= bound",
         {("a",)},
     ),
+    # in the expression aggregated too, read with a PROB
+    (
+        "ans(g) :- AGGREGATE[g](w(g, x), PROB[d(x)] = p @ sum(p * three)) "
+        "> three",
+        {("a",), ("b",)},
+    ),
 ])
 def test_a_constant_is_used_inside_and_outside_of_aggregate(program, expected):
     """It is no variable, whether of the session or of the program."""

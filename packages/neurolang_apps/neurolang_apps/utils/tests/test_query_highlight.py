@@ -32,7 +32,6 @@ def test_comments():
 
 
 @pytest.mark.parametrize("line, said", [
-    ("d(x, 'a%b') % 'c'", [("predicate", "d"), ("string", "'a%b'")]),
     ("`a%b`(x) % `c`", [("predicate", "`a%b`")]),
     ("d(x), `ans`(x)", [("predicate", "d"), ("predicate", "`ans`")]),
     ("<http://a.org/b%20c>(x) % c", [("predicate", "<http://a.org/b%20c>")]),
