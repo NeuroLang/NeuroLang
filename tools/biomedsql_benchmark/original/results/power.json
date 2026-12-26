@@ -1,0 +1,355 @@
+{
+ "sets": 400,
+ "draws": 2000,
+ "seed": 26,
+ "questions": 544,
+ "templates": 38,
+ "pairs": [
+  {
+   "family": "floor",
+   "pair": "test A1-A2",
+   "items": 80,
+   "templates": 20,
+   "sd_d": 0.19446453583160744,
+   "templates_halfwidth": 3.309067847271123,
+   "questions_halfwidth": 1.654411764705882,
+   "templates_margin80": 4.969468838172827,
+   "questions_margin80": 3.0882352941176463
+  },
+  {
+   "family": "floor",
+   "pair": "test A1-A3",
+   "items": 80,
+   "templates": 20,
+   "sd_d": 0.2435886759231116,
+   "templates_halfwidth": 3.8859540774847448,
+   "questions_halfwidth": 2.0220588235294117,
+   "templates_margin80": 4.859919409609932,
+   "questions_margin80": 3.4926470588235294
+  },
+  {
+   "family": "floor",
+   "pair": "test A2-A3",
+   "items": 80,
+   "templates": 20,
+   "sd_d": 0.2193200078031751,
+   "templates_halfwidth": 3.531631100933444,
+   "questions_halfwidth": 1.7463235294117647,
+   "templates_margin80": 4.228990320000073,
+   "questions_margin80": 2.977941176470588
+  },
+  {
+   "family": "floor",
+   "pair": "test B1-B2",
+   "items": 80,
+   "templates": 20,
+   "sd_d": 0.1944645358316074,
+   "templates_halfwidth": 3.1733089251012716,
+   "questions_halfwidth": 1.5625,
+   "templates_margin80": 5.230459152484078,
+   "questions_margin80": 3.161764705882354
+  },
+  {
+   "family": "floor",
+   "pair": "test B1-B3",
+   "items": 80,
+   "templates": 20,
+   "sd_d": 0.2435886759231116,
+   "templates_halfwidth": 4.984121996506037,
+   "questions_halfwidth": 1.9301470588235294,
+   "templates_margin80": 8.59495928374458,
+   "questions_margin80": 4.227941176470589
+  },
+  {
+   "family": "floor",
+   "pair": "test B2-B3",
+   "items": 80,
+   "templates": 20,
+   "sd_d": 0.2193200078031751,
+   "templates_halfwidth": 5.149067050951009,
+   "questions_halfwidth": 1.7463235294117645,
+   "templates_margin80": 9.828750623794503,
+   "questions_margin80": 4.558823529411763
+  },
+  {
+   "family": "floor",
+   "pair": "test C1-C2",
+   "items": 80,
+   "templates": 20,
+   "sd_d": 0.15710997518871123,
+   "templates_halfwidth": 2.586125525433808,
+   "questions_halfwidth": 1.2867647058823528,
+   "templates_margin80": 4.722456495569359,
+   "questions_margin80": 2.6479779411764706
+  },
+  {
+   "family": "floor",
+   "pair": "test C1-C3",
+   "items": 80,
+   "templates": 20,
+   "sd_d": 0.15710997518871125,
+   "templates_halfwidth": 2.531637094336845,
+   "questions_halfwidth": 1.2867647058823528,
+   "templates_margin80": 4.757296077197594,
+   "questions_margin80": 2.6838235294117725
+  },
+  {
+   "family": "floor",
+   "pair": "test C2-C3",
+   "items": 80,
+   "templates": 20,
+   "sd_d": 0.15911145683514602,
+   "templates_halfwidth": 2.568036935279587,
+   "questions_halfwidth": 1.2867647058823528,
+   "templates_margin80": 4.020341265783007,
+   "questions_margin80": 2.5735294117647056
+  },
+  {
+   "family": "floor",
+   "pair": "strategies A1-A2",
+   "items": 160,
+   "templates": 40,
+   "sd_d": 0.19385204758320518,
+   "templates_halfwidth": 3.2544710798696794,
+   "questions_halfwidth": 1.5625,
+   "templates_margin80": 5.265716778274196,
+   "questions_margin80": 3.161764705882354
+  },
+  {
+   "family": "floor",
+   "pair": "strategies A1-A3",
+   "items": 160,
+   "templates": 40,
+   "sd_d": 0.2378328518283482,
+   "templates_halfwidth": 4.328727128026745,
+   "questions_halfwidth": 1.93014705882353,
+   "templates_margin80": 6.562632257571897,
+   "questions_margin80": 3.5661764705882364
+  },
+  {
+   "family": "floor",
+   "pair": "strategies A2-A3",
+   "items": 160,
+   "templates": 40,
+   "sd_d": 0.2089769931064153,
+   "templates_halfwidth": 3.96243627287947,
+   "questions_halfwidth": 1.7463235294117645,
+   "templates_margin80": 5.631775853264518,
+   "questions_margin80": 3.529411764705883
+  },
+  {
+   "family": "between",
+   "pair": "test A1-B1",
+   "items": 80,
+   "templates": 20,
+   "sd_d": 0.4179516052173953,
+   "templates_halfwidth": 11.377699009502178,
+   "questions_halfwidth": 3.492647058823529,
+   "templates_margin80": 17.53032202748517,
+   "questions_margin80": 8.309742647058826
+  },
+  {
+   "family": "between",
+   "pair": "test A2-B2",
+   "items": 80,
+   "templates": 20,
+   "sd_d": 0.44933143021294997,
+   "templates_halfwidth": 11.51797522236962,
+   "questions_halfwidth": 3.6764705882352935,
+   "templates_margin80": 17.689426123931902,
+   "questions_margin80": 8.749999999999996
+  },
+  {
+   "family": "between",
+   "pair": "test A3-B3",
+   "items": 80,
+   "templates": 20,
+   "sd_d": 0.3476867497466176,
+   "templates_halfwidth": 8.78824486933587,
+   "questions_halfwidth": 2.805606617647052,
+   "templates_margin80": 14.600339677331581,
+   "questions_margin80": 6.838235294117649
+  },
+  {
+   "family": "between",
+   "pair": "test A1-C1",
+   "items": 80,
+   "templates": 20,
+   "sd_d": 0.40389715447426106,
+   "templates_halfwidth": 10.77861034737876,
+   "questions_halfwidth": 3.308823529411764,
+   "templates_margin80": 16.929367982937606,
+   "questions_margin80": 8.529411764705884
+  },
+  {
+   "family": "between",
+   "pair": "test A2-C2",
+   "items": 80,
+   "templates": 20,
+   "sd_d": 0.4500351603704096,
+   "templates_halfwidth": 10.742882675991824,
+   "questions_halfwidth": 3.768382352941176,
+   "templates_margin80": 16.27782972786328,
+   "questions_margin80": 7.905330882352941
+  },
+  {
+   "family": "between",
+   "pair": "test A3-C3",
+   "items": 80,
+   "templates": 20,
+   "sd_d": 0.4179516052173953,
+   "templates_halfwidth": 9.523400218582914,
+   "questions_halfwidth": 3.4007352941176467,
+   "templates_margin80": 14.980717837697338,
+   "questions_margin80": 7.499999999999997
+  },
+  {
+   "family": "between",
+   "pair": "test B1-C1",
+   "items": 80,
+   "templates": 20,
+   "sd_d": 0.1944645358316074,
+   "templates_halfwidth": 3.176802662627691,
+   "questions_halfwidth": 1.5625,
+   "templates_margin80": 5.476264449779374,
+   "questions_margin80": 3.3455882352941195
+  },
+  {
+   "family": "between",
+   "pair": "test B2-C2",
+   "items": 80,
+   "templates": 20,
+   "sd_d": 0.15710997518871123,
+   "templates_halfwidth": 2.4947036118357047,
+   "questions_halfwidth": 1.1948529411764706,
+   "templates_margin80": 4.460239961332086,
+   "questions_margin80": 2.6470588235294112
+  },
+  {
+   "family": "between",
+   "pair": "test B3-C3",
+   "items": 80,
+   "templates": 20,
+   "sd_d": 0.22360679774997896,
+   "templates_halfwidth": 4.392455746093344,
+   "questions_halfwidth": 1.7934283088235228,
+   "templates_margin80": 5.792684273946314,
+   "questions_margin80": 3.6029411764705874
+  },
+  {
+   "family": "between",
+   "pair": "strategies A1-S1",
+   "items": 160,
+   "templates": 40,
+   "sd_d": 0.27213343009190355,
+   "templates_halfwidth": 6.48702508002785,
+   "questions_halfwidth": 2.207031250000001,
+   "templates_margin80": 11.792421330129505,
+   "questions_margin80": 5.4411764705882355
+  },
+  {
+   "family": "between",
+   "pair": "strategies A1-S2",
+   "items": 160,
+   "templates": 40,
+   "sd_d": 0.2701036372260975,
+   "templates_halfwidth": 5.767632893841143,
+   "questions_halfwidth": 2.205882352941176,
+   "templates_margin80": 9.438274516616731,
+   "questions_margin80": 4.926470588235293
+  },
+  {
+   "family": "between",
+   "pair": "strategies A2-S1",
+   "items": 160,
+   "templates": 40,
+   "sd_d": 0.24952785604696767,
+   "templates_halfwidth": 5.293133129357945,
+   "questions_halfwidth": 2.113970588235294,
+   "templates_margin80": 9.452323059538049,
+   "questions_margin80": 4.852941176470588
+  },
+  {
+   "family": "between",
+   "pair": "strategies A2-S2",
+   "items": 160,
+   "templates": 40,
+   "sd_d": 0.27213343009190355,
+   "templates_halfwidth": 5.140353707133367,
+   "questions_halfwidth": 2.205882352941177,
+   "templates_margin80": 8.354093631995083,
+   "questions_margin80": 4.88970588235294
+  },
+  {
+   "family": "between",
+   "pair": "strategies A3-S1",
+   "items": 160,
+   "templates": 40,
+   "sd_d": 0.2593381755703856,
+   "templates_halfwidth": 5.13016048432725,
+   "questions_halfwidth": 2.1139705882352944,
+   "templates_margin80": 9.083492705380399,
+   "questions_margin80": 4.8161764705882355
+  },
+  {
+   "family": "between",
+   "pair": "strategies A3-S2",
+   "items": 160,
+   "templates": 40,
+   "sd_d": 0.2803159717625045,
+   "templates_halfwidth": 5.296415766702081,
+   "questions_halfwidth": 2.3897058823529407,
+   "templates_margin80": 8.752553504689379,
+   "questions_margin80": 5.036764705882352
+  },
+  {
+   "family": "between",
+   "pair": "strategies S1-S2",
+   "items": 160,
+   "templates": 40,
+   "sd_d": 0.274434810854609,
+   "templates_halfwidth": 4.729494414271396,
+   "questions_halfwidth": 2.2081801470588114,
+   "templates_margin80": 7.798585802772965,
+   "questions_margin80": 4.632352941176472
+  }
+ ],
+ "summary": {
+  "floor": {
+   "templates_halfwidth": {
+    "median": 3.4203494741022835,
+    "max": 5.149067050951009
+   },
+   "templates_margin80": {
+    "median": 5.099963995328452,
+    "max": 9.828750623794503
+   },
+   "questions_halfwidth": {
+    "median": 1.7003676470588234,
+    "max": 2.0220588235294117
+   },
+   "questions_margin80": {
+    "median": 3.161764705882354,
+    "max": 4.558823529411763
+   }
+  },
+  "between": {
+   "templates_halfwidth": {
+    "median": 5.5320243302716126,
+    "max": 11.51797522236962
+   },
+   "templates_margin80": {
+    "median": 9.445298788077391,
+    "max": 17.689426123931902
+   },
+   "questions_halfwidth": {
+    "median": 2.207605698529406,
+    "max": 3.768382352941176
+   },
+   "questions_margin80": {
+    "median": 4.9816176470588225,
+    "max": 8.749999999999996
+   }
+  }
+ }
+}

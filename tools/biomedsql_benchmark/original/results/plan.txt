@@ -1,0 +1,9 @@
+# Plan of the scored runs (plan.py; no model call)
+questions: 544 per arm, one run, two arms, two models
+price per question: mean of the closest existing records, at Anthropic's list price with cache reads and writes (cost.py)
+  sonnet S: 0.0442 USD x 544 =  24.04 USD ; 3.8 calls and 28 s per question, 4.2 h with one client (sonnet55-anthropic-a19-s1e/S1.jsonl, 90 records)
+  sonnet N: 0.0510 USD x 544 =  27.73 USD ; 4.2 calls and 189 s per question, 28.5 h with one client (sonnet55-anthropic-a19-qg/S2.jsonl, 90 records)
+  qwen   S: 0.2468 USD x 544 = 134.28 USD (billed 0: ILAAS); 8.3 calls and 70 s per question, 10.6 h with one client (qwen38-27b-ilaas-a19-s1e/S1.jsonl, 90 records)
+  qwen   N: 0.3039 USD x 544 = 165.31 USD (billed 0: ILAAS); 10.4 calls and 271 s per question, 40.9 h with one client (qwen38-27b-ilaas-a19-qg/S2.jsonl, 90 records)
+  sonnet both arms: 51.78 USD estimated; budget 28 USD, 14 per arm (run.py stops an arm when its records reach it), hard cap 30 USD; at the estimated prices the arms would stop near question 274 (N) and 316 (S) of 544
+  qwen: 0 USD; two clients, one per arm (ILAAS shared: concurrency 2)

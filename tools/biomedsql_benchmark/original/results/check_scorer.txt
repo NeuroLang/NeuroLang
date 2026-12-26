@@ -1,0 +1,5 @@
+# ex_score.score against the authors' get_metrics (uuid_finder=find_uuid_in_row), biomedsql cfd9e9c52fa19d2b263d495309339c49e852a08c
+cases: 3276 (546 questions x 6 variants)
+identical EX: 3276; identical EX and JAC: 3275
+gold scored against itself: EX 1 on 546 of 546
+Q34.778 no UUID column: theirs ex=0.0 jac=0.10619469026548672, ours {'ex': 0, 'jaccard': 0.10714285714285714, 'rows': 100}
