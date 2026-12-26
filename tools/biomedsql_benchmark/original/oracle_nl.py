@@ -15,6 +15,8 @@ as the first column of ``ans``):
   one rule per alternative; ``1 - c AS a`` and ``'text' AS a`` are computed
   columns.
 * ``UNION ALL`` of such selects: one rule per select, the same head.
+* A program has one query (``ans``): where the rules above give ``ans``
+  more than one rule, those rules define ``sel`` and ``ans`` is ``sel``.
 * ``ORDER BY o [DESC] LIMIT 1``: the rows whose o is the min (max), as the
   syntax reference of the assistant writes the largest.
 * ``ORDER BY o [DESC] LIMIT k``, k > 1: the rows with fewer than k rows
@@ -92,7 +94,19 @@ def _block(p, columns, relation, tag):
 
 
 def translate(sql, columns_of):
-    """The Datalog program of the gold *sql*."""
+    """The Datalog program of the gold *sql*, with one rule for ``ans``."""
+    rules = _translate(sql, columns_of).split("\n")
+    heads = [r for r in rules if r.startswith("ans(")]
+    if len(heads) < 2:
+        return "\n".join(rules)
+    arity = heads[0][:heads[0].index(")")].count(",") + 1
+    xs = ", ".join(f"y{k}" for k in range(arity))
+    rules = ["sel(" + r[len("ans("):] if r.startswith("ans(") else r
+             for r in rules]
+    return "\n".join(rules + [f"ans({xs}) :- sel({xs})"])
+
+
+def _translate(sql, columns_of):
     sql = re.sub(r"\s+", " ", sql).strip()
     sql = re.sub(r"`\{project_id\}\.\{dataset_name\}\.(\w+)`",
                  r"`x.\1`", sql)

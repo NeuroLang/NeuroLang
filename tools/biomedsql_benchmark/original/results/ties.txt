@@ -1,0 +1,35 @@
+# Gold results cut by their LIMIT (ties.py, DuckDB 2.0.1)
+id  scored  order  full-rows  before-cut  tied-at-cut  gold = before + some tied
+32 questions; with ORDER BY, cut fixed by the query (no tie at the cut) in 12
+Q16.1316   True   none     235  -  -  any subset; gold is one
+Q7.539     True   max_phase_for_ind DESC    1536     0    256 (gold keeps 100)  yes
+Q7.524     True   max_phase_for_ind DESC     756     0    432 (gold keeps 100)  yes
+Q7.235     True   max_phase_for_ind DESC     432    72     72 (gold keeps 28)  yes
+Q7.525     True   max_phase_for_ind DESC     464    24    360 (gold keeps 76)  yes
+Q50.354    True   p     143    99      1 (gold keeps 1)  yes
+Q50.1334   True   p    5759    99      1 (gold keeps 1)  yes
+Q50.906    True   p    2451    99      1 (gold keeps 1)  yes
+Q50.1274   True   p     687    99      1 (gold keeps 1)  yes
+Q50.1732   True   p     941    99      1 (gold keeps 1)  yes
+Q50.66     True   p     824    99      1 (gold keeps 1)  yes
+Q50.1324   True   p     248    99      1 (gold keeps 1)  yes
+Q50.57     True   p     920    99      1 (gold keeps 1)  yes
+Q50.1293   True   p   20757    99      1 (gold keeps 1)  yes
+Q50.1119   True   p     539    99      1 (gold keeps 1)  yes
+Q50.375    True   p    8597    99      1 (gold keeps 1)  yes
+Q50.276    True   p     248    99      1 (gold keeps 1)  yes
+Q80.342    True   none    1365  -  -  any subset; gold is one
+Q6.66      True   max_phase_for_ind DESC     123    41     82 (gold keeps 59)  yes
+Q6.1293    True   max_phase_for_ind DESC    1545     0   1545 (gold keeps 100)  yes
+Q6.1119    True   max_phase_for_ind DESC     980     0    980 (gold keeps 100)  yes
+Q6.276     True   max_phase_for_ind DESC    1173     0   1173 (gold keeps 100)  yes
+Q5.1033    True   max_phase_for_ind DESC     192     0    192 (gold keeps 100)  yes
+Q5.783     True   max_phase_for_ind DESC    1053     0   1053 (gold keeps 100)  yes
+Q34.583    True   max_phase_for_ind DESC     300     0    300 (gold keeps 100)  yes
+Q34.778    True   max_phase_for_ind DESC    1176     0    882 (gold keeps 100)  yes
+Q34.1669   True   max_phase_for_ind DESC     180     0    180 (gold keeps 100)  yes
+Q34.1158   True   max_phase_for_ind DESC     108     0    108 (gold keeps 100)  yes
+Q4.1503    True   maxClinicalTrialPhase DESC     102    76     26 (gold keeps 24)  yes
+Q4.1508    True   maxClinicalTrialPhase DESC     102    76     26 (gold keeps 24)  yes
+Q1.1503    True   maxClinicalTrialPhase DESC     102    76     26 (gold keeps 24)  yes
+Q1.1508    True   maxClinicalTrialPhase DESC     102    76     26 (gold keeps 24)  yes
