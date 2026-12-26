@@ -32,22 +32,22 @@ def _datalog_namespace():
     )
 
 
+# The chase algorithms the frontend uses. To time the others again, add
+# 'ChaseMGUMixin' or 'ChaseRelationalAlgebraPlusCeriMixin' to the mixins.
+CHASE_STRATEGIES = ['ChaseNaive', 'ChaseSemiNaive']
+CONJUNCTIVE_QUERY_MIXINS = ['ChaseNamedRelationalAlgebraMixin']
+
+
 class TimeChase:
 
-    # asv's default timeout is 60 s; the MGU variant of time_join takes about 15 s per call
+    # asv's default timeout is 60 s. This is for ChaseMGUMixin, when added
+    # back: its time_join takes about 15 s per call.
     timeout = 120
 
     params = [
         [1000],
-        [
-            'ChaseNaive',
-            'ChaseSemiNaive'
-        ],
-        [
-            'ChaseMGUMixin',
-            'ChaseNamedRelationalAlgebraMixin',
-            'ChaseRelationalAlgebraPlusCeriMixin',
-        ],
+        CHASE_STRATEGIES,
+        CONJUNCTIVE_QUERY_MIXINS,
         BACKENDS,
     ]
 

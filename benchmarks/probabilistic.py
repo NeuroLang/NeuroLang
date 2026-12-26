@@ -27,16 +27,6 @@ def _program(solver, backend):
     )
 
 
-def _skip_wmc_on_polars(solver, backend):
-    """
-    Skip weighted model counting on polars, where it fails: its relations have
-    no ``rename_columns``. asv skips a benchmark whose setup raises
-    NotImplementedError.
-    """
-    if solver == "wmc" and backend == "polars":
-        raise NotImplementedError("WMC does not run on polars")
-
-
 def _solve(nl, program):
     """Run ``program``, leaving ``nl`` as it was."""
     with nl.scope:
@@ -54,7 +44,6 @@ class TimeLiftableQuery:
     wmc_max_n = 200
 
     def setup(self, solver, n, backend):
-        _skip_wmc_on_polars(solver, backend)
         if solver == "wmc" and n > self.wmc_max_n:
             raise NotImplementedError(
                 f"WMC runs out of memory above n={self.wmc_max_n}"
