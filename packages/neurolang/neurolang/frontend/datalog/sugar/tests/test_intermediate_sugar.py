@@ -10,9 +10,10 @@ from nl_core.datalog.expressions import AdornedSymbol
 from nl_expr.exceptions import ForbiddenExpressionError
 from nl_expr.expression_walker import ExpressionWalker, IdentityWalker
 from nl_expr.expressions import Constant, Symbol
-from nl_expr.logic import Conjunction, Implication
+from nl_expr.logic import Conjunction, ExistentialPredicate, Implication
 from nl_core.probabilistic.expressions import (
     PROB,
+    Condition,
     ProbabilisticFact,
     ProbabilisticQuery,
 )
@@ -328,3 +329,23 @@ def test_translation_sugar_syntax():
         ProbabilisticFact(p / Constant(2), P(x)), Q(x, p)
     )
     assert result == expected
+
+
+@pytest.mark.parametrize("exists_is_known", [False, True])
+def test_a_variable_beside_a_lifted_exists_is_another_one(exists_is_known):
+    P, Q, R, x = (Symbol(name) for name in "PQRx")
+    sides = ExistentialPredicate(x, P(x)), R(x)
+    if exists_is_known:
+        sides = sides[::-1]
+
+    rule = _TestTranslator().walk(Implication(
+        Q(PROB()), Condition(*sides)
+    ))
+
+    (p,), (r,) = (
+        atom.args for atom in sorted(
+            extract_logic_atoms(rule.antecedent),
+            key=lambda atom: atom.functor.name
+        )
+    )
+    assert r == x and p != x

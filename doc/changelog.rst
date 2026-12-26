@@ -26,6 +26,10 @@ Unreleased
   ones.
   The WMQL translator names a query ``x``, ``h``, ``o`` or ``e``, variables of
   its rules, ``wmql_x``...
+- A rule or query cannot use the name of an ``exists`` outside of it, as ``r``
+  in ``PROB[exists(r; a(s, r)), b(r)]``: the two are different variables, so
+  the probability was not that of ``exists(r; a(s, r), b(r))``. Write the
+  atoms on ``r`` inside, or rename one of the two.
 - The result of ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM`` or
   ``REL_RISK`` in the body of a rule or query is no longer added to the
   head: the answer has exactly the variables of the head, and equal rows
