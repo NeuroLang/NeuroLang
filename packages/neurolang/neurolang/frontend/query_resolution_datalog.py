@@ -51,6 +51,7 @@ from nl_core.datalog.exceptions import (
 from nl_core.datalog.expression_processing import (
     remove_conjunction_duplicates,
     stratify,
+    strongly_connected_components,
     TranslateToDatalogSemantics,
     reachable_code,
 )
@@ -112,6 +113,33 @@ class NamesOfRules(ew.ExpressionWalker):
     def symbol(self, expression):
         self.variables.add(expression.name)
         return expression
+
+
+def definitions_first(rules):
+    """
+    The *rules* of a program, those of each predicate after those of the
+    predicates that their bodies use, from which their types are inferred,
+    and in a recursion those that do not recur first; otherwise in the
+    order they are written.
+    """
+    uses = defaultdict(list)
+    for rule in rules:
+        if isinstance(rule, logic.Implication):
+            uses[rule.consequent.functor] += (
+                atom.functor for atom in extract_logic_atoms(rule.antecedent)
+            )
+    component = strongly_connected_components(uses)
+
+    def position(rule):
+        if not isinstance(rule, logic.Implication):
+            return -1, False
+        own = component[rule.consequent.functor]
+        return own, own in (
+            component.get(atom.functor)
+            for atom in extract_logic_atoms(rule.antecedent)
+        )
+
+    return sorted(rules, key=position)
 
 
 class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
@@ -658,6 +686,7 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         others, as they rewrite the rules they depend on, and the rules
         over theirs last.
         """
+        rules = definitions_first(rules)
         later = {id(r) for r in rules if uses_resampling(r)}
         heads = set()
         while later:
