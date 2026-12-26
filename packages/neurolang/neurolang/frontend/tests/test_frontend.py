@@ -763,6 +763,15 @@ def test_neurolang_dl_datalog_code_statement():
     }
 
 
+def test_autocompletion_of_a_program_with_prob():
+    neurolang = frontend.NeurolangPDL()
+    res = neurolang.compute_datalog_program_for_autocompletion(
+        "ans(x, u) :- PROB[p(x)] = u", "ans(x) :- "
+    )
+
+    assert "Reserved words" in res
+
+
 def test_neurolang_dl_datalog_code_statement_autocompletion():
     neurolang = frontend.NeurolangDL()
     res = neurolang.compute_datalog_program_for_autocompletion(

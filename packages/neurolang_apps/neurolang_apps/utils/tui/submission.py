@@ -264,6 +264,7 @@ class Submission:
             elif isinstance(value, (Constant, Lambda)) and \
                     is_user_symbol(symbol):  # w := 3
                 lines.append(f"defined {symbol.name}")
+                defined.add(symbol.name)
         # A description given to a predicate (.document), which the query
         # assistant reads, without defining it.
         documented = _documentation(self.scope)
