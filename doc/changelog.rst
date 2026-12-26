@@ -17,6 +17,23 @@ format below, then move it to the appropriate version section when releasing.
 Unreleased
 ----------
 
+**Security fixes (neurolang-repl-serve):**
+
+- ``.load NAME`` and ``.image NAME`` read only a file the session
+  uploaded, by its name: a path (``.image /etc/passwd``,
+  ``.load ../8/theirs.csv``) read the server's files, and other sessions'
+  uploads, with the server's rights.
+- On a server, ``.llm provider`` and ``.llm reload`` are refused: they
+  replaced the user's assistant with one of the server's configuration,
+  at the server's cost (its keys, or a command it runs).
+- The page after an ORCID sign-in (``next=``) is one of the site, read as
+  a browser reads it, and a header with a line break is refused: one
+  could redirect to another site, or set a cookie of the attacker's.
+- A string constant ending in a backslash (``x != 'z\'``) stays a string
+  in the expression the backend evaluates, its backslashes escaped.
+- A confined ``.load_atlas`` or ``.load_tractogram`` downloads nothing and
+  writes nothing outside the confined data.
+
 **Breaking changes:**
 
 - A rule or query cannot use one name for both a predicate and a variable, as
@@ -72,6 +89,9 @@ Unreleased
   model counting gave a row of probability 0, as for ``ans(PROB) :- ~q('a')``
   where ``q('a')`` has probability 1 or in recursive programs, that rules,
   counts and means over the answer then used.
+- In ``PROB[exists(x; a(x)) // b(x)]``, and with the ``exists`` as what is
+  known, the ``x`` outside of the ``exists`` was taken for the one inside, so
+  the probability was that of ``exists(x; a(x), b(x))``. They are two variables.
 - A probabilistic query over only deterministic atoms that hold, as
   ``PROB[d('a')] = p`` or a condition ``p(x) // exists(z; d(z))``, failed with
   *unhashable type*.
@@ -246,6 +266,9 @@ Unreleased
 
 - Equalities between variables, two equalities of one variable and false
   conditions such as ``(1 == 2)`` could be ignored or drop a relation.
+- With the pandas backend, since 0.1a22, a natural join on a unique key
+  was slower, and held copies of both relations, when the column it added
+  was of text or of another type that is not a NumPy one.
 - A constant in the head of a query, as ``ans('found', x) :- d('a', x)``,
   failed with an ``AttributeError``: the answer has a column with it.
 - A constant beside ``PROB`` in the head of a rule or a query, as
