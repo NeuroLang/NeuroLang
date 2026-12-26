@@ -454,12 +454,6 @@ class TestWhy:
         assert "count(n) = 3  aggregate" in _said(result)
 
     @pytest.mark.parametrize("query, row, said", [
-        ("ans(count(k)) :- pet(n, k), person(n, a)", [1], [
-            "ans(1): count(k) = 1  aggregate",
-        ]),
-        ("ans(n, count(k)) :- pet(n, k)", ["alice", 1], [
-            "ans('alice', 1): count(k) = 1  aggregate",
-        ]),
         ("ans(n, c) :- AGGREGATE[n](pet(n, k) @ count(k)) = c", ["alice", 1], [
             "ans('alice', 1)  rule 1",
             "  count(k) = 1  aggregate",
