@@ -11,6 +11,7 @@ from itertools import product
 
 import pytest
 
+from nl_core.datalog.horn_clauses import Fol2DatalogTranslationException
 from nl_expr.exceptions import ForbiddenExpressionError
 
 from ...frontend import NeurolangPDL
@@ -454,12 +455,14 @@ def test_the_query_builder_warns_of_a_name_of_an_exists_beside_a_given(
 def test_the_query_builder_warns_of_a_name_of_a_forall():
     nl = _engine()
 
+    # the engine applies no constraint with a forall, and says so after
     with pytest.warns(UserWarning, match=WARNING):
-        with nl.scope as e:
-            nl.add_constraint(
-                nl.symbols.r(e.x) & nl.all(e.x, nl.symbols.q(e.x)),
-                nl.symbols.s(e.y),
-            )
+        with pytest.raises(Fol2DatalogTranslationException):
+            with nl.scope as e:
+                nl.add_constraint(
+                    nl.symbols.r(e.x) & nl.all(e.x, nl.symbols.q(e.x)),
+                    nl.symbols.s(e.y),
+                )
 
 
 def test_each_of_several_queries_warns_once():
