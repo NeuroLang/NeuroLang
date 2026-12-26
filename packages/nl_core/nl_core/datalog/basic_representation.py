@@ -202,11 +202,11 @@ class DatalogProgramMixin(TypedSymbolTableMixin, PatternWalker):
                 head.functor(*args), relations[head.functor](*args)
             ))
         return self.walk(Union(
-            tuple(
+            tuple(f for f in union.formulas if f not in moved)
+            + tuple(
                 Fact(relations[f.fact.functor](*f.fact.args)) for f in facts
             )
             + tuple(rules.values())
-            + tuple(f for f in union.formulas if f not in moved)
         ))
 
     @add_match(Union)

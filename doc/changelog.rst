@@ -85,9 +85,10 @@ Unreleased
 
 **Bug fixes:**
 
-- The rules of a program can be in any order: one that uses a predicate defined
+- The rules of a program can be in any order. A rule over a predicate defined
   on a later line, as ``ans(n) :- AGGREGATE[](q(x) @ count(x)) = n`` before the
-  rule of ``q``, warned that ``q`` is not defined, and the assistant refused it.
+  rule of ``q``, warned that ``q`` is not defined, and the assistant refused
+  the program.
 - In ``PROB[exists(x; a(x)) // b(x)]``, and with the ``exists`` as what is
   known, the ``x`` outside of the ``exists`` was taken for the one inside, so
   the probability was that of ``exists(x; a(x), b(x))``. They are two variables.

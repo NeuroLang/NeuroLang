@@ -1014,36 +1014,43 @@ def order_rules_definitions_first(rules):
     Order ``rules`` so that predicates are defined before they are used.
 
     A rule comes after the rules defining the predicates of its body,
-    those of recursive predicates aside; otherwise, the order of
-    ``rules`` is kept. Walking the rules in this order, the types of
-    the predicates of a rule body are known when the rule is walked.
+    and in a recursion after a rule of each of them where one can be
+    taken first; otherwise, the order of ``rules`` is kept. Walking
+    the rules in this order, the types of the predicates of a rule
+    body are known when the rule is walked.
     Unlike :func:`.expression_processing.stratify`, the predicates of
     the bodies not defined in ``rules``, such as probabilistic ones, are
     taken as known, and the rules after a recursive one are still
     ordered.
     """
     # Passes: each takes, in order, the rules whose body has no predicate
-    # defined by a rule still to take but their own, or the first rule
-    # left when none has. A rule waits on a count of such predicates,
-    # updated when the last rule of one is taken: each body is read once,
-    # not once a pass (a pass compared thousands of symbols, 16 s of a
-    # query of tracts). Rules go by position, as comparing rules is
-    # comparing their expressions.
+    # defined by a rule still to take, their own included. When every
+    # rule left waits, it takes the first of those that wait only on
+    # predicates that have a rule already, one that waits on its own
+    # predicate alone before the others. A rule waits on a count of
+    # such predicates, updated when the last rule of one is taken: each
+    # body is read once, not once a pass (a pass compared thousands of
+    # symbols, 16 s of a query of tracts). Rules go by position, as
+    # comparing rules is comparing their expressions.
     rules = list(rules)
     heads = [rule.consequent.functor for rule in rules]
     rules_of = Counter(heads)
     waiting_on = [_body_predicates(rule) for rule in rules]
     users = defaultdict(list)
     for i, body in enumerate(waiting_on):
-        waiting_on[i] = {p for p in body if p in rules_of and p != heads[i]}
+        waiting_on[i] = {p for p in body if p in rules_of}
         for predicate in waiting_on[i]:
             users[predicate].append(i)
     pending = dict.fromkeys(range(len(rules)))
     ordered = []
+    defined = set()
     while pending:
         ready = [i for i in pending if not waiting_on[i]] or [
-            next(iter(pending))
+            min(pending, key=lambda i: (
+                not waiting_on[i] <= defined, waiting_on[i] != {heads[i]}
+            ))
         ]
+        defined.update(heads[i] for i in ready)
         for i in ready:
             del pending[i]
             ordered.append(rules[i])
