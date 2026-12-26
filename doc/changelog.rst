@@ -260,7 +260,8 @@ Unreleased
   ``PROB[a(x)] = p, p > 0.3``, with any comparison, on either side and
   between two brackets, for ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM``
   and ``REL_RISK``. An ``x`` that cannot happen has no probability, and no
-  row in ``PROB[a(x)] < 0.3``.
+  row in ``PROB[a(x)] < 0.3``. A variable cannot be named as a bracket on the
+  right of a comparison, ``x > PROB``, as it could not on the left.
 - ``AGGREGATE`` is joined with the other conjuncts of a rule, and compared
   directly: ``ans(g) :- r(g), AGGREGATE[g](d(g, x) @ sum(x)) > 3``; it was
   the whole body. A variable inside its parentheses, not in its brackets,
