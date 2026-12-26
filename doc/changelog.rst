@@ -63,7 +63,6 @@ Unreleased
 
 **Bug fixes:**
 
-- ``PROB[COUNT(x) θ k | a(x)]`` without a group variable gave no row when
 - A probabilistic query over only deterministic atoms that hold, as
   ``PROB[d('a')] = p`` or a condition ``p(x) // exists(z; d(z))``, failed with
   *unhashable type*.

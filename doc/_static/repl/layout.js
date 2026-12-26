@@ -1,6 +1,6 @@
 // The layout of a Datalog query in the code box: a rule wider than the box
 // keeps its head on the left and puts each atom of its body on a line of its
-// own, after the ":-"; a long probability breaks before its condition. A line
+// own, after the ":-"; a long probability breaks before its condition, and after a ";". A line
 // ending with "," or inside brackets continues the rule, for the parser and
 // for the REPL's statements (statements.py), so the layout changes nothing
 // of what runs.
@@ -41,17 +41,17 @@ function layoutConjunction(part, column, width) {
   return atoms.join(`,\n${" ".repeat(column + bracket + 1)}`);
 }
 
-// A probability breaks before its "//", under the first character of what it
-// conditions, *indent* being the column the body starts at; each side, still
-// too wide, at the commas of its conjunction.
+// A probability, or an expectation, breaks after its ";" and before its "//",
+// under the first character of what it conditions, *indent* being the column
+// the body starts at; each part, still too wide, at the commas of its
+// conjunction.
 function layoutProbability(head, body, indent, width) {
-  const [cut] = scan(body, (index, depth) => depth === 1 && body.startsWith("//", index));
-  if (cut === undefined) return null;
-  const open = body.lastIndexOf("[", cut);
+  const cuts = scan(body, (index, depth) => depth === 1 && (body.startsWith("//", index) || body[index - 1] === ";"));
+  if (!cuts.length) return null;
+  const open = body.lastIndexOf("[", cuts[0]);
   const column = indent + open + 1;
-  const conditioned = layoutConjunction(body.slice(open + 1, cut).trimEnd(), column, width);
-  const condition = layoutConjunction(body.slice(cut), column, width);
-  return `${head}${body.slice(0, open + 1)}${conditioned}\n${" ".repeat(column)}${condition}`;
+  const parts = [open + 1, ...cuts].map((from, index) => layoutConjunction(body.slice(from, cuts[index]).trim(), column, width));
+  return `${head}${body.slice(0, open + 1)}${parts.join(`\n${" ".repeat(column)}`)}`;
 }
 
 function layoutLine(line, width) {

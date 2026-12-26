@@ -1127,6 +1127,12 @@ def test_the_event_of_a_value_or_a_count_does_not_follow_a_bar(program, bar):
      "PROB[COUNT(x; a(x)) >= 2 // b(y)] = p"),
     ("ans(p) :- PROB[2 <= COUNT(x) // a(x) // b(y)] = p",
      "PROB[COUNT(x; a(x)) >= 2 // b(y)] = p"),
+    ("ans(p) :- PROB[COUNT(x) >= 3 // a(x) // COUNT(x) >= 1 // a(x)] = p",
+     "PROB[COUNT(x; a(x)) >= 2 // b(y)] = p"),
+    ("ans(p) :- PROB[COUNT(x) >= 2; a(x)] = p",
+     "PROB[COUNT(x; a(x)) >= 2 // b(y)] = p"),
+    ("ans(e) :- EXPECT[COUNT(x); a(x)] = e",
+     "EXPECT[COUNT(x; a(x)) // b(y)] = e"),
 ])
 def test_an_event_after_the_separator_is_refused(program, form):
     """// is always followed by what is known: the event would be read as

@@ -68,3 +68,12 @@ test("a conjunction of a probability still too long breaks at its commas, inside
     "                         selected_study(s))] = p",
   ].join("\n"));
 });
+
+test("a long expectation breaks after its \";\", and before its condition", () => {
+  const rule = "ans(e) :- EXPECT[1; a(s), b(s, t), selected_study(s) // mentions(s, t)] = e";
+  assert.equal(layoutQuery(rule, 50), [
+    "ans(e) :- EXPECT[1;",
+    "                 a(s), b(s, t), selected_study(s)",
+    "                 // mentions(s, t)] = e",
+  ].join("\n"));
+});

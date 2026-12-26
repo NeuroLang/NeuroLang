@@ -731,9 +731,8 @@ expression of the variables of ``a`` (arithmetic, a function such as
 ``log(w)``, a constant); ``a`` is a query over probabilistic and deterministic relations, as the
 argument of ``PROB`` (the lifted solvers plan it as the ``PROB`` rule it is
 rewritten to, see below).
-``//`` separates ``f`` from ``a``, as it does in every probabilistic
-construct; a disjunction goes in parentheses (``EXPECT[f; (a | b)]`` is the
-expectation over ``a`` or ``b``).
+``;`` separates ``f`` from ``a``; a disjunction goes in parentheses
+(``EXPECT[f; (a | b)]`` is the expectation over ``a`` or ``b``).
 
 The variables of ``a`` that occur elsewhere in the rule (in its head or free
 in another conjunct of its body: an atom, a comparison, a negation, a
