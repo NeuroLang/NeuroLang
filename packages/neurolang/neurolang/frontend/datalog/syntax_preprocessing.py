@@ -1,12 +1,12 @@
-from nl_core.datalog.expression_processing import (
-    extract_logic_free_variables, is_aggregation_rule,
-)
+from nl_core.datalog.expression_processing import extract_logic_free_variables
 from nl_core.datalog.negation import is_conjunctive_negation
 from nl_expr.expression_walker import (
     ExpressionWalker, PatternWalker, add_match,
 )
 from nl_expr.exceptions import ForbiddenExpressionError
-from nl_expr.expressions import ExpressionBlock, NeuroLangException, Symbol
+from nl_expr.expressions import (
+    ExpressionBlock, FunctionApplication, NeuroLangException, Symbol,
+)
 from nl_expr.logic import Conjunction, Implication, ExistentialPredicate
 from nl_expr.logic.transformations import ReplaceFreeSymbolWalker
 from nl_core.datalog.horn_clauses import (
@@ -14,6 +14,7 @@ from nl_core.datalog.horn_clauses import (
     fol_query_to_datalog_program,
 )
 from nl_core.probabilistic.expressions import (
+    PROB,
     Condition,
     Expectation,
     ProbabilityNode,
@@ -124,7 +125,10 @@ class ProbFol2DatalogMixin(PatternWalker):
 
     @add_match(
         Implication,
-        lambda imp: is_aggregation_rule(imp)
+        lambda imp: any(
+            isinstance(arg, FunctionApplication) and arg.functor != PROB
+            for arg in imp.consequent.args
+        )
         and not isinstance(imp.antecedent, Condition)
         and not is_conjunctive_negation(imp.antecedent),
     )
