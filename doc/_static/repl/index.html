@@ -126,7 +126,7 @@
   #ask-run { min-height: 2.5rem; padding-inline: 1.1rem; }
   .ask-foot { grid-column: 1 / -1; display: flex; align-items: center; gap: .4rem .75rem; flex-wrap: wrap; }
   #ask-note { flex: 1 1 16rem; }
-  #key { min-height: 1.75rem; padding: .15rem .6rem; font-size: .75rem; }
+  #key, #new-chat { min-height: 1.75rem; padding: .15rem .6rem; font-size: .75rem; }
   #ask-help { white-space: nowrap; }
   #llm-details > summary { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* the API key button opens it */
   #llm { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .75rem; background: var(--sunken); border: 1px solid var(--border); border-radius: var(--radius); }
@@ -163,6 +163,18 @@
   .asked-actions time { margin-left: auto; color: var(--faint); font-size: .75rem; }
   body[data-busy] .asked-actions button { pointer-events: none; opacity: .4; }
   #summary-question:empty { display: none; }
+  .asked-question { white-space: pre-line; } /* a line for each turn of the conversation */
+  /* The conversation with the assistant: the visitor's questions at the right, its queries at the left. */
+  .thread { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; max-height: 65vh; overflow: auto; }
+  .thread li { max-width: 92%; min-width: 0; overflow-wrap: anywhere; }
+  .turn-question { align-self: flex-end; white-space: pre-wrap; padding: .5rem .75rem; background: color-mix(in srgb, var(--accent) 18%, var(--panel)); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); border-radius: var(--radius-lg) var(--radius-lg) 4px var(--radius-lg); }
+  .turn-reply { align-self: flex-start; width: 92%; display: grid; gap: .3rem; padding: .5rem; background: var(--sunken); border: 1px solid var(--border); border-radius: var(--radius-lg) var(--radius-lg) var(--radius-lg) 4px; }
+  .turn-reply p { margin: 0; font-size: .8125rem; }
+  .turn-reply summary { font-size: .8125rem; }
+  .turn-reply details[open] > :not(:last-child) { margin-bottom: .3rem; }
+  .turn-reply .asked-query { overflow-wrap: break-word; }
+  .turn-foot { display: flex; gap: .5rem; align-items: center; justify-content: space-between; }
+  #ask.conversing #refine-run, #ask.fresh #refine-run { display: none; } /* a reply refines; a new question is not yet one */
   /* The assistant found no query: said where the question is, with what to try. */
   #no-answer { display: grid; gap: .45rem; padding: .75rem .9rem; border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent); border-radius: var(--radius); background: color-mix(in srgb, var(--warn) 12%, var(--panel)); scroll-margin-top: 4.5rem; }
   #no-answer-title { margin: 0; display: flex; gap: .5rem; align-items: flex-start; font-weight: 650; }
@@ -184,7 +196,9 @@
   #summary strong { display: flex; align-items: center; gap: .35rem; color: var(--teal); font-size: .8125rem; }
   #summary p { margin: .2rem 0 0; }
   #summary p:empty { display: none; }
-  #summary-reads { font-style: italic; }
+  #summary-reads, .turn-reads { font-style: italic; }
+  /* The words of an answer are in the conversation, while it is shown: here, only where they are. */
+  #summary.told > :is(strong, #summary-text, #summary-reads, #summary-warning), #summary:not(.told) > #summary-told { display: none; }
   /* The code box: a transparent textarea over a <pre> with the same text, coloured. */
   .editor { position: relative; }
   .editor pre, .editor textarea { margin: 0; padding: .7rem 2.5rem .7rem .85rem; border: 1px solid var(--control); border-radius: var(--radius); font: 13.5px/1.6 var(--mono); tab-size: 4;
@@ -435,7 +449,7 @@
   @media (pointer: coarse) {
     button:not(.guide-item):not(.guide-info):not(.rt-table button), select, .disclosure > summary, .menu > summary, .rt-bar .rt-menu > summary, .nav-menu > summary, .topbar nav a,
     #out.quiet > details > summary, .agent-obs > summary, input:not([type=checkbox]),
-    #key, #run, #ask-run, #tabs button, #theme button { min-height: 44px; }
+    #key, #run, #ask-run, #new-chat, #tabs button, #theme button { min-height: 44px; }
     .topbar nav a { display: inline-flex; align-items: center; }
     #theme button, .rt-bar button { min-width: 44px; }
   }
@@ -562,6 +576,7 @@
   <div class="pane">
     <section class="card" aria-labelledby="ask-title">
       <div class="card-head"><h2 id="ask-title">Ask in English</h2></div>
+      <ol id="thread" class="thread" hidden aria-live="polite" aria-label="Conversation with the assistant"></ol>
       <form id="ask">
         <div class="box">
           <textarea id="question" rows="1" placeholder="Ask in English, e.g. which studies mention pain?" aria-label="Question for the AI assistant" aria-describedby="ask-help" disabled></textarea>
@@ -573,7 +588,8 @@
           <select id="assistant-choice" hidden aria-label="AI assistant" title="The AI assistant that answers"></select>
           <button id="key" type="button" class="ghost" title="Your API key">API key</button>
           <button id="refine-run" type="button" class="ghost" hidden title="Change the last query for this question, keeping what the assistant and the engine said about it">Refine</button>
-          <span id="ask-help" class="note"><kbd class="mod">Ctrl</kbd> <kbd>Enter</kbd> asks</span>
+          <button id="new-chat" type="button" class="ghost" hidden title="Start a new conversation">New question</button>
+          <span id="ask-help" class="note"><kbd>Enter</kbd> asks, <kbd>Shift</kbd> <kbd>Enter</kbd> adds a line</span>
         </div>
       </form>
       <section id="no-answer" role="alert" hidden aria-labelledby="no-answer-title">
@@ -622,6 +638,7 @@
         </div>
         <section id="summary" hidden aria-label="What the query does">
           <strong><svg class="icon" viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2"/></svg>Summary</strong>
+          <p id="summary-told" class="note">The query explained in the conversation above. Edit it here and run it again.</p>
           <p id="summary-question" class="note"></p>
           <p id="summary-text"></p>
           <p id="summary-reads" class="note"></p>

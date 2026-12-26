@@ -67,7 +67,7 @@ test("the controls are 44px high on a touch screen", () => {
 });
 
 test("the shortcuts that change with the system are marked for the script", () => {
-  assert.equal([...page.matchAll(/<kbd class="mod">Ctrl<\/kbd>/g)].length, 2);
+  assert.equal([...page.matchAll(/<kbd class="mod">Ctrl<\/kbd>/g)].length, 1); // Run's: Enter alone asks
 });
 
 test("the third theme is the computer's", () => {
@@ -135,9 +135,19 @@ test("a failure is one line with an icon above its log, which wraps, and is not 
   assert.match(script, /`Failed: \$\{failureHeadline\(log\.textContent\)\}`/);
 });
 
-test("the steps of the assistant open when it starts to work, and only then", () => {
+test("the steps of the assistant open when it starts to work, and fold under its answer", () => {
   assert.equal([...script.matchAll(/live\.open = true;/g)].length, 2); // that and the no-answer button's
   assert.match(script, /data\.event === "ask"\) \{\n      live\.open = true;/);
+  assert.match(script, /data\.event === "done"\) \{\n      live\.open = false;/);
+});
+
+test("an answer is told in the conversation, whole in its last reply, and not again above the query box", () => {
+  assert.match(script, /const \{ text, reads, warning \} = wordsOf\(turn\.answer\);/);
+  assert.match(script, /open: turn\.open \?\? last/); // the queries of the replies before are folded
+  assert.match(script, /showSummary\(data, "", true\);/);
+  assert.match(script, /if \(!turns\.length\) summary\.classList\.remove\("told"\);/); // the conversation left, the box has the words
+  assert.match(page, /#summary\.told > :is\(strong, #summary-text, #summary-reads, #summary-warning\)[^{]*\{ display: none; \}/);
+  assert.doesNotMatch(page, /line-clamp/);
 });
 
 test("a disabled menu item says why in text, and the legend's tracks stay on a phone", () => {

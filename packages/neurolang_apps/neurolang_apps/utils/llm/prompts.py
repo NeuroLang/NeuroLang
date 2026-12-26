@@ -440,13 +440,43 @@ def repair_prompt(query: str, error: str, language: str) -> str:
     )
 
 
+def conversation(question: str, previous=None) -> list:
+    """
+    Return the known questions of the conversation that *previous* (see
+    :class:`~.agent.Previous`) ends, oldest first, with *question* last.
+    """
+    turns = (*previous.earlier, previous) if previous else ()
+    return [*(turn.question for turn in turns if turn.question), question]
+
+
+def in_conversation(question: str, previous=None) -> str:
+    """
+    Return *question* preceded by those asked before it in the
+    conversation (see :func:`conversation`), saying which to answer, or
+    as it is if none is known.
+    """
+    questions = conversation(question, previous)
+    if len(questions) == 1:
+        return question
+    return "\n".join([
+        "Questions of the conversation, in order:",
+        *(f"- {asked}" for asked in questions),
+        "Answer the last one. The conditions of the earlier ones still "
+        "hold unless it changes them; ignore them if it is unrelated "
+        "to them.",
+    ])
+
+
 def refinement_request(question: str, previous, language: str) -> str:
     """
     Return the message asking to change the query of a *previous* attempt
     (its question, query and outcome, see :class:`~.agent.Previous`) so
     that it answers the new *question*, rather than to start over.
     """
-    parts = []
+    parts = [
+        f"# Earlier turn\n{turn.question}\n{turn.query}".rstrip()
+        for turn in previous.earlier
+    ]
     if previous.question:
         parts.append(f"# Previous question\n{previous.question}")
     parts.append(
@@ -459,6 +489,8 @@ def refinement_request(question: str, previous, language: str) -> str:
         "Change the previous query so that it answers the new question: "
         "keep what is right, correct what the outcome shows is wrong, and "
         "start again only if the new question has nothing to do with it. "
+        "A new question that continues the conversation keeps what the "
+        "earlier ones ask unless it changes it. "
         "Answer as before."
     )
     return "\n\n".join(parts)

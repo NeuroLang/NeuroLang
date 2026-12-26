@@ -247,9 +247,12 @@ def test_llm_effort_setting(app):
 def test_llm_puts_the_commented_query_in_the_prompt(app):
     app.assistant.config().assistant.comment_rules = True
     script(app, *REACT_PAIN, '["The studies mentioning pain"]')
+    events = []
+    app.agent_events = events.append
     app._run_line(".llm Which studies mention pain?")
     commented = "% The studies mentioning pain\nans(s) :- mentions(s, 'pain')"
     assert app.pending_input == commented
+    assert events[-1]["query"] == commented  # that of the page's chat
     assert "% The studies mentioning pain" in output(app)
     app._run_line(app.pending_input)
     assert not app.failed and len(app.results[-1].frame) == 1
@@ -359,6 +362,49 @@ def test_failures_are_shared(app, shared):
     assert [record["valid"] for _, record in shared] == [False, False]
     assert shared[0][1]["query"] == "ans(s) :- mention(s, 'pain')"
     assert shared[1][1]["error"] == "first: HTTP 401: bad key"
+
+
+@pytest.mark.parametrize("turns, kept", [
+    (2, [
+        "Which studies mention pain?", "Only the first", "Count them",
+    ]),
+    (1, ["Which studies mention pain?", "Count them"]),
+])
+def test_refinements_are_a_conversation(app, turns, kept):
+    app.assistant.config().assistant.history_turns = turns
+    client = script(app, ASKED, ASKED, ASKED, ASKED, ASKED)
+    events = []
+    app.agent_events = events.append
+    app.run_batch([".ask --icl Which studies mention pain?"])
+    app.run_batch([".ask --icl --refine Only the first"])
+    app.run_batch([".ask --icl --refine Count them"])
+    app.run_batch([".ask --icl --refine Sort them"])
+    assert not app.failed
+    asks = [e for e in events if e["event"] == "ask"]
+    assert [e["earlier"] for e in asks] == [
+        [],
+        ["Which studies mention pain?"],
+        ["Which studies mention pain?", "Only the first"],
+        kept,
+    ]
+    message = client.requests[-1]["messages"][1]["content"]
+    assert "# Earlier turn\nWhich studies mention pain?" in message
+    assert "# Previous question\nCount them" in message
+    assert ("# Earlier turn\nOnly the first" in message) == (turns > 1)
+    # a new question starts a new conversation
+    app.run_batch([".ask --icl Which studies mention fear?"])
+    assert app.assistant.earlier == ()
+
+
+def test_a_follow_up_without_a_query_keeps_the_conversation(app):
+    script(app, ASKED, "I cannot.", ASKED)
+    app.run_batch([".ask --icl Which studies mention pain?"])
+    app.run_batch([".ask --icl --refine Only the unknown ones"])
+    app.failed = False
+    app.run_batch([".ask --icl --refine Count them"])
+    assert not app.failed
+    message = app.assistant.client.requests[-1]["messages"][1]["content"]
+    assert "# Previous question\nWhich studies mention pain?" in message
 
 
 def test_rate_and_refine_on_grist(app, monkeypatch):

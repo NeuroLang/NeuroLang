@@ -170,7 +170,9 @@ class AssistantConfig:
     verification and the comments of rules, which it also stops, are
     skipped as for any other failure of the model. The turns of the
     provider Claude Code are bounded by *max_steps* only (they still
-    count in the log, so in *monthly_calls*).
+    count in the log, so in *monthly_calls*). A refinement is given the
+    first turn of its conversation (its question and query) and the
+    *history_turns* most recent ones, the one it refines included.
     """
 
     # Their defaults are those of defaults.yaml.
@@ -179,6 +181,7 @@ class AssistantConfig:
     max_steps: int = _ASSISTANT["max_steps"]
     max_repairs: int = _ASSISTANT["max_repairs"]
     few_shot_k: int = _ASSISTANT["few_shot_k"]
+    history_turns: int = _ASSISTANT["history_turns"]
     samples: int = _ASSISTANT["samples"]
     fallback_provider: Optional[ProviderConfig] = None
     verify_provider: Optional[ProviderConfig] = None
@@ -364,6 +367,12 @@ def assistant(entry) -> AssistantConfig:
             settings.max_calls = calls_of(settings.max_calls)
         except ValueError as error:
             raise LLMConfigError(f"max_calls {error}.") from None
+    try:
+        settings.history_turns = calls_of(settings.history_turns)
+    except ValueError:
+        raise LLMConfigError(
+            "history_turns is a whole number of turns, above 0."
+        ) from None
     return settings
 
 

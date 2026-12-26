@@ -147,12 +147,14 @@ class Previous:
     What an agent starts from to refine an answer: the *question* that was
     asked ("" if not known), the *query* of that attempt, which may have
     failed, and its *outcome* ("" if not known): the error it gave, the
-    rows it gave, or what was found against it.
+    rows it gave, or what was found against it. *earlier* are the turns of
+    the conversation before it, oldest first, each a :class:`Previous`.
     """
 
     question: str
     query: str
     outcome: str
+    earlier: tuple = ()
 
 
 def truncate(text: str, limit: int = MAX_OBSERVATION) -> str:
@@ -638,6 +640,16 @@ class Agent:
             question, self.previous, self.language
         )
 
+    def _in_conversation(self, question: str) -> str:
+        """Return *question* with those asked before it, if it refines an
+        answer: a follow-up alone does not say what the query is for."""
+        return prompts.in_conversation(question, self.previous)
+
+    def _questions(self, question: str) -> str:
+        """Return the questions of the conversation, a line each, to
+        select the examples of the system prompt."""
+        return "\n".join(prompts.conversation(question, self.previous))
+
     def run(self, question: str, previous=None) -> AgentResult:
         """
         Return the query answering *question*; the one of *previous*, a
@@ -767,7 +779,7 @@ class Agent:
         try:
             rules, notes = comment_rules(
                 lambda messages: self._complete(result, messages, None, 0.0),
-                question, result.query,
+                self._in_conversation(question), result.query,
             )
         except (LLMError, ValueError) as exc:
             self._step(result, AgentStep(
@@ -789,7 +801,9 @@ class IclAgent(Agent):
         """Ask for a query and correct it until it passes the checks."""
         result = AgentResult(language=self.language)
         messages = [
-            {"role": "system", "content": self.system_prompt(question)},
+            {"role": "system", "content": self.system_prompt(
+                self._questions(question)
+            )},
             {"role": "user", "content": self._user_message(question)},
         ]
         for _ in range(self.config.max_repairs + 1):
@@ -874,7 +888,7 @@ class ReactAgent(Agent):
         )
         messages = [
             {"role": "system", "content": self.system_prompt(
-                question, text_tools=not self.native
+                self._questions(question), text_tools=not self.native
             )},
             {"role": "user", "content": self._user_message(question)},
         ]
@@ -982,7 +996,8 @@ class ReactAgent(Agent):
             ).text.strip()
             verdict, reason = parse_verdict(self._complete(
                 result, prompts.verification_request(
-                    question, english, rows, schema, description, guidance,
+                    self._in_conversation(question), english, rows, schema,
+                    description, guidance,
                 ), client=client,
             ).text)
         except LLMError as exc:

@@ -30,8 +30,10 @@ Asking
 ------
 
 To ask, the guest writes the question in the box *Ask in English*, above the
-code, and presses *Ask*, or ``Ctrl`` and ``Enter``, which is ``⌘`` and ``Enter`` on a
-Mac. The server answers with the assistant that its operator gave the guests,
+code, and presses *Ask*, or ``Enter`` (``Shift`` and ``Enter`` add a line). The
+questions and their queries are then shown as a chat, where a reply, such as
+*only in the left hemisphere*, refines the query, and *New question* starts
+over. The server answers with the assistant that its operator gave the guests,
 and the guest gives no key; on a server that gave them none, the guest gives a
 key of their own in the page. The assistant is an agent, not a translator of
 sentences: it reasons about the question, calls its tools on the engine, and

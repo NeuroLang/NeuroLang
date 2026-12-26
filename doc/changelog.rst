@@ -17,6 +17,20 @@ format below, then move it to the appropriate version section when releasing.
 Unreleased
 ----------
 
+**Improvements:**
+
+- Refining a query is a conversation: ``.ask --refine`` gives the assistant
+  the first turn of the conversation and the most recent ``history_turns``
+  turns (2 by default, the refined one included). In the browser REPL the
+  questions and their queries make a chat, and each reply refines the last.
+  A reply has the whole answer, the comments on its rules included, and the
+  assistant's steps fold once it arrives.
+
+**Bug fixes:**
+
+- The browser REPL could show *Ready* while a statement still ran after an
+  automatic brain view.
+
 **Breaking changes:**
 
 - A rule or query cannot use one name for both a predicate and a variable, as
