@@ -248,16 +248,23 @@ class DatalogPrettyPrinter(PatternWalker):
     def _format_count_over(self, count, event) -> str:
         return f"COUNT({self.walk(count.args[0])}; {self._walk_operand(event)})"
 
+    @add_match(Expectation(
+        FunctionApplication(BuiltinAggregationMixin.constant_count, ...),
+        ..., ..., ..., ...
+    ))
+    def format_expected_count(self, expr: Expectation) -> str:
+        return self._format_expected(
+            expr, self._format_count_over(expr.function, expr.event)
+        )
+
     @add_match(Expectation)
     def format_expectation(self, expr: Expectation) -> str:
-        function, event = expr.function, expr.event
-        if (
-            isinstance(function, FunctionApplication) and
-            function.functor == BuiltinAggregationMixin.constant_count
-        ):
-            summed = self._format_count_over(function, event)
-        else:
-            summed = f"{self.walk(function)}; {self._walk_operand(event)}"
+        return self._format_expected(
+            expr,
+            f"{self.walk(expr.function)}; {self._walk_operand(expr.event)}",
+        )
+
+    def _format_expected(self, expr: Expectation, summed: str) -> str:
         return "EXPECT{}[{}{}] = {}".format(
             "_NORM" if expr.normalised.value else "", summed,
             self._format_known(expr.known), self.walk(expr.result),

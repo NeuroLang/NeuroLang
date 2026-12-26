@@ -63,7 +63,6 @@ Unreleased
 
 **Bug fixes:**
 
-- ``PROB[COUNT(x) θ k | a(x)]`` without a group variable gave no row when
 - A probabilistic query over only deterministic atoms that hold, as
   ``PROB[d('a')] = p`` or a condition ``p(x) // exists(z; d(z))``, failed with
   *unhashable type*.
@@ -1097,7 +1096,11 @@ Unreleased
   Harvard-Oxford cortical atlas is downloaded from the URL and md5 of
   ``python_init_options.cortical_atlas`` of ``coordinate_meta_analysis``
   (``engines.yaml``), and the Destrieux 2009 atlas from the ``url`` of the
-  ``destrieux`` atlas entries (neurolang-hcp-connectivity, tag v2.6).
+  ``destrieux`` atlas entries (NeuroLang's release ``engine-data``).
+- The connectivity tables, the Destrieux atlas and the 7 T tractogram of the
+  engines are downloaded from the ``engine-data`` release of NeuroLang on
+  GitHub: ``gitlab.inria.fr``, where their dataset is published, now answers
+  programs with a page for humans.
 - Live SPARQL endpoints: a live relation shared by name with another live
   endpoint (``rdfs_label``) answers from all of them, as the union of one
   relation per endpoint, named by the second-level domain of its address
@@ -1145,7 +1148,7 @@ Unreleased
   100,000 answers. Many shared rows of few events, at most
   ``[PROBABILISTIC_SOLVER] max_events_merged_by_pairs``, are merged by array
   operations. The probabilities are the same. With the Polars backend,
-  ``PROB[COUNT(g) >= k]`` on such events no longer raises a ``TypeError``.
+  ``PROB[COUNT(g; a) >= k]`` on such events no longer raises a ``TypeError``.
 
 - Weighted model counting can minimise the sentential decision diagram while
   it compiles it (``[PROBABILISTIC_SOLVER] sdd_minimization``, off by
