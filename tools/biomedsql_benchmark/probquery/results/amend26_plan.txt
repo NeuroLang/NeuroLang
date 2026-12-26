@@ -1,0 +1,6 @@
+# Amendment 26, plan (amend26_plan.py; no model call): 96 scored and 24 development questions
+  SQL with the advice: 1 arms x (96 x 3 + 24) questions x 16 s = 1.4 h with one client
+  NeuroLang: 2 arms x (96 x 3 + 24) questions x 20 s = 3.5 h with one client
+  billed 0 USD (ILAAS); 1.2 h with four clients
+  half-width of the 95% interval between NeuroLang and SQL with 96 questions, from the spread of Amendment 25: 0.070
+  counts and expected numbers: NeuroLang right on 0.417 of them in Amendment 25, so the overall share can rise by 0.097 at most through them

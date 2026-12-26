@@ -1838,3 +1838,80 @@ measures the guidance, the warnings and the two corrections together.
 
 **Limit.** The rule on the chosen element was written after reading failures on questions of eight of the twelve types. The check
 finds text that gives a question away, not this choice of what to teach. Hence the four new types are read apart, as above.
+
+## Amendment 26, before any model call of it (2026-12-26): the event, in a syntax where `//` always means "given", on new questions
+
+The user adopted the syntax and asked for its results. The development questions run once this text is committed. The scored runs need the
+user's approval of this text, recorded in `APPROVED26`. No model has seen these questions.
+
+### Question
+
+To check a conditional probability, a reader and an agent must see at once what is taken as given. In NeuroLang, `//` had two
+readings: in `PROB[a // b]` it came before what is known, but in a count or an expected value the first `//` came before the
+event. In Amendment 25, 38 of the 54 wrong NeuroLang programs were a count or an expected value with a single `//` and the
+study after it, as `results/amend25_posthoc.txt` shows. That reading was post hoc. Hence this amendment asks, on new questions,
+whether agents answer right more often once `//` always means "given".
+
+### What changes
+
+| Earlier syntax | New syntax |
+|---|---|
+| `PROB[COUNT(x) >= 2 // a // b]` | `PROB[COUNT(x; a) >= 2 // b]` |
+| `EXPECT[f // a // b]` | `EXPECT[f; a // b]` |
+
+The change is NeuroLang pull request 1839. The earlier forms are refused, with an error that gives the new one. The same engine
+also has pull request 1810, an error message for a count in parentheses. The solvers are those of Amendment 25. The guidance is that of
+Amendment 25, with the forms rewritten by `n5/given_syntax.py`; the two texts are in `amend26/prompts_earlier.txt` and
+`amend26/prompts_given.txt`. The commits are in `amend26/ENGINES`. QG// minus QG+ therefore measures the syntax with its
+error messages.
+
+### Questions
+
+`questions_n5.json` has the 12 types of Amendment 25, each with 8 scored and 2 development questions, that is, 96 and 24, drawn with
+seed 26 by `n5/make_n5.py`. The wordings are new, two per type. The concept of each question was in no question of Amendments 23
+and 25; since few of those left are common, a concept now needs 30 training studies instead of 60, and the second concept of
+a question on two may be an earlier one. The reference answers are closed forms. They equal the reference programs on the full tables, without a warning,
+and both equal the enumeration of the possible worlds on small tables, in `results/amend26_preflight.txt`. The leak check of
+Amendment 25 finds in the new guidance no name of the dataset but the word "language", no wording of a question, no reference answer and no example with the form of a question, in
+`results/amend26_leaks.txt`.
+
+### Arms
+
+| Arm | What the agent writes | Guidance |
+|---|---|---|
+| S1E+ | SQL, with the probability rules written in the query | as in Amendment 25, with the advice |
+| QG+ | NeuroLang of Amendment 25, commit e0e08bf17 | as in Amendment 25, in two parts |
+| QG// | NeuroLang with the new syntax, commit 7d391a862 | the same, in the new syntax |
+
+Tables, tolerance, limit of 25 replies and time limits are those of Amendment 25.
+
+### Runs
+
+1. The 24 development questions, each arm once, qwen-3.8-27b. They check the files and are not a result.
+2. The 96 scored questions, each arm three times, qwen-3.8-27b, after approval.
+
+No arm changes after the development questions, unless this text is amended first. No other model runs in this amendment.
+
+### Readings
+
+An answer is right as in Amendment 25, and a missing answer is wrong. Intervals are at 95 %, from 10,000 draws of questions within types, with
+the three runs of a question kept together.
+
+- **Primary 1**, share right, QG// minus QG+. An interval wholly above 0 shows that the syntax helps; wholly below 0, that it harms.
+- **Primary 2**, share right, QG// minus S1E+. An interval wholly above 0 reads higher, wholly below 0 lower, and with its lower end
+  above -0.05 as accurate. Anything else is not settled.
+- **Secondary**: both differences on the two types that need a count or an expected value, and on the ten others; QG+ minus S1E+;
+  the share of questions answered with a wrong number; causes of the wrong answers; calls where the earlier form was refused.
+
+The readings are computed by `amend26.py`, frozen with this text. Both primary readings are reported whatever they are.
+
+### Limits
+
+Counts and expected values are needed in two of the twelve types. From Amendment 25, the overall share can rise by about 0.10 at
+most through them, and the half-width of the interval against SQL would be about 0.070, in `results/amend26_plan.txt`. Hence a real but small gain may
+remain unsettled. The questions are templated, on the tables of Amendment 23, and come from the group that wrote the
+language. One model is tested. Questions written by others, and a second model, would be needed to confirm the result.
+
+### Cost
+
+Qwen is billed 0 USD. The runs take about 1.2 hours with four clients, in `results/amend26_plan.txt`.

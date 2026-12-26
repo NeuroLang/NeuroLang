@@ -1,0 +1,3 @@
+# Amendment 26, before any model call
+Small random tables, enumeration of the possible worlds (n5/check_engine_n5.py): 71 checks on 6 random tables, 0 wrong, largest difference 1.8e-15
+Full tables, engine 7d391a862 (n5/preflight_n5.py): 120 reference programs: largest difference from the reference answer 1.4e-16, 0 warned of

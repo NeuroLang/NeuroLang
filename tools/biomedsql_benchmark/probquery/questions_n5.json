@@ -1,0 +1,842 @@
+[
+ {
+  "id": "one-n0",
+  "level": "one",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on set shifting at random. With what probability is parcel 317 active in it?"
+ },
+ {
+  "id": "one-n1",
+  "level": "one",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study on long term memory, drawn at random, activates parcel 60."
+ },
+ {
+  "id": "one-n2",
+  "level": "one",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on attention shifting at random. With what probability is parcel 279 active in it?"
+ },
+ {
+  "id": "one-n3",
+  "level": "one",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study on visual memory, drawn at random, activates parcel 1."
+ },
+ {
+  "id": "one-n4",
+  "level": "one",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on performance monitoring at random. With what probability is parcel 374 active in it?"
+ },
+ {
+  "id": "one-n5",
+  "level": "one",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study on divided attention, drawn at random, activates parcel 135."
+ },
+ {
+  "id": "one-n6",
+  "level": "one",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on fear at random. With what probability is parcel 218 active in it?"
+ },
+ {
+  "id": "one-n7",
+  "level": "one",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study on action selection, drawn at random, activates parcel 140."
+ },
+ {
+  "id": "one-n8",
+  "level": "one",
+  "template": "V0",
+  "split": "dev",
+  "question": "We draw a study on word recognition at random. With what probability is parcel 131 active in it?"
+ },
+ {
+  "id": "one-n9",
+  "level": "one",
+  "template": "V1",
+  "split": "dev",
+  "question": "Give the probability that a study on loss aversion, drawn at random, activates parcel 208."
+ },
+ {
+  "id": "any-n0",
+  "level": "any",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on word generation at random. With what probability is at least one parcel of the left dorsal prefrontal cortex active in it?"
+ },
+ {
+  "id": "any-n1",
+  "level": "any",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study on deception, drawn at random, activates a parcel or more of the left auditory cortex."
+ },
+ {
+  "id": "any-n2",
+  "level": "any",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on action selection at random. With what probability is at least one parcel of the DorsAttnB network active in it?"
+ },
+ {
+  "id": "any-n3",
+  "level": "any",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study on auditory perception, drawn at random, activates a parcel or more of the VisCent network."
+ },
+ {
+  "id": "any-n4",
+  "level": "any",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on metacognition at random. With what probability is at least one parcel of the right retrosplenial cortex active in it?"
+ },
+ {
+  "id": "any-n5",
+  "level": "any",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study on intentionality, drawn at random, activates a parcel or more of the right frontal operculum."
+ },
+ {
+  "id": "any-n6",
+  "level": "any",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on encoding at random. With what probability is at least one parcel of the DefaultA network active in it?"
+ },
+ {
+  "id": "any-n7",
+  "level": "any",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study on declarative memory, drawn at random, activates a parcel or more of the SomMotB network."
+ },
+ {
+  "id": "any-n8",
+  "level": "any",
+  "template": "V0",
+  "split": "dev",
+  "question": "We draw a study on divergent thinking at random. With what probability is at least one parcel of the right temporo-occipital cortex active in it?"
+ },
+ {
+  "id": "any-n9",
+  "level": "any",
+  "template": "V1",
+  "split": "dev",
+  "question": "Give the probability that a study on word recognition, drawn at random, activates a parcel or more of the left inferior parietal lobule."
+ },
+ {
+  "id": "both-n0",
+  "level": "both",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on encoding at random. With what probability are both areas active in it, the right parieto-occipital cortex and the left postcentral cortex? An area is active when at least one of its parcels is."
+ },
+ {
+  "id": "both-n1",
+  "level": "both",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study on cognition, drawn at random, activates a parcel or more of the left inferior parietal lobule together with a parcel or more of the right temporo-occipital cortex."
+ },
+ {
+  "id": "both-n2",
+  "level": "both",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on encoding at random. With what probability are both areas active in it, the right inferior parietal lobule and the left precuneus and posterior cingulate cortex? An area is active when at least one of its parcels is."
+ },
+ {
+  "id": "both-n3",
+  "level": "both",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study on fear, drawn at random, activates a parcel or more of the left dorsal prefrontal cortex together with a parcel or more of the left precuneus and posterior cingulate cortex."
+ },
+ {
+  "id": "both-n4",
+  "level": "both",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on uncertainty at random. With what probability are both areas active in it, the right precuneus and posterior cingulate cortex and the left lateral prefrontal cortex? An area is active when at least one of its parcels is."
+ },
+ {
+  "id": "both-n5",
+  "level": "both",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study on prospective memory, drawn at random, activates a parcel or more of the right dorsal prefrontal cortex together with a parcel or more of the right inferior parietal lobule."
+ },
+ {
+  "id": "both-n6",
+  "level": "both",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on prospective memory at random. With what probability are both areas active in it, the right somatomotor cortex and the right intraparietal sulcus? An area is active when at least one of its parcels is."
+ },
+ {
+  "id": "both-n7",
+  "level": "both",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study on auditory perception, drawn at random, activates a parcel or more of the left lateral prefrontal cortex together with a parcel or more of the right parieto-occipital cortex."
+ },
+ {
+  "id": "both-n8",
+  "level": "both",
+  "template": "V0",
+  "split": "dev",
+  "question": "We draw a study on word recognition at random. With what probability are both areas active in it, the left temporal pole and the left medial prefrontal cortex? An area is active when at least one of its parcels is."
+ },
+ {
+  "id": "both-n9",
+  "level": "both",
+  "template": "V1",
+  "split": "dev",
+  "question": "Give the probability that a study on speech processing, drawn at random, activates a parcel or more of the right medial prefrontal cortex together with a parcel or more of the left somatomotor cortex."
+ },
+ {
+  "id": "onlyfirst-n0",
+  "level": "onlyfirst",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on planning at random. With what probability is at least one parcel of the left temporal pole active in it while every parcel of the left inferior parietal lobule is inactive?"
+ },
+ {
+  "id": "onlyfirst-n1",
+  "level": "onlyfirst",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study on verbal memory, drawn at random, activates a parcel or more of the left inferior parietal lobule but not a single parcel of the right lateral temporal cortex."
+ },
+ {
+  "id": "onlyfirst-n2",
+  "level": "onlyfirst",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on anticipation at random. With what probability is at least one parcel of the right frontal operculum active in it while every parcel of the right medial prefrontal cortex is inactive?"
+ },
+ {
+  "id": "onlyfirst-n3",
+  "level": "onlyfirst",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study on auditory feedback, drawn at random, activates a parcel or more of the right parietal operculum but not a single parcel of the left precuneus and posterior cingulate cortex."
+ },
+ {
+  "id": "onlyfirst-n4",
+  "level": "onlyfirst",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on nociception at random. With what probability is at least one parcel of the left intraparietal sulcus active in it while every parcel of the left temporo-occipital cortex is inactive?"
+ },
+ {
+  "id": "onlyfirst-n5",
+  "level": "onlyfirst",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study on problem solving, drawn at random, activates a parcel or more of the left postcentral cortex but not a single parcel of the left inferior parietal lobule."
+ },
+ {
+  "id": "onlyfirst-n6",
+  "level": "onlyfirst",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on prospective memory at random. With what probability is at least one parcel of the right medial prefrontal cortex active in it while every parcel of the right frontal operculum is inactive?"
+ },
+ {
+  "id": "onlyfirst-n7",
+  "level": "onlyfirst",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study on perceptual learning, drawn at random, activates a parcel or more of the left temporo-occipital cortex but not a single parcel of the right orbitofrontal cortex."
+ },
+ {
+  "id": "onlyfirst-n8",
+  "level": "onlyfirst",
+  "template": "V0",
+  "split": "dev",
+  "question": "We draw a study on short term memory at random. With what probability is at least one parcel of the left lateral prefrontal cortex active in it while every parcel of the right orbitofrontal cortex is inactive?"
+ },
+ {
+  "id": "onlyfirst-n9",
+  "level": "onlyfirst",
+  "template": "V1",
+  "split": "dev",
+  "question": "Give the probability that a study on speech processing, drawn at random, activates a parcel or more of the right lateral temporal cortex but not a single parcel of the right parieto-occipital cortex."
+ },
+ {
+  "id": "twoplus-n0",
+  "level": "twoplus",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on metacognition at random. With what probability are at least two different parcels of the left lateral prefrontal cortex active in it?"
+ },
+ {
+  "id": "twoplus-n1",
+  "level": "twoplus",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study on vigilance, drawn at random, activates two or more parcels of the left lateral prefrontal cortex."
+ },
+ {
+  "id": "twoplus-n2",
+  "level": "twoplus",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on divided attention at random. With what probability are at least two different parcels of the ContA network active in it?"
+ },
+ {
+  "id": "twoplus-n3",
+  "level": "twoplus",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study on encoding, drawn at random, activates two or more parcels of the VisCent network."
+ },
+ {
+  "id": "twoplus-n4",
+  "level": "twoplus",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on attention shifting at random. With what probability are at least two different parcels of the left superior parietal lobule active in it?"
+ },
+ {
+  "id": "twoplus-n5",
+  "level": "twoplus",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study on divided attention, drawn at random, activates two or more parcels of the right lateral prefrontal cortex."
+ },
+ {
+  "id": "twoplus-n6",
+  "level": "twoplus",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on interference resolution at random. With what probability are at least two different parcels of the TempPar network active in it?"
+ },
+ {
+  "id": "twoplus-n7",
+  "level": "twoplus",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study on vigilance, drawn at random, activates two or more parcels of the DefaultB network."
+ },
+ {
+  "id": "twoplus-n8",
+  "level": "twoplus",
+  "template": "V0",
+  "split": "dev",
+  "question": "We draw a study on visual working memory at random. With what probability are at least two different parcels of the right insula active in it?"
+ },
+ {
+  "id": "twoplus-n9",
+  "level": "twoplus",
+  "template": "V1",
+  "split": "dev",
+  "question": "Give the probability that a study on distraction, drawn at random, activates two or more parcels of the right superior parietal lobule."
+ },
+ {
+  "id": "expected-n0",
+  "level": "expected",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on perceptual learning at random. On average, how many parcels of the right frontal eye field are active in it?"
+ },
+ {
+  "id": "expected-n1",
+  "level": "expected",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the average number of parcels of the left parietal operculum that a study on prospective memory, drawn at random, activates."
+ },
+ {
+  "id": "expected-n2",
+  "level": "expected",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on proprioception at random. On average, how many parcels of the DefaultA network are active in it?"
+ },
+ {
+  "id": "expected-n3",
+  "level": "expected",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the average number of parcels of the ContA network that a study on metacognition, drawn at random, activates."
+ },
+ {
+  "id": "expected-n4",
+  "level": "expected",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on verbal memory at random. On average, how many parcels of the right temporo-occipital cortex are active in it?"
+ },
+ {
+  "id": "expected-n5",
+  "level": "expected",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the average number of parcels of the right medial prefrontal cortex that a study on auditory feedback, drawn at random, activates."
+ },
+ {
+  "id": "expected-n6",
+  "level": "expected",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on long term memory at random. On average, how many parcels of the DefaultB network are active in it?"
+ },
+ {
+  "id": "expected-n7",
+  "level": "expected",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the average number of parcels of the VisCent network that a study on retrieval, drawn at random, activates."
+ },
+ {
+  "id": "expected-n8",
+  "level": "expected",
+  "template": "V0",
+  "split": "dev",
+  "question": "We draw a study on color perception at random. On average, how many parcels of the right parietal operculum are active in it?"
+ },
+ {
+  "id": "expected-n9",
+  "level": "expected",
+  "template": "V1",
+  "split": "dev",
+  "question": "Give the average number of parcels of the right temporo-occipital cortex that a study on short term memory, drawn at random, activates."
+ },
+ {
+  "id": "given-n0",
+  "level": "given",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on divided attention at random and see at least one parcel of the right retrosplenial cortex active in it. With what probability is at least one parcel of the right temporo-occipital cortex active in it as well?"
+ },
+ {
+  "id": "given-n1",
+  "level": "given",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study on performance monitoring, drawn at random and found to activate a parcel or more of the left superior parietal lobule, also activates a parcel or more of the right temporal pole."
+ },
+ {
+  "id": "given-n2",
+  "level": "given",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on perceptual learning at random and see at least one parcel of the right intraparietal sulcus active in it. With what probability is at least one parcel of the left orbitofrontal cortex active in it as well?"
+ },
+ {
+  "id": "given-n3",
+  "level": "given",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study on proprioception, drawn at random and found to activate a parcel or more of the left temporo-occipital cortex, also activates a parcel or more of the left precuneus and posterior cingulate cortex."
+ },
+ {
+  "id": "given-n4",
+  "level": "given",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on proprioception at random and see at least one parcel of the left superior parietal lobule active in it. With what probability is at least one parcel of the right medial prefrontal cortex active in it as well?"
+ },
+ {
+  "id": "given-n5",
+  "level": "given",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study on verbal memory, drawn at random and found to activate a parcel or more of the left lateral temporal cortex, also activates a parcel or more of the right dorsal prefrontal cortex."
+ },
+ {
+  "id": "given-n6",
+  "level": "given",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on fear at random and see at least one parcel of the right inferior parietal lobule active in it. With what probability is at least one parcel of the left auditory cortex active in it as well?"
+ },
+ {
+  "id": "given-n7",
+  "level": "given",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study on fear, drawn at random and found to activate a parcel or more of the right somatomotor cortex, also activates a parcel or more of the right retrosplenial cortex."
+ },
+ {
+  "id": "given-n8",
+  "level": "given",
+  "template": "V0",
+  "split": "dev",
+  "question": "We draw a study on color perception at random and see at least one parcel of the left temporo-occipital cortex active in it. With what probability is at least one parcel of the left superior parietal lobule active in it as well?"
+ },
+ {
+  "id": "given-n9",
+  "level": "given",
+  "template": "V1",
+  "split": "dev",
+  "question": "Give the probability that a study on short term memory, drawn at random and found to activate a parcel or more of the left lateral prefrontal cortex, also activates a parcel or more of the left temporo-occipital cortex."
+ },
+ {
+  "id": "reverse-n0",
+  "level": "reverse",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study at random and see at least one parcel of the left dorsal prefrontal cortex active in it. With what probability is the study on problem solving?"
+ },
+ {
+  "id": "reverse-n1",
+  "level": "reverse",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study, drawn at random and found to activate a parcel or more of the right insula, is on anticipation."
+ },
+ {
+  "id": "reverse-n2",
+  "level": "reverse",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study at random and see at least one parcel of the LimbicB network active in it. With what probability is the study on verbal memory?"
+ },
+ {
+  "id": "reverse-n3",
+  "level": "reverse",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study, drawn at random and found to activate a parcel or more of the ContC network, is on prospective memory."
+ },
+ {
+  "id": "reverse-n4",
+  "level": "reverse",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study at random and see at least one parcel of the left retrosplenial cortex active in it. With what probability is the study on anticipation?"
+ },
+ {
+  "id": "reverse-n5",
+  "level": "reverse",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study, drawn at random and found to activate a parcel or more of the left dorsal prefrontal cortex, is on anticipation."
+ },
+ {
+  "id": "reverse-n6",
+  "level": "reverse",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study at random and see at least one parcel of the DefaultC network active in it. With what probability is the study on verbal memory?"
+ },
+ {
+  "id": "reverse-n7",
+  "level": "reverse",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study, drawn at random and found to activate a parcel or more of the SalVentAttnB network, is on problem solving."
+ },
+ {
+  "id": "reverse-n8",
+  "level": "reverse",
+  "template": "V0",
+  "split": "dev",
+  "question": "We draw a study at random and see at least one parcel of the left parietal operculum active in it. With what probability is the study on speech processing?"
+ },
+ {
+  "id": "reverse-n9",
+  "level": "reverse",
+  "template": "V1",
+  "split": "dev",
+  "question": "Give the probability that a study, drawn at random and found to activate a parcel or more of the left lateral temporal cortex, is on word recognition."
+ },
+ {
+  "id": "either-n0",
+  "level": "either",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on visual memory at random. With what probability is at least one parcel of the left parietal operculum, or at least one parcel of the right auditory cortex, active in it? Both may be."
+ },
+ {
+  "id": "either-n1",
+  "level": "either",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study on metacognition, drawn at random, activates one parcel or more in the left intraparietal sulcus and the right parieto-occipital cortex taken together."
+ },
+ {
+  "id": "either-n2",
+  "level": "either",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on verbal memory at random. With what probability is at least one parcel of the right frontal eye field, or at least one parcel of the right intraparietal sulcus, active in it? Both may be."
+ },
+ {
+  "id": "either-n3",
+  "level": "either",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study on verbal memory, drawn at random, activates one parcel or more in the left medial prefrontal cortex and the left frontal eye field taken together."
+ },
+ {
+  "id": "either-n4",
+  "level": "either",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on verbal memory at random. With what probability is at least one parcel of the left inferior parietal lobule, or at least one parcel of the right retrosplenial cortex, active in it? Both may be."
+ },
+ {
+  "id": "either-n5",
+  "level": "either",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study on prospective memory, drawn at random, activates one parcel or more in the left postcentral cortex and the left superior parietal lobule taken together."
+ },
+ {
+  "id": "either-n6",
+  "level": "either",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on encoding at random. With what probability is at least one parcel of the right postcentral cortex, or at least one parcel of the right frontal operculum, active in it? Both may be."
+ },
+ {
+  "id": "either-n7",
+  "level": "either",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study on intentionality, drawn at random, activates one parcel or more in the left orbitofrontal cortex and the right lateral prefrontal cortex taken together."
+ },
+ {
+  "id": "either-n8",
+  "level": "either",
+  "template": "V0",
+  "split": "dev",
+  "question": "We draw a study on loss aversion at random. With what probability is at least one parcel of the left parahippocampal cortex, or at least one parcel of the right temporo-occipital cortex, active in it? Both may be."
+ },
+ {
+  "id": "either-n9",
+  "level": "either",
+  "template": "V1",
+  "split": "dev",
+  "question": "Give the probability that a study on color perception, drawn at random, activates one parcel or more in the right temporo-occipital cortex and the left insula taken together."
+ },
+ {
+  "id": "three-n0",
+  "level": "three",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on divided attention at random. With what probability are all three areas active in it, the left lateral prefrontal cortex, the right precuneus and posterior cingulate cortex and the left lateral temporal cortex? An area is active when at least one of its parcels is."
+ },
+ {
+  "id": "three-n1",
+  "level": "three",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study on word generation, drawn at random, activates a parcel or more of the left frontal operculum, a parcel or more of the left lateral prefrontal cortex and a parcel or more of the left superior parietal lobule, all in that same study."
+ },
+ {
+  "id": "three-n2",
+  "level": "three",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on prospective memory at random. With what probability are all three areas active in it, the left postcentral cortex, the right superior parietal lobule and the left insula? An area is active when at least one of its parcels is."
+ },
+ {
+  "id": "three-n3",
+  "level": "three",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study on interference resolution, drawn at random, activates a parcel or more of the left lateral prefrontal cortex, a parcel or more of the left postcentral cortex and a parcel or more of the left insula, all in that same study."
+ },
+ {
+  "id": "three-n4",
+  "level": "three",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on visual memory at random. With what probability are all three areas active in it, the right dorsal prefrontal cortex, the right lateral prefrontal cortex and the right medial prefrontal cortex? An area is active when at least one of its parcels is."
+ },
+ {
+  "id": "three-n5",
+  "level": "three",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study on vigilance, drawn at random, activates a parcel or more of the left insula, a parcel or more of the right lateral prefrontal cortex and a parcel or more of the right precuneus and posterior cingulate cortex, all in that same study."
+ },
+ {
+  "id": "three-n6",
+  "level": "three",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on intentionality at random. With what probability are all three areas active in it, the right parieto-occipital cortex, the right precuneus and posterior cingulate cortex and the right dorsal prefrontal cortex? An area is active when at least one of its parcels is."
+ },
+ {
+  "id": "three-n7",
+  "level": "three",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study on fear, drawn at random, activates a parcel or more of the right inferior parietal lobule, a parcel or more of the left insula and a parcel or more of the left somatomotor cortex, all in that same study."
+ },
+ {
+  "id": "three-n8",
+  "level": "three",
+  "template": "V0",
+  "split": "dev",
+  "question": "We draw a study on short term memory at random. With what probability are all three areas active in it, the left insula, the right superior parietal lobule and the left dorsal prefrontal cortex? An area is active when at least one of its parcels is."
+ },
+ {
+  "id": "three-n9",
+  "level": "three",
+  "template": "V1",
+  "split": "dev",
+  "question": "Give the probability that a study on visual working memory, drawn at random, activates a parcel or more of the right inferior parietal lobule, a parcel or more of the right insula and a parcel or more of the left lateral prefrontal cortex, all in that same study."
+ },
+ {
+  "id": "giventwo-n0",
+  "level": "giventwo",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on verbal memory at random and see at least one parcel of the left precuneus and posterior cingulate cortex and at least one parcel of the left somatomotor cortex active in it. With what probability is at least one parcel of the left retrosplenial cortex active in it as well?"
+ },
+ {
+  "id": "giventwo-n1",
+  "level": "giventwo",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study on visual search, drawn at random and found to activate both a parcel or more of the right frontal operculum and a parcel or more of the left retrosplenial cortex, also activates a parcel or more of the right inferior parietal lobule."
+ },
+ {
+  "id": "giventwo-n2",
+  "level": "giventwo",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on divided attention at random and see at least one parcel of the right dorsal prefrontal cortex and at least one parcel of the left retrosplenial cortex active in it. With what probability is at least one parcel of the left orbitofrontal cortex active in it as well?"
+ },
+ {
+  "id": "giventwo-n3",
+  "level": "giventwo",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study on set shifting, drawn at random and found to activate both a parcel or more of the left superior parietal lobule and a parcel or more of the left somatomotor cortex, also activates a parcel or more of the right insula."
+ },
+ {
+  "id": "giventwo-n4",
+  "level": "giventwo",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on auditory feedback at random and see at least one parcel of the right intraparietal sulcus and at least one parcel of the left inferior parietal lobule active in it. With what probability is at least one parcel of the right frontal eye field active in it as well?"
+ },
+ {
+  "id": "giventwo-n5",
+  "level": "giventwo",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study on prospective memory, drawn at random and found to activate both a parcel or more of the left lateral temporal cortex and a parcel or more of the right frontal eye field, also activates a parcel or more of the right inferior parietal lobule."
+ },
+ {
+  "id": "giventwo-n6",
+  "level": "giventwo",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw a study on uncertainty at random and see at least one parcel of the left auditory cortex and at least one parcel of the left lateral temporal cortex active in it. With what probability is at least one parcel of the left retrosplenial cortex active in it as well?"
+ },
+ {
+  "id": "giventwo-n7",
+  "level": "giventwo",
+  "template": "V1",
+  "split": "scored",
+  "question": "Give the probability that a study on spatial working memory, drawn at random and found to activate both a parcel or more of the left parieto-occipital cortex and a parcel or more of the right parietal operculum, also activates a parcel or more of the right temporal pole."
+ },
+ {
+  "id": "giventwo-n8",
+  "level": "giventwo",
+  "template": "V0",
+  "split": "dev",
+  "question": "We draw a study on distraction at random and see at least one parcel of the right frontal eye field and at least one parcel of the left parieto-occipital cortex active in it. With what probability is at least one parcel of the left frontal operculum active in it as well?"
+ },
+ {
+  "id": "giventwo-n9",
+  "level": "giventwo",
+  "template": "V1",
+  "split": "dev",
+  "question": "Give the probability that a study on altruism, drawn at random and found to activate both a parcel or more of the left intraparietal sulcus and a parcel or more of the left dorsal prefrontal cortex, also activates a parcel or more of the right postcentral cortex."
+ },
+ {
+  "id": "twoconcepts-n0",
+  "level": "twoconcepts",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw at random a study that is on divided attention and on selective attention. With what probability is at least one parcel of the right frontal operculum active in it?"
+ },
+ {
+  "id": "twoconcepts-n1",
+  "level": "twoconcepts",
+  "template": "V1",
+  "split": "scored",
+  "question": "Among the studies on both verbal memory and working memory, give the probability that one drawn at random activates a parcel or more of the left retrosplenial cortex."
+ },
+ {
+  "id": "twoconcepts-n2",
+  "level": "twoconcepts",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw at random a study that is on intentionality and on theory of mind. With what probability is at least one parcel of the LimbicA network active in it?"
+ },
+ {
+  "id": "twoconcepts-n3",
+  "level": "twoconcepts",
+  "template": "V1",
+  "split": "scored",
+  "question": "Among the studies on both encoding and episodic memory, give the probability that one drawn at random activates a parcel or more of the DorsAttnB network."
+ },
+ {
+  "id": "twoconcepts-n4",
+  "level": "twoconcepts",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw at random a study that is on problem solving and on working memory. With what probability is at least one parcel of the right retrosplenial cortex active in it?"
+ },
+ {
+  "id": "twoconcepts-n5",
+  "level": "twoconcepts",
+  "template": "V1",
+  "split": "scored",
+  "question": "Among the studies on both retrieval and encoding, give the probability that one drawn at random activates a parcel or more of the right dorsal prefrontal cortex."
+ },
+ {
+  "id": "twoconcepts-n6",
+  "level": "twoconcepts",
+  "template": "V0",
+  "split": "scored",
+  "question": "We draw at random a study that is on encoding and on retrieval. With what probability is at least one parcel of the TempPar network active in it?"
+ },
+ {
+  "id": "twoconcepts-n7",
+  "level": "twoconcepts",
+  "template": "V1",
+  "split": "scored",
+  "question": "Among the studies on both problem solving and planning, give the probability that one drawn at random activates a parcel or more of the DorsAttnA network."
+ },
+ {
+  "id": "twoconcepts-n8",
+  "level": "twoconcepts",
+  "template": "V0",
+  "split": "dev",
+  "question": "We draw at random a study that is on word recognition and on semantic processing. With what probability is at least one parcel of the left frontal eye field active in it?"
+ },
+ {
+  "id": "twoconcepts-n9",
+  "level": "twoconcepts",
+  "template": "V1",
+  "split": "dev",
+  "question": "Among the studies on both visual working memory and attention, give the probability that one drawn at random activates a parcel or more of the left somatomotor cortex."
+ }
+]
