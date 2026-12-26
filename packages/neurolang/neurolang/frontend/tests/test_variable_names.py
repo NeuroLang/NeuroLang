@@ -1,16 +1,20 @@
 """
 A rule cannot use one name for both a predicate and a variable, as ``b`` in
-``exists(b; b(b))``: it is confusing. A variable of a rule can be named like a relation that the rule
-does not use.
+``exists(b; b(b))``: it is confusing. A variable of a rule can be named like a
+relation that the rule does not use. It cannot be named like a function, as
+``count``.
 """
 from collections import defaultdict
 from itertools import product
 
 import pytest
 
-from nl_expr.exceptions import ForbiddenExpressionError
+from nl_expr.exceptions import (
+    ForbiddenExpressionError,
+    NeuroLangException,
+)
 
-from ...frontend import NeurolangPDL
+from ...frontend import NeurolangDL, NeurolangPDL
 
 RULE = "b(x) :- r(x).\n"
 
@@ -59,6 +63,82 @@ def test_a_name_of_a_predicate_of_another_rule_is_a_variable(program):
     res = nl.execute_datalog_program(program)
 
     assert set(res) == {("a",), ("b",)}
+
+
+@pytest.mark.parametrize("engine", [NeurolangDL, NeurolangPDL])
+@pytest.mark.parametrize("program", [
+    "ans(x, count) :- r(x, count).",
+    "ans(x) :- r(x, count).",
+    "ans(x) :- r(x, y), (y == count).",
+    "ans(x) :- r(x, y), ~r(x, count).",
+    "ans(x) :- r(x, y), exists(count; r(x, count)).",
+    "ans(count(count)) :- r(x, count).",
+    "q(x, count) :- r(x, count).",
+    "q(x) :- r(x, count).\nans(x) :- q(x).",
+    "(r(x, count) & r(x, y)) → q(x).",
+    "q(x, c) :- AGGREGATE[x](r(x, count) @ max(count)) = c.",
+])
+def test_a_variable_named_like_a_function_is_refused(engine, program):
+    nl = engine()
+    nl.add_tuple_set([("a", 1)], name="r")
+
+    with pytest.raises(
+        ForbiddenExpressionError, match="rename the variable count"
+    ):
+        nl.execute_datalog_program(program)
+
+
+@pytest.mark.parametrize("program", [
+    "q(x, PROB) :- r(x, count).",
+    "ans(x, p) :- PROB[r(x, count)] = p.",
+    "ans(x, p) :- MARG[r(x, y) // r(x, count)] = p.",
+    "ans(p) :- PROB[COUNT(count; q(count)) >= 2] = p.",
+    "f(x) :: 0.5 :- r(x, count).",
+    "ans(x, PROB) :- r(x, y) // r(x, count).",
+    "ans(e) :- EXPECT[count; r(x, count)] = e.",
+])
+def test_refused_in_probabilistic_rules(program):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([("a", 1)], name="r")
+    nl.add_probabilistic_facts_from_tuples([(0.5, "a")], name="q")
+
+    with pytest.raises(
+        ForbiddenExpressionError, match="rename the variable count"
+    ):
+        nl.execute_datalog_program(program)
+
+
+@pytest.mark.parametrize("engine", [NeurolangDL, NeurolangPDL])
+@pytest.mark.parametrize("name", ["sum", "exp", "double"])
+def test_a_registered_function_or_another_one_is_refused(engine, name):
+    nl = engine()
+    nl.add_symbol(lambda x: 2 * x, name="double")
+    nl.add_tuple_set([("a", 1)], name="r")
+
+    with pytest.raises(
+        ForbiddenExpressionError, match=f"rename the variable {name}"
+    ):
+        nl.execute_datalog_program(f"ans(x, {name}) :- r(x, {name}).")
+
+
+@pytest.mark.parametrize("engine", [NeurolangDL, NeurolangPDL])
+@pytest.mark.parametrize("rule, name", [
+    ("v(x) :- r(x, count).", "count"),
+    ("v(s) :- s(s).", "s"),
+])
+def test_a_module_with_such_a_variable_is_refused(
+    engine, rule, name, tmp_path
+):
+    nl = engine()
+    nl.add_tuple_set([("a", 1)], name="r")
+    module = tmp_path / "module.dl"
+    module.write_text(rule)
+
+    with pytest.raises(
+        NeuroLangException,
+        match=f"In the Datalog module .*rename the variable {name}",
+    ):
+        nl.execute_datalog_program(f'.import("{module}")')
 
 
 UNCERTAIN = {
