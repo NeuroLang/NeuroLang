@@ -36,7 +36,10 @@ from .functional import RUNS
 from .parcels import indicator
 
 KEY = "schaefer400_17_voxel_partial"
+KEY_TIAN = "schaefer400_17_tian_voxel_partial"
+ATLASES = ("schaefer400", "schaefer400_tian")
 N_PARCELS = 400
+N_TIAN = 32
 CHUNK = 8192  # voxels at a time
 MIN_SUBJECTS = 4  # to regress on the age and the sex
 AGE_ORIGIN = 30.0  # the ages are centred on it in the sums
@@ -67,6 +70,37 @@ def schaefer_volume(folder: Path):
     labels = np.asarray(image.get_fdata(), dtype=int)
     assert len(names) == N_PARCELS and labels.max() == N_PARCELS
     return labels, image.affine, names
+
+
+def schaefer_tian_volume(folder: Path):
+    """The label volume of Schaefer's 400 parcels and Tian's 32 subcortical
+    regions (scale 2, numbered 401 to 432; Tian's where both) on the same
+    grid, its affine and the names of the 432 regions (needs the
+    internet)."""
+    from .atlases import TIAN, fetch, tian_names
+    from .tractography import combine_labels
+
+    cortex, affine, names = schaefer_volume(folder)
+    subcortex = nib.load(fetch(f"{TIAN}.nii.gz", folder))
+    assert subcortex.shape == cortex.shape and np.allclose(
+        subcortex.affine, affine), "Tian's atlas is not on Schaefer's grid"
+    labels = combine_labels(
+        cortex, np.asarray(subcortex.dataobj, dtype=int)).astype(int)
+    names = names + tian_names(folder)
+    assert len(names) == N_PARCELS + N_TIAN == labels.max()
+    return labels, affine, names
+
+
+def volume(atlas: str, folder: Path):
+    """The label volume, affine and region names of *atlas* (one of
+    ATLASES)."""
+    return (schaefer_tian_volume if atlas == "schaefer400_tian"
+            else schaefer_volume)(folder)
+
+
+def key(atlas: str) -> str:
+    """The name of the tables of *atlas*."""
+    return KEY_TIAN if atlas == "schaefer400_tian" else KEY
 
 
 def centres(labels: np.ndarray, affine: np.ndarray):
@@ -336,8 +370,9 @@ def finished(folder: Path) -> set:
             for line in path.read_text().split()}
 
 
-def run(work: Path, hcp: Path, out: Path, task: int, tasks: int) -> None:
-    labels, affine, names = schaefer_volume(work / "atlases")
+def run(work: Path, hcp: Path, out: Path, task: int, tasks: int,
+        atlas: str = "schaefer400") -> None:
+    labels, affine, names = volume(atlas, work / "atlases")
     mask = labels > 0
     parcels = labels[mask]
     everyone = eligible(hcp)

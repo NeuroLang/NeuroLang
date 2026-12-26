@@ -229,7 +229,7 @@ NOT_CONFIGURED = {"help", "config", "daemon", "hash_password", "list_users",
                   "llm_effort",
                   "make_default", "remove_user", "list_requests",
                   "approve_request", "decline_request", "merge_orcid",
-                  "separate_orcid", "groups"}
+                  "separate_orcid", "groups", "service_user"}
 
 
 def read_config(parser, path: Path) -> dict:

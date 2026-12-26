@@ -497,6 +497,7 @@ def test_the_service_has_the_path_and_the_virtual_environment(
     venv = tmp_path / ".venv"
     (venv / "bin").mkdir(parents=True)
     (venv / "pyvenv.cfg").touch()
+    monkeypatch.setattr(serve.service, "find_uv", lambda: None)
     monkeypatch.setenv("PATH", "/opt/gh/bin:/usr/bin")
     python = str(venv / "bin" / "python")
     unit = serve.systemd_unit([python, "-m", "serve_repl"], tmp_path)
@@ -521,6 +522,7 @@ def test_the_systemd_unit_runs_the_command(serve, tmp_path):
 def test_the_systemd_unit_runs_any_path_as_it_is(serve, tmp_path, monkeypatch):
     """systemd expands $ and % and unescapes \\ in ExecStart, reads quotes
     only around a whole word, and expands % in WorkingDirectory."""
+    monkeypatch.setattr(serve.service, "find_uv", lambda: None)
     monkeypatch.setenv("PATH", "/it's/$bin")
     unit = serve.systemd_unit(
         ["/it's/py", "-m", "serve_repl", "--site", 'a "$HOME" \\n %i'],
@@ -547,16 +549,21 @@ def manager(serve, tmp_path, monkeypatch, request):
     many times as they say."""
     state = SimpleNamespace(
         platform=request.param, managed=[], checked=[], fails={}, python=0,
-        slept=[],
+        slept=[], files=[], lacking="", users=[],
     )
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setattr(serve.service, "SYSTEM_UNITS", tmp_path / "system")
     monkeypatch.setattr(serve.sys, "platform", request.param)
     monkeypatch.setattr(serve.shutil, "which", lambda name: name)
     monkeypatch.setattr(serve.time, "sleep", state.slept.append)
 
     def run(command, check=True, **kwargs):
+        if command[1] == "-I":  # the check of the service user's files
+            state.files.append((json.loads(command[-1]), kwargs))
+            return subprocess.CompletedProcess(command, 0, state.lacking, "")
         if command[1] == "-c":  # the check of the service's Python
             state.checked.append(command[2])
+            state.users.append(kwargs.get("user"))
             return subprocess.CompletedProcess(
                 command, state.python, "", "ModuleNotFoundError: no rich")
         verb = command[2] if command[1] == "--user" else command[1]
@@ -597,6 +604,110 @@ def test_the_service_is_installed_reinstalled_and_removed(
     else:
         assert manager.managed == [
             "bootstrap", "bootout", "bootstrap", "bootout"]
+
+
+def _fake_user(monkeypatch, home, uid=1000):
+    """Make every user name that of one of home *home*."""
+    pwd = pytest.importorskip("pwd")
+    monkeypatch.setattr(pwd, "getpwnam", lambda name: SimpleNamespace(
+        pw_name=name, pw_uid=uid, pw_gid=1001, pw_dir=str(home)))
+    monkeypatch.setattr(
+        os, "getgrouplist", lambda name, gid: [gid, 1002], raising=False)
+
+
+def test_a_service_of_the_system_runs_as_its_user(
+    serve, tmp_path, manager, monkeypatch
+):
+    """As root, ``--service-user`` installs a unit of the system running as
+    that user, who may bind 443 and nothing more; a reinstall replaces
+    root's own service of its user manager."""
+    if manager.platform != "linux":
+        with pytest.raises(SystemExit):
+            serve.main(["--daemon", "install", "--service-user", "repl"])
+        return
+    monkeypatch.setattr(serve.os, "geteuid", lambda: 0)
+    _fake_user(monkeypatch, tmp_path)
+    serve.main(["--daemon", "install", "--site", str(tmp_path / "site")])
+    users = tmp_path / "users.yaml"
+    users.write_text(f"ann: {{password: '{serve.hash_password('a')}'}}\n")
+    serve.main(["--daemon", "reinstall", "--local", "--users", str(users),
+                "--port", "443", "--service-user", "repl"])
+    assert not serve.service_file().exists()  # root's own: removed
+    unit = serve.service_file(system=True).read_text()
+    for line in ("User=repl", "AmbientCapabilities=CAP_NET_BIND_SERVICE",
+                 "CapabilityBoundingSet=CAP_NET_BIND_SERVICE",
+                 "NoNewPrivileges=yes", "WantedBy=multi-user.target"):
+        assert line + "\n" in unit
+    assert manager.users[-1] == "repl"  # its Python, run as the user
+    [(paths, options)] = manager.files
+    assert options["user"] == "repl"
+    assert options["group"] == 1001
+    assert options["extra_groups"] == [1001, 1002]
+    assert [str(Path.cwd()), "r"] in paths
+    # the default site is the user's, not the installer's
+    assert str(tmp_path / ".cache/neurolang/repl-site") in unit
+    assert [str(users), "r"] in paths
+    assert [str(tmp_path), "w"] in paths  # the users file is rewritten
+    assert manager.managed[-2:] == ["daemon-reload", "enable"]
+    # neither replaced by a service of root's, nor removed by another
+    with pytest.raises(SystemExit, match="--service-user"):
+        serve.main(["--daemon", "reinstall"])
+    monkeypatch.setattr(serve.os, "geteuid", lambda: 1000)
+    for action in ("remove", "reinstall"):
+        with pytest.raises(SystemExit, match="as root"):
+            serve.main(["--daemon", action])
+    assert serve.service_file(system=True).read_text() == unit
+    monkeypatch.setattr(serve.os, "geteuid", lambda: 0)
+    serve.main(["--daemon", "remove"])
+    assert not serve.service_file(system=True).exists()
+
+
+def test_a_service_user_lacking_a_file_is_told(
+    serve, tmp_path, manager, monkeypatch
+):
+    if manager.platform != "linux":
+        return
+    monkeypatch.setattr(serve.os, "geteuid", lambda: 0)
+    _fake_user(monkeypatch, tmp_path)
+    manager.lacking = "/etc/key.pem (read)\n"
+    with pytest.raises(SystemExit, match="repl cannot: /etc/key.pem"):
+        serve.main(["--daemon", "install", "--service-user", "repl"])
+    assert not serve.service_file(system=True).exists()
+
+
+def test_the_service_user_is_not_root(
+    serve, tmp_path, manager, monkeypatch
+):
+    if manager.platform != "linux":
+        return
+    monkeypatch.setattr(serve.os, "geteuid", lambda: 0)
+    _fake_user(monkeypatch, tmp_path, uid=0)
+    with pytest.raises(SystemExit, match="is root"):
+        serve.main(["--daemon", "install", "--service-user", "toor"])
+    assert not serve.service_file(system=True).exists()
+
+
+def test_an_existing_database_is_written_by_the_service_user(
+    serve, tmp_path
+):
+    db = tmp_path / "feedback.db"
+    args = serve.parse_args(["--feedback-db", str(db)])
+    assert (db, "w") not in serve.service_paths(args)
+    db.touch()
+    assert (db, "w") in serve.service_paths(args)
+
+
+def test_the_service_user_is_that_of_an_install_as_root(
+    serve, manager, monkeypatch
+):
+    with pytest.raises(SystemExit):
+        serve.parse_args(["--service-user", "repl"])
+    with pytest.raises(SystemExit):
+        serve.parse_args(["--daemon", "remove", "--service-user", "repl"])
+    if manager.platform == "linux":
+        monkeypatch.setattr(serve.os, "geteuid", lambda: 1000)
+        with pytest.raises(SystemExit, match="as root"):
+            serve.main(["--daemon", "install", "--service-user", "repl"])
 
 
 def test_a_reinstall_that_cannot_serve_keeps_the_service_installed(
@@ -3264,7 +3375,9 @@ def test_the_dashboard_options(serve, tmp_path, monkeypatch):
 def test_the_status_of_the_service_is_its_managers(serve, tmp_path,
                                                    monkeypatch, capsys):
     unit = tmp_path / "neurolang-repl.service"
-    monkeypatch.setattr(serve.service, "service_file", lambda: unit)
+    monkeypatch.setattr(serve.service, "service_file",
+                        lambda system=False: tmp_path / "none" if system
+                        else unit)
     serve.main(["--daemon", "status"])
     assert "No service" in capsys.readouterr().out
     unit.write_text("")
@@ -4283,3 +4396,19 @@ def test_a_header_with_a_line_break_is_refused(serve):
     handler.send_header("Location", "/repl/")
     with pytest.raises(ValueError, match="line break"):
         handler.send_header("Location", "/\r\nSet-Cookie: a=b")
+
+
+def test_the_update_finds_uv_where_a_services_path_lacks_it(
+    serve, tmp_path, monkeypatch
+):
+    home = tmp_path / "home"
+    (home / ".local" / "bin").mkdir(parents=True)
+    uv = home / ".local" / "bin" / "uv"
+    uv.write_text("#!/bin/sh\n")
+    uv.chmod(0o755)
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")  # a service's
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: home))
+    assert serve.find_uv() == str(uv)
+    # ... and the unit installed keeps its directory in the PATH
+    assert str(home / ".local" / "bin") in serve.service_environment(
+        "/x/.venv/bin/python")["PATH"].split(":")

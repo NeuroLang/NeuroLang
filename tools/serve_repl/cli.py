@@ -22,8 +22,17 @@ from .accounts import hash_password, Users
 from .assistant import server_key_names, users_assistants, default_assistant
 from .sessions import session_identity
 from .service import (
-    service_file, service_command, manager, check_service_python,
-    install_service, remove_service, service_status, LOCAL_EXTRAS)
+    service_file,
+    service_command,
+    manager,
+    check_service_python,
+    install_service,
+    remove_service,
+    service_status,
+    LOCAL_EXTRAS,
+    installed_services,
+    check_service_files,
+    args_of_user)
 from .handlers import tls_context, make_server, write_index
 
 
@@ -346,6 +355,13 @@ def parse_args(argv=None):
         "the environment installing it)",
     )
     parser.add_argument(
+        "--service-user", metavar="USER",
+        help="with --daemon install or reinstall, as root on Linux: a "
+        "service of the system running as USER, not root, which may bind "
+        "a port below 1024 (443) and gains no other privilege; the "
+        "server's files and folders must be USER's to read and write",
+    )
+    parser.add_argument(
         "--daemon", choices=("install", "reinstall", "remove", "status"),
         help="install, reinstall or remove a "
         "service of this user serving the REPL as the other options say, "
@@ -422,6 +438,11 @@ def parse_args(argv=None):
         parser.error("--key and --key-password-file are those of --cert")
     if args.python and not args.daemon:
         parser.error("--python is that of the service: with --daemon")
+    if args.service_user and args.daemon not in ("install", "reinstall"):
+        parser.error("--service-user is that of the service: with --daemon "
+                     "install or reinstall")
+    if args.service_user and sys.platform == "darwin":
+        parser.error("--service-user installs a unit of systemd: Linux only")
     if password and args.users:
         parser.error("--password-file or --users, not both")
     if args.max_sessions < 1 or not args.idle_minutes > 0:
@@ -464,18 +485,49 @@ def parse_args(argv=None):
     return args
 
 
+def require_root_for_system_service() -> None:
+    """Stop, changing nothing, if a service of the system is installed and
+    this process, not root's, cannot remove it."""
+    if service_file(system=True).exists() and os.geteuid() != 0:
+        sys.exit(f"{service_file(system=True)} is a service of the system: "
+                 "as root (sudo -H)")
+
+
 def daemon(args) -> None:
     """Install or reinstall the service, as *args* say; the service
     installed before is removed only once its Python can serve."""
-    if args.daemon == "install" and service_file().exists():
-        sys.exit(f"A service of the REPL is installed ({service_file()}): "
+    user = args.service_user
+    if args.daemon == "install" and installed_services():
+        sys.exit("A service of the REPL is installed "
+                 f"({service_file(installed_services()[0])}): "
                  "--daemon reinstall replaces it")
-    manager()
-    command = service_command(args)
-    check_service_python(command, args.dashboard)
-    if args.daemon == "reinstall":
-        remove_service()
-    install_service(command)
+    require_root_for_system_service()
+    if user is None and True in installed_services():
+        sys.exit(f"{service_file(system=True)} runs as its own user: "
+                 "give --service-user USER to reinstall it")
+    checked = args
+    if user is not None:
+        import pwd
+
+        if os.geteuid() != 0:
+            sys.exit("--service-user installs a service of the system: as "
+                     "root (sudo -H)")
+        try:
+            entry = pwd.getpwnam(user)
+        except KeyError:
+            sys.exit(f"--service-user {user}: no such user")
+        if entry.pw_uid == 0:
+            sys.exit(f"--service-user {user} is root: give another user")
+        checked = args_of_user(args, entry.pw_dir)
+    manager(user is not None)
+    command = service_command(checked)
+    check_service_python(command, args.dashboard, user)
+    if user is not None:
+        check_service_files(command[0], checked, user)
+    if args.daemon == "reinstall":  # either, as root's of its user manager
+        for system in installed_services():
+            remove_service(system)
+    install_service(command, user)
 
 
 def ask_password(prompt: str = "Password: ") -> str:
@@ -659,7 +711,10 @@ def main(argv=None) -> None:
     if args.hash_password:
         return ask_password_hash()
     if args.daemon == "remove":  # whatever the other options
-        return remove_service()
+        require_root_for_system_service()
+        for system in installed_services() or [False]:
+            remove_service(system)
+        return
     if args.daemon == "status":
         return service_status()
     if (args.list_users or args.add_user or args.set_password
