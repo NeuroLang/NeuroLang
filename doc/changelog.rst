@@ -247,6 +247,19 @@ Unreleased
 - A probabilistic query true in every possible world, as
   ``ans(PROB) :- kn(1)`` over a deterministic ``kn``, failed.
 
+**Performance:**
+
+- ``[PROBABILISTIC_SOLVER] max_cycle_breaking_states`` (0, off, by
+  default) breaks the cycles of a recursive component of linear rules that
+  exactly one formula refers to, as one pair of the paths of a cyclic graph,
+  as ProbLog does, rather than taking every atom of the component to its
+  least fixpoint, if it has at most that many states. It is much faster on
+  dense graphs (solve time of one pair of the complete graph of 8 nodes: 3 s
+  instead of 38 to 43 s) and slower on others (solve time of every atom of a
+  grid of 4 by 4 nodes with its edges both ways: 2.0 to 2.3 s instead of
+  0.18 to 0.34 s; times measured on a loaded machine); see
+  :ref:`recursive-predicates`.
+
 **New features:**
 
 - A variable that several ``PROB``, ``MARG``, ``EXPECT`` or ``REL_RISK`` of one
