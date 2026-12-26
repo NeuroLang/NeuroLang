@@ -37,6 +37,9 @@ def symbols(nl):
     ("ans(s) :- mentions(s, 'pain')", "datalog"),
     ("ans[pain](s) :- mentions(s, 'pain')", "datalog"),
     ("ans() :- mentions(1, 'pain')", "datalog"),
+    # a predicate defined on a later line than the aggregate that uses it
+    ("ans(n) :- AGGREGATE[](q(s) @ count(s)) = n\nq(s) :- study(s)",
+     "datalog"),
 ])
 def test_valid_queries(nl, query, language):
     result = check_query(nl, query, language)

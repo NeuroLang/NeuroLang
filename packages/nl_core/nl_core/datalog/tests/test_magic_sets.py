@@ -637,7 +637,9 @@ def test_rules_ordered_definitions_first():
     A rule comes after the rules defining the predicates of its body,
     taken in passes in the order of the rules; a predicate defined by no
     rule, as ``r``, waits on nothing. When the rules left all wait, as
-    those of ``s`` and ``t`` on each other, the first is taken.
+    those of ``s`` and ``t`` on each other, the first of those waiting
+    only on predicates that have a rule already is taken: that of ``p``,
+    then that of ``t``, before the recursive one of ``s``.
     """
     p, q, s, t, r = S_("p"), S_("q"), S_("s"), S_("t"), S_("r")
     x, y = S_("x"), S_("y")
@@ -650,7 +652,7 @@ def test_rules_ordered_definitions_first():
         Imp_(s(x), r(x)),
     ]
     ordered = order_rules_definitions_first(rules)
-    assert [rules.index(rule) for rule in ordered] == [1, 4, 5, 0, 2, 3]
+    assert [rules.index(rule) for rule in ordered] == [1, 4, 5, 0, 3, 2]
 
 
 def test_resolution_works_builtin():

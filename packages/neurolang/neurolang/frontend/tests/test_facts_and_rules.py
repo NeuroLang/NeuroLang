@@ -4,6 +4,7 @@ A program may give a predicate facts and rules, as
 enumerating the possible worlds.
 """
 import itertools
+import warnings
 
 import pytest
 
@@ -59,6 +60,48 @@ def _assert_probabilities(program, expected):
 ])
 def test_facts_seed_a_recursion_in_either_order(engine, program):
     assert _solve(program, engine) == {("c1",), ("c2",), ("c3",)}
+
+
+@pytest.mark.parametrize("engine", [NeurolangDL, NeurolangPDL])
+@pytest.mark.parametrize("query, rules, expected", [
+    (
+        "ans(n) :- AGGREGATE[](u(x) @ count(x)) = n",
+        ("u(x) :- sub(x, y)",),
+        {(3,)}
+    ),
+    (
+        "ans(x) :- v(x)",
+        ("v(x) :- u(x), ~w(x)", "u(x) :- sub(x, y)",
+         "w(x) :- u(x), sub(y, x)"),
+        {("c3",), ("c4",)}
+    ),
+    # a self recursion whose base is a rule
+    (
+        "ans(x) :- v(x)",
+        ("v(x) :- under(x)", "under(c) :- sub(c, p), under(p)",
+         "under(c) :- sub(c, 'c1')"),
+        {("c2",), ("c3",)}
+    ),
+    # a mutual recursion
+    (
+        "ans(x) :- even(x)",
+        ("even(x) :- sub(x, 'c1')", "even(x) :- sub(x, y), odd(y)",
+         "odd(x) :- sub(x, y), even(y)"),
+        {("c2",)}
+    ),
+])
+def test_rules_in_any_order(engine, query, rules, expected):
+    """The types of a rule are inferred from the predicates of its body,
+    also those defined on a later line: without a warning that they are
+    not defined."""
+    nl = _engine(engine)
+    for permutation in itertools.permutations(rules):
+        with nl.scope, warnings.catch_warnings():
+            warnings.simplefilter("error")
+            result = nl.execute_datalog_program(
+                "\n".join((query,) + permutation)
+            )
+        assert {tuple(row) for row in result} == expected
 
 
 @pytest.mark.parametrize("engine", [NeurolangDL, NeurolangPDL])

@@ -87,6 +87,10 @@ Unreleased
 
 **Bug fixes:**
 
+- The rules of a program can be in any order. A rule over a predicate defined
+  on a later line, as ``ans(n) :- AGGREGATE[](q(x) @ count(x)) = n`` before the
+  rule of ``q``, warned that ``q`` is not defined, and the assistant refused
+  the program.
 - An answer of probability 0 has no row, whichever solver answers: weighted
   model counting gave a row of probability 0, as for ``ans(PROB) :- ~q('a')``
   where ``q('a')`` has probability 1 or in recursive programs, that rules,

@@ -7,7 +7,10 @@ as well as Region and Neurosynth capabilities
 import warnings
 from collections import defaultdict
 from nl_core.datalog.constant_restriction import restrict_to_constants_used
-from nl_core.datalog.magic_sets import magic_rewrite
+from nl_core.datalog.magic_sets import (
+    magic_rewrite,
+    order_rules_definitions_first,
+)
 from nl_core.datalog.transitive_closure import on_demand_closures
 from nl_expr.config import config
 from nl_core.datalog.range_restriction import (
@@ -669,6 +672,14 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         others, as they rewrite the rules they depend on, and the rules
         over theirs last.
         """
+        # the types of a rule are inferred from the predicates of its body
+        ordered = iter(order_rules_definitions_first(
+            r for r in rules if isinstance(r, logic.Implication)
+        ))
+        rules = [
+            next(ordered) if isinstance(r, logic.Implication) else r
+            for r in rules
+        ]
         later = {id(r) for r in rules if uses_resampling(r)}
         heads = set()
         while later:
