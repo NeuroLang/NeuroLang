@@ -671,18 +671,19 @@ class DatalogTransformer(Transformer):
             )
 
     @staticmethod
-    def _refuse_aggregate_count_in_prob(*events):
+    def _refuse_count_in_event(*events):
         if any(
             isinstance(arg, FunctionApplication)
-            and arg.functor == Symbol("count")
+            and arg.functor in (Symbol("count"), Symbol("COUNT"))
             for event in events if event is not None
             for atom in extract_logic_atoms(event)
             for arg in atom.args
         ):
             raise NeuroLangFrontendException(
                 "count is the aggregate of a rule head: for the number of "
-                "values of x for which an event holds, write COUNT(x; event), "
-                "as in PROB[COUNT(x; a(x)) >= 2] = p"
+                "values of x for which an event holds, write COUNT(x; event) "
+                "before //, without parentheses around the comparison, as in "
+                "PROB[COUNT(x; a(x)) >= 2 // b(y)] = p"
             )
 
     def bare_disjunction(self, ast):
@@ -706,7 +707,7 @@ class DatalogTransformer(Transformer):
             cond_body = None
             result_var = ast[1]
         self._refuse_expectation_in_prob(pred, cond_body)
-        self._refuse_aggregate_count_in_prob(pred, cond_body)
+        self._refuse_count_in_event(pred, cond_body)
         return Probability(
             pred, TRUE if cond_body is None else cond_body, result_var
         )
@@ -761,7 +762,7 @@ class DatalogTransformer(Transformer):
         # PROB[counted // known] = p → [counted, SEP, known, p], SEP and
         # known None without "//"
         counted, _, known, result = ast
-        self._refuse_aggregate_count_in_prob(counted.conditioning, known)
+        self._refuse_count_in_event(counted.conditioning, known)
         return ProbabilityOfCount(
             *counted.unapply(), TRUE if known is None else known, result
         )

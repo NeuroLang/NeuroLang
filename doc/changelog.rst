@@ -17,6 +17,23 @@ format below, then move it to the appropriate version section when releasing.
 Unreleased
 ----------
 
+**Security fixes (neurolang-repl-serve):**
+
+- ``.load NAME`` and ``.image NAME`` read only a file the session
+  uploaded, by its name: a path (``.image /etc/passwd``,
+  ``.load ../8/theirs.csv``) read the server's files, and other sessions'
+  uploads, with the server's rights.
+- On a server, ``.llm provider`` and ``.llm reload`` are refused: they
+  replaced the user's assistant with one of the server's configuration,
+  at the server's cost (its keys, or a command it runs).
+- The page after an ORCID sign-in (``next=``) is one of the site, read as
+  a browser reads it, and a header with a line break is refused: one
+  could redirect to another site, or set a cookie of the attacker's.
+- A string constant ending in a backslash (``x != 'z\'``) stays a string
+  in the expression the backend evaluates, its backslashes escaped.
+- A confined ``.load_atlas`` or ``.load_tractogram`` downloads nothing and
+  writes nothing outside the confined data.
+
 **Breaking changes:**
 
 - A rule or query cannot use one name for both a predicate and a variable, as
@@ -61,6 +78,11 @@ Unreleased
   ``AttributeError``, the second was ignored and the last ignored its body.
   Write ``PROB[h(x)] :- p(x)`` or ``PROB[h(x)] :- p(x) // q(x)``.
 
+**Changes:**
+
+- The polars backend is experimental: for now it is neither tested nor
+  benchmarked. Its tests run with ``pytest --runpolars``.
+
 **Improvements:**
 
 - A rule or query that uses the name of an ``exists`` outside of it, as ``r``
@@ -92,6 +114,10 @@ Unreleased
   any comparison: it failed with a *NeuroLangPatternMatchingNoMatch*. The
   aggregate ``count`` in its place, which failed with a ``TypeError``, is
   refused with an error that says to write ``COUNT``.
+- A count without its event inside the event of ``PROB``,
+  ``PROB[(COUNT(x) >= 2) // a(x)]`` or ``PROB[a(x), COUNT(x) >= 2 // b]``, is
+  refused when read, with the form to write, ``PROB[COUNT(x; a(x)) >= 2]``: it passed the check of the query and
+  failed with an internal error when solved.
 - A query with an aggregate in its head and ``PROB`` in its body, as
   ``ans(count(x)) :- PROB[a(x)] = p``, failed with
   *WrongArgumentsInPredicateError*.
@@ -101,6 +127,14 @@ Unreleased
 - ``PROB[COUNT(y; ...) >= k]`` over a disjunction guarded by an atom with
   a variable of its own, as ``rs(y, u), (y == 'a' | y > 'a')``, failed with
   a ``KeyError``: that variable is now renamed apart in each copy.
+- Memory no longer grows with every query: the compiled Python function of
+  an expression was stored in a module, which kept alive all it used, such
+  as the whole weighted model counting solver and its diagrams.
+- With the polars backend, ordinary weighted model counting queries failed,
+  at first with *'RelationalAlgebraFrozenSet' object has no attribute
+  'rename_columns'*: the columns of an unnamed set are now positions, as with
+  pandas, and the union and the null replacement of columns of objects work.
+  Queries over empty or recursive predicates can still fail with polars.
 - A constant before a repeated variable, as ``e('a', x, x)``, compared the
   wrong columns and could give wrong rows.
 - A power of a negative number or of a negated variable, as ``(-2) ** x``,
@@ -197,12 +231,28 @@ Unreleased
 
 - Equalities between variables, two equalities of one variable and false
   conditions such as ``(1 == 2)`` could be ignored or drop a relation.
+- With the pandas backend, since 0.1a22, a natural join on a unique key
+  was slower, and held copies of both relations, when the column it added
+  was of text or of another type that is not a NumPy one.
 - A constant in the head of a query, as ``ans('found', x) :- d('a', x)``,
   failed with an ``AttributeError``: the answer has a column with it.
 - A constant beside ``PROB`` in the head of a rule or a query, as
   ``ans('a', PROB) :- p('a')``, was refused.
 - A probabilistic query true in every possible world, as
   ``ans(PROB) :- kn(1)`` over a deterministic ``kn``, failed.
+
+**Performance:**
+
+- ``[PROBABILISTIC_SOLVER] max_cycle_breaking_states`` (0, off, by
+  default) breaks the cycles of a recursive component of linear rules that
+  exactly one formula refers to, as one pair of the paths of a cyclic graph,
+  as ProbLog does, rather than taking every atom of the component to its
+  least fixpoint, if it has at most that many states. It is much faster on
+  dense graphs (solve time of one pair of the complete graph of 8 nodes: 3 s
+  instead of 38 to 43 s) and slower on others (solve time of every atom of a
+  grid of 4 by 4 nodes with its edges both ways: 2.0 to 2.3 s instead of
+  0.18 to 0.34 s; times measured on a loaded machine); see
+  :ref:`recursive-predicates`.
 
 **New features:**
 
@@ -298,6 +348,12 @@ Unreleased
   ``1 / (B + 1)`` (Knijnenburg et al., 2009; Winkler et al., 2016; Peschel et
   al., 2026).  The rules are in ``doc/tutorial_neurosynth_tests.rst``.
 
+- Query assistant: the syntax reference says how to ask about the element a
+  probabilistic choice picks: name it with the choice, and write what is known
+  of it after ``//``, not in the event. The reference is now of the language
+  alone, the same for every dataset: its examples have no neuroscience, and
+  what is particular to a dataset is in the ``assistant_guidance`` of its
+  engine.
 - Query assistant: corrected maps of a term.  The ``neurosynth`` bank has two
   examples, a map controlling the false discovery rate (the default) and one
   corrected for the family-wise error (Bonferroni, when asked), by the exact
