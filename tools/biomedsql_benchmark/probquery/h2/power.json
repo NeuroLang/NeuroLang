@@ -1,0 +1,50 @@
+{
+ "templates": 29,
+ "items": {
+  "sql": [
+   113,
+   100
+  ],
+  "provsql": [
+   113,
+   100
+  ],
+  "neurolang": [
+   113,
+   100
+  ]
+ },
+ "sims": 400,
+ "scenarios": [
+  {
+   "sql": 0.6,
+   "probabilistic": 0.6,
+   "power": 0.0325,
+   "mean interval width": 0.26178827944333855
+  },
+  {
+   "sql": 0.6,
+   "probabilistic": 0.7,
+   "power": 0.295,
+   "mean interval width": 0.26261577044273304
+  },
+  {
+   "sql": 0.6,
+   "probabilistic": 0.75,
+   "power": 0.6075,
+   "mean interval width": 0.25478330869001964
+  },
+  {
+   "sql": 0.6,
+   "probabilistic": 0.8,
+   "power": 0.86,
+   "mean interval width": 0.25349338468254085
+  },
+  {
+   "sql": 0.8,
+   "probabilistic": 0.9,
+   "power": 0.565,
+   "mean interval width": 0.19661822548987445
+  }
+ ]
+}

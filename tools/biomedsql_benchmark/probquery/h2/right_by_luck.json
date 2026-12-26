@@ -1,0 +1,110 @@
+{
+ "qwen fresh neurolang right": {
+  "faithful": 209,
+  "unfaithful": 8
+ },
+ "qwen fresh provsql right": {
+  "faithful": 86,
+  "unfaithful": 16
+ },
+ "qwen fresh sql right": {
+  "faithful": 35,
+  "unfaithful": 63
+ },
+ "qwen fresh sql wrong": {
+  "unfaithful": 11
+ },
+ "qwen fresh neurolang wrong": {
+  "unfaithful": 7
+ },
+ "qwen fresh provsql no answer": {
+  "unfaithful": 4
+ },
+ "qwen fresh provsql wrong": {
+  "unfaithful": 4
+ },
+ "qwen fresh sql no answer": {
+  "unfaithful": 1
+ },
+ "qwen hard neurolang right": {
+  "faithful": 142,
+  "unfaithful": 30
+ },
+ "sonnet hard neurolang right": {
+  "faithful": 51,
+  "unfaithful": 19
+ },
+ "qwen hard provsql right": {
+  "faithful": 44,
+  "unfaithful": 17
+ },
+ "sonnet hard provsql right": {
+  "faithful": 66,
+  "unfaithful": 40
+ },
+ "qwen hard sql right": {
+  "unfaithful": 190,
+  "faithful": 50
+ },
+ "sonnet hard sql right": {
+  "unfaithful": 58,
+  "faithful": 50
+ },
+ "qwen hard provsql wrong": {
+  "unfaithful": 9
+ },
+ "qwen hard neurolang no answer": {
+  "unfaithful": 140,
+  "faithful": 1
+ },
+ "qwen hard sql wrong": {
+  "unfaithful": 77,
+  "faithful": 1
+ },
+ "sonnet hard neurolang no answer": {
+  "unfaithful": 20
+ },
+ "qwen hard neurolang wrong": {
+  "unfaithful": 20,
+  "faithful": 2
+ },
+ "qwen hard provsql no answer": {
+  "unfaithful": 7
+ },
+ "sonnet hard neurolang wrong": {
+  "unfaithful": 4
+ },
+ "sonnet hard provsql no answer": {
+  "unfaithful": 6
+ },
+ "sonnet hard provsql wrong": {
+  "unfaithful": 1
+ },
+ "qwen hard sql no answer": {
+  "unfaithful": 2
+ },
+ "qwen original neurolang right": {
+  "faithful": 113,
+  "unfaithful": 3
+ },
+ "qwen original provsql right": {
+  "faithful": 87,
+  "unfaithful": 14
+ },
+ "qwen original sql right": {
+  "faithful": 43,
+  "unfaithful": 60
+ },
+ "qwen original provsql no answer": {
+  "unfaithful": 8
+ },
+ "qwen original sql wrong": {
+  "unfaithful": 14
+ },
+ "qwen original neurolang wrong": {
+  "unfaithful": 2
+ },
+ "qwen original provsql wrong": {
+  "unfaithful": 6
+ }
+}

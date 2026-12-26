@@ -1,0 +1,37 @@
+{
+ "P4b|sql": {
+  "question": "o:P4b-1",
+  "source": "repaired",
+  "text": "WITH ev AS (\n  SELECT DISTINCT te.dataset, te.gene, te.prob\n  FROM test_evidence te\n  JOIN drug_target dt ON dt.gene = te.gene\n  WHERE te.disease='PD' AND dt.drug='Metformin Hydrochloride'\n),\nper_ds AS (\n  SELECT dr.dataset,\n         dr.prob * (1 - COALESCE(EXP(SUM(LN(1 - ev.prob))), 1)) AS p\n  FROM dataset_reliable dr\n  LEFT JOIN ev ON ev.dataset = dr.dataset\n  GROUP BY dr.dataset, dr.prob\n)\nSELECT 1 - EXP(SUM(LN(1 - p))) AS answer\nFROM per_ds"
+ },
+ "P6a|sql": {
+  "question": "f:P6a-2",
+  "source": "repaired",
+  "text": "WITH targets AS (\n  SELECT gene FROM drug_target WHERE drug = 'Carfilzomib'\n),\nds AS (\n  SELECT r.dataset, r.prob AS r, o.organ,\n    COALESCE((SELECT EXP(SUM(LN(1 - te.prob))) FROM test_evidence te\n              WHERE te.dataset = r.dataset AND te.disease = 'AD' AND te.gene IN (SELECT gene FROM targets)), 1) AS none_target,\n    COALESCE((SELECT EXP(SUM(LN(1 - te.prob))) FROM test_evidence te\n              WHERE te.dataset = r.dataset AND te.disease = 'AD' AND te.gene IN (SELECT gene FROM targets)\n                AND te.gene <> 'PSMB9'), 1) AS none_other,\n    COALESCE((SELECT te.prob FROM test_evidence te\n              WHERE te.dataset = r.dataset AND te.disease = 'AD' AND te.gene = 'PSMB9'), 0) AS e0\n  FROM dataset_reliable r\n  JOIN dataset_organ o ON o.dataset = r.dataset\n),\nterms AS (\n  SELECT EXP(SUM(LN(1 - r * (1 - none_target)))) AS not_a,\n         EXP(SUM(CASE WHEN organ = 'blood' THEN LN(1 - e0) ELSE 0 END)) AS not_b,\n         EXP(SUM(CASE WHEN organ = 'blood' THEN LN(1 - e0) + LN(1 - r * (1 - none_other))\n                      ELSE LN(1 - r * (1 - none_target)) END)) AS not_a_not_b\n  FROM ds\n)\nSELECT (1 - not_a - not_b + not_a_not_b) / (1 - not_b) AS p\nFROM terms"
+ },
+ "H3|sql": {
+  "question": "h:H3-0",
+  "source": "repaired",
+  "text": "WITH per_ds AS (\n  SELECT r.dataset, r.prob AS r,\n    COALESCE((SELECT EXP(SUM(LN(1 - te.prob))) FROM test_evidence te\n              WHERE te.dataset = r.dataset AND te.disease = 'AD'\n                AND te.gene IN (SELECT gene FROM drug_target WHERE drug = 'Amantadine Hydrochloride')), 1) AS none_x,\n    COALESCE((SELECT EXP(SUM(LN(1 - te.prob))) FROM test_evidence te\n              WHERE te.dataset = r.dataset AND te.disease = 'AD'\n                AND te.gene IN (SELECT gene FROM drug_target WHERE drug = 'Lapatinib Ditosylate')), 1) AS none_y,\n    COALESCE((SELECT EXP(SUM(LN(1 - te.prob))) FROM test_evidence te\n              WHERE te.dataset = r.dataset AND te.disease = 'AD'\n                AND te.gene IN (SELECT gene FROM drug_target\n                                WHERE drug IN ('Amantadine Hydrochloride', 'Lapatinib Ditosylate'))), 1) AS none_xy\n  FROM dataset_reliable r\n)\nSELECT 1 - EXP(SUM(LN(1 - r * (1 - none_x))))\n         - EXP(SUM(LN(1 - r * (1 - none_y))))\n         + EXP(SUM(LN(1 - r * (1 - none_xy)))) AS answer\nFROM per_ds"
+ },
+ "H8|sql": {
+  "question": "h:H8-0",
+  "source": "repaired",
+  "text": "WITH RECURSIVE subtree(h) AS (\n  SELECT 'Respiratory Tract Diseases' AS h\n  UNION\n  SELECT mp.child FROM mesh_parent mp JOIN subtree s ON mp.parent = s.h\n),\ncm_subtree(h) AS (\n  SELECT 'Ciliary Motility Disorders' AS h\n  UNION\n  SELECT mp.child FROM mesh_parent mp JOIN cm_subtree s ON mp.parent = s.h\n),\nr AS (\n  SELECT prob FROM indication_success\n  WHERE drug = 'Albuterol' AND mesh_heading IN (SELECT h FROM subtree)\n    AND mesh_heading NOT IN (SELECT h FROM cm_subtree)\n),\nc AS (\n  SELECT prob FROM indication_success\n  WHERE drug = 'Albuterol' AND mesh_heading IN (SELECT h FROM cm_subtree)\n)\nSELECT (1 - (SELECT COALESCE(EXP(SUM(LN(1 - prob))), 1) FROM r))\n       * (SELECT COALESCE(EXP(SUM(LN(1 - prob))), 1) FROM c) AS answer"
+ },
+ "H14|provsql": {
+  "question": "h:H14-0",
+  "source": "repaired",
+  "text": "WITH RECURSIVE bi AS (\n  SELECT 'Bacterial Infections' AS h\n  UNION\n  SELECT mp.child FROM mesh_parent mp JOIN bi ON mp.parent = bi.h\n),\ngp AS (\n  SELECT 'Gram-Positive Bacterial Infections' AS h\n  UNION\n  SELECT mp.child FROM mesh_parent mp JOIN gp ON mp.parent = gp.h\n)\nSELECT probability_evaluate(a.tok | b.tok) AS p\nFROM (\n  SELECT provenance() AS tok\n  FROM indication_success i\n  JOIN indication_success j ON i.drug = j.drug AND i.mesh_heading < j.mesh_heading\n  WHERE i.drug = 'Doxycycline'\n    AND i.mesh_heading IN (SELECT h FROM gp) AND j.mesh_heading IN (SELECT h FROM gp)\n  GROUP BY i.drug\n) a, (\n  SELECT provenance() AS tok\n  FROM indication_success\n  WHERE drug = 'Doxycycline' AND mesh_heading IN (SELECT h FROM bi)\n  GROUP BY drug\n) b"
+ },
+ "H14|sql": {
+  "question": "h:H14-0",
+  "source": "repaired",
+  "text": "WITH RECURSIVE bi(h) AS (\n  SELECT 'Bacterial Infections'\n  UNION\n  SELECT mp.child FROM mesh_parent mp JOIN bi ON mp.parent = bi.h\n),\ngp(h) AS (\n  SELECT 'Gram-Positive Bacterial Infections'\n  UNION\n  SELECT mp.child FROM mesh_parent mp JOIN gp ON mp.parent = gp.h\n),\na AS (\n  SELECT mesh_heading, prob FROM indication_success\n  WHERE drug = 'Doxycycline' AND mesh_heading IN (SELECT h FROM gp)\n),\nnone_of_a AS (SELECT COALESCE(product(1 - prob), 1) AS p FROM a),\none_of_a AS (\n  SELECT COALESCE(SUM(x.prob * (SELECT COALESCE(product(1 - y.prob), 1) FROM a y\n                                WHERE y.mesh_heading <> x.mesh_heading)), 0) AS p\n  FROM a x\n),\nsome_of_b AS (\n  SELECT 1 - product(1 - prob) AS p FROM indication_success\n  WHERE drug = 'Doxycycline' AND mesh_heading IN (SELECT h FROM bi)\n)\nSELECT (1 - none_of_a.p - one_of_a.p) / some_of_b.p AS answer\nFROM none_of_a, one_of_a, some_of_b"
+ },
+ "H14|neurolang": {
+  "question": "h:H14-0",
+  "source": "repaired",
+  "text": "under(c, c) :- rdfs:label(c, _).\nunder(c, h) :- rdfs:subClassOf(c, p), under(p, h).\nbi_success(l) :- under(c, <http://probquery.example/mesh/Bacterial%20Infections>), rdfs:label(c, l), indication_success('Doxycycline', l).\ngp_success(l) :- under(c, <http://probquery.example/mesh/Gram-Positive%20Bacterial%20Infections>), rdfs:label(c, l), indication_success('Doxycycline', l).\ntwo(p2) :- PROB[COUNT(l) >= 2 // gp_success(l)] = p2.\none(p1) :- PROB[COUNT(l) >= 1 // bi_success(l)] = p1.\nans(p) :- two(p2), one(p1), (p == (p2 / p1))."
+ }
+}

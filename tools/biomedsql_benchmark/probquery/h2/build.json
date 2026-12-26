@@ -1,0 +1,18 @@
+{
+ "items": {
+  "right sql": 113,
+  "planted sql": 100,
+  "right provsql": 113,
+  "planted provsql": 100,
+  "right neurolang": 113,
+  "planted neurolang": 100,
+  "real neurolang": 46,
+  "real provsql": 44,
+  "real sql": 60
+ },
+ "questions": 208,
+ "templates": 38,
+ "candidates": 639,
+ "databases": 81,
+ "not confirmed": []
+}

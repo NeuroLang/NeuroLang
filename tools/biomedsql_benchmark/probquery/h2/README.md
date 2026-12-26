@@ -1,0 +1,19 @@
+# Checking programs in SQL, ProvSQL and NeuroLang
+
+`PROTOCOL_H2.md` is the protocol, written by `protocol.py` from the files below. `FROZEN.json` holds the hashes and the time.
+No checker has been called: `checkers.py run` refuses to start without a file `APPROVED` with the hash of the protocol.
+
+| Step | Command | Writes |
+|---|---|---|
+| Stored programs of the agents | `items.py` | `stored_items.json` |
+| Databases | `altered.py` | one directory of parquet files per database |
+| Labels | `label.py LANG ITEMS DB OUT` | the values in `labels/` (gzip); `gold` is the enumeration of the possible worlds |
+| Which stored programs are right | `summary.py LABELS` | `faithful.json`, `right_by_luck.json` |
+| Right programs | `select_right.py` | `bases.json` |
+| Planted errors | `build.py programs` | `test_items.json` |
+| The items that the runs confirm | `build.py items TEST STORED` | `items.json`, `build.json` |
+| Power, tokens, protocol | `power.py`, `checkers.py count`, `protocol.py` | `power.json`, `cost.json`, `PROTOCOL_H2.md` |
+| Results | `analyse.py` | `results.json` |
+
+`LABELS`, `TEST` and `STORED` are directories with `gold_*.jsonl` and the values of the programs: unpack `labels/gold.jsonl.gz`
+as `gold_all.jsonl` beside `stored.jsonl` or `test.jsonl`.

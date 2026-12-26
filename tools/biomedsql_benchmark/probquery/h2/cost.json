@@ -1,0 +1,50 @@
+{
+ "items": {
+  "right sql": 113,
+  "planted sql": 100,
+  "right provsql": 113,
+  "planted provsql": 100,
+  "right neurolang": 113,
+  "planted neurolang": 100,
+  "real neurolang": 46,
+  "real provsql": 44,
+  "real sql": 60
+ },
+ "models": {
+  "claude-sonnet-5-6": {
+   "readings": 3945,
+   "mean input tokens": {
+    "sql": 2081,
+    "provsql": 1992,
+    "neurolang": 1895
+   },
+   "input tokens": 7854505,
+   "expected $": 27.58,
+   "at the output limit $": 67.03
+  },
+  "claude-haiku-5-5": {
+   "readings": 3945,
+   "mean input tokens": {
+    "sql": 2050,
+    "provsql": 1961,
+    "neurolang": 1864
+   },
+   "input tokens": 7732210,
+   "expected $": 1.37,
+   "at the output limit $": 3.35
+  },
+  "claude-opus-5-6": {
+   "readings": 2367,
+   "mean input tokens": {
+    "sql": 2081,
+    "provsql": 1992,
+    "neurolang": 1895
+   },
+   "input tokens": 4712703,
+   "expected $": 33.1,
+   "at the output limit $": 80.44
+  }
+ },
+ "expected $": 62.05,
+ "at the output limit $": 150.82
+}
