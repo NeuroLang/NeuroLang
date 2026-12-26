@@ -1,0 +1,6 @@
+# Second freeze against the first: r2-e8c166cac
+oracle_nl.jsonl: 546 questions; EX different in 0 []; new errors 0
+oracle_sql.jsonl: 546 questions; EX different in 0 []; new errors 0
+prompts/S_system_prompt.txt: identical to the first freeze
+prompts/N_system_prompt.txt: identical to the first freeze
+prompts/N_syntax_reference.txt: identical to the first freeze
