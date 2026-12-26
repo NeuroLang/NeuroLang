@@ -283,6 +283,7 @@ rotated onto the left's (see its docstring);
 `python -m hcp_connectivity gradients WORK DATASET` makes them again from
 the matrices of a dataset.
 
-A new version of the dataset is a new tag there: the engines' URLs and
-md5s name it. The TSVs are gzipped without their time, so that a file
+A new version of the dataset is a new tag there. The engines download a
+copy of its tables from a release of NeuroLang on GitHub, which their URLs
+and md5s name. The TSVs are gzipped without their time, so that a file
 made again from the same data is the same.

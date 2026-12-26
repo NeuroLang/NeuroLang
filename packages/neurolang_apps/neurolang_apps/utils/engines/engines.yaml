@@ -252,6 +252,8 @@ engines:
   # README: how they were made, how to acknowledge them) at a tag; the
   # examples and guidance for the query assistant are in
   # structural_connectivity/ and functional_connectivity/.
+  # The engines download the tables of the dataset from NeuroLang's release
+  # engine-data, a copy: GitLab answers scripts with a page for humans.
   # What the two engines share: the Schaefer atlas of 400 parcels and the
   # sorts of the regions of their relations.
   connectivity_atlases:
@@ -331,10 +333,10 @@ engines:
     builtins: [exp, log, startswith, t_pvalue, fdr_threshold]
     relations:
       schaefer400_tian_structural_connectivity:
-        file: https://gitlab.inria.fr/dwasserm/neurolang-hcp-connectivity/-/raw/v2.4/tsv/schaefer400_17_tian_structural_connectivity.tsv.gz
+        file: https://github.com/NeuroLang/NeuroLang/releases/download/engine-data/schaefer400_17_tian_structural_connectivity.tsv.gz
         md5: 126953160cfafcc3cb5a43b04cd72a70
       destrieux_tian_structural_connectivity:
-        file: https://gitlab.inria.fr/dwasserm/neurolang-hcp-connectivity/-/raw/v2.4/tsv/destrieux_tian_structural_connectivity.tsv.gz
+        file: https://github.com/NeuroLang/NeuroLang/releases/download/engine-data/destrieux_tian_structural_connectivity.tsv.gz
         md5: 125084faf1b5bc76b37d76058a6ce40c
     acknowledgements:
       - >-
@@ -445,14 +447,14 @@ engines:
     builtins: [exp, log, startswith, t_pvalue, fdr_threshold]
     relations:
       schaefer400_tian_functional_connectivity:
-        file: https://gitlab.inria.fr/dwasserm/neurolang-hcp-connectivity/-/raw/v2.4/tsv/schaefer400_17_tian_functional_connectivity.tsv.gz
+        file: https://github.com/NeuroLang/NeuroLang/releases/download/engine-data/schaefer400_17_tian_functional_connectivity.tsv.gz
         md5: e5032f1964a1a2dae4e4365a9c2c3f45
       destrieux_tian_functional_connectivity:
-        file: https://gitlab.inria.fr/dwasserm/neurolang-hcp-connectivity/-/raw/v2.4/tsv/destrieux_tian_functional_connectivity.tsv.gz
+        file: https://github.com/NeuroLang/NeuroLang/releases/download/engine-data/destrieux_tian_functional_connectivity.tsv.gz
         md5: 8bb4dfa8856f0639422e72840e30ff3c
       # Parquet (x, y, z, label, r), the pairs whose |r| > 0.01.
       schaefer400_voxel_partial_functional_connectivity:
-        file: https://gitlab.inria.fr/dwasserm/neurolang-hcp-connectivity/-/raw/v2.5/parquet/schaefer400_17_voxel_partial_functional_connectivity.parquet
+        file: https://github.com/NeuroLang/NeuroLang/releases/download/engine-data/schaefer400_17_voxel_partial_functional_connectivity.parquet
         md5: 506de97fa50579fb5bba569d6c712971
     acknowledgements:
       - >-

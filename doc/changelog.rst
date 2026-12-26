@@ -17,6 +17,10 @@ format below, then move it to the appropriate version section when releasing.
 Unreleased
 ----------
 
+- The connectivity tables of the engines are downloaded from the
+  ``engine-data`` release of NeuroLang on GitHub: ``gitlab.inria.fr``, where
+  their dataset is published, now answers programs with a page for humans.
+
 **Breaking changes:**
 
 - A rule or query cannot use one name for both a predicate and a variable, as
