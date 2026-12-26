@@ -37,6 +37,7 @@ __all__ = [
     "ExpressionWalker",
     "WalkExpressionsOnceMixin",
     "WalkSharedExpressionsOnceMixin",
+    "ReplaceFunctors",
     "ReplaceSymbolWalker",
     "ReplaceVariables",
     "ReplaceSymbolsByConstants",
@@ -373,12 +374,34 @@ class ReplaceVariables(ReplaceExpressionWalker):
     """
     φ[y/x], the variables of a formula replaced. The predicate of an atom
     is not a variable, so it keeps its name: ``b(b)[y/b]`` is ``b(y)``, and
-    ∃b b(b) ≡ ∃y b(y).
+    ∃b b(b) ≡ ∃y b(y). A constant, a tuple too, has no variables.
     """
+    @add_match(Constant)
+    def constant(self, constant):
+        return constant
+
     @add_match(FunctionApplication(Symbol, ...))
     def atom(self, atom):
         args, changed = self.process_iterable_argument(atom.args)
         return atom.apply(atom.functor, args) if changed else atom
+
+
+class ReplaceFunctors(ReplaceSymbolWalker):
+    """
+    The functors of an expression replaced, and its variables kept: with
+    ``max`` the function, ``max(max)`` is that of the variable ``max``.
+    """
+    @add_match(FunctionApplication(Symbol, ...))
+    def application(self, application):
+        functor = self.replace_free_variable(application.functor)
+        args, changed = self.process_iterable_argument(application.args)
+        if functor is application.functor and not changed:
+            return application
+        return application.apply(functor, args)
+
+    @add_match(Symbol)
+    def variable(self, symbol):
+        return symbol
 
 
 class ReplaceSymbolsByConstants(ExpressionWalker):

@@ -1,7 +1,7 @@
 """
 A rule cannot use one name for both a predicate and a variable, as ``b`` in
 ``exists(b; b(b))``: it is confusing. A variable of a rule can be named like a relation that the rule
-does not use.
+does not use, or like a function, as ``count``.
 """
 from collections import defaultdict
 from itertools import product
@@ -10,7 +10,7 @@ import pytest
 
 from nl_expr.exceptions import ForbiddenExpressionError
 
-from ...frontend import NeurolangPDL
+from ...frontend import NeurolangDL, NeurolangPDL
 
 RULE = "b(x) :- r(x).\n"
 
@@ -59,6 +59,28 @@ def test_a_name_of_a_predicate_of_another_rule_is_a_variable(program):
     res = nl.execute_datalog_program(program)
 
     assert set(res) == {("a",), ("b",)}
+
+
+@pytest.mark.parametrize("engine", [NeurolangDL, NeurolangPDL])
+@pytest.mark.parametrize("name", ["count", "sum", "max", "exp"])
+@pytest.mark.parametrize("program, expected", [
+    ("ans(x, {v}) :- r(x, {v}).", {("a", 1), ("b", 2)}),
+    ("ans(x) :- r(x, {v}).", {("a",), ("b",)}),
+    ("ans(x, y) :- r(x, {v}), (y == {v} + 1).", {("a", 2), ("b", 3)}),
+    ("ans(x) :- r(x, {v}), ~({v} == 1).", {("b",)}),
+    ("ans(x, y) :- r(x, y), exists({v}; r(x, {v})).", {("a", 1), ("b", 2)}),
+    ("ans(count({v})) :- r(x, {v}).", {(2,)}),
+    ("ans({v}, count(x)) :- r(x, {v}).", {(1, 1), (2, 1)}),
+])
+def test_a_variable_is_not_the_function_of_its_name(
+    engine, name, program, expected
+):
+    nl = engine()
+    nl.add_tuple_set([("a", 1), ("b", 2)], name="r")
+
+    res = nl.execute_datalog_program(program.replace("{v}", name))
+
+    assert set(map(tuple, res)) == expected
 
 
 UNCERTAIN = {
@@ -138,8 +160,18 @@ def _not_e(db):
             for v, y in db["e"] if v == y
         ] + [(x, y) for _, x in db["e"] for y in db["s"]],
     ),
+    (
+        "ans(count, PROB) :- q(sum), e(sum, count), ~s(count).",
+        lambda db: [
+            (y,) for x, y in db["e"] if x in db["q"] and y not in db["s"]
+        ],
+    ),
+    (
+        "ans(p) :- PROB[COUNT(max; q(max)) >= 2] = p.",
+        lambda db: [()] if len(db["q"]) >= 2 else [],
+    ),
 ])
-def test_variables_named_like_relations_of_other_rules(program, answers):
+def test_variables_named_like_relations_or_functions(program, answers):
     nl = NeurolangPDL()
     for name, relation in UNCERTAIN.items():
         nl.add_probabilistic_facts_from_tuples(

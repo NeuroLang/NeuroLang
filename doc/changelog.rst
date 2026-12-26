@@ -67,6 +67,9 @@ Unreleased
   or a constant restricts, as in ``PROB[a(s), ~b(s) // chosen(s), c(s)]`` with
   an ``exists`` in each event, is lifted: the lifted solvers refused it with a
   *NotUnateException*.
+- A variable can be named like a function of the engine, as ``count`` or
+  ``sum``: ``ans(x, count) :- r(x, count)`` read the function instead of the
+  variable, and stopped with a *TypeError*.
 - A probabilistic query over only deterministic atoms that hold, as
   ``PROB[d('a')] = p`` or a condition ``p(x) // exists(z; d(z))``, failed with
   *unhashable type*.

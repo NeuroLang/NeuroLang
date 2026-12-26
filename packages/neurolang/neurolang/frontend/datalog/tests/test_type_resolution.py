@@ -605,7 +605,7 @@ class TestTypeResolutionMixin:
         # predicate eq(x, 5) where the functor is the operator).
         # The code skips non-Symbol functors without warning.
         eq_body = FunctionApplication(
-            Constant(Callable[..., bool])(lambda a: a == 5),
+            Constant[Callable[[int], bool]](lambda a: a == 5),
             (x,),
         )
 
