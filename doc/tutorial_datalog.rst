@@ -268,9 +268,12 @@ The name holds in the whole program, wherever it is written, and in the
 programs after it, until another ``:=`` changes it (in the REPL, a program
 with a query keeps its names, as its rules, to itself); a rule keeps the value
 it was written with.  It is then no longer a variable of the rules, except in
-the head of a rule with ``PROB`` or an aggregate, where it stays one.  A name
-has one value in a program, and a predicate cannot be given one.  It can be the
-probability of a fact, ``threshold::p('a')``.
+the head of a rule with ``PROB`` or an aggregate, where it stays one
+unless it is also inside a ``PROB``, ``EXPECT`` or ``REL_RISK`` of the body of
+a query.  A name has one value in a program, and a predicate cannot be given
+one.  It can be the probability of a fact, ``threshold::p('a')``.  Left out:
+``inspect``, ``why``, ``.graph`` and ``.datalog`` do not know the names a
+program defines.
 
 
 .. _datalog-doc-comments:

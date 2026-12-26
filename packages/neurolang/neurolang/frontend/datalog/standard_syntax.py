@@ -488,12 +488,9 @@ class DatalogTransformer(Transformer):
     def prob_head_rule(self, ast):
         # PROB[pred] :- body → [Conjunction((pred,)), IMPLICATION_token, body]
         head, _, body = ast
-        formulas = getattr(head, "formulas", ())
-        if len(formulas) != 1 or not isinstance(
-            getattr(formulas[0], "functor", None), Symbol
-        ):
+        pred, *others = getattr(head, "formulas", (head,))
+        if others or not isinstance(getattr(pred, "functor", None), Symbol):
             self.refused_head_rule(ast)
-        pred, = formulas
         prob = FunctionApplication(
             PROB, tuple(extract_logic_free_variables(pred))
         )
@@ -530,7 +527,7 @@ class DatalogTransformer(Transformer):
         # Children: [cmd_identifier_symbol, argument_expression]
         fn_sym = ast[0]     # Symbol, e.g. Symbol("count")
         arg_expr = ast[1]   # argument expression, e.g. Symbol("s")
-        return fn_sym(arg_expr)
+        return AggregationApplication(fn_sym, (arg_expr,))
 
     def rule(self, ast):
         head = ast[0]
