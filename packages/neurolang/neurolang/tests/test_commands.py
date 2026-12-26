@@ -372,6 +372,22 @@ def test_the_values_of_a_module_hold_in_the_whole_program(
     assert _rows(result) == expected
 
 
+@pytest.mark.parametrize("module, query", [
+    ("h(x) :- d(x), (x == w)\n", "ans(x) :- h(x)"),
+    ("v := w\n", "ans(x) :- d(x), (x == v)"),
+])
+def test_a_module_uses_the_values_named_before_its_import(
+    tmp_path, module, query
+):
+    module = _write(tmp_path / "module.dl", module)
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,), (3,)], name="d")
+    result = nl.execute_datalog_program(
+        f'w := 3\n.import("{module}")\n{query}'
+    )
+    assert _rows(result) == {(3,)}
+
+
 def test_import_paths_are_relative_to_the_importing_file(tmp_path):
     """A module imports the modules beside it, and the program read from a
     file the modules beside the file; without a file, they are relative
