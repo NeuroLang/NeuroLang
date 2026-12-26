@@ -59,6 +59,11 @@ Unreleased
   ``AttributeError``, the second was ignored and the last ignored its body.
   Write ``PROB[h(x)] :- p(x)`` or ``PROB[h(x)] :- p(x) // q(x)``.
 
+**Changes:**
+
+- The polars backend is experimental: for now it is neither tested nor
+  benchmarked. Its tests run with ``pytest --runpolars``.
+
 **Bug fixes:**
 
 - ``PROB[COUNT(x) θ k | a(x)]`` without a group variable gave no row when
