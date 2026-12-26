@@ -374,8 +374,12 @@ class ReplaceVariables(ReplaceExpressionWalker):
     """
     φ[y/x], the variables of a formula replaced. The predicate of an atom
     is not a variable, so it keeps its name: ``b(b)[y/b]`` is ``b(y)``, and
-    ∃b b(b) ≡ ∃y b(y).
+    ∃b b(b) ≡ ∃y b(y). A constant, a tuple too, has no variables.
     """
+    @add_match(Constant)
+    def constant(self, constant):
+        return constant
+
     @add_match(FunctionApplication(Symbol, ...))
     def atom(self, atom):
         args, changed = self.process_iterable_argument(atom.args)
