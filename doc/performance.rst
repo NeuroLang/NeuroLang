@@ -30,7 +30,8 @@ The main sections are:
 ``[RAS]`` — relational algebra sets
     ``backend``
         Which implementation stores and manipulates relations: ``pandas``
-        (default) or ``polars``.  The ``polars`` backend needs the
+        (default) or ``polars``.  The ``polars`` backend is experimental: for
+        now it is neither tested nor benchmarked.  It needs the
         optional dependencies ``pip install "neurolang[ras-polars]"``.
         Any other value, including the removed ``dask`` backend, raises a
         ``ValueError``.
