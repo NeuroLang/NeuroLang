@@ -230,7 +230,7 @@ def test_lost_predicate_is_not_reported_as_an_undefined_symbol():
     ("ans(x, total(y)) :- s(x, y).", "Symbol not found total\n"),
     ("ans(x, y) :- r(x) | s(x, y).", "r(x) ∨ s(x, y)."),
     (
-        "ans(p) :- PROB[COUNT(y) >= 2 // (r(x) | s(x, y))] = p.",
+        "ans(p) :- PROB[COUNT(y; (r(x) | s(x, y))) >= 2] = p.",
         "In a rule body",
     ),
 ])
