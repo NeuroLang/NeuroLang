@@ -1,0 +1,8 @@
+# Amendment 27, written by amend27_replay.py: the final programs of Amendment 26, new syntax, on the new engine
+  right in Amendment 26, refused now: 5
+  right in Amendment 26, right now: 256
+  wrong in Amendment 26, no program now: 1
+  wrong in Amendment 26, refused now: 11
+  wrong in Amendment 26, wrong now: 15
+  refused with ForbiddenExpressionError: The r of exists(r; ...) is another variable than the r outside of it: write the atoms on r: 10
+  refused with ForbiddenExpressionError: The r1 of exists(r1; ...) is another variable than the r1 outside of it: write the atoms o: 6
