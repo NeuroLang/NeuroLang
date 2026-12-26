@@ -2152,6 +2152,32 @@ def test_a_constant_result_of_aggregate_selects(head, result):
     assert set(rows.to_unnamed()) == {("a", 3)}
 
 
+@pytest.mark.parametrize("program, expected", [
+    (
+        "q(g, three, n) :- AGGREGATE[g](w(g, x), x < three @ sum(x)) = n\n"
+        "ans(g, y, n) :- q(g, y, n)", {("a", 3, 3), ("b", 3, 1)},
+    ),
+    (
+        "bound := 1 + 2\n"
+        "ans(g) :- AGGREGATE[g](w(g, x), x < bound @ sum(x)) >= bound",
+        {("a",)},
+    ),
+])
+def test_a_constant_is_used_inside_and_outside_of_aggregate(program, expected):
+    """It is no variable, whether of the session or of the program."""
+    nl = _weighed()
+    nl.add_symbol(3, name="three")
+    assert set(nl.execute_datalog_program(program).to_unnamed()) == expected
+
+
+def test_a_rule_of_an_aggregate_alone_leaves_no_other_rule():
+    nl = _weighed()
+    nl.execute_datalog_program("q(n, g) :- AGGREGATE[g](w(g, x) @ sum(x)) = n")
+    solution = nl.solve_all()
+    assert not any(symbol.is_fresh for symbol in nl.program_ir.symbol_table)
+    assert set(solution["q"].to_unnamed()) == {(n, g) for g, n in SUMS.items()}
+
+
 def test_aggregate_beside_an_aggregate_of_the_head():
     """The head aggregates the results: they were not grouped by."""
     result = _weighed().execute_datalog_program(

@@ -1250,12 +1250,8 @@ def test_aggregate_with_marg_body():
             Symbol("fresh_00000000")(x_, PROB(x_)), Conjunction((R_(x_),))
          ),
          Implication(
-             Symbol("fresh_00000001")(x_, count_(x_)),
+             p_(x_, count_(x_)),
              Conjunction((Symbol("fresh_00000000")(x_, p_),)),
-         ),
-         Implication(
-             p_(x_, cnt_),
-             Conjunction((Symbol("fresh_00000001")(x_, cnt_),)),
          ),)
     )
     assert weak_eq(result, expected)

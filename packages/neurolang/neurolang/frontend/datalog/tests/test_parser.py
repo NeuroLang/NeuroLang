@@ -1690,25 +1690,23 @@ def test_underscore_in_a_negation_or_a_disjunct_is_quantified_there():
 def test_agg_body_simple():
     """
     AGGREGATE[group](body @ count(var)) = result
-    → a rule of a fresh predicate that aggregates, and the main rule.
+    → Implication with AggregationApplication in head args.
     """
     res = parser(
         "study_count(r, c) :-"
         " AGGREGATE[r](reported_activation(s, x, y, z)"
         " & voxel_in_region(x, y, z, r) @ count(s)) = c"
     )
-    fml, main = res.formulas
+    fml = res.formulas[0]
     assert isinstance(fml, Implication)
-    aggregated = fml.consequent.functor
-    assert fml.consequent == aggregated(
-        Symbol("r"), Symbol("count")(Symbol("s"))
-    )
+    head_args = fml.consequent.args
+    assert len(head_args) == 2
+    assert head_args[0] == Symbol("r")
+    assert isinstance(head_args[1], AggregationApplication)
+    assert head_args[1].functor == Symbol("count")
+    assert head_args[1].args == (Symbol("s"),)
     assert isinstance(fml.antecedent, Conjunction)
     assert len(fml.antecedent.formulas) == 2
-    assert main == Implication(
-        Symbol("study_count")(Symbol("r"), Symbol("c")),
-        Conjunction((aggregated(Symbol("r"), Symbol("c")),)),
-    )
 
 
 def test_agg_body_empty_group():
