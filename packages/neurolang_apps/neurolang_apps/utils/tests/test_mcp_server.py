@@ -450,6 +450,8 @@ class TestWhy:
             "n_people(count(n)) :- person(n, a)\nans(c) :- n_people(c)", [3],
         )
         assert "count(n) = 3  aggregate" in _said(result)
+        result = session.why("ans(count(n)) :- PROB[person(n, a)] = p", [3])
+        assert "count(n) = 3  aggregate" in _said(result)
 
     @pytest.mark.parametrize("query, row, said", [
         ("ans(count(k)) :- pet(n, k), person(n, a)", [1], [
