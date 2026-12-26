@@ -1,0 +1,2 @@
+# preflight28.py gold; no model call
+208 questions, largest difference from the reference: names 3.2e-15, sets 3.2e-15, closed form of n3 3.3e-16; 0 warned of

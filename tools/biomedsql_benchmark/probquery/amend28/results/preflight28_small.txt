@@ -1,0 +1,2 @@
+# preflight28.py small; no model call
+360 checks on 12 random tables, 0 wrong, largest difference 2.6e-15

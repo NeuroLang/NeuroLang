@@ -1,0 +1,3 @@
+# preflight28.py prompts; no model call
+prompts of the two agents equal to amend26/prompts_given.txt, those of Amendment 27: True
+alonebase: the constant of the question's type; prompts/alonebase.txt shows it for 'A study is selected at random from those about motor control. State the probability that the left parietal operculum is active in it, through one parcel or several.'

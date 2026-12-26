@@ -1,0 +1,19 @@
+# leaks28.py; no model call
+1. names of the dataset in the language part: language
+2. SQL prompt: five words in a row of a question: none; reference answers: none
+2. language part: five words in a row of a question: none; reference answers: none
+2. dataset part: five words in a row of a question: none; reference answers: none
+2. whole NeuroLang prompt: five words in a row of a question: none; reference answers: none
+3. language part: 42 constructs, with the form of a question: none
+3. dataset part: 0 constructs, with the form of a question: none
+4. sample row value 'VisCent': asked in both-net-2, both-net-4, both-net-5, both-net-12, both-net-20, both-net-23, given-net-18
+4. sample row value 'cognitive control': asked in any-22, either-9, onlyfirst-11, given-17, reverse-20, any-net-9, both-net-17, given-net-7
+4. sample row value 'left visual cortex': asked in no question
+4. sample row value 'working memory': asked in either-17, onlyfirst-18, given-9, any-net-22, given-net-10
+2. prompt alone: five words in a row of a question: none; reference answers: none
+5. prompt alone: names of the dataset: ContB, DefaultA; words of a database: none
+2. prompt alonebase: five words in a row of a question: none; reference answers: none
+5. prompt alonebase: names of the dataset: ContB, DefaultA; words of a database: none
+5. questions whose reference equals the constant of their type to three decimals: any-19
+6. 16 wordings, 0 among the 118 of the earlier amendments; longest run of words shared: 6: at least one parcel of each; the x is active in it
+7. fields of questions_n28.json: id, level, question, split, template; of gold_n28.json: A, B, a, b, concept, free, gold, kind, n_train, one_constant, type, type_constant

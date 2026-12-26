@@ -1,0 +1,15 @@
+# cost.py: 192 scored and 16 development questions; Sonnet 5.5 at 2 and 10 USD per million tokens; no model call
+LLM alone  Qwen tokens per question 1106 in, 4239 out, 31 s; Sonnet 0.0141 USD per question expected, 0.0446 at most
+NeuroLang  Qwen tokens per question 27834 in, 1504 out, 24 s; Sonnet 0.0528 USD per question expected, 0.0707 at most
+SQL        Qwen tokens per question 13529 in, 2368 out, 26 s; Sonnet 0.0174 USD per question expected, 0.0507 at most
+Qwen on ILAAS, billed 0 USD: alone, alone with base rate, NeuroLang, SQL, three runs and development: 4.6 h with four clients
+Sonnet, alone and NeuroLang, 1 run and development: 13.92 USD expected, 23.98 at most
+Sonnet, alone and NeuroLang, 3 runs and development: 39.61 USD expected, 68.26 at most
+Sonnet, the four arms, 1 run and development: 20.46 USD expected, 43.81 at most
+Sonnet, the four arms, 3 runs and development: 58.24 USD expected, 124.70 at most
+Sonnet 5.5 in Amendment 27, NeuroLang: 0.0595 USD per question, 17.14 in all
+Sonnet 5.5 in Amendment 27, SQL: 0.0277 USD per question, 7.98 in all
+Sonnet, alone and NeuroLang, 1 run and development, at the cost of Amendment 27: 15.31 USD expected
+Sonnet, alone and NeuroLang, 3 runs and development, at the cost of Amendment 27: 43.58 USD expected
+Sonnet, the four arms, 1 run and development, at the cost of Amendment 27: 24.02 USD expected
+Sonnet, the four arms, 3 runs and development, at the cost of Amendment 27: 68.35 USD expected

@@ -1,0 +1,27 @@
+# pilot.py: stored answers scored on held-out studies, qwen-3.8-27b, post hoc; expected numbers left out
+A missing answer takes the mean, over the questions of its type, of the training share without the concept; answers are cut to [0, 1]
+
+## Amendment 23: 54 questions, 18 concepts; 2 dropped, less than one held-out study expected to meet the condition; mean outcome 0.041
+                         root mean sq. error          Brier x 1000 minus model alone                log x 1000 minus model alone   slope  missing answer 0
+model alone                            0.122                    +0.00 [+0.00, +0.00]                           +0.0 [+0.0, +0.0]    0.14        5       90
+SQL                                    0.146                  +6.36 [-12.13, +24.95]                       -29.7 [-153.5, +97.2]    0.33        0        0
+NeuroLang of then                      0.519              +254.36 [+156.59, +358.33]                   +1401.4 [+886.4, +2066.7]   -0.00        2        0
+reference                              0.020                  -14.42 [-25.65, -6.14]                      -117.5 [-206.0, -60.1]    0.99        0        0
+one number                             0.046                  -12.70 [-24.28, -4.00]                      -100.6 [-188.8, -40.2]     nan        0        0
+one number per type                    0.039                  -13.26 [-24.93, -4.80]                      -107.8 [-195.6, -50.7]    0.82        0        0
+concept left out                       0.021                  -14.38 [-25.36, -6.20]                      -116.6 [-204.7, -59.4]    0.93        0        0
+stated/observed in five equal-count bins: model alone: 0.000/0.035 0.000/0.032 0.000/0.028 0.029/0.031 0.233/0.078; SQL: 0.006/0.014 0.013/0.014 0.034/0.033 0.065/0.049 0.269/0.096; NeuroLang of then: 0.001/0.028 0.018/0.028 0.065/0.050 0.561/0.063 0.999/0.037; reference: 0.008/0.008 0.013/0.013 0.030/0.031 0.059/0.048 0.115/0.111
+
+## Amendment 26: 56 questions, 23 concepts; 32 dropped, less than one held-out study expected to meet the condition; mean outcome 0.036
+                         root mean sq. error  Brier x 1000 minus SQL with the advice        log x 1000 minus SQL with the advice   slope  missing answer 0
+SQL with the advice                    0.118                    +0.00 [+0.00, +0.00]                           +0.0 [+0.0, +0.0]    0.72        0        0
+NeuroLang, new syntax                  0.170                  +15.07 [-7.42, +47.63]                       +65.0 [-10.6, +188.2]    0.39        1        0
+reference                              0.047                  -11.63 [-27.61, -0.94]                         -29.4 [-66.5, -3.4]    1.05        0        0
+one number                             0.073                   -8.47 [-27.81, +5.54]                         -1.6 [-56.2, +46.4]     nan        0        0
+one number per type                    0.064                   -9.72 [-27.35, +2.68]                        -18.5 [-64.6, +15.8]    1.01        0        0
+concept left out                       0.054                  -10.90 [-26.97, +0.41]                         -25.6 [-64.0, +2.9]    1.07        0        0
+stated/observed in five equal-count bins: SQL with the advice: 0.006/0.008 0.010/0.003 0.025/0.012 0.057/0.045 0.244/0.115; NeuroLang, new syntax: 0.005/0.016 0.009/0.004 0.021/0.007 0.047/0.038 0.295/0.118; reference: 0.006/0.011 0.009/0.004 0.020/0.010 0.044/0.039 0.139/0.120
+
+## Amendment 26, all probability questions: answers more than 0.2 away from the reference
+SQL with the advice: 13 of 264
+NeuroLang, new syntax: 11 of 264; 10 of them reuse a name of exists(...), which the corrected engine refuses

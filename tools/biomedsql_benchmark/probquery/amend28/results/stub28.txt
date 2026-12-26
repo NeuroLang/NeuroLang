@@ -1,0 +1,19 @@
+# stub28.py: the runner against a stub on 127.0.0.1; no model call
+refused for PROTOCOL28.at: True
+refused for APPROVED28: True
+refused for FROZEN.sha256: True
+refused for is not the frozen file: True
+refused for ENGINE: True
+alone: 16 records of 16, 16 answers, 16 requests, 3 equal to the reference, 1 system prompts, tools []
+  the prompt sent is the one of prompts/: True
+  relaunch after losing one record: 1 request, 16 records
+alonebase: 16 records of 16, 16 answers, 16 requests, 3 equal to the reference, 8 system prompts, tools []
+  the prompt sent is the one of prompts/: True
+nl: 16 records of 16, 16 answers, 16 requests, 16 equal to the reference, 1 system prompts, tools ['check_query', 'describe_predicate', 'final_answer', 'list_predicates', 'run_query', 'search_values']
+  the prompt sent has the language and dataset parts of prompts/: True; saved whole as prompts/nl.txt
+  relaunch after losing one record: 1 request, 16 records
+sql: 16 records of 16, 16 answers, 16 requests, 3 equal to the reference, 1 system prompts, tools ['run_sql']
+  the prompt sent is the one of prompts/: True
+alarms on the stub's records: []
+alarm on a made-up internal error: ['qwen38-27b-ilaas-a28-nl/dev/S2.jsonl made-up']; once cleared: []
+the guard stops: exit 3, STOP written True

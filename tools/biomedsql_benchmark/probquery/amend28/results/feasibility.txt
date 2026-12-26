@@ -1,0 +1,25 @@
+# feasibility.py: 800 questions, 100 for each of 8 types, 38 concepts, 1510 held-out studies; no model
+reference from the training studies: median 0.078, 10 % to 90 % 0.026 to 0.247; mean stated 0.1140, mean outcome 0.1013, ratio +1.126 [+1.012, +1.276]
+
+Differences of score, baseline minus reference: above 0 the reference is better. 95 % interval, 2,000 draws of concepts and of held-out studies
+                            Brier x 1000              log score x 1000    share of the squared error of the baseline removed
+one                 +6.67 [+4.31, +8.81]       +33.46 [+26.24, +39.97]                          0.71
+type                +3.24 [+1.72, +4.68]       +16.06 [+10.89, +21.11]                          0.54
+free                +1.05 [+0.13, +1.99]          +4.63 [+1.27, +8.17]                          0.27
+
+By type, Brier x 1000, baseline minus reference
+any           mean outcome 0.067  one     +3.60 [+2.08, +5.14]  type     +1.72 [+0.09, +3.78]  free     +0.21 [-0.77, +1.57]
+either        mean outcome 0.114  one     +3.24 [+0.54, +7.08]  type     +3.28 [+0.81, +6.71]  free     +1.19 [-0.35, +3.41]
+onlyfirst     mean outcome 0.065  one     +3.95 [+2.76, +5.15]  type     +1.87 [+0.61, +3.54]  free     +0.33 [-0.24, +1.00]
+given         mean outcome 0.096  one     +3.29 [+0.25, +6.43]  type     +3.49 [+0.55, +6.37]  free     +0.56 [-0.66, +1.80]
+reverse       mean outcome 0.046  one     +5.33 [+4.00, +6.59]  type     +1.14 [+0.22, +2.35]  free     +0.11 [-0.09, +0.35]
+any-net       mean outcome 0.149  one    +7.21 [+2.33, +13.67]  type    +5.84 [+2.27, +10.41]  free     +2.08 [-0.85, +5.74]
+both-net      mean outcome 0.042  one     +4.72 [+3.24, +6.00]  type     +0.09 [-0.66, +0.81]  free     -0.05 [-0.64, +0.42]
+given-net     mean outcome 0.231  one   +22.00 [+7.40, +36.66]  type    +8.49 [+0.98, +15.50]  free     +3.99 [-0.54, +8.48]
+
+Calibration: logistic slope and intercept at slope 1; stated and observed mean in five equal-count bins
+reference   slope +0.94 [+0.85, +1.01]  intercept -0.15 [-0.30, -0.01]  0.027/0.027  0.048/0.041  0.080/0.071  0.139/0.125  0.277/0.242
+type        slope +0.94 [+0.82, +1.05]  intercept -0.11 [-0.25, +0.03]  0.044/0.044  0.066/0.061  0.094/0.080  0.130/0.121  0.221/0.200
+free        slope +0.90 [+0.81, +0.99]  intercept -0.11 [-0.26, +0.02]  0.024/0.030  0.050/0.044  0.081/0.073  0.141/0.130  0.260/0.231
+
+Skill over the concept-free share, total Brier: +0.0123 [+0.0015, +0.0233]; over one number: +0.0732 [+0.0522, +0.0903]
