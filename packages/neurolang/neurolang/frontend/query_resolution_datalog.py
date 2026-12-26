@@ -413,21 +413,16 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             code if isinstance(code, ir.Expression)
             else self.datalog_parser(code)
         )
-        definitions = [
-            formula for formula in intermediate_representation.formulas
-            if isinstance(formula, (ir.Statement, ir.Command))
-        ]
-        if definitions:
-            # the names a program, or a module it imports, gives a value
-            # hold in all of it, and in its queries, translated before its
-            # rules are added
-            self._walk_program(definitions)
-            intermediate_representation = logic.Union(tuple(
-                formula for formula in intermediate_representation.formulas
-                if not isinstance(formula, (ir.Statement, ir.Command))
-            ))
+        counts = self._rule_counts()
+        # the names that a program, or a module it imports, gives a value
+        # hold in all of it: they are defined before it is translated
+        first = (ir.Statement, ir.Command)
+        formulas = intermediate_representation.formulas
+        self._walk_program([f for f in formulas if isinstance(f, first)])
         intermediate_representation = probabilities_as_rules(
-            intermediate_representation, self.symbol_table
+            logic.Union(tuple(
+                f for f in formulas if not isinstance(f, first)
+            )), self.symbol_table
         )
         self._check_variable_names(intermediate_representation.formulas)
         queries = [
@@ -446,7 +441,6 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             rule, helpers = rule_to_datalog(logic.Implication(
                 queries[0].head, queries[0].body
             ), self.symbol_table)
-            counts = self._rule_counts()
             # The rules of the program come first: the types of the query
             # are resolved with them.
             self._walk_program(self._typed_rules([
@@ -468,7 +462,7 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             )
         else:
             return self._execute_named_queries(
-                intermediate_representation, queries,
+                intermediate_representation, queries, counts,
                 show_rewritten=show_rewritten, dry_run=dry_run,
                 show_ra=show_ra,
             )
@@ -494,8 +488,8 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
                 )
 
     def _execute_named_queries(
-        self, intermediate_representation, queries, show_rewritten=False,
-        dry_run=False, show_ra=False,
+        self, intermediate_representation, queries, counts,
+        show_rewritten=False, dry_run=False, show_ra=False,
     ):
         """
         Execute the several queries of a program, ``ans[name](...) :-
@@ -514,7 +508,6 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
                     )
                 )
             )
-        counts = self._rule_counts()
         self._walk_program(
             [
                 rule
