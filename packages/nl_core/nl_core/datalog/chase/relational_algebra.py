@@ -15,7 +15,7 @@ from nl_expr.expressions import (
     Constant, Expression, FunctionApplication, Symbol,
 )
 from nl_expr.expression_walker import (
-    ExpressionWalker, ReplaceSymbolWalker, add_match,
+    ExpressionWalker, ReplaceFunctors, ReplaceSymbolWalker, add_match,
 )
 from nl_expr.logic.expression_processing import ExtractRelationalAtoms
 from nl_expr.logic.unification import apply_substitution_arguments
@@ -790,7 +790,7 @@ class ChaseNamedRelationalAlgebraMixin:
     @_cached_in_chase
     def translate_conjunction_to_named_ra(self, conjunction, columns=None):
         builtin_symbols = self._builtin_symbols()
-        rsw = ReplaceSymbolWalker(builtin_symbols)
+        rsw = ReplaceFunctors(builtin_symbols)
         conjunction = rsw.walk(conjunction)
         traslator_to_named_ra = TranslateToNamedRAWithNaryJoins()
         LOG.info(f"Translating and optimising CQ {conjunction} to RA")

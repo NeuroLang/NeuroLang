@@ -70,8 +70,8 @@ class DatalogProgramNegationMixin(NegationOfTruthValueMixin):
     )
     def statement_intensional(self, expression):
         original_expression = expression
-        consequent = self.walk(expression.consequent)
-        antecedent = self.walk(expression.antecedent)
+        consequent = self.resolve_session_symbols((), expression.consequent)
+        antecedent = self.resolve_session_symbols((), expression.antecedent)
         expression = Implication(consequent, antecedent)
 
         check_head_is_a_predicate(

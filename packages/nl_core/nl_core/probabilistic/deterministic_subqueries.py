@@ -13,7 +13,9 @@ from itertools import chain
 from ..datalog.expression_processing import EQ, extract_logic_atoms
 from ..datalog.range_restriction import unbound_variables_error
 from ..datalog.translate_to_named_ra import TranslateToNamedRA
-from nl_expr.expression_walker import ReplaceSymbolWalker, add_match
+from nl_expr.expression_walker import (
+    ReplaceFunctors, ReplaceSymbolWalker, add_match,
+)
 from nl_expr.expressions import Constant, FunctionApplication, Symbol
 from nl_expr.logic import Conjunction, ExistentialPredicate, Negation
 from nl_expr.logic.expression_processing import extract_logic_free_variables
@@ -196,7 +198,7 @@ class ReplaceDeterministicNegations(LogicExpressionWalker):
         to probabilistic sets; the functions the program knows by name
         are their values.
         """
-        formula = ReplaceSymbolWalker(self.program.builtins()).walk(formula)
+        formula = ReplaceFunctors(self.program.builtins()).walk(formula)
         symbol = Symbol.fresh()
         self.relations[symbol] = materialised_relation(
             formula, columns, self._relations()
