@@ -59,7 +59,7 @@ from ..standard_syntax import (
     parse_rules,
     parser,
 )
-from ..syntax_preprocessing import rule_to_datalog
+from ..syntax_preprocessing import probabilities_as_rules, rule_to_datalog
 
 
 EQ = Constant(eq)
@@ -309,15 +309,10 @@ def parse_translated(code):
     """The program, its PROB and MARG translated into rules as the engine
     translates them."""
     formulas = []
-    for formula in parser(code).formulas:
-        is_query = isinstance(formula, Query)
-        if is_query:
-            formula = Implication(formula.head, formula.body)
+    for formula in probabilities_as_rules(parser(code), {}).formulas:
         if isinstance(formula, Implication):
             formula, rules = rule_to_datalog(formula, {}, TranslateProbability)
             formulas.extend(rules)
-        if is_query:
-            formula = Query(formula.consequent, formula.antecedent)
         formulas.append(formula)
     return Union(tuple(formulas))
 

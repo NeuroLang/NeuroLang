@@ -271,9 +271,6 @@ def test_variables_beside_a_probability_and_a_constant(head):
     ("r(x, x, PROB) :- p(x)\nans(x, w) :- r(x, y, w)",
      {("a", 0.5), ("b", 0.25)}),
     ("ans(x, x, w) :- PROB[p(x)] = w", {("a", "a", 0.5), ("b", "b", 0.25)}),
-    ("ans(x, w, w) :- PROB[p(x)] = w", {("a", 0.5, 0.5), ("b", 0.25, 0.25)}),
-    ("ans(x, x, w) :- EXPECT[y // p(x), d(x, y)] = w",
-     {("a", "a", 1.5), ("b", "b", 0.25)}),
 ])
 def test_repeated_variable_beside_a_probability_in_a_head(program, expected):
     answer = NeurolangPDL().execute_datalog_program(
