@@ -193,6 +193,21 @@ def test_aggregate_ranges_over_the_other_variables(engine, program):
     assert _aggregate(engine, program) == {(7,)}
 
 
+@pytest.mark.parametrize("program, expected", [
+    ("ans(one, sum(x)) :- d2(one, x), exists(g; k(g)).", {(1, 3), (2, 4)}),
+    ("ans(sum(one)) :- exists(g; d2(g, one)).", {(6,)}),
+])
+def test_aggregate_of_a_variable_named_as_a_session_constant(
+    program, expected
+):
+    """It is a variable, as in a body without an ``exists``."""
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1, 1), (1, 2), (2, 1), (2, 3)], name="d2")
+    nl.add_tuple_set([(1,), (2,)], name="k")
+    nl.add_symbol(1, name="one")
+    assert set(nl.execute_datalog_program(program).to_unnamed()) == expected
+
+
 def test_aggregate_of_probabilities_beside_a_quantifier():
     """``d1`` and ``d2`` have two groups each, and one probability."""
     program = "ans(sum(p)) :- PROB[pr(x)] = p, exists(g; e(x, g), r(x))."
