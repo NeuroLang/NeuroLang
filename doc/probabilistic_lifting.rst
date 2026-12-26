@@ -384,6 +384,126 @@ not. The form ``monus(l, times(l, r)) = monus(l, r)``, where ``r``
 contains ``l``, holds for Boolean values as the condition does; it is not an
 identity of every semiring.
 
+*Ground queries: breaking the cycles.* The fixpoint computes the value of
+every atom of a component, each about as large as the answer, at every
+round. For one pair of a random graph of 30 nodes, ``path(n0, n29)``, the
+component holds ``path(z, n29)`` for 25 nodes ``z`` and the fixpoint builds
+313,275 SDD nodes through the frontend (``NeurolangPDL``). In an earlier
+measurement, not reproduced through the frontend, it took 10 rounds and built
+341,891, where the cycle-broken formula of ProbLog builds 15,121 in the same
+manager and the same variable order. ProbLog's own
+Tp-compilation (``fsdd``) builds as many as the fixpoint (241,988 in a
+right-linear manager): the cost is that of the fixpoint, which pays off when
+the query asks for many atoms of a component, as all the pairs of a graph.
+So, if ``[PROBABILISTIC_SOLVER] max_cycle_breaking_states`` is above 0 (it
+is 0, off, by default: see *Cost*), a recursive component that exactly one
+formula refers to, the query's or that of an atom of another component, as
+a ground query's (however many atoms that formula refers to; a component
+that two formulas refer to, as two rows of a query, keeps the fixpoint), is
+solved instead by breaking its cycles, the proof-based conversion of
+[Mantadelis2010]_ that ProbLog applies by default ([Fierens2015]_, section
+5.2; ``problog/cycles.py``), if its rules are linear, the semiring is
+``idempotent`` (below) and it has at most that many states (below).
+A component that is one simple cycle (each of its atoms refers to one atom of
+it) keeps the fixpoint: breaking its cycle would visit about :math:`n^2`
+states against :math:`n` updates. Each other component keeps the fixpoint.
+
+The value of an atom ``a`` of the component in a derivation whose atoms above
+it are ``A`` is that of its formula with the atoms of ``A`` False. It
+depends on ``A`` only through the *region* of ``a``, the atoms of the
+component that ``a`` reaches without going through ``A`` (``a`` included): a
+derivation of ``a`` that avoids ``A`` uses only atoms of its region, and an
+atom of the component that the region refers to and is not in it is in
+``A``. So each *state*, an atom and its region, is evaluated once
+(``break_cycles``), where ProbLog keys the copies of a node on the cycles
+broken below it and its content. The walker ``ReferredStates`` gives the
+states that the formula of a state refers to (``children``): an atom ``b``
+that ``a`` refers to, if it is neither ``a`` nor in ``A``, has the region
+that ``b`` reaches in that of ``a`` without ``a``, a strict subset of it. The
+states are found from those of the atoms that the query's formula refers to,
+whose region is the whole component, by walking the formula of each state in
+turn from a list of the states left to visit (no recursion, whatever the
+length of the cycles). A state refers only to states of smaller regions, so
+they have no cycle: ``strongly_connected_components`` numbers each in a
+component of its own, those it refers to first, and they are evaluated in
+that order, each with the values of the states it refers to given to their
+atoms.
+
+*Correctness.* In a world, an atom is in the least model if and only if it
+has a proof tree, and then a minimal one, with no atom below itself on a
+branch (above). By induction on the size of the region, the value of a state
+``(a, R)`` holds in the worlds where ``a`` has a proof tree whose atoms of the
+component, on each branch from ``a``, are in ``R`` and are not repeated: a
+rule instance of ``a`` holds with each of its atoms ``b`` of the component
+replaced by the value of its state ``(b, R_b)`` exactly when each ``b`` has
+such a tree whose branches avoid ``a`` and the atoms outside ``R``, and those
+branches, which start at ``b``, are then in ``R_b``. The other atoms of the
+formula are of lower components, with final values, so the formula is
+monotone in the atoms of the component, and a negation is that of a lower
+atom or of an atom that its ``left`` requires, as for the fixpoint. With
+``R`` the whole component, the value of an atom is that of its minimal proof
+trees, the least model, the value of the fixpoint. In a semiring, the value
+is the ``plus`` of the derivations without a repeated atom, that of the
+fixpoint if ``plus`` is idempotent and absorbs ``times`` (``a plus (a times
+b) = a``), as for the fixpoint. A semiring says so with the attribute
+``idempotent`` of :class:`~neurolang.probabilistic.ground_circuit.Evaluate`
+(False by default, True for the SDDs), and any other keeps the fixpoint,
+with what it gives: a counting semiring would count the derivations without
+a repeated atom, not the value of the fixpoint, and one whose ``plus`` is
+idempotent but does not absorb ``times``, as :math:`(\max, +)` with
+positive weights, would give a value on a cycle where the fixpoint does not
+converge and is declined.
+
+*Cost.* For linear rules (each derivation conjoins at most one atom of the
+component, ``ConjoinedReferences``), a proof is a chain and the states are
+those of the paths from the atoms queried: 1,742 states for the random graph
+of 30 nodes, which build 77,952 SDD nodes in all against 313,275 for the
+fixpoint (both through the frontend), and 12,493 for a grid of 5 by 5 nodes
+with its edges both ways. They can be exponentially many in the size of the
+component: for one pair of the complete graph of :math:`n` nodes, from the
+:math:`k = n - 1` entries that the query refers to, :math:`k + (2^k - 1) + k
+(2^k - 2)`, 1,016 for 8 nodes. So ``break_cycles`` counts them before it
+evaluates any, about 0.1 ms each on a quiet machine (0.16 to 0.4 ms measured
+at a load average of 20 to 50): past ``max_cycle_breaking_states`` the
+component is left to the fixpoint, after up to some 2 s of counting on a
+quiet machine at a limit of 20,000 (3 to 8 s measured under that load). The
+argument above holds for any rules, but a rule that conjoins two atoms of the
+component, as ``path(x, y) :- path(x, z), path(z, y)``, gives proof trees
+whose branches each carry their ancestors, and the states multiply (more than
+100,000 for a component of 36 atoms whose fixpoint takes 0.5 s): such a
+component keeps the fixpoint.
+
+Breaking the cycles is not faster on every graph, so it is off by default.
+The fixpoint evaluates each atom of the component at each round, each value
+as large as the answer; breaking the cycles evaluates each state once, each
+value smaller, but the states can be many more than the evaluations of the
+fixpoint. Solve time (inside ``solve_components``) at a limit of 20,000,
+against the fixpoint, measured on a machine shared with other jobs (load
+average 20 to 55, so on a quiet machine the times are lower and the ratios
+are what to read; each range is that of two measurement series): one pair of
+the complete graph of 8 nodes takes 3 s instead of 38 to 43 s, of a grid of 5
+by 5 nodes with its edges both ways 3.6 s instead of 38 to 62 s, of four
+random graphs of 50 nodes with 2 edges a node 0.07 to 0.12 s, 1.5 to 3.4 s,
+0.46 to 0.61 s and 0.48 to 0.55 s instead of 41 to 76 s, 2.2 to 5.9 s, 29 to
+62 s and 8.8 to 18.6 s (the second gains only a factor of 1.5 to 1.7), and
+every atom of a ladder of 2 by 15 nodes 3.3 s where the fixpoint does not
+finish in 210 s. But every atom of the grid of 4 by 4 nodes takes 2.0 to
+2.3 s instead of 0.18 to 0.34 s, one pair of a fifth random graph of 50 nodes
+1.1 s instead of 0.43 s, one pair of a ring of 200 nodes with a chord 0.22 to
+0.25 s instead of 0.08 to 0.10 s (also when the query refers to a single atom
+of the component), every atom of a ring of 50 nodes with a chord 0.4 to 0.6 s
+instead of 0.02 to 0.03 s, and every atom of a ring of 150 or 200 nodes with
+a chord, of more than 20,000 states, pays 4 to 8 s of counting (some 2 s on a
+quiet machine) before its fixpoint. No property of the component that was
+measured tells the two cases apart before the work is done: the states
+(1,016 for the complete graph of 8 nodes and 5,443 for a random graph that
+gains, 2,174 for the random graph that loses and 400 for the ring), the
+atoms and edges of the component (63 edges between 32 atoms for the random
+graph that loses, 65 between 31 for one that gains), nor the number of
+atoms that the query refers to (one atom: gains on random graphs, losses
+on the rings). A query that asks for one atom of a large component of a
+dense graph is the case to turn it on for.
+
 A semiring is a pattern walker, a subclass of
 :class:`~neurolang.probabilistic.ground_circuit.Evaluate` with a rule for each
 of its operations on the formulas (``times`` on a ``Conjunction``, ``plus``
@@ -396,7 +516,9 @@ one query, one call of ``solve_components``. ``plus`` must be
 idempotent and absorbing, as the SDDs or :math:`(\max, \times)`: on cyclic
 data a counting semiring does not converge and is declined, as is one without
 ``monus`` for a query with a negation or a choice (the base walker declines a
-``Negation``, so also one that is not ``left and not right``).
+``Negation``, so also one that is not ``left and not right``). A semiring
+whose ``plus`` is so sets ``idempotent = True``; without it, the cycles of a
+ground query are not broken but taken to the fixpoint.
 
 Three traps of a subclass. Every rule handles a False formula, whose value is
 None, itself (a ``Conjunction`` rule gives None if one of its formulas is
@@ -415,15 +537,18 @@ reused between queries.
 The default SDDs number the choice facts first, in the order of their first
 evaluation, in a manager whose vtree is nearly balanced over them, and each
 other fact by ``add_var_after_last`` in the order of its first evaluation,
-which is how the SDD manager of ProbLog 2 (``problog/sdd_formula.py``) adds
-each variable after the last, a right-linear layout. That layout is cheap for
-the long chains of facts of a recursion, as the diagram of a derivation along
-a chain follows the order of the chain. It makes a long choice quadratic, as
-the formula of its :math:`k`-th option is the negation of all the options
-before it, and it can crash the SDD library on a choice followed by a long
-chain of facts: a choice keeps a nearly balanced region (the facts added
-after the last extend the right spine, so the last leaves of the region are
-not balanced).
+a right-linear layout. This layout is NeuroLang's: ProbLog 2.3 creates the
+manager with all its variables at once (``sdd_formula.build_sdd`` sets
+``init_varcount`` to the number of atoms, ``SDDManager.__init__`` calls
+``SddManager(var_count=...)``), under the balanced vtree of the SDD library,
+and does not call ``add_var_after_last`` on its default path. The
+right-linear layout is cheap for the long chains of facts of a recursion, as
+the diagram of a derivation along a chain follows the order of the chain. It
+makes a long choice quadratic, as the formula of its :math:`k`-th option is
+the negation of all the options before it, and it can crash the SDD library
+on a choice followed by a long chain of facts: a choice keeps a nearly
+balanced region (the facts added after the last extend the right spine, so
+the last leaves of the region are not balanced).
 
 A function application or an aggregation in the head of a recursive
 predicate is declined. A negation of a lower stratum is supported, in a
@@ -3900,6 +4025,11 @@ References
 .. [Fink2016] R. Fink and D. Olteanu. *Dichotomies for queries with
    negation in probabilistic databases*. ACM Transactions on Database
    Systems, 41(1), 1–47, 2016.
+
+.. [Mantadelis2010] T. Mantadelis and G. Janssens. *Dedicated tabling for a
+   probabilistic setting*. In Technical Communications of the 26th
+   International Conference on Logic Programming (ICLP), LIPIcs 7,
+   124–133, 2010. https://doi.org/10.4230/LIPIcs.ICLP.2010.124
 
 .. [Nafar2025] A. Nafar, K. B. Venable and P. Kordjamshidi. *Reasoning over
    uncertain text by generative large language models*. In Proceedings of
