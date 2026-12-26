@@ -987,6 +987,8 @@ def count_probability_rules(probability, outside):
     rules, atom = count_rules(
         x, terms, known_terms, event, known, probability.result, outside
     )
+    if len(rules) == 1:  # it is a PROB, not a sum of them
+        return rules, atom
     # what has probability 0 has no row, as with PROB
     return rules, Conjunction((
         atom, Constant(gt)(probability.result, Constant(0.))
