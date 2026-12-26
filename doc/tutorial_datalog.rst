@@ -263,13 +263,14 @@ both strings and numbers (see Part 8 for more comparisons).
     double(x) := x * 2
     ans(x) :- size(x, a), (a > double(threshold)).
 
-The name holds in the whole program, wherever it is written, and in the
-programs after it, until another ``:=`` changes it (in the REPL, a program
-with a query keeps its names, as its rules, to itself); a rule keeps the value
-it was written with.  It is then no longer a variable of the rules, except in
-the head of a rule with ``PROB`` or an aggregate, where it stays one
-unless it is also inside a ``PROB``, ``EXPECT`` or ``REL_RISK`` of the body of
-a query.  A name has one value in a program, and a predicate cannot be given
+The name holds in the whole program, wherever it is written, in the modules
+imported below it, and in the programs after it, until another ``:=`` changes
+it (in the REPL, a program with a query keeps its names, as its rules, to
+itself); a rule keeps the value it was written with.  It is then no longer a
+variable of the rules, except as an argument of a head that has ``PROB`` or an
+aggregate, where it stays one unless it is also inside a ``PROB``, ``EXPECT``
+or ``REL_RISK`` of the body of a query.  An argument of a fact is a value, not
+a name.  A name has one value in a program, and a predicate cannot be given
 one.  It can be the probability of a fact, ``threshold::p('a')``.
 
 
