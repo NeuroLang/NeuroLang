@@ -62,8 +62,8 @@ plans`_, its proof.
    after them is deterministic, so the ``REL_RISK`` is solved by them exactly when
    the three ``PROB`` rules are, and is an error with the lifted solvers
    only as soon as one is refused. It is solved where the hand-written
-   ``PROB[a // ~b]`` is not: negating an existential event is outside the
-   non-repeating queries with negation, while here no negation remains.
+   ``PROB[a // ~b]`` is not: a :math:`b` that repeats a relation is outside
+   the non-repeating queries with negation, while here no negation remains.
    The three queries share atoms and are solved one after the other, each
    planned on its own.
 
@@ -1407,7 +1407,10 @@ only:
 
 * a conjunction is the join of its positive conjuncts, filtered by its
   comparisons, from which its negated conjuncts are removed with
-  ``Difference``, :math:`P[A \land \lnot B] = P[A]\,(1 - P[B])`;
+  ``Difference``, :math:`P[A \land \lnot B] = P[A]\,(1 - P[B])`. Without
+  positive conjuncts, as in :math:`\lnot R(\mathtt{a})` or
+  :math:`\lnot\exists x\, R(x)`, they are removed from what is certain,
+  :math:`P[\lnot B] = 1 - P[B]`;
 * a disjunction of formulas with the same free variables is their
   independent union;
 * :math:`\exists \bar v\, (\varphi_1 \lor \varphi_2)` is planned as
@@ -2651,7 +2654,12 @@ Non-repeating queries
      selection; for a negation whose free variables are bound by the
      positive conjuncts (checked in ``_conjunction_plan``),
      ``Difference`` computes :math:`P[A\theta]\,(1 - P[N\theta])` as for an
-     independent negation above. Atoms with constants or repeated
+     independent negation above. Negations without a positive conjunct
+     must thus have no free variable. As :math:`\lnot N \equiv \top \land
+     \lnot N`, they are removed from the relation of the empty tuple with
+     probability 1, that of :math:`\top` (``certain_succ_answer``), which
+     is independent of every event: :math:`P[\lnot N] = 1\,(1 - P[N])`,
+     and so on for each further negation. Atoms with constants or repeated
      variables are selected on named columns (``NonRepeatingPlanner.atom``);
    * *disjunction*: its disjuncts have the same free variables (checked in
      ``NonRepeatingPlanner.disjunction``) and are independent, so

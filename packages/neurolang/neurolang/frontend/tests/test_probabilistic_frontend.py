@@ -5181,17 +5181,14 @@ def test_no_row_of_probability_0(solvers, program, expected):
 
 
 @pytest.mark.parametrize("program, expected", [
-    ("ans(PROB) :- ~q(0)", set()),
     (
         "t(x) :- p(x)\nt(x) :- t(y), s(x, y)\nans(x, PROB) :- t(x)",
         {(1, .5)}
     ),
 ])
 def test_no_row_of_probability_0_of_model_counting(program, expected):
-    """Queries that some lifted solver declines."""
-    result = _possible_and_impossible_facts(
-        weighted_model_counting
-    ).execute_datalog_program(program)
+    """Queries that the default solvers leave to model counting."""
+    result = _possible_and_impossible_facts().execute_datalog_program(program)
     _assert_same_rows(result, expected)
 
 
@@ -5205,6 +5202,7 @@ def test_no_row_of_probability_0_of_model_counting(program, expected):
     ("~p(0), ~p(1)", .5),
     ("~exists(x; p(x), q(x))", 1 - .5 * .4),
     ("~exists(x; q(x), (x > 0) | p(x))", .6 * .5),
+    ("~exists(x; q(x), (x > 0), (x == 1))", .6),
     ("~(q(1), ~p(1))", 1 - .4 * .5),
     ("~q(1) | p(1)", 1 - .4 * .5),
     # h is a choice
