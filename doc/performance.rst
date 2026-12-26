@@ -97,7 +97,7 @@ The main sections are:
         are the same.  See :ref:`events sharing rows <shared-rows>`.
 
     ``max_count_conjuncts`` (200), ``max_unlifted_count`` (4)
-        Limits of ``PROB[COUNT(x) >= k]``: the greatest number of conjuncts
+        Limits of ``PROB[COUNT(x; a) >= k]``: the greatest number of conjuncts
         of its query, and the greatest count of a disjunction of events,
         which the lifted solvers do not plan.
 
