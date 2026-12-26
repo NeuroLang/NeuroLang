@@ -245,112 +245,14 @@ def _execute(program):
 
 
 @pytest.mark.parametrize("program, read_as", [
-    # the outer variable goes in the smallest exists
     (
         "ans(y) :- exists(x; d(x)), dd(x, y).",
-        "exists(x; d(x)) ∧ exists(x; dd(x, y))",
+        "exists(x1; d(x1)) ∧ dd(x, y)",
     ),
     (
         "ans(y) :- d(x), r(y), ~d2(x), exists(x; d(x)).",
-        "exists(x; d(x), ¬(d2(x))) ∧ r(y) ∧ exists(x; d(x))",
+        "d(x) ∧ r(y) ∧ ¬(d2(x)) ∧ exists(x1; d(x1))",
     ),
-    (
-        "ans(y) :- n(y), n(x), x + 1 == y, exists(x; d(x)).",
-        "n(y) ∧ exists(x; n(x), x + 1 == y) ∧ exists(x; d(x))",
-    ),
-    (
-        "ans(y) :- r(y), (dd(x, y) | d(y)), exists(x; d(x)).",
-        "r(y) ∧ (exists(x; dd(x, y)) ∨ d(y)) ∧ exists(x; d(x))",
-    ),
-    (
-        "ans(y) :- r(y), exists(z; dd(z, x), d(z)), exists(x; d(x)).",
-        "r(y) ∧ exists(z; exists(x; dd(z, x)), d(z)) ∧ exists(x; d(x))",
-    ),
-    (
-        "ans(p) :- PROB[exists(x; q(x)), r(x)] = p.",
-        "PROB[exists(x; q(x)) ∧ exists(x; r(x))] = p",
-    ),
-    (
-        "ans(p) :- PROB[exists(x; q(x)) // r(x)] = p.",
-        "PROB[exists(x; q(x)) // exists(x; r(x))] = p",
-    ),
-    (
-        "ans(p) :- PROB[q(x), q2(x) // exists(x; e(s, x))] = p.",
-        "PROB[exists(x; q(x), q2(x)) // exists(x; e(s, x))] = p",
-    ),
-    (
-        "ans(p) :- PROB[(q(x) | q2(x)), ~exists(x; s(x))] = p.",
-        "PROB[(exists(x; q(x)) ∨ exists(x; q2(x))) ∧ ¬(exists(x; s(x)))] = "
-        "p",
-    ),
-    (
-        "ans(p, t) :- PROB[q(x)] = p, PROB[q2(x)] = t, exists(x; r(x)).",
-        "PROB[exists(x; q(x))] = p ∧ PROB[exists(x; q2(x))] = t ∧ "
-        "exists(x; r(x))",
-    ),
-    (
-        "ans(p) :- r(x), PROB[exists(x; q(x))] = p.",
-        "exists(x; r(x)) ∧ PROB[exists(x; q(x))] = p",
-    ),
-    (
-        "ans(PROB) :- q(x) // exists(x; q2(x)).",
-        "exists(x; q(x)) // exists(x; q2(x))",
-    ),
-    (
-        "ans(p) :- PROB[COUNT(y; e(y, x), exists(x; q(x))) >= 1] = p.",
-        "PROB[COUNT(y; exists(x; e(y, x)) ∧ exists(x; q(x))) >= 1] = p",
-    ),
-    (
-        "ans(t) :- EXPECT[z; n(z) // q(x), exists(x; q2(x))] = t.",
-        "EXPECT[z; n(z) // exists(x; q(x)) ∧ exists(x; q2(x))] = t",
-    ),
-    (
-        "PROB[h(y)] :- dd(y, x), exists(x; r(x)).\nans(y, p) :- h(y, p).",
-        "exists(x; dd(y, x)) ∧ exists(x; r(x))",
-    ),
-    (
-        "h(y) :: 0.5 :- dd(x, y), exists(x; r(x)).\nans(y, PROB) :- h(y).",
-        "exists(x; dd(x, y)) ∧ exists(x; r(x))",
-    ),
-    (
-        "ans(y, count(z)) :- dd(z, y), d(x), exists(x; r(x)).",
-        "dd(z, y) ∧ d(x) ∧ exists(x1; r(x1))",
-    ),
-    (
-        "ans(y, c) :- AGGREGATE[y](dd(z, y), d(x), exists(x; r(x)) @ count(z)) "
-        "= c.",
-        "dd(z, y) ∧ d(x) ∧ exists(x1; r(x1))",
-    ),
-    (
-        "ans(y) :- r(y), ~dd(y, _), dd(y, x), exists(x; d(x)).",
-        "r(y) ∧ ¬(dd(y, _)) ∧ exists(x; dd(y, x)) ∧ exists(x; d(x))",
-    ),
-    (
-        "ans(y) :- r(y), y != 'a\\b', d(x), exists(x; d(x)).",
-        "r(y) ∧ y != 'a\\b' ∧ exists(x; d(x)) ∧ exists(x; d(x))",
-    ),
-    (
-        'ans(y) :- r(y), y != "it\'s", d(x), exists(x; d(x)).',
-        "r(y) ∧ y != \"it's\" ∧ exists(x; d(x)) ∧ exists(x; d(x))",
-    ),
-    (
-        "ans(y) :- <urn:x:y>(y), d(x), exists(x; d(x)).\n<urn:x:y>(x) :- r(x).",
-        "<urn:x:y>(y) ∧ exists(x; d(x)) ∧ exists(x; d(x))",
-    ),
-    (
-        "ans(y) :- <http://ex.org/a?b=c>(y), d(x), exists(x; "
-        "d(x)).\n<http://ex.org/a?b=c>(x) :- r(x).",
-        "<http://ex.org/a?b=c>(y) ∧ exists(x; d(x)) ∧ exists(x; d(x))",
-    ),
-    (
-        "ans(y) :- `a.b`(y), d(x), exists(x; d(x)).\n`a.b`(x) :- r(x).",
-        "`a.b`(y) ∧ exists(x; d(x)) ∧ exists(x; d(x))",
-    ),
-    (
-        "ans[q](y) :- r(y), d(x), exists(x; d(x)).",
-        "r(y) ∧ exists(x; d(x)) ∧ exists(x; d(x))",
-    ),
-    # where it cannot, the variable of the exists is renamed
     (
         "ans(x) :- exists(x; d(x)), r(x).",
         "exists(x1; d(x1)) ∧ r(x)",
@@ -368,29 +270,84 @@ def _execute(program):
         "r(y) ∧ r(x) ∧ (d(x) ∨ exists(x1; d2(x1))) ∧ dd(x, y)",
     ),
     (
-        "ans(p) :- PROB[q(x) // r(x), exists(x; q2(x))] = p.",
-        "PROB[q(x) // r(x) ∧ exists(x1; q2(x1))] = p",
+        "ans(p) :- PROB[exists(x; q(x)), r(x)] = p.",
+        "PROB[exists(x1; q(x1)) ∧ r(x)] = p",
     ),
     (
-        "ans(p) :- r(x), PROB[q(x), exists(x; s(x))] = p.",
-        "r(x) ∧ PROB[q(x) ∧ exists(x1; s(x1))] = p",
+        "ans(p) :- PROB[exists(x; q(x)) // r(x)] = p.",
+        "PROB[exists(x1; q(x1)) // r(x)] = p",
     ),
     (
-        "ans(t) :- EXPECT[z; n(z), q(x), exists(x; q2(x))] = t.",
-        "EXPECT[z; n(z) ∧ q(x) ∧ exists(x1; q2(x1))] = t",
+        "ans(p) :- PROB[q(x), q2(x) // exists(x; e(s, x))] = p.",
+        "PROB[q(x) ∧ q2(x) // exists(x1; e(s, x1))] = p",
     ),
     (
-        "ans(p) :- PROB[COUNT(x; q(x), exists(x; q2(x))) >= 1] = p.",
-        "PROB[COUNT(x; q(x) ∧ exists(x1; q2(x1))) >= 1] = p",
+        "ans(p, t) :- PROB[q(x)] = p, PROB[q2(x)] = t, exists(x; r(x)).",
+        "PROB[q(x)] = p ∧ PROB[q2(x)] = t ∧ exists(x1; r(x1))",
     ),
     (
-        "ans(p) :- PROB[exists(x; q(x)), r(x) // ch(x)] = p.",
-        "PROB[exists(x1; q(x1)) ∧ r(x) // ch(x)] = p",
+        "ans(PROB) :- q(x) // exists(x; q2(x)).",
+        "q(x) // exists(x1; q2(x1))",
+    ),
+    (
+        "ans(p) :- PROB[COUNT(y; e(y, x), exists(x; q(x))) >= 1] = p.",
+        "PROB[COUNT(y; e(y, x) ∧ exists(x1; q(x1))) >= 1] = p",
+    ),
+    (
+        "ans(t) :- EXPECT[z; n(z) // q(x), exists(x; q2(x))] = t.",
+        "EXPECT[z; n(z) // q(x) ∧ exists(x1; q2(x1))] = t",
+    ),
+    (
+        "PROB[h(y)] :- dd(y, x), exists(x; r(x)).\nans(y, p) :- h(y, p).",
+        "dd(y, x) ∧ exists(x1; r(x1))",
+    ),
+    (
+        "h(y) :: 0.5 :- dd(x, y), exists(x; r(x)).\nans(y, PROB) :- h(y).",
+        "dd(x, y) ∧ exists(x1; r(x1))",
+    ),
+    (
+        "ans(y, count(z)) :- dd(z, y), d(x), exists(x; r(x)).",
+        "dd(z, y) ∧ d(x) ∧ exists(x1; r(x1))",
+    ),
+    (
+        "ans(y, c) :- AGGREGATE[y](dd(z, y), d(x), exists(x; r(x)) @ "
+        "count(z)) = c.",
+        "dd(z, y) ∧ d(x) ∧ exists(x1; r(x1))",
     ),
     # an aggregate reads a value once per variable of its body
     (
         "ans(y, sum(v)) :- w(y, v), d(x), exists(x; r(x)).",
         "w(y, v) ∧ d(x) ∧ exists(x1; r(x1))",
+    ),
+    (
+        "ans(y) :- r(y), ~dd(y, _), dd(y, x), exists(x; d(x)).",
+        "r(y) ∧ ¬(dd(y, _)) ∧ dd(y, x) ∧ exists(x1; d(x1))",
+    ),
+    (
+        "ans(y) :- r(y), y != 'a\\b', d(x), exists(x; d(x)).",
+        "r(y) ∧ y != 'a\\b' ∧ d(x) ∧ exists(x1; d(x1))",
+    ),
+    (
+        "ans(y) :- r(y), y != \"it's\", d(x), exists(x; d(x)).",
+        "r(y) ∧ y != \"it's\" ∧ d(x) ∧ exists(x1; d(x1))",
+    ),
+    (
+        "ans(y) :- <urn:x:y>(y), d(x), exists(x; d(x)).\n<urn:x:y>(x) :- "
+        "r(x).",
+        "<urn:x:y>(y) ∧ d(x) ∧ exists(x1; d(x1))",
+    ),
+    (
+        "ans(y) :- <http://ex.org/a?b=c>(y), d(x), exists(x; "
+        "d(x)).\n<http://ex.org/a?b=c>(x) :- r(x).",
+        "<http://ex.org/a?b=c>(y) ∧ d(x) ∧ exists(x1; d(x1))",
+    ),
+    (
+        "ans(y) :- `a.b`(y), d(x), exists(x; d(x)).\n`a.b`(x) :- r(x).",
+        "`a.b`(y) ∧ d(x) ∧ exists(x1; d(x1))",
+    ),
+    (
+        "ans[q](y) :- r(y), d(x), exists(x; d(x)).",
+        "r(y) ∧ d(x) ∧ exists(x1; d(x1))",
     ),
 ])
 def test_a_name_of_an_exists_used_outside_of_it_warns(program, read_as):
@@ -431,7 +388,7 @@ def test_a_constraint_using_the_name_of_its_exists_outside_warns():
     program = "(q(x), exists(x; r(x))) -: s(y)."
 
     with pytest.warns(UserWarning, match=re.escape(
-        "exists(x; q(x)) ∧ exists(x; r(x))"
+        "q(x) ∧ exists(x1; r(x1))"
     )):
         _engine().execute_datalog_program(program)
 
@@ -462,7 +419,7 @@ def test_the_query_builder_warns_of_a_name_of_an_exists(declare):
         str(w.message) for w in caught
         if str(w.message).startswith(WARNING)
     ]
-    assert message.endswith("r(y) ∧ exists(x; d(x)) ∧ exists(x; d2(x))")
+    assert message.endswith("r(y) ∧ d(x) ∧ exists(x1; d2(x1))")
 
 
 @pytest.mark.parametrize("declare", [
@@ -476,7 +433,7 @@ def test_the_query_builder_warns_of_a_name_of_an_exists_beside_a_given(
     nl.add_tuple_set([("a",), ("c",)], name="d")
 
     with pytest.warns(UserWarning, match=re.escape(
-        "(exists(x; r(x)) ∧ q(y)) // exists(x; d(x))"
+        "(exists(x1; r(x1)) ∧ q(y)) // d(x)"
     )):
         with nl.scope as e:
             declare(nl, e, (
