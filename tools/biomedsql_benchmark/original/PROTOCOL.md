@@ -59,6 +59,13 @@ Neither arm gets worked examples or any dataset guidance (see "Guidance"). The c
 * **Known differences** that the harnesses keep: N has more tools and sees 10 rows of a result, while S sees 200; N's prompt is
   longer (its syntax reference and relation listing). The prompts are in `results/prompts/` (`dump_prompts.py`), with their
   hashes in `FROZEN.sha256`.
+* **Cost of "the k first" in Datalog.** Written as the syntax reference writes it (count the rows before), it compares
+  every pair of candidate rows. In the oracle the largest case (Q50.1293, 20,757 candidate rows) took 970 s
+  (`results/oracle_nl.jsonl`) and the job peaked near 108 GB (`sacct -j 1088778`, MaxRSS, not written by a script). In the
+  agent runs every query of either arm, and the final query, has 300 s (`QUERY_TIMEOUT` of `B/probquery/arms.py`); so the
+  largest top-k questions may time out in N where DuckDB answers in a second. This is part of what is compared. The final
+  query of N is run again inside the run process, with the time limit but no memory limit, and both arms share one job
+  of 96 GB: a very large final query could stop both arms. **Open before the freeze:** one job per arm, or more memory.
 * **No LIMIT instruction.** The authors' rule 8 ("default your queries to LIMIT 100") is not given to either arm. Datalog
   has no LIMIT, and a fixed default would favour SQL on the 32 questions whose gold result is cut. **Open for the user**
   together with the margin.
@@ -141,7 +148,7 @@ is in the no-UUID fallback, where pandas pads rows with NaN (`results/check_scor
 
 ## Oracles
 
-Both oracles ran in one Margaret job (1088778, 2026-12-26, harness `bc4a0b62c`, engine `031e847f5`).
+Both oracles ran in one Margaret job (1088778, 2026-12-26, harness `f4bd4cd41`, engine `031e847f5`).
 
 * **S, the gold SQL in DuckDB** (`oracle_sql.py`: the authors' BigQuery SQL with the table names replaced and transpiled
   by sqlglot, booleans compared as text): **EX 528/546 (96.7%)**, 526/544 scored, no error (`results/oracle_sql.txt`).
@@ -154,8 +161,8 @@ cut does not follow from the query (`ties.py`, `results/ties.txt`). Of the 32 cu
 fixed by the query. In 18 (templates Q1, Q4, Q5, Q6, Q7, Q34, ordered by a clinical phase), the rows at the cut are tied:
 the gold holds the rows before the tie and an arbitrary part of the tied rows (for example Q6.1293: 1,545 rows, all tied,
 gold keeps 100). In 2 (Q16.1316, Q80.342) the gold SQL has a `LIMIT` and no `ORDER BY`, so any subset of that size is
-an answer and the gold is one of them. Both oracles miss the 18 tied questions. DuckDB happened to return the gold
-subset for the 2 unordered ones (a local run with DuckDB 1.4.3 did not), and the Datalog programs return every row
+an answer and the gold is one of them. Both oracles miss the 18 tied questions. DuckDB returned the gold subset for
+the 2 unordered ones, which another engine or version need not do, and the Datalog programs return every row
 there (no rule for a LIMIT without order). Per template: SQL misses Q1 2/12, Q4 2/12, Q5 2/12, Q6 4/16, Q7 4/5,
 Q34 4/16; Datalog misses the same and Q16 1/14, Q80 1/4. No question is removed or changed for this; it is reported
 as is. On these 20 questions EX depends on the order in which an engine breaks ties, for either arm.
