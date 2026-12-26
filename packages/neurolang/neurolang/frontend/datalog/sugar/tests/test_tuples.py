@@ -381,6 +381,9 @@ def test_tuples_in_probabilistic_and_conditional_rules(program, expected):
         ("ans(y) :- v(y), contains(kt, y)", {"z"}),
         ("ans(x) :- t(x), contains(kt, first(x))", {("z", "b")}),
         ("ans(x) :- t(x), contains(kn, x)", {("z", "b")}),
+        ("ans(y) :- v(y), contains(('z', 'b'), y)", {"z"}),
+        ("ans(y) :- v(y), contains(kt, y), (y == 'z' | y == 'w')", {"z"}),
+        ("ans(y, u) :- PROB[pv(y)] = u, contains(kt, y)", {"z"}),
     ],
 )
 def test_contains_of_a_constant_tuple(program, expected):

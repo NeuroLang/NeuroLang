@@ -138,15 +138,17 @@ def session_values(expression, symbol_table):
 
 def with_session_values(rule, symbol_table):
     """*rule* with the values of the session's constants in its body, where
-    they are no variables; one the head names is there by ``c == value``,
-    but a variable if the head computes a term."""
+    they are no variables, and in the terms its head computes; one that
+    is an argument of the head is there by ``c == value``, but a variable
+    if the head computes a term."""
     head = rule.consequent
-    named = extract_logic_free_variables(head)
+    named = {arg for arg in head.args if isinstance(arg, Symbol)}
     values = session_values(
         Conjunction((head, rule.antecedent)), symbol_table
     )
     if any(isinstance(arg, FunctionApplication) for arg in head.args):
         values = {c: v for c, v in values.items() if c not in named}
+        head = ReplaceFreeSymbolWalker(values).walk(head)
     body = ReplaceFreeSymbolWalker(values).walk(rule.antecedent)
     if named & values.keys():
         body = Conjunction(extract_conjuncts(body) + tuple(
