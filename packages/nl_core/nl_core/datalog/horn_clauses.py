@@ -62,6 +62,7 @@ from nl_expr.logic.transformations import (
     MoveNegationsToAtoms,
     PushExistentialsDown,
     RemoveUniversalPredicates,
+    ReplaceFreeSymbolWalker,
     SimplifyTruthValuesMixin,
     WalkLogicProgramAggregatingSets,
 )
@@ -549,7 +550,15 @@ def fol_query_to_datalog_program(head, exp, symbol_table=None):
     else:
         # P(f(x)) ← ∃y φ(x, y) ≡ P(f(x)) ← B(x), B(x) ← ∃y φ(x, y)
         body = Symbol.fresh()(*extract_logic_free_variables(exp))
-        program = fol_query_to_datalog_program(body, exp, symbol_table)
+        # those of P are variables, also if a session symbol has their name
+        names = ReplaceFreeSymbolWalker({
+            variable: variable.fresh()
+            for variable in extract_logic_free_variables(head)
+            if variable in (symbol_table or ())
+        })
+        program = fol_query_to_datalog_program(
+            names.walk(body), names.walk(exp), symbol_table
+        )
         return ExpressionBlock((*program.expressions, Implication(head, body)))
     exp = convert_to_srnf(exp)
     _check_local_variables(exp, local_variables, symbol_table or {})
