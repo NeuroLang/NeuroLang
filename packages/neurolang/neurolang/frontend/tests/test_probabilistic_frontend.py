@@ -4456,6 +4456,39 @@ def test_session_constant_in_a_constraint(body):
     assert set(res) == {(2,), (3,)}
 
 
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        ("ans(x, one) :- d(x), ~exists(y; d2(x, y), (y > one))", {(3, 1)}),
+        ("ans(one) :- d2(x, one) | d2(x, two)", {(1,)}),
+    ],
+)
+def test_session_constant_named_in_the_head(program, expected):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,), (3,)], name="d")
+    nl.add_tuple_set([(1, 1), (2, 2), (1, 2), (3, 1)], name="d2")
+    nl.add_symbol(1, name="one")
+    nl.add_symbol(2, name="two")
+
+    assert set(nl.execute_datalog_program(program)) == expected
+
+
+def test_session_constant_named_in_the_head_and_in_a_probability():
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.7, 1, 1), (0.4, 2, 1), (0.5, 2, 2)], name="q"
+    )
+    nl.add_symbol(1, name="one")
+    nl.add_symbol(2, name="two")
+
+    res = nl.execute_datalog_program(
+        "ans(one, u) :- PROB[q(one, x)] = u, (x == one | x == two)"
+    )
+
+    assert_almost_equal(res, {(1, 0.7)})
+    assert len(res) == 1
+
+
 def test_probability_variable_named_like_a_session_function():
     nl = NeurolangPDL()
     nl.add_probabilistic_facts_from_tuples([(0.5, 1), (0.3, 2)], name="pr")
