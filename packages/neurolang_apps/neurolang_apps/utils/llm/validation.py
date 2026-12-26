@@ -47,7 +47,8 @@ from nl_expr.expression_walker import (
 )
 from nl_expr.exceptions import NeuroLangException
 from nl_expr.expressions import (
-    Constant, Expression, FunctionApplication, Query, Symbol,
+    Command, Constant, Expression, FunctionApplication, Query, Statement,
+    Symbol,
 )
 from nl_expr.logic import Conjunction, Negation
 from nl_expr.logic.unification import most_general_unifier
@@ -331,6 +332,8 @@ def live_reads(nl, text: str) -> str:
     table = nl.program_ir.symbol_table
     atoms = {}
     for formula in parsed.formulas:
+        if isinstance(formula, (Command, Statement)):
+            continue  # a %% documentation or w := 2
         for atom in extract_logic_atoms(
             formula.body if isinstance(formula, Query) else formula.antecedent
         ):

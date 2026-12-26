@@ -2491,6 +2491,13 @@ def test_model_counting_of_a_choice_ending_with_almost_0(last):
         "ans(PROB) :- ~exists(x; h(x), q(x))"
     )
     assert p == pytest.approx(1 - .4 * .5 - .6 * .25, abs=1e-5)
+    # the last option keeps its probability, and its row if it has one
+    result = nl.execute_datalog_program(
+        "ans(PROB) :- ~exists(x; h(x), (x != 'c'))"
+    )
+    assert [p for (p,) in result] == [
+        pytest.approx(p, rel=1e-5, abs=0.) for p in (last,) if p
+    ]
 
 
 @pytest.mark.parametrize("program, expected", (
@@ -4539,6 +4546,9 @@ def test_session_constant_in_a_constraint(body):
     [
         ("ans(x, one) :- d(x), ~exists(y; d2(x, y), (y > one))", {(3, 1)}),
         ("ans(one) :- d2(x, one) | d2(x, two)", {(1,)}),
+        ("ans(x, one) :- d(x)", {(1, 1), (2, 1), (3, 1)}),
+        ("ans(x, max(y + one)) :- d2(x, y)", {(1, 3), (2, 3), (3, 2)}),
+        ("ans(x, max(y + one)) :- d2(x, y), d2(x, one)", {(1, 3), (3, 2)}),
     ],
 )
 def test_session_constant_named_in_the_head(program, expected):
@@ -4565,6 +4575,40 @@ def test_session_constant_named_in_the_head_and_in_a_probability():
 
     assert_almost_equal(res, {(1, 0.7)})
     assert len(res) == 1
+
+
+def test_session_constant_in_the_aggregate_of_a_probability():
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.7, 1, 1), (0.4, 2, 1), (0.5, 2, 2)], name="q"
+    )
+    nl.add_symbol(1, name="one")
+
+    res = nl.execute_datalog_program(
+        "ans(x, max(u + one)) :- PROB[q(x, one)] = u"
+    )
+
+    assert_almost_equal(res, {(1, 1.7), (2, 1.4)})
+
+
+def test_query_of_a_probabilistic_predicate_with_a_session_constant():
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(0.7, 1, 1)], name="q")
+    nl.add_symbol(1, name="one")
+
+    with pytest.raises(UnsupportedQueryError, match="q is probabilistic"):
+        nl.execute_datalog_program("ans(x) :- q(x, one)")
+
+
+@pytest.mark.parametrize("name", ["one", "big"])
+def test_constraint_whose_head_is_no_predicate(name):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,)], name="d")
+    nl.add_symbol(1, name="one")
+    nl.add_symbol(lambda x: x > 1, name="big")
+
+    with pytest.raises(ForbiddenExpressionError, match=name):
+        nl.execute_datalog_program(f"(d(x)) -: {name}(x)\nans(x) :- d(x)")
 
 
 def test_probability_variable_named_like_a_session_function():

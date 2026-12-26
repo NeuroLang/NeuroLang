@@ -67,24 +67,23 @@ class CommandsMixin(PatternWalker):
         lambda union: any(isinstance(f, Statement) for f in union.formulas),
     )
     def union_with_statements(self, union):
-        """Define the names ``w := 0.3`` of a program, in their order,
-        before its facts and rules, wherever they are written; its commands
-        are run first, as a module they import may name values too."""
-        commands, statements = (
-            [f for f in union.formulas if isinstance(f, type_)]
-            for type_ in (Command, Statement)
-        )
-        for name, times in Counter(s.lhs for s in statements).items():
+        """Define the names ``w := 0.3`` of a program and run its commands,
+        as a module they import may use and name values too, in their order,
+        before its facts and rules, wherever they are written."""
+        first = (Command, Statement)
+        for name, times in Counter(
+            f.lhs for f in union.formulas if isinstance(f, Statement)
+        ).items():
             if times > 1:
                 raise UnsupportedProgramError(
                     f"{name.name} := ... is given twice: a name has one "
                     "value in a program."
                 )
-        for formula in commands + statements:
-            self.walk(formula)
+        for formula in union.formulas:
+            if isinstance(formula, first):
+                self.walk(formula)
         self.walk(Union(tuple(
-            f for f in union.formulas
-            if not isinstance(f, (Command, Statement))
+            f for f in union.formulas if not isinstance(f, first)
         )))
         return union
 

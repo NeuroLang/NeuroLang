@@ -157,6 +157,7 @@ def test_expected_terminals_shown_as_literals():
     ("ans(x) :- not d(x), k(x)", "Unexpected token 'not' at",
      ["a name", "a number"]),
     ("ans(x) : d(x)", "Unexpected token ':' at line 1, column 8", ["':-'"]),
+    ("ans(x) // d(x)", "Unexpected token '//' at line 1, column 8", ["':-'"]),
     ("ans(x) :- d(x), 'a'", "Unexpected end of input",
      ["a comparison operator"]),
     ("ans(x) :- d(x", "Unexpected end of input at line 1",
