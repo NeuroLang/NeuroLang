@@ -1607,6 +1607,15 @@ def test_rdf_type_beside_an_exists_in_an_aggregate(body, expected):
         }
 
 
+def test_an_aggregate_of_probabilities_beside_rdf_type():
+    nl = _labelled_deans()
+    nl.add_probabilistic_facts_from_tuples([(.5, "Ana")], name="funded")
+    assert _rows(nl, TYPED_BY_LABEL + (
+        "ans(sum(p)) :- PROB[funded(x)] = p, rdf:type(x, k), "
+        "rdfs:label(k, 'professor')"
+    )) == {(.5,)}
+
+
 def test_the_class_that_rdf_type_names_is_counted():
     """It is a value as another, not the text of its IRI."""
     assert _rows(
