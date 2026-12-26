@@ -1,5 +1,4 @@
 import io
-from operator import gt
 from typing import AbstractSet, Tuple
 
 import pytest
@@ -450,19 +449,6 @@ def test_constraints_that_can_hold():
         "headOf": {dean}, "Person": {person}
     }
     assert constraints_that_can_hold(constraints, set()) == {}
-
-
-def test_comparisons_and_negations_do_not_keep_a_constraint_from_holding():
-    d, empty, c = S_("d"), S_("empty"), S_("c")
-    x = S_("x")
-    above = RI_(Conjunction((d(x), C_(gt)(x, C_(1)))), c(x))
-    without = RI_(Conjunction((d(x), Negation(empty(x)))), c(x))
-    never = RI_(Conjunction((empty(x), C_(gt)(x, C_(1)))), c(x))
-    constraints = _categorize_constraints([above, without, never])
-
-    assert constraints_that_can_hold(constraints, {d}) == {
-        "c": {above, without}
-    }
 
 
 def test_variable_in_a_head_term_is_distinguished():

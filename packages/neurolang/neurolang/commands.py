@@ -1,4 +1,5 @@
 import re
+from collections import Counter
 from contextlib import contextmanager
 from importlib import resources
 from pathlib import Path
@@ -69,21 +70,21 @@ class CommandsMixin(PatternWalker):
         """Define the names ``w := 0.3`` of a program, in their order,
         before its facts and rules, wherever they are written; its commands
         are run first, as a module they import may name values too."""
-        self.walk(Union(tuple(
-            f for f in union.formulas if isinstance(f, Command)
-        )))
-        statements = [f for f in union.formulas if isinstance(f, Statement)]
-        names = [statement.lhs for statement in statements]
-        for name, statement in zip(names, statements):
-            if names.count(name) > 1:
+        commands, statements = (
+            [f for f in union.formulas if isinstance(f, type_)]
+            for type_ in (Command, Statement)
+        )
+        for name, times in Counter(s.lhs for s in statements).items():
+            if times > 1:
                 raise UnsupportedProgramError(
                     f"{name.name} := ... is given twice: a name has one "
                     "value in a program."
                 )
-            self.walk(statement)
+        for formula in commands + statements:
+            self.walk(formula)
         self.walk(Union(tuple(
             f for f in union.formulas
-            if not isinstance(f, (Statement, Command))
+            if not isinstance(f, (Command, Statement))
         )))
         return union
 
@@ -537,7 +538,7 @@ def _parse_module(path):
     try:
         program = parser(path.read_text(encoding="utf-8"))
     except DatalogParserError as e:
-        message = re.sub(r" at line \d+, column \d+", "", str(e), count=1)
+        message = re.sub(r" at line \d+, column \d+", "", str(e))
         where = "" if e.line is None else f", line {e.line}, column {e.column}"
         raise DatalogModuleError(
             f"In the Datalog module {path}{where}: {message}"

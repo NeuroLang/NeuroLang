@@ -51,11 +51,10 @@ from nl_expr.logic import (
 )
 from nl_expr.logic.transformations import (
     ExtractBoundVariables,
-    ReplaceFreeSymbolWalker,
     standardise_apart,
 )
 from ..keywords import COUNT
-from .tuples import session_values
+from .tuples import with_session_values
 from nl_core.probabilistic.containment import is_contained
 from nl_core.probabilistic.expressions import (
     CONDITION_ADORNMENT,
@@ -577,23 +576,11 @@ def translate_body_nodes(walker, implication, node_class, rules_of):
     knowing the variables that occur outside of it (in the head, its
     aggregations included, free in a conjunct of the body that is not a
     statistic, and as the result of one), and the rule with the atom
-    ``rules_of`` gives in its place; walked by *walker*. The constants of
-    the session, which are no variables, are first put in the statistics;
-    one ``c`` that the head names is there by ``c == value``.
+    ``rules_of`` gives in its place; walked by *walker*.
     """
+    implication = with_session_values(implication, walker.symbol_table)
     head = implication.consequent
     formulas = implication.antecedent.formulas
-    constants = session_values(Conjunction(tuple(
-        f for f in formulas if isinstance(f, EventStatistic)
-    )), walker.symbol_table)
-    put_in = ReplaceFreeSymbolWalker(constants)
-    formulas = tuple(
-        put_in.walk(f) if isinstance(f, EventStatistic) else f
-        for f in formulas
-    ) + tuple(
-        EQ(symbol, constants[symbol])
-        for symbol in extract_logic_free_variables(head) & constants.keys()
-    )
     others = tuple(f for f in formulas if not isinstance(f, node_class))
     outside = set(extract_logic_free_variables(Conjunction((head,) + tuple(
         f for f in others if not isinstance(f, EventStatistic)
@@ -693,8 +680,7 @@ def count_rules(x, terms, known_terms, event, known, result_var, outside):
     ``1 - q(k)``, ``1 - q(k + 1)``, ``q(k) - q(k + 1)``,
     ``1 - q(k) + q(k + 1)``, ``q(j) = 1`` for ``j <= 0``, summed by
     group over tagged terms, so that a missing ``q(j)`` is 0 and that
-    equal terms are not merged; a group whose sum is 0 has no row, as with
-    ``PROB``. Returns the rules and the atom
+    equal terms are not merged. Returns the rules and the atom
     ``ex(g, result_var)`` for the body. With *known_terms*, those of a known
     comparison of the same count, the result is the ratio of the two sums.
     """
@@ -763,13 +749,8 @@ def count_rules(x, terms, known_terms, event, known, result_var, outside):
                 else Constant(float(sign))
             ))
         new_rules, sum_symbol = sum_rules(group, sources)
-        possible = Symbol.fresh()
-        rules.extend(new_rules + [Implication(
-            possible(*group, weight), Conjunction((
-                sum_symbol(*group, weight), Constant(gt)(weight, Constant(0.)),
-            ))
-        )])
-        return possible
+        rules.extend(new_rules)
+        return sum_symbol
 
     if not known_terms:
         return rules, total(terms)(*group, result_var)
@@ -866,9 +847,13 @@ def count_probability_rules(probability, outside):
             )
         known, known_terms = None, count_terms(known_count)
         terms = both_counts_terms(terms, known_terms)
-    return count_rules(
+    rules, atom = count_rules(
         x, terms, known_terms, event, known, probability.result, outside
     )
+    # what has probability 0 has no row, as with PROB
+    return rules, Conjunction((
+        atom, Constant(gt)(probability.result, Constant(0.))
+    ))
 
 
 def relative_risk_rules(relative_risk, outside):
@@ -1097,13 +1082,6 @@ class TranslateExpectationMixin(ew.PatternWalker):
         return rules, ex(*group, result)
 
 
-def distinct_variables(terms):
-    """The *terms* of a head that are not constants, each once."""
-    return tuple(dict.fromkeys(
-        term for term in terms if not isinstance(term, Constant)
-    ))
-
-
 class TranslateProbabilisticQueryMixin(ew.PatternWalker):
 
     @ew.add_match(
@@ -1230,8 +1208,14 @@ class TranslateProbabilisticQueryMixin(ew.PatternWalker):
     @ew.add_match(
         Implication(FunctionApplication, ...),
         lambda implication: is_within_language_prob_query(implication)
-        and distinct_variables(implication.consequent.args)
-        != implication.consequent.args,
+        and (
+            len(set(implication.consequent.args))
+            < len(implication.consequent.args)
+            or any(
+                isinstance(arg, Constant)
+                for arg in implication.consequent.args
+            )
+        ),
     )
     def probability_beside_a_constant(self, implication):
         """
@@ -1243,10 +1227,11 @@ class TranslateProbabilisticQueryMixin(ew.PatternWalker):
             P('a', x, x, p) :- F(x, p)
         """
         head = implication.consequent
-        variables = Symbol.fresh()(*(
-            ProbabilisticQuery(PROB, distinct_variables(arg.args))
-            if isinstance(arg, ProbabilisticQuery) else arg
-            for arg in distinct_variables(head.args)
+        variables = Symbol.fresh()(*dict.fromkeys(
+            ProbabilisticQuery(PROB, tuple(
+                v for v in arg.args if not isinstance(v, Constant)
+            )) if isinstance(arg, ProbabilisticQuery) else arg
+            for arg in head.args if not isinstance(arg, Constant)
         ))
         p = Symbol.fresh()
         return (

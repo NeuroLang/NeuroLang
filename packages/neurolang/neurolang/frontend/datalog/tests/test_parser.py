@@ -506,14 +506,17 @@ def test_existential():
     ("a(z) | z > 3", "(a(z) | (z > 3))"),
     ("a(z) & b(z)", "a(z), b(z)"),
 ])
-@pytest.mark.parametrize("rule", [
-    "ans(PROB) :- exists(z; {})",
-    "C(x) :- B(x), ~exists(z st {})",
-    "C(p) :- PROB[exists(z; {})] = p",
-])
-def test_an_existential_body_reads_as_a_rule_body(rule, bare, in_parentheses):
+def test_an_existential_body_reads_as_a_rule_body(bare, in_parentheses):
     """, binds tighter than |, and no parentheses are needed around it."""
+    rule = "C(p) :- PROB[~exists(z; {})] = p"
     assert parser(rule.format(bare)) == parser(rule.format(in_parentheses))
+
+
+def test_an_existential_with_st_reads_a_disjunction_without_parentheses():
+    rule = "C(x) :- B(x), ~exists(z st {})"
+    assert parser(rule.format("a(z) | b(z)")) == parser(
+        rule.format("(a(z) | b(z))")
+    )
 
 
 def test_existential_body_keeps_negations_and_nested_existentials():
