@@ -155,3 +155,49 @@ def test_variables_named_like_relations_of_other_rules(program, answers):
     assert {tuple(row[:-1]) for row in res} == set(expected)
     for row in res:
         assert row[-1] == pytest.approx(expected[tuple(row[:-1])])
+
+
+@pytest.mark.parametrize("program, event, known", [
+    (
+        "ans(p) :- PROB[exists(x; e(s, x)) // ch(s), q(x)] = p.",
+        lambda db: any(x == db["ch"] for x, _ in db["e"]), lambda db: db["q"],
+    ),
+    (
+        "ans(p) :- PROB[ch(s), q(x) // exists(x; e(s, x))] = p.",
+        lambda db: db["q"] and any(x == db["ch"] for x, _ in db["e"]),
+        lambda db: db["e"],
+    ),
+])
+def test_a_variable_beside_an_exists_of_its_name_is_another_one(
+    program, event, known
+):
+    choice = {"a": 0.3, "c": 0.7}
+    nl = NeurolangPDL()
+    nl.add_probabilistic_choice_from_tuples(
+        [(p, value) for value, p in choice.items()], name="ch"
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(p, value) for value, p in UNCERTAIN["q"].items()], name="q"
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(p, *pair) for pair, p in PAIRS.items()], name="e"
+    )
+
+    res = nl.execute_datalog_program(program)
+
+    facts = [("q", *fact) for fact in UNCERTAIN["q"].items()] + [
+        ("e", *fact) for fact in PAIRS.items()
+    ]
+    both = condition = 0
+    for chosen, weight in choice.items():
+        for world in product((False, True), repeat=len(facts)):
+            db = {"ch": chosen, "q": set(), "e": set()}
+            probability = weight
+            for holds, (name, value, p) in zip(world, facts):
+                probability *= p if holds else 1 - p
+                if holds:
+                    db[name].add(value)
+            if known(db):
+                condition += probability
+                both += probability * bool(event(db))
+    assert list(res) == [(pytest.approx(both / condition),)]
