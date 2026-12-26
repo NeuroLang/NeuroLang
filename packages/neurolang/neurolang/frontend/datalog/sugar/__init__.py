@@ -50,6 +50,7 @@ from nl_expr.logic import (
     Negation,
 )
 from nl_expr.logic.transformations import (
+    CollapseConjunctionsMixin,
     standardise_apart,
 )
 from ..keywords import COUNT
@@ -543,6 +544,26 @@ def has_conjunct(node_class):
         isinstance(formula, node_class)
         for formula in implication.antecedent.formulas
     )
+
+
+class NameBrackets(CollapseConjunctionsMixin, ew.ExpressionWalker):
+    """
+    ``PROB[a(x)] > 0.3`` is ``PROB[a(x)] = p, p > 0.3``: the parser puts a
+    statistic, of a fresh result *p*, in the comparison of its value.
+    """
+
+    @ew.add_match(
+        FunctionApplication(Constant, ...),
+        lambda f: any(isinstance(arg, EventStatistic) for arg in f.args),
+    )
+    def bracket_as_value(self, comparison):
+        results = {
+            arg: arg.result for arg in comparison.args
+            if isinstance(arg, EventStatistic)
+        }
+        return Conjunction((
+            *results, ReplaceExpressionWalker(results).walk(comparison)
+        ))
 
 
 class AnonymousVariables(ew.ExpressionWalker):
