@@ -881,6 +881,8 @@ def solve_succ_query_sdd_direct(
         probabilities = sdd_solver_global_model(solver, values)
 
     df[prob_set_result.provenance_column.value] = probabilities
+    # what has probability 0 is not in the answer, as in the lifted solvers
+    df = df[df[prob_set_result.provenance_column.value] > 0]
 
     new_ras = type(prob_set_result.relation.value)(
         prob_set_result.relation.value.columns,
