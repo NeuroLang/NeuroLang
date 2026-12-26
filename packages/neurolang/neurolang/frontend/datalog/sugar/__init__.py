@@ -1205,20 +1205,26 @@ class TranslateProbabilisticQueryMixin(ew.PatternWalker):
     @ew.add_match(
         Implication(FunctionApplication, ...),
         lambda implication: is_within_language_prob_query(implication)
-        and any(
-            isinstance(arg, Constant) for arg in implication.consequent.args
+        and (
+            len(set(implication.consequent.args))
+            < len(implication.consequent.args)
+            or any(
+                isinstance(arg, Constant)
+                for arg in implication.consequent.args
+            )
         ),
     )
     def probability_beside_a_constant(self, implication):
         """
-        Translate ``P('a', x, PROB(x)) :- Q(x)``, whose constant is no
-        variable of the event, to the equivalent
+        Translate ``P('a', x, x, PROB(x)) :- Q(x)``, whose constant is no
+        variable of the event and whose ``x`` is a single one, to the
+        equivalent
 
             F(x, PROB(x)) :- Q(x)
-            P('a', x, p) :- F(x, p)
+            P('a', x, x, p) :- F(x, p)
         """
         head = implication.consequent
-        variables = Symbol.fresh()(*(
+        variables = Symbol.fresh()(*dict.fromkeys(
             ProbabilisticQuery(PROB, tuple(
                 v for v in arg.args if not isinstance(v, Constant)
             )) if isinstance(arg, ProbabilisticQuery) else arg
