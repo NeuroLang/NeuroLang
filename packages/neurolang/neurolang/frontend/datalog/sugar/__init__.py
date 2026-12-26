@@ -608,7 +608,7 @@ def translate_body_nodes(walker, implication, node_class, rules_of):
         if isinstance(node, node_class):
             new_rules, atom = rules_of(node, outside - {node.result})
             rules += new_rules
-            atoms.append(atom)
+            atoms += extract_conjuncts(atom)
     rules.append(Implication(head, Conjunction(others + tuple(atoms))))
     walked = (walker.walk(rule) for rule in rules)
     return tuple(chain.from_iterable(
