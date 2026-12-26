@@ -158,7 +158,6 @@ from .datalog.sugar import (
     TranslateProbabilityMixin,
     TranslateProbabilisticQueryMixin,
     TranslateQueryBasedProbabilisticFactMixin,
-    distinct_variables,
 )
 from .datalog.sugar.spatial import (
     TranslateEuclideanDistanceBoundMatrixMixin,
@@ -777,7 +776,9 @@ class NeurolangPDL(QueryBuilderDatalog):
                     continue
                 translated, needed = rule_to_datalog(rule, self.symbol_table)
                 resolved, more = self._resolve_types(translated)
-                resolved_rules += [resolved] + needed + more
+                resolved_rules += (
+                    [resolved] + self._typed_rules(needed) + more
+                )
         return resolved_rules
 
     def _resolve_types(self, rule):
@@ -816,7 +817,9 @@ class NeurolangPDL(QueryBuilderDatalog):
                 continue
             rules = [
                 Implication(
-                    rule.consequent,
+                    ReplaceExpressionWalker(
+                        {k: Constant[str](iri)}
+                    ).walk(rule.consequent),
                     Conjunction(tuple(
                         Symbol(self._class_names[iri])(v) if f is atom
                         else ReplaceExpressionWalker(
@@ -2795,10 +2798,11 @@ def _computes_terms(head) -> bool:
     """Whether the query's *head* computes a term other than a probability,
     such as the aggregate ``count(s)``, or has a constant or a repeated
     variable."""
-    if not isinstance(head, tuple):
-        return False
-    terms = tuple(h.expression for h in head)
-    return distinct_variables(terms) != terms or any(
-        isinstance(term, ir.FunctionApplication) and term.functor != PROB
-        for term in terms
+    return isinstance(head, tuple) and (
+        len({h.expression for h in head}) < len(head) or any(
+            isinstance(h.expression, ir.Constant)
+            or isinstance(h.expression, ir.FunctionApplication)
+            and h.expression.functor != PROB
+            for h in head
+        )
     )
