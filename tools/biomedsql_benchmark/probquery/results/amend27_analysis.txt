@@ -1,0 +1,29 @@
+# Amendment 27, written by amend27.py: 96 new questions, three runs of each arm
+Sonnet 5.5, SQL with the advice: right 0.986 [0.969, 1.000]; by run 95, 95, 94 of 96; wrong number 0.014
+  by type: one 1.00, any 1.00, both 1.00, onlyfirst 1.00, twoplus 1.00, expected 1.00, given 1.00, reverse 0.96, either 0.96, three 0.92, giventwo 1.00, twoconcepts 1.00
+  answers: right 284, other 4
+  final programs with a probability rule by hand: 286 of 288
+  per question: 9 s, 3.8 replies; billed 7.98 USD
+Sonnet 5.5, NeuroLang: right 0.990 [0.972, 1.000]; by run 95, 95, 95 of 96; wrong number 0.010
+  by type: one 1.00, any 1.00, both 1.00, onlyfirst 0.96, twoplus 1.00, expected 0.92, given 1.00, reverse 1.00, either 1.00, three 1.00, giventwo 1.00, twoconcepts 1.00
+  answers: right 285, no study chosen 2, other 1
+  final programs with a probability rule by hand: 0 of 288
+  per question: 15 s, 3.8 replies; billed 17.14 USD
+qwen-3.8-27b, SQL with the advice: right 0.774 [0.722, 0.823]; by run 80, 73, 70 of 96; wrong number 0.226
+  by type: one 0.96, any 0.75, both 0.71, onlyfirst 0.75, twoplus 0.62, expected 0.96, given 0.75, reverse 0.88, either 0.71, three 0.88, giventwo 0.58, twoconcepts 0.75
+  answers: right 223, other 65
+  final programs with a probability rule by hand: 271 of 288
+  per question: 19 s, 5.2 replies; billed 0.00 USD
+qwen-3.8-27b, NeuroLang: right 0.958 [0.931, 0.983]; by run 90, 95, 91 of 96; wrong number 0.038
+  by type: one 1.00, any 1.00, both 1.00, onlyfirst 0.96, twoplus 1.00, expected 0.79, given 0.96, reverse 0.92, either 1.00, three 0.96, giventwo 1.00, twoconcepts 0.92
+  answers: right 276, no study chosen 4, joint 4, other 3, no answer 1
+  final programs with a probability rule by hand: 0 of 287
+  per question: 23 s, 5.1 replies; billed 0.00 USD
+Primary 1, Sonnet 5.5, NeuroLang minus SQL with the advice: right +0.003 [-0.017, +0.024]: as accurate
+  ten other types +0.013 [-0.004, +0.033]; count and expected number -0.042 [-0.125, +0.000]; wrong number -0.003 [-0.024, +0.017]
+Primary 2, qwen-3.8-27b, NeuroLang minus SQL with the advice: right +0.184 [+0.125, +0.243]: higher
+  ten other types +0.200 [+0.137, +0.267]; count and expected number +0.104 [-0.063, +0.271]; wrong number -0.188 [-0.247, -0.128]
+Secondary, Sonnet 5.5 minus qwen-3.8-27b, NeuroLang: right +0.031 [+0.000, +0.062]
+Secondary, Sonnet 5.5 minus qwen-3.8-27b, SQL with the advice: right +0.212 [+0.160, +0.264]
+Sonnet 5.5, NeuroLang: calls refused for the earlier form 0, for a name of exists used outside of it 1; warnings shown in 15 of 288 records
+qwen-3.8-27b, NeuroLang: calls refused for the earlier form 0, for a name of exists used outside of it 35; warnings shown in 31 of 288 records
