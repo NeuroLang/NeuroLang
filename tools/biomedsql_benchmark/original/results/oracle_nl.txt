@@ -1,0 +1,65 @@
+# Oracle: gold SQL translated to Datalog (oracle_nl.py), NeuroLang 0.0.0+031e847f5 (EX of the authors, ex_score.py)
+all 546: EX 526/546 = 96.3%; errors 0
+scored 544: EX 524/544 = 96.3%; errors 0
+
+template  EX/n   (all 546)
+Q1        10/12
+Q2        16/16
+Q3        16/16
+Q4        10/12
+Q5        10/12
+Q6        12/16
+Q7        1/5
+Q9        16/16
+Q10       16/16
+Q11       16/16
+Q12       16/16
+Q14       16/16
+Q15       16/16
+Q16       13/14
+Q17       16/16
+Q19       1/1
+Q22       6/6
+Q23       16/16
+Q25       16/16
+Q34       12/16
+Q35       16/16
+Q36       16/16
+Q38       16/16
+Q40       16/16
+Q42       16/16
+Q45       16/16
+Q49       16/16
+Q50       16/16
+Q52       16/16
+Q55       16/16
+Q58       16/16
+Q59       16/16
+Q61       16/16
+Q63       16/16
+Q65       16/16
+Q67       16/16
+Q69       16/16
+Q80       3/4
+
+questions with EX 0:
+  Q16.1316: gold 100 rows, returned 235; jaccard 0.426 
+  Q7.539: gold 100 rows, returned 256; jaccard 0.391 
+  Q7.524: gold 100 rows, returned 432; jaccard 0.231 
+  Q7.235: gold 100 rows, returned 144; jaccard 0.694 
+  Q7.525: gold 100 rows, returned 384; jaccard 0.260 
+  Q80.342: gold 1000 rows, returned 1365; jaccard 0.733 
+  Q6.66: gold 100 rows, returned 123; jaccard 0.813 
+  Q6.1293: gold 100 rows, returned 1545; jaccard 0.065 
+  Q6.1119: gold 100 rows, returned 980; jaccard 0.102 
+  Q6.276: gold 100 rows, returned 1173; jaccard 0.085 
+  Q5.1033: gold 100 rows, returned 192; jaccard 0.521 
+  Q5.783: gold 100 rows, returned 1053; jaccard 0.095 
+  Q34.583: gold 100 rows, returned 300; jaccard 0.333 
+  Q34.778: gold 100 rows, returned 882; jaccard 0.113 
+  Q34.1669: gold 100 rows, returned 180; jaccard 0.556 
+  Q34.1158: gold 100 rows, returned 108; jaccard 0.926 
+  Q4.1503: gold 100 rows, returned 102; jaccard 0.980 
+  Q4.1508: gold 100 rows, returned 102; jaccard 0.980 
+  Q1.1503: gold 100 rows, returned 102; jaccard 0.980 
+  Q1.1508: gold 100 rows, returned 102; jaccard 0.980 
