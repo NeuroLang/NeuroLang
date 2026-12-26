@@ -154,8 +154,11 @@ def test_expected_terminals_shown_as_literals():
      ["a name", "a number", "a text"]),
     ("ans(x) :- d(x, z y)", "Unexpected token 'y' at line 1, column 18",
      ["')'", "','"]),
+    ("ans(x) :- not d(x), k(x)", "Unexpected token 'not' at",
+     ["a name", "a number"]),
     ("ans(x) : d(x)", "Unexpected token ':' at line 1, column 8", ["':-'"]),
-    ("ans(x) :- d(x), 'a'", "Unexpected end of input", ["a comparison"]),
+    ("ans(x) :- d(x), 'a'", "Unexpected end of input",
+     ["a comparison operator"]),
     ("ans(x) :- d(x", "Unexpected end of input at line 1",
      ["')', ','"]),
     ("ans(x) :- ?d(x)", "Unexpected character '?' at line 1, column 11",
@@ -198,7 +201,7 @@ def test_a_reserved_word_used_as_a_name_is_said_to_be_one(code, word):
 
 @pytest.mark.parametrize("code", [
     "ans(x) :- d(x", "ans(x) :- d(x), exists(z", "ans(x) :- d(x) and k(x)",
-    "ans(x) :- d(x), )",
+    "ans(x) :- d(x), )", "ans(y) :- d(x), y == 3x",
 ])
 def test_no_reserved_word_is_named_in_another_syntax_error(code):
     with pytest.raises(ParserError) as error:

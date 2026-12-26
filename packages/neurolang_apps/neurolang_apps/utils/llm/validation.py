@@ -29,9 +29,12 @@ from neurolang.frontend.error_formatting import format_error
 from nl_core.datalog import Union
 from nl_core.datalog.expression_processing import (
     extract_logic_atoms, extract_logic_free_variables,
+    is_aggregation_predicate,
     order_conjunction_by_shared_variables,
 )
-from nl_core.datalog.expressions import Fact, Implication
+from nl_core.datalog.expressions import (
+    AggregationApplication, Fact, Implication,
+)
 from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
 from nl_core.probabilistic.expression_processing import (
     is_builtin, is_probabilistic_predicate_symbol,
@@ -1051,10 +1054,10 @@ class _Derivation(PatternWalker):
                 for a in head.args
             ):
                 return self.line(said, note=PROBABILISTIC)
-            if len(keep) < len(head.args):
+            if is_aggregation_predicate(head):
                 aggregation, value = next(
                     (a, v) for a, v in zip(head.args, atom.args)
-                    if isinstance(a, FunctionApplication)
+                    if isinstance(a, AggregationApplication)
                 )
                 told = " = ".join(map(self.printer.walk, (aggregation, value)))
                 return self.line(
