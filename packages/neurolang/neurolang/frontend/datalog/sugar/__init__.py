@@ -562,9 +562,9 @@ class NameBrackets(CollapseConjunctionsMixin, ew.ExpressionWalker):
             arg: arg.result for arg in comparison.args
             if isinstance(arg, EventStatistic)
         }
-        return self.walk(Conjunction((
+        return Conjunction((
             *results, ReplaceExpressionWalker(results).walk(comparison)
-        )))
+        ))
 
 
 class AnonymousVariables(ew.ExpressionWalker):
