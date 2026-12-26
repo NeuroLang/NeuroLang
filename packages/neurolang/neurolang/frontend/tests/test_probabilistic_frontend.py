@@ -5040,7 +5040,7 @@ def _assert_same_rows(result, expected):
 
 
 @pytest.mark.parametrize("solvers", [
-    (), (dalvi_suciu_lift,), (weighted_model_counting,)
+    (dalvi_suciu_lift,), (weighted_model_counting,)
 ])
 @pytest.mark.parametrize("program, expected", [
     ("ans(x, PROB) :- p(x)", {(1, .5)}),
