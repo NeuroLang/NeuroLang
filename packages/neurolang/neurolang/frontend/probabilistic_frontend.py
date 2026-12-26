@@ -98,6 +98,7 @@ from nl_expr.logic import (
     TRUE, Conjunction, Implication, Negation, Union, Symbol,
 )
 from nl_expr.logic.expression_processing import (
+    ExtractRelationalAtoms,
     extract_logic_atoms,
     extract_logic_free_variables,
 )
@@ -1457,7 +1458,7 @@ class NeurolangPDL(QueryBuilderDatalog):
             ] or bodies
         atoms = [
             a for antecedent in bodies
-            for a in extract_logic_atoms(antecedent)
+            for a in ExtractRelationalAtoms().walk(antecedent)
             if not a.functor.is_fresh
             and is_probabilistic_predicate_symbol(a.functor, self.program_ir)
         ] or [atom]

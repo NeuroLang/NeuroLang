@@ -1338,6 +1338,72 @@ def test_add_constraints_and_rewrite():
     assert list(res["p"])[0] == ("neurolang",)
 
 
+CONSTRAINT_BODIES = [
+    lambda nl, e: e.d(e.x) & (e.x > 1),
+    lambda nl, e: (e.x != 2) & e.d(e.x),
+    lambda nl, e: e.d(e.x) & (e.x == 2),
+    lambda nl, e: e.d(e.x) & e.d(e.y) & (e.x < e.y),
+    lambda nl, e: e.d(e.y) & (e.x == e.y + 1),
+    lambda nl, e: e.d(e.x) & (e.e(e.x) | (e.x > 2)),
+    lambda nl, e: e.d(e.x) & nl.exists(e.y, e.d2(e.x, e.y) & (e.y > 1)),
+    lambda nl, e: e.d(e.x) & ~nl.exists(e.y, e.d2(e.x, e.y) & (e.y > 1)),
+    lambda nl, e: e.d(e.x) & ((e.x < 2) | (e.x > 2)),
+    lambda nl, e: e.d(e.x) & ~((e.x < 2) | (e.x > 2)),
+    lambda nl, e: e.d(e.x) & (~e.e(e.x) | (e.x == 2)),
+]
+
+
+@pytest.mark.parametrize("body, expected", list(zip(
+    CONSTRAINT_BODIES,
+    [
+        {2, 3}, {1, 3}, {2}, {1, 2}, {2, 3, 4}, {2, 3}, {1, 2}, {3},
+        {1, 3}, {2}, {1, 2, 3},
+    ],
+)))
+def test_constraint_applies_where_its_body_holds(body, expected):
+    """The body of a constraint is read as the body of a rule: a comparison
+    needs no facts and may be under ``|``, ``exists`` or a negation."""
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,), (3,)], name="d")
+    nl.add_tuple_set([(2,)], name="e")
+    nl.add_tuple_set([(1, 2), (2, 3), (3, 1)], name="d2")
+    with nl.environment as e:
+        nl.add_constraint(body(nl, e), e.c(e.x))
+        nl.add_constraint(body(nl, e), e.has(e.x, e.z))
+
+    for query in ("ans(x) :- c(x)", "ans(x) :- has(x, y)"):
+        assert set(nl.execute_datalog_program(query)) == {
+            (x,) for x in expected
+        }
+
+
+def test_constraints_chained_through_an_existential_head():
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,), (3,)], name="d")
+
+    res = nl.execute_datalog_program(
+        "(d(x)) -: has(x, z)\n"
+        "(has(x, z), (x < 3)) -: g(x)\n"
+        "ans(x) :- g(x)"
+    )
+
+    assert set(res) == {(1,), (2,)}
+
+
+def test_probabilistic_constraint_with_a_comparison():
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(0.5, 1), (0.4, 2)], name="p")
+    with nl.environment as e:
+        nl.add_constraint(e.p(e.x) & (e.x > 1), e.c(e.x))
+
+    res = nl.execute_datalog_program("ans(x, PROB) :- c(x)")
+
+    assert_almost_equal(res, {(2, 0.4)})
+    assert len(res) == 1
+    with pytest.raises(UnsupportedQueryError, match="p is probabilistic"):
+        nl.execute_datalog_program("ans(x) :- c(x)")
+
+
 def test_solve_marg_query():
     nl = NeurolangPDL()
     nl.add_tuple_set(
