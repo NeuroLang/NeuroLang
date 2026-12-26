@@ -2056,6 +2056,7 @@ def test_aggregate_in_a_yes_or_no_question(bound, expected):
 @pytest.mark.parametrize("query, variable", [
     ("ans(g, n) :- w(g, x), AGGREGATE[g](w(g, x) @ sum(x)) = n", "x"),
     ("ans(x) :- d(x), AGGREGATE[](d(x) @ max(x)) > x", "x"),
+    ("ans(n) :- d(y), AGGREGATE[](d(x) @ sum(x * y)) = n", "y"),
     # the result of an AGGREGATE read inside another one
     (
         "ans(n) :- AGGREGATE[](d(x) @ count(x)) = n, "
@@ -2170,6 +2171,10 @@ def test_a_constant_result_of_aggregate_selects(head, result):
         "ans(g) :- AGGREGATE[g](w(g, x), PROB[d(x)] = p @ sum(p * three)) "
         "> three",
         {("a",), ("b",)},
+    ),
+    (
+        "ans(g, n) :- AGGREGATE[g](w(g, x), w(g, three) @ sum(x * three)) = n",
+        {("b", 12)},
     ),
 ])
 def test_a_constant_is_used_inside_and_outside_of_aggregate(program, expected):

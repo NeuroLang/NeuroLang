@@ -626,10 +626,10 @@ class AggregatesAsRules(ew.ExpressionWalker):
             and {*head.args} == {*columns} == {*self.variables(head)}
         ):
             return self.rule(rule)
-        return Implication(
+        return with_session_values(Implication(
             head.functor(*map(columns.get, head.args)),
             self.walk(aggregate.rule.antecedent),
-        )
+        ), self.symbol_table)
 
     @ew.add_match(Implication(..., Conjunction), has_conjunct(Aggregate))
     def rule(self, rule):
@@ -645,7 +645,9 @@ class AggregatesAsRules(ew.ExpressionWalker):
                 self.refuse_shared_variables(
                     aggregate, head, formulas[:i] + formulas[i + 1:]
                 )
-                rules.append(aggregate.rule)
+                rules.append(
+                    with_session_values(aggregate.rule, self.symbol_table)
+                )
         return Union((*rules, rule.apply(head, Conjunction(formulas))))
 
     @ew.add_match(Query(..., Conjunction), has_conjunct(Aggregate))
@@ -668,7 +670,9 @@ class AggregatesAsRules(ew.ExpressionWalker):
             head = Conjunction(head.unapply())
         *groups, function = aggregate.rule.consequent.args
         # the one aggregated is a variable, also if a constant has its name
-        inside = self.variables(aggregate.rule.antecedent)
+        inside = self.variables(
+            Conjunction((aggregate.rule.antecedent, function))
+        )
         shared = (inside | {*function.args}) & (
             extract_logic_free_variables(Conjunction(others))
             | (extract_logic_free_variables(head) - {aggregate.result})
