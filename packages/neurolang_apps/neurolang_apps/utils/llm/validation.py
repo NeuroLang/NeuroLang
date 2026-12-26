@@ -326,7 +326,7 @@ def live_reads(nl, text: str) -> str:
     )
 
     try:
-        parsed = parse_to_look(nl.datalog_parser, text, nl.symbol_table)
+        parsed = parse_to_look(nl.datalog_parser, text, nl)
     except NeuroLangException:
         return ""
     table = nl.program_ir.symbol_table
@@ -945,7 +945,7 @@ def inspect_query(
     *timeout* seconds in a child process, at most *probes* in all and
     within *budget* seconds: the first that fails or is stopped ends them.
     """
-    program = parse_to_look(nl.datalog_parser, text, nl.symbol_table)
+    program = parse_to_look(nl.datalog_parser, text, nl)
     counts = _RuleCounts(
         tuple(f for f in program.formulas if not isinstance(f, Query)),
         _Probes(nl, language, timeout, memory_mb, probes, budget),
@@ -1124,9 +1124,7 @@ def explain_row(
     ``unexplored``, with why. The rules of the engine's session are
     ``rule of the engine``; those of the text are numbered.
     """
-    formulas = parse_to_look(
-        nl.datalog_parser, text, nl.symbol_table
-    ).formulas
+    formulas = parse_to_look(nl.datalog_parser, text, nl).formulas
     head = next(f.head for f in formulas if isinstance(f, Query))
     if len(row) != len(head.args):
         return (

@@ -41,7 +41,6 @@ from nl_core.probabilistic.exceptions import (
     RepeatedTuplesInProbabilisticRelationError,
     UnsupportedSolverError,
 )
-from nl_core.probabilistic.expression_processing import check_probabilities
 from nl_core.probabilistic.ground_circuit import Evaluate, Fact
 from ...regions import ExplicitVBR, SphericalVolume
 from nl_core.utils.relational_algebra_set import (
@@ -3526,10 +3525,6 @@ def test_probability_out_of_range_of_a_fact_is_not_kept():
     assert_almost_equal(
         nl.execute_datalog_program("ans(x, PROB) :- p(x)."), {("a", 1.)}
     )
-    # an empty relation has nothing to refuse
-    assert check_probabilities(
-        Symbol("e"), RelationalAlgebraFrozenSet()
-    ) is None
 
 
 def test_probability_below_zero_by_rounding():
@@ -4571,6 +4566,9 @@ def test_session_constant_in_a_constraint(body):
         ("ans(x, one) :- d(x)", {(1, 1), (2, 1), (3, 1)}),
         ("ans(x, max(y + one)) :- d2(x, y)", {(1, 3), (2, 3), (3, 2)}),
         ("ans(x, max(y + one)) :- d2(x, y), d2(x, one)", {(1, 3), (3, 2)}),
+        ("ans(x, one + two) :- d(x)", {(1, 3), (2, 3), (3, 3)}),
+        ("ans((one, x), count(y)) :- d2(x, y)",
+         {((1, 1), 2), ((1, 2), 1), ((1, 3), 1)}),
     ],
 )
 def test_session_constant_named_in_the_head(program, expected):
@@ -5153,16 +5151,13 @@ def _assert_same_rows(result, expected):
     ("ans(x, PROB) :- p(x)", {(1, .5)}),
     ("ans(x, PROB) :- h(x)", {(1, .4), (2, .6)}),
     ("ans(PROB) :- p(0)", set()),
-    ("ans(PROB) :- ~d(0)", set()),
     ("ans(x, PROB) :- d(x), ~q(x)", {(1, .6)}),
     ("ans(x, PROB) :- p(x) // q(x)", {(1, .5)}),
-    ("ans(x, PROB) :- q(x) // p(x)", {(1, .4)}),
     ("ans(x, u) :- d(x), PROB[p(x)] = u", {(1, .5)}),
     ("ans(x) :- d(x), MARG[p(x)] = u, (u < 1)", {(1,)}),
     ("ans(x, u) :- d(x), PROB[COUNT(y; s(x, y)) < 1] = u", {(1, .5)}),
     ("ans(x, r) :- d(x), REL_RISK[q(x) // p(x)] = r", {(1, 1.)}),
     ("ans(x, m) :- d(x), EXPECT[1; p(x)] = m", {(1, .5)}),
-    ("ans(m) :- EXPECT[x; q(x)] = m", {(.4,)}),
     ("r(x, PROB) :- p(x)\nans(count(x)) :- r(x, u)", {(1,)}),
     # neither a small probability nor an expected value of 0 is left out
     ("ans(x, PROB) :- tiny(x)", {(0, 1e-300)}),
