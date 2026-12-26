@@ -54,7 +54,6 @@ from nl_expr.logic import (
 )
 from nl_expr.logic.transformations import (
     CollapseConjunctionsMixin,
-    ExtractBoundVariables,
     standardise_apart,
 )
 from ..keywords import COUNT
@@ -1259,9 +1258,7 @@ class TranslateProbabilisticQueryMixin(ew.PatternWalker):
     def lift_ep_from_conditioned(self, impl):
         condition = impl.antecedent
         ep = condition.conditioned
-        other_side = condition.conditioning
-        other_bound = ExtractBoundVariables().walk(other_side)
-        if ep.head in other_bound:
+        if ep.head in condition.conditioning._symbols:
             fresh_var = Symbol[ep.head.type].fresh()
             fresh_ep = ReplaceSymbolWalker({ep.head.name: fresh_var}).walk(ep)
             lifted_ep = fresh_ep
@@ -1277,9 +1274,7 @@ class TranslateProbabilisticQueryMixin(ew.PatternWalker):
     def lift_ep_from_conditioning(self, impl):
         condition = impl.antecedent
         ep = condition.conditioning
-        other_side = condition.conditioned
-        other_bound = ExtractBoundVariables().walk(other_side)
-        if ep.head in other_bound:
+        if ep.head in condition.conditioned._symbols:
             fresh_var = Symbol[ep.head.type].fresh()
             fresh_ep = ReplaceSymbolWalker({ep.head.name: fresh_var}).walk(ep)
             lifted_ep = fresh_ep
