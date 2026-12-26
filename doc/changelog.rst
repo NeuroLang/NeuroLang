@@ -17,9 +17,10 @@ format below, then move it to the appropriate version section when releasing.
 Unreleased
 ----------
 
-- The connectivity tables of the engines are downloaded from the
-  ``engine-data`` release of NeuroLang on GitHub: ``gitlab.inria.fr``, where
-  their dataset is published, now answers programs with a page for humans.
+- The connectivity tables, the Destrieux atlas and the 7 T tractogram of the
+  engines are downloaded from the ``engine-data`` release of NeuroLang on
+  GitHub: ``gitlab.inria.fr``, where their dataset is published, now answers
+  programs with a page for humans.
 
 **Breaking changes:**
 

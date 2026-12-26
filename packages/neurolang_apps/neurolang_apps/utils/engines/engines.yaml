@@ -35,11 +35,11 @@ engines:
         yeo_networks: 17
         points: {predicate_name: schaefer_points}
       # nilearn downloads destrieux2009.tgz from NITRC, which now answers
-      # with a page for humans; the same archive is in
-      # neurolang-hcp-connectivity, tag v2.6 (its atlases/README.md).
+      # with a page for humans; an archive of the same files is in
+      # NeuroLang's release engine-data.
       destrieux:
         predicate_name: destrieux
-        url: https://gitlab.inria.fr/dwasserm/neurolang-hcp-connectivity/-/raw/v2.6/atlases/
+        url: https://github.com/NeuroLang/NeuroLang/releases/download/engine-data/
         points: {predicate_name: destrieux_points}
       tian:
         predicate_name: tian
@@ -1328,7 +1328,7 @@ engines:
       destrieux:
         predicate_name: destrieux
         # The archive of nilearn's files, see mni_atlases.
-        url: https://gitlab.inria.fr/dwasserm/neurolang-hcp-connectivity/-/raw/v2.6/atlases/
+        url: https://github.com/NeuroLang/NeuroLang/releases/download/engine-data/
         description: "Cortical region name and ExplicitVBR geometry"
     datalog_init: |
       left_region(N, R) :- destrieux(N, R), startswith('L ', N)
@@ -1648,13 +1648,14 @@ engines:
     # within the MNI152 brain, and their group FreeSurfer segmentation,
     # both in the HCP's MNI152 space (tools/hcp_connectivity, dense.py and
     # space.py), in the dataset
-    # https://gitlab.inria.fr/dwasserm/neurolang-hcp-connectivity at a tag.
+    # https://gitlab.inria.fr/dwasserm/neurolang-hcp-connectivity, copied
+    # in NeuroLang's release engine-data.
     downloads:
-      - url: https://gitlab.inria.fr/dwasserm/neurolang-hcp-connectivity/-/raw/v2.1/tractography/disconnectome7t.tck
+      - url: https://github.com/NeuroLang/NeuroLang/releases/download/engine-data/disconnectome7t.tck
         name: disconnectome7t.tck
         md5: 340d63f180395d40ca7f39ee80eae7b5
         dest: tracts/disconnectome7t
-      - url: https://gitlab.inria.fr/dwasserm/neurolang-hcp-connectivity/-/raw/v2.1/tractography/disconnectome7t_wmparc.nii.gz
+      - url: https://github.com/NeuroLang/NeuroLang/releases/download/engine-data/disconnectome7t_wmparc.nii.gz
         name: disconnectome7t_wmparc.nii.gz
         md5: 0e3774fcd9cee7f4934f9733f9944ede
         dest: tracts/disconnectome7t
