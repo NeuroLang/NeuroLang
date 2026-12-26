@@ -77,6 +77,10 @@ Unreleased
 - In ``PROB[exists(x; a(x)) // b(x)]``, and with the ``exists`` as what is
   known, the ``x`` outside of the ``exists`` was taken for the one inside, so
   the probability was that of ``exists(x; a(x), b(x))``. They are two variables.
+- A query with a probabilistic atom beside the conditional probability it reads,
+  as ``ans(p) :- a(s), PROB[b(s) // c(s)] = p`` with ``a`` probabilistic, failed
+  with *'Constant' object has no attribute 'is_fresh'* instead of the error that
+  says how to write it.
 - A probabilistic query over only deterministic atoms that hold, as
   ``PROB[d('a')] = p`` or a condition ``p(x) // exists(z; d(z))``, failed with
   *unhashable type*.
