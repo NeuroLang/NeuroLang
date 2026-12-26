@@ -47,7 +47,8 @@ from nl_expr.expression_walker import (
 )
 from nl_expr.exceptions import NeuroLangException
 from nl_expr.expressions import (
-    Constant, Expression, FunctionApplication, Query, Symbol,
+    Command, Constant, Expression, FunctionApplication, Query, Statement,
+    Symbol,
 )
 from nl_expr.logic import Conjunction, Negation
 from nl_expr.logic.unification import most_general_unifier
@@ -331,6 +332,8 @@ def live_reads(nl, text: str) -> str:
     table = nl.program_ir.symbol_table
     atoms = {}
     for formula in parsed.formulas:
+        if isinstance(formula, (Command, Statement)):
+            continue  # a %% documentation or w := 2
         for atom in extract_logic_atoms(
             formula.body if isinstance(formula, Query) else formula.antecedent
         ):
@@ -1054,8 +1057,6 @@ class _Derivation(PatternWalker):
             if isinstance(head, ProbabilisticPredicate) or any(
                 isinstance(a, FunctionApplication) and a.functor == PROB
                 for a in head.args
-            ) or any(
-                isinstance(f, EventStatistic) for f in extract_conjuncts(body)
             ):
                 return self.line(said, note=PROBABILISTIC)
             if is_aggregation_predicate(head):
@@ -1068,6 +1069,10 @@ class _Derivation(PatternWalker):
                     told if atom.functor.is_fresh else f"{said}: {told}",
                     AGGREGATE,
                 )
+            if any(
+                isinstance(f, EventStatistic) for f in extract_conjuncts(body)
+            ):
+                return self.line(said, note=PROBABILISTIC)
             if isinstance(rule, Fact):
                 return self.line(said, FACT)
             if self.level >= self.depth:
