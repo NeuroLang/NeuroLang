@@ -2252,6 +2252,44 @@ def test_open_and_closed_negations_in_one_body(disjoint_nl):
     ) == {"ann", "bob", "dan", "eve"}
 
 
+LEAD = "(name(x), ~Student(x)) -: lead(x)\n"
+
+
+@pytest.mark.parametrize(
+    "program, opened, closed",
+    [
+        (LEAD + "ans(x) :- lead(x)", "ann bob eve", "ann bob dan eve"),
+        (LEAD + "h(x) :- lead(x)\nans(x) :- h(x)",
+         "ann bob eve", "ann bob dan eve"),
+        (LEAD + "(lead(x)) -: boss(x, z)\nans(x) :- boss(x, y)",
+         "ann bob eve", "ann bob dan eve"),
+        ("(name(x), ~mentor(x)) -: lead(x)\nans(x) :- lead(x)",
+         "", "ann bob cid dan eve"),
+        ("(name(x), ~Student(x), ~Staff(x)) -: lead(x)\nans(x) :- lead(x)",
+         "", "dan"),
+        ("(name(x), ~Student(x), ~retired(x)) -: lead(x)\n"
+         "ans(x) :- lead(x)", "ann eve", "ann dan eve"),
+        (LEAD + "ans(x) :- name(x), ~lead(x)", "cid dan", "cid"),
+    ],
+)
+def test_open_negation_in_a_constraint(program, opened, closed):
+    """The negation in the body of a constraint is read as in a rule."""
+    for negation, rows in (("open", opened), ("closed", closed)):
+        nl = _disjoint_nl(negation)
+        nl.add_tuple_set([("bob",)], name="retired")
+        assert _individuals(nl, program) == set(rows.split())
+
+
+def test_open_negation_in_a_constraint_of_a_property(disjoint_nl):
+    disjoint_nl.add_tuple_set(
+        [("eve", "logic"), ("cid", "logic"), ("dan", "logic")], name="pair"
+    )
+    assert set(disjoint_nl.execute_datalog_program(
+        "(pair(x, y), ~attends(x, y)) -: lead(x, y)\n"
+        "ans(x, y) :- lead(x, y)"
+    )) == {("eve", "logic")}
+
+
 AXIOMS_ONTOLOGY = """
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
