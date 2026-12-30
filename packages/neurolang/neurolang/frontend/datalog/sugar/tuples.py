@@ -197,9 +197,9 @@ class DesugarTuples(ExpressionWalker):
             return rule  # it is two rules, which the program adds
         names = {}
         head = NameLiterals(names).walk(rule.consequent)
-        return self.walk(rule.apply(
-            head, Conjunction((rule.antecedent, *equalities(names)))
-        ))
+        return self.walk(rule.apply(head, Conjunction((
+            *extract_conjuncts(rule.antecedent), *equalities(names)
+        ))))
 
     @add_match(Implication)
     def literal_in_rule(self, rule):
