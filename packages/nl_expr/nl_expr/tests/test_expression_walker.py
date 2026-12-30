@@ -294,3 +294,12 @@ def test_replace_variables_keeps_the_predicate_of_an_atom():
     assert replacer.walk(F_(R, (F_(b, (b,)),))) == F_(R, (F_(b, (y,)),))
     atom = F_(b, (R,))
     assert replacer.walk(atom) is atom
+
+
+def test_replace_symbols_by_constants_returns_what_it_did_not_change():
+    a, b = S_[int]('a'), S_[int]('b')
+    walker = expression_walker.ReplaceSymbolsByConstants({a: C_(1)})
+    for value in (C_((1, 2)), C_(frozenset({1, 2}))):
+        assert walker.walk(value) is value
+    assert walker.walk(C_[Tuple[int, int]]((a, b))) == C_((C_(1), b))
+    assert walker.walk(C_(frozenset({a}))) == C_(frozenset({C_(1)}))

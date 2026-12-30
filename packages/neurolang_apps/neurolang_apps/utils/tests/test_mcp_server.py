@@ -452,6 +452,23 @@ class TestWhy:
             "  pet('alice', 'cat')  fact",
         ]
 
+    @pytest.mark.parametrize("pet", [("alice", "cat"), ("alice", "dog")])
+    @pytest.mark.parametrize("query", [
+        "ans(t) :- pairs(t, n)",
+        "named(t) :- pairs(t, n)\nans((n, k)) :- named((n, k))",
+    ])
+    def test_a_row_built_through_a_tuple(self, tmp_path, query, pet):
+        def pets():
+            nl = _engine()
+            nl.add_tuple_set([("alice", "cat"), ("alice", "dog")], name="pet")
+            return nl
+
+        session = McpSession("", pets, results_dir=tmp_path)
+        said = _said(session.why(
+            f"pairs((n, k), n) :- pet(n, k)\n{query}", [pet]
+        ))
+        assert said.splitlines()[-1].strip() == f"pet{pet}  fact"
+
     def test_comparisons_and_negations_are_leaves(self, session):
         result = session.why(
             "old(n) :- person(n, a), (a > 4), ~person(n, 3)\n"

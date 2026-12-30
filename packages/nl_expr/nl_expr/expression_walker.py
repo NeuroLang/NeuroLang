@@ -397,18 +397,18 @@ class ReplaceSymbolsByConstants(ExpressionWalker):
 
     @add_match(Constant[typing.AbstractSet])
     def process_constant_abstract_set(self, constant_abstract_set):
-        return constant_abstract_set.__class__(
-            type(constant_abstract_set.value)(
-                self.walk(expression)
-                for expression in constant_abstract_set.value
-            )
+        values, changed = self.process_iterable_argument(
+            constant_abstract_set.value
+        )
+        return (
+            constant_abstract_set.__class__(values)
+            if changed else constant_abstract_set
         )
 
     @add_match(Constant[typing.Tuple])
     def process_constant_tuple(self, constant_tuple):
-        return constant_tuple.__class__(
-            tuple(self.walk(expression) for expression in constant_tuple.value)
-        )
+        values, changed = self.process_iterable_argument(constant_tuple.value)
+        return constant_tuple.__class__(values) if changed else constant_tuple
 
 
 class ReplaceExpressionsByValues(ExpressionWalker):

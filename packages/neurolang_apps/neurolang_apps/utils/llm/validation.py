@@ -22,6 +22,7 @@ import threading
 import time
 import warnings
 from dataclasses import dataclass, field
+from operator import eq
 from typing import Optional
 
 from neurolang.frontend.datalog.standard_syntax import query_symbol
@@ -1044,11 +1045,14 @@ class _Derivation(PatternWalker):
             head, body = rule.consequent, rule.antecedent
             if len(head.args) != len(atom.args):
                 continue
-            # only aggregations and PROB remain possible as applications
-            keep = [
-                k for k, a in enumerate(head.args)
-                if not isinstance(a, FunctionApplication)
-            ]
+            # besides aggregations and PROB, told below, an application is a
+            # tuple, whose elements the witness must have
+            keep, computed = [], ()
+            for k, pair in enumerate(zip(head.args, atom.args)):
+                if any(isinstance(a, FunctionApplication) for a in pair):
+                    computed += (Constant(eq)(*pair),)
+                else:
+                    keep.append(k)
             unifier = most_general_unifier(
                 head.functor(*(head.args[k] for k in keep)),
                 atom.functor(*(atom.args[k] for k in keep)),
@@ -1086,7 +1090,9 @@ class _Derivation(PatternWalker):
                 return self.line(said, FACT)
             if self.level >= self.depth:
                 return self.line(said, note="depth limit")
-            found = self.witness(body, unifier[0])
+            found = self.witness(
+                Conjunction(extract_conjuncts(body) + computed), unifier[0]
+            )
             if found is None:
                 if self.run.stopped:
                     return self.line(said, note=self.run.stopped)
