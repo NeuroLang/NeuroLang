@@ -5602,3 +5602,60 @@ def test_a_relation_without_rows_in_both_orders(empty, event, expected):
     nl.add_probabilistic_facts_from_tuples([(.5, 1)], name="p")
     res = nl.execute_datalog_program(f"{empty}\nans(w) :- PROB[{event}] = w")
     assert set(res) == expected
+
+
+@pytest.mark.parametrize("add", [
+    "add_probabilistic_facts_from_tuples",
+    "add_probabilistic_choice_from_tuples",
+])
+@pytest.mark.parametrize("query, expected", [
+    ("ans(x, PROB) :- em(x)", set()),
+    ("ans(x, PROB) :- d(x), ~em(x)", {(1, 1.), (2, 1.)}),
+    ("ans(x, PROB) :- d(x), (em(x) | d(x))", {(1, 1.), (2, 1.)}),
+    ("ans(w) :- PROB[COUNT(x; d(x), (p(x) | em(x))) >= 2] = w", {(.25,)}),
+])
+def test_a_query_of_probabilistic_tuples_that_are_none(add, query, expected):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,)], name="d")
+    nl.add_probabilistic_facts_from_tuples([(.5, 1), (.5, 2)], name="p")
+    getattr(nl, add)([], name="em")
+    assert set(nl.execute_datalog_program(query)) == expected
+
+
+@pytest.mark.parametrize("tuples, expected", [
+    ([[], [(.5, 1)]], {(1, .5), (2, 1.)}),
+    ([[(.5, 1)], []], {(1, 1.), (2, 1.)}),
+])
+def test_probabilistic_facts_added_again(tuples, expected):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,)], name="d")
+    for facts in tuples:
+        nl.add_probabilistic_facts_from_tuples(facts, name="em")
+    res = nl.execute_datalog_program("ans(x, PROB) :- d(x), ~em(x)")
+    assert set(res) == expected
+
+
+@pytest.mark.parametrize("before", ["facts", "choice"])
+def test_no_facts_replace_those_of_several_columns(before):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1, 2), (2, 2)], name="n")
+    em = pd.DataFrame({"p": [1.], "a": [1], "b": [2]})
+    getattr(nl, f"add_probabilistic_{before}_from_tuples")(em, name="em")
+    nl.add_probabilistic_facts_from_tuples(em[em.p < .5], name="em")
+    res = nl.execute_datalog_program("ans(x, y, PROB) :- n(x, y), ~em(x, y)")
+    assert set(res) == {(1, 2, 1.), (2, 2, 1.)}
+
+
+@pytest.mark.parametrize("rule, query, expected", [
+    # no tuple is chosen: the negation is certain
+    ("em(x) ^ 0.5 :- d(x), (x > 5)", "ans(x, w) :- PROB[d(x), ~em(x)] = w",
+     {(1, 1.), (2, 1.)}),
+    # guard: the columns of em are known
+    ("em(x, y) ^ 0.5 :- d(x), d(y), (x > 5)",
+     "ans(w) :- PROB[(d(x), em(x, x) | p(x), em(x, y))] = w", set()),
+])
+def test_a_choice_of_a_rule_without_rows(rule, query, expected):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,)], name="d")
+    nl.add_probabilistic_facts_from_tuples([(.5, 1)], name="p")
+    assert set(nl.execute_datalog_program(f"{rule}\n{query}")) == expected

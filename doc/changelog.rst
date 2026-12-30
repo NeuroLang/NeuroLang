@@ -131,6 +131,11 @@ Unreleased
   an internal error.
 - A relation without rows can stand in a ``|`` of ``PROB[...]``, or with its
   variables in both orders, ``v(x, y), v(y, x)``; it was an internal error.
+- ``add_probabilistic_facts_from_tuples([])`` and
+  ``add_probabilistic_choice_from_tuples([])`` add an empty relation, which a
+  query can use; they were an internal error.
+- A probabilistic choice whose rule has no row chooses nothing:
+  ``em(x) ^ 0.5 :- d(x), (x > 5)`` made ``~em(x)`` false.
 - An answer of probability 0 has no row, whichever solver answers: weighted
   model counting gave a row of probability 0, as for ``ans(PROB) :- ~q('a')``
   where ``q('a')`` has probability 1 or in recursive programs, that rules,
