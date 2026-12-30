@@ -2008,6 +2008,7 @@ def test_a_class_named_by_its_label_in_python(label, expected):
     nl = _labelled_deans(COURSE + """
         :Dean rdfs:label "person" . :Professor rdfs:label "person" .""")
     nl.execute_datalog_program(TYPED_BY_LABEL)
+    nl.add_tuple_set([("Ana", 1)], name="funds")
     with nl.environment as e:
         body = e["rdf:type"](e.x, e.k) & e["rdfs:label"](e.k, label)
         rules = len(nl.current_program)
@@ -2017,6 +2018,9 @@ def test_a_class_named_by_its_label_in_python(label, expected):
         assert set(nl.query((e.x,), e.r(e.x))) == expected
         nl.add_constraint(body, e.leads(e.x))
         assert set(nl.query((e.x,), e.leads(e.x))) == expected
+        # the variables of a disjunct alone are not of the query
+        for body in (body | e.funds(e.x, e.y), e.funds(e.x, e.y) | body):
+            assert set(nl.query((e.x,), body)) == expected | {("Ana",)}
 
 
 def test_the_class_that_rdf_type_names_is_counted():
