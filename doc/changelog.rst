@@ -118,6 +118,8 @@ Unreleased
   message.
 - A comparison of two constants in a query, ``~p(1) // (2 > 1)``, is a
   condition; it was an internal error.
+- ``EXPECT[...]`` can stand beside ``rdf:type(x, k)`` in a body, as
+  ``PROB[...]`` does; it was refused with *No match for EXPECT*.
 - An answer of probability 0 has no row, whichever solver answers: weighted
   model counting gave a row of probability 0, as for ``ans(PROB) :- ~q('a')``
   where ``q('a')`` has probability 1 or in recursive programs, that rules,
