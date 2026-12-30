@@ -1892,6 +1892,110 @@ def test_a_class_is_given(name, expected):
     ) == expected
 
 
+PROFESSOR = "rdf:type(x, k), rdfs:label(k, 'professor')"
+DEAN = "rdf:type(x, k), rdfs:label(k, 'dean')"
+PEOPLE = {(JUAN,), ("Ana",), ("Luis",)}
+
+
+@pytest.mark.parametrize("body, expected", [
+    ("rdf:type(x, <http://ex.org/Professor>)", PEOPLE),
+    ("rdf:type(x, 'http://ex.org/Professor')", PEOPLE),
+    (f"staff(x, n), rdf:type({JUAN!r}, <http://ex.org/Professor>)",
+     {("Ana",), ("Luis",)}),
+    (f"{DEAN}, rdf:type(x, j), rdfs:label(j, 'professor')",
+     {(JUAN,), ("Ana",)}),
+    ("rdf:type(x, k), (rdfs:label(k, 'course') | rdfs:label(k, 'professor'))",
+     PEOPLE),
+    (f"{PROFESSOR}, (rdfs:label(k, n) | staff(x, n))", PEOPLE),
+    (f"(({PROFESSOR}) | staff(x, 'dean'))", PEOPLE),
+    ("(rdf:type(x, k) | staff(x, k)), rdfs:label(k, 'professor')", PEOPLE),
+    ("rdf:type(x, k), rdfs:label(k, 'course')", set()),
+    ("rdf:type(x, k), rdfs:label(k, 'nothing')", set()),
+    (f"staff(x, n), ~exists(k; {PROFESSOR})", set()),
+    (f"staff(x, n), ~exists(k; {DEAN})", {("Luis",)}),
+    ("staff(x, n), ~exists(k; rdf:type(x, k), "
+     "(rdfs:label(k, 'professor') | rdfs:label(k, 'course')))", set()),
+    ("staff(x, n), ~rdf:type(x, <http://ex.org/Professor>)", set()),
+    # the k of the exists is another one
+    (f"{PROFESSOR}, ~exists(k; {DEAN})", {("Luis",)}),
+    ("rdfs:label(k, 'dean'), exists(k; rdf:type(x, k)), staff(x, n)",
+     {("Ana",), ("Luis",)}),
+    (f"(staff(x, 'dean') | staff(x, 'professor')), ~exists(k; {DEAN})",
+     {("Luis",)}),
+    ("staff(x, n), rdf:type(x, k), rdf:type(x, (k, 1))", set()),
+    ("AGGREGATE[](rdf:type(y, k), rdfs:label(k, 'professor') @ count(y)) = x",
+     {(3,)}),
+    # no atom names j: the types stated
+    (f"{PROFESSOR}, rdf:type(x, j), rdfs:label(j, n), staff(x, n)",
+     {("Ana",), ("Luis",)}),
+])
+def test_the_class_that_rdf_type_names_in_a_body(body, expected):
+    nl = _labelled_deans(COURSE)
+    for program in (f"ans(x) :- {body}", f"r(x) :- {body}\nans(x) :- r(x)"):
+        assert _rows(nl, TYPED_BY_LABEL + program) == expected
+
+
+@pytest.mark.parametrize("program, expected", [
+    ("ans(x) :- rdf:type(x, k)", PEOPLE),
+    (f"ans(x) :- exists(k; {DEAN})", {(JUAN,), ("Ana",)}),
+    (f"ans(x) :- staff(x, n), ~exists(k; {DEAN})", {("Luis",)}),
+    ("ans(x) :- staff(x, n), exists(k; rdf:type(x, k))",
+     {("Ana",), ("Luis",)}),
+    ("ans(count(k)) :- rdf:type(x, k), staff(x, n)", {(2,)}),
+    ("ans(k, count(x)) :- rdf:type(x, k)", {("http://ex.org/Professor", 3)}),
+    ("(rdf:type(x, k)) -: leads(x, k)\nans(x) :- leads(x, y)", PEOPLE),
+])
+def test_the_class_that_rdf_type_names_by_a_constant(program, expected):
+    """It is no constant in an exists nor in a count of its name."""
+    assert _rows(
+        _labelled_deans(),
+        f"k := <http://ex.org/Professor>\n{TYPED_BY_LABEL}{program}"
+    ) == expected
+
+
+FUNDED = {(JUAN, .4), ("Ana", .5), ("Luis", .2)}
+SURE = {(JUAN, 1.), ("Ana", 1.), ("Luis", 1.)}
+
+
+@pytest.mark.parametrize("program, expected", [
+    (f"ans(x, w) :- PROB[fund(x), {PROFESSOR}] = w", FUNDED),
+    (f"ans(x, w) :- PROB[fund(x) // {PROFESSOR}] = w", FUNDED),
+    (f"ans(x, w) :- PROB[{PROFESSOR} // fund(x)] = w", SURE),
+    (f"ans(x, w) :- {PROFESSOR}, PROB[fund(x)] = w", FUNDED),
+    (f"ans(x, w) :- MARG[fund(x) // {PROFESSOR}] = w", FUNDED),
+    (f"ans(w) :- PROB[exists(x, k; fund(x), {PROFESSOR})] = w", {(.76,)}),
+    (f"ans(w) :- EXPECT[COUNT(x; fund(x), {PROFESSOR})] = w", {(1.1,)}),
+    (f"ans(x, PROB) :- fund(x) // ({PROFESSOR})", FUNDED),
+    (f"ans(x, PROB) :- ({PROFESSOR}) // fund(x)", SURE),
+    (f"f(x) :: 1. :- {PROFESSOR}\nans(x, PROB) :- f(x)", SURE),
+    (f"f(x) :: w :- {PROFESSOR}, (w == 1.)\nans(x, PROB) :- f(x)", SURE),
+])
+def test_the_class_that_rdf_type_names_in_a_probability(program, expected):
+    nl = _labelled_deans()
+    nl.add_probabilistic_facts_from_tuples(
+        [(p, x) for x, p in FUNDED], name="fund"
+    )
+    assert {
+        (*x, round(w, 6)) for *x, w in _rows(nl, TYPED_BY_LABEL + program)
+    } == expected
+
+
+def test_the_class_that_rdf_type_names_beside_a_probabilistic_atom():
+    nl = _labelled_deans()
+    nl.add_probabilistic_facts_from_tuples([(.5, "a")], name="guess")
+    with pytest.raises(UnsupportedQueryError):
+        nl.execute_datalog_program(
+            f"{TYPED_BY_LABEL}ans(x) :- {PROFESSOR}, ~guess(k)"
+        )
+
+
+def test_the_class_that_rdf_type_names_in_a_constraint():
+    assert _rows(
+        _labelled_deans(), TYPED_BY_LABEL + f"({PROFESSOR}) -: leads(x)\n"
+        "ans(x) :- leads(x)"
+    ) == PEOPLE
+
+
 def test_the_class_that_rdf_type_names_is_counted():
     """It is a value as another, not the text of its IRI."""
     assert _rows(
