@@ -122,6 +122,9 @@ Unreleased
 - Several probabilistic facts of a predicate that has a relation are refused,
   as a single one is: ``0.4::p(2)`` and ``0.3::p(3)`` replaced the facts ``p``
   had from an earlier program. They add to a single fact written before.
+- A constraint gives all its rows to a query with a variable named as one that
+  the rewriting makes, as the ``x2`` of ``r(u, y), r(v, w), e(x2)`` with
+  ``(d(x)) -: r(x, z)``.
 - A constraint of a predicate that also has a rule is applied: with
   ``(d(x)) -: c(x)`` and ``c(x) :- e(x)``, a query of ``c`` gave the rows of
   the rule only.
