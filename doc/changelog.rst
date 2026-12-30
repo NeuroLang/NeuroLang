@@ -115,6 +115,8 @@ Unreleased
 - The negation of a class or property in the body of a constraint
   follows the option ``negation="open"`` of its ontology, as in a rule; it
   was read as ``closed``.
+- A constraint with a repeated unnamed value, ``(d(x)) -: t(x, z, z)``,
+  gives the rows of ``t(x, y, y)``; it gave none.
 - A constraint of a predicate that also has a rule is applied: with
   ``(d(x)) -: c(x)`` and ``c(x) :- e(x)``, a query of ``c`` gave the rows of
   the rule only.

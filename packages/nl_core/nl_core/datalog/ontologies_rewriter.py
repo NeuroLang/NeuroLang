@@ -685,16 +685,24 @@ class OntologyRewriter:
     def _moves(self, functor, position):
         """``(functor, position)`` and the positions of the bodies of the
         constraints deriving ``functor`` one rewriting step moves its term
-        to."""
+        to, each with the others of the same existential, as the last two
+        of ``d(x) → t(x, z, z)``."""
         key = (functor, position)
         if key not in self._moves_cache:
-            self._moves_cache[key] = {key} | {
+            moves = {key} | {
                 (body.functor, k)
                 for sigma in self.union_of_constraints.get(functor, ())
                 if isinstance(v := sigma.consequent.args[position], Symbol)
                 and v not in _existential_variables(sigma)
                 for body in extract_logic_atoms(sigma.antecedent)
                 for k, arg in enumerate(body.args) if arg == v
+            }
+            self._moves_cache[key] = moves | {
+                (name, k)
+                for name, i in moves
+                for sigma in self.union_of_constraints.get(name, ())
+                if (v := sigma.consequent.args[i]) in self._sigma(sigma)[0]
+                for k in self._get_position_existential(sigma.consequent, v)
             }
         return self._moves_cache[key]
 
@@ -831,15 +839,10 @@ class OntologyRewriter:
         return sum(factorizable, [])
 
     def _var_same_position(self, pos, q, S):
-        eq_vars = self._equivalent_var(pos, S)
-        for var in eq_vars:
-            if self._free_var_other_term(var, q, S):
-                return False
-
-            if self._free_var_same_term_other_position(var, pos, q):
-                return False
-
-        return True
+        return all(
+            self._only_in(var, pos, q, S)
+            for var in self._equivalent_var(pos, S)
+        )
 
     def _equivalent_var(self, pos, S):
         eq_vars = []
@@ -848,27 +851,14 @@ class OntologyRewriter:
 
         return eq_vars
 
-    def _free_var_other_term(self, free_var, q, S):
-        if isinstance(q, NaryLogicOperator):
-            return any(
-                formula not in S and free_var in _arguments(formula)
-                for formula in q.formulas
-            )
-        else:
-            if q != S and free_var in q.args:
-                return True
-
-        return False
-
-    def _free_var_same_term_other_position(self, free_var, pos, q):
-        if isinstance(q, NaryLogicOperator):
-            return any(
-                sub_arg == free_var and index not in pos
-                for formula in q.formulas
-                for index, sub_arg in enumerate(_arguments(formula))
-            )
-        else:
-            return any(arg == free_var and i != pos for i, arg in enumerate(q.args))
+    def _only_in(self, var, positions, q, S):
+        """Whether ``var`` is, in all of ``q``, only in the ``positions`` of
+        the atoms ``S``."""
+        return all(
+            formula in S and i in positions
+            for formula in getattr(q, "formulas", (q,))
+            for i, arg in enumerate(_arguments(formula)) if arg == var
+        )
 
     def _get_applicable(self, sigma, q):
         S = self._get_term(q.antecedent, sigma.consequent)
@@ -926,7 +916,10 @@ class OntologyRewriter:
 
     def _position_shared_or_constant(self, q, S, positions):
         return any(
-            isinstance(term.args[pos], Constant) or self._is_shared(term.args[pos], q.antecedent)
+            isinstance(term.args[pos], Constant)
+            or not self._only_in(
+                term.args[pos], positions, q.antecedent, [term]
+            )
             or self._is_distinguished(term.args[pos], q) for pos in positions for term in S
         )
 
@@ -940,18 +933,6 @@ class OntologyRewriter:
         return set().union(*(
             arg._symbols for arg in head.args[:self.carries[head.functor]]
         ))
-
-    def _is_shared(self, a, q):
-        """Whether ``a`` occurs more than once in ``q``, whose body counts as
-        a set of atoms."""
-        if isinstance(q, NaryLogicOperator):
-            count = sum(
-                a == var for term in set(q.formulas)
-                for var in _arguments(term)
-            )
-        else:
-            count = sum(a == term for term in q.args)
-        return count > 1
 
     def _rename(self, sigma, index):
         renamed = set({})
