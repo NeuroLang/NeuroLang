@@ -55,8 +55,8 @@ from nl_expr.logic.transformations import (
     RemoveExistentialOnVariables,
     RemoveTrivialOperationsMixin,
     SimplifyTruthValuesMixin,
-    _rewrite_given_asserted,
     existential_variables_and_body,
+    rewrite_given_asserted,
 )
 from ..relational_algebra import Projection, RelationalAlgebraSolver
 from nl_expr.utils.orderedset import OrderedSet
@@ -632,7 +632,7 @@ class UnifyChoicesInNegationsMixin(PatternWalker):
     )
     def conjunction(self, conjunction):
         formulas = tuple(
-            self.walk(formula) for formula in _rewrite_given_asserted(
+            self.walk(formula) for formula in rewrite_given_asserted(
                 conjunction, Negation, self._unify_choice
             )
         )

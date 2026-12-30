@@ -278,7 +278,9 @@ def _solve_succ_query_on(
 
 def _negated_union(formula):
     """`A ∨ B` for a `formula` `¬A ∧ ¬B` without free variables, whose
-    probability is 1 - P[A ∨ B], otherwise None: the disjunctive normal form
+    probability is 1 - P[A ∨ B], otherwise None. It is (1 - P[A]) (1 - P[B])
+    only if `A` and `B` are independent, which the plan of the union finds
+    out, and not if they share a relation. The disjunctive normal form
     of the union is that of its disjuncts, while that of the conjunction
     multiplies them. The variables, standardised apart, are left free as in
     the body of a query. None too if the union has a negation, which the

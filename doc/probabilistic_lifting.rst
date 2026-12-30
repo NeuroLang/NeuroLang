@@ -1650,10 +1650,11 @@ Conjunction of negations
       1 - P[Q_1 \lor \dots \lor Q_k],
 
    and the union is lifted (``_negated_union``), its independent parts
-   apart first. For conjunctions :math:`Q_i` of two atoms, the disjunctive
-   normal form of the conjunction has :math:`2^k` disjuncts, and that of the
-   union :math:`k`. A conjunction with another conjunct, such as an atom,
-   is not rewritten and its normal form multiplies the negations; it is
+   apart first: only for these is the probability the product of the :math:`1 -
+   P[Q_i]` [Dalvi2012]_. For conjunctions :math:`Q_i` of two atoms, the
+   disjunctive normal form of the conjunction has :math:`2^k` disjuncts, and
+   that of the union :math:`k`. A conjunction with another conjunct, such as an
+   atom, is not rewritten and its normal form multiplies the negations; it is
    declined over the bound. Nor is one whose union has a negation, which its
    own normal form can make positive.
 
