@@ -133,6 +133,8 @@ Unreleased
   query can use; they were an internal error.
 - A probabilistic choice whose rule has no row chooses nothing:
   ``em(x) ^ 0.5 :- d(x), (x > 5)`` made ``~em(x)`` false.
+- ``solve_all()`` gives the predicates of the constraints that the rules
+  read; it failed with *Predicate not found*.
 - An answer of probability 0 has no row, whichever solver answers: weighted
   model counting gave a row of probability 0, as for ``ans(PROB) :- ~q('a')``
   where ``q('a')`` has probability 1 or in recursive programs, that rules,

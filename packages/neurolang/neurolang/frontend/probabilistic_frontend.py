@@ -1673,6 +1673,11 @@ class NeurolangPDL(QueryBuilderDatalog):
             extensional and intentional facts that have been derived
             through the current program, optionally with probabilities
 
+        Notes
+        -----
+        A predicate that only constraints define is given when a rule reads
+        it; the engine applies the constraints that the rules need.
+
         Examples
         --------
         Note: example ran with pandas backend
