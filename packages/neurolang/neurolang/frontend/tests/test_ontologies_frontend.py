@@ -1702,6 +1702,26 @@ def test_the_type_of_a_class_without_axioms(facts, expected, negation):
     assert _rows(nl, f"{facts}ans(x) :- {query}") == {(x,) for x, _ in expected}
 
 
+@pytest.mark.parametrize("before, program", [
+    ("r(x) :- rdf:type(x, k), rdfs:label(k, 'unit')", "ex:Unit('MIND')"),
+    ("", "ex:Unit(x) :- rdf:type(x, k), rdfs:label(k, 'dean')\n"
+         "r(x) :- rdf:type(x, k), rdfs:label(k, 'unit')"),
+])
+def test_the_type_of_a_class_defined_after_it_is_read(before, program):
+    nl = NeurolangPDL()
+    nl.load_ontology(
+        io.StringIO(DEANS_WITH_LABELS.replace("owl:someValuesFrom :Unit",
+                                              "owl:someValuesFrom :Dean")),
+        format="turtle", individuals=True, names="prefixed",
+        prefixes={"ex": "http://ex.org/"},
+    )
+    if before:
+        nl.execute_datalog_program(before)
+    assert _rows(nl, f"{program}\nans(x) :- r(x)") == {
+        ("MIND" if before else "http://ex.org/Juan",)
+    }
+
+
 @pytest.mark.parametrize("body, expected", [
     ("rdf:type(y, k)", {"Ana", "Luis", "http://ex.org/Juan"}),
     ("staff(y, n), ~rdf:type(y, k)", set()),
