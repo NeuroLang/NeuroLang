@@ -702,9 +702,9 @@ class NeurolangPDL(QueryBuilderDatalog):
         with ``t`` the IRI of ``C``.  Only for the classes of which they
         give an instance, as the rewriting drops the rewritings over the
         others, and for those that nothing defines and the rules or the
-        ``bodies`` of the query read: they have no row.  Each class takes
-        its instances from the data that type them, of whatever type their
-        values are.
+        ``bodies`` of the query read: they have no row.  None if they read
+        nothing of the ontologies.  Each class takes its instances from the
+        data that type them, of whatever type their values are.
         """
         if (
             self._type_predicate is None
@@ -713,12 +713,15 @@ class NeurolangPDL(QueryBuilderDatalog):
             return ()
         x = Symbol.fresh()
         stated = Symbol(f"{self._type_predicate}@files")
-        undefined = {s.name for s in set().union(*(
-            e._symbols for e in
-            (*bodies, *self.program_ir.intensional_database().values())
-        )).difference(
-            self.program_ir.symbol_table,
-            self.program_ir.constraints()._symbols,
+        constrained = self.program_ir.constraints()._symbols
+        read = set().union(*(e._symbols for e in (*bodies, *(
+            rules for rules in self.program_ir.intensional_database().values()
+            if not only_constraints(rules)
+        ))))
+        if read.isdisjoint((*self._class_names.values(), *constrained)):
+            return ()
+        undefined = {s.name for s in read.difference(
+            self.program_ir.symbol_table, constrained
         )}
         bridges = [
             Implication(
@@ -985,21 +988,10 @@ class NeurolangPDL(QueryBuilderDatalog):
             S{Z: Unknown}
         )
         """
-        if not self._bridging:
-            bridges = self._type_bridges(self._query_bodies(predicate))
-            if bridges:
-                self._bridging = True
-                try:
-                    with self.scope:
-                        self.program_ir.walk(Union(bridges))
-                        return self._execute_query(
-                            head, predicate, show_rewritten=show_rewritten,
-                            dry_run=dry_run, show_ra=show_ra,
-                        )
-                finally:
-                    self._bridging = False
         # a conditional body is solved through a rule, rewritten then
-        with self._open_world_scope(
+        with self._bridged(
+            self._query_bodies(predicate)
+        ), self._open_world_scope(
             () if isinstance(predicate, Condition) else tuple(
                 Implication(atom, TRUE)
                 for atom in extract_logic_atoms(predicate.expression)
@@ -1094,6 +1086,22 @@ class NeurolangPDL(QueryBuilderDatalog):
             return self._solve_query_rule(
                 head, query, query_pred_args, show_rewritten, dry_run, show_ra
             )
+
+    @contextlib.contextmanager
+    def _bridged(self, bodies=()):
+        """Within a scope with the instances of the classes for the queries
+        of the *bodies*, or for the solution (see :meth:`_type_bridges`)."""
+        bridges = () if self._bridging else self._type_bridges(bodies)
+        if not bridges:
+            yield
+            return
+        self._bridging = True
+        try:
+            with self.scope:
+                self.program_ir.walk(Union(bridges))
+                yield
+        finally:
+            self._bridging = False
 
     @contextlib.contextmanager
     def _open_world_scope(self, query=None, bodies=(), close=True):
@@ -1364,7 +1372,10 @@ class NeurolangPDL(QueryBuilderDatalog):
         heads computing terms and probabilities are solved as any other.
         See :meth:`QueryBuilderDatalog._solve_queries`.
         """
-        with self.scope:
+        with self._bridged([
+            body for _, predicate in queries
+            for body in self._query_bodies(predicate)
+        ]), self.scope:
             prepared = []
             for head, body in queries:
                 self._check_not_probabilistic(body.expression)
@@ -1708,7 +1719,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         ...     e.Z[e.PROB[e.x], e.x] = P[e.x] & Q[e.x]
         ...     solution = nl.solve_all()
         """
-        with self._open_world_scope(close=False):
+        with self._bridged(), self._open_world_scope(close=False):
             solution_ir = self._solve(show_ra=show_ra)
             return self._solution_to_named_sets(solution_ir)
 

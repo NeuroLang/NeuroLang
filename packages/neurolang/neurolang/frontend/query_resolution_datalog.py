@@ -74,6 +74,7 @@ from .datalog.standard_syntax import (
 )
 from .query_resolution import NeuroSynthMixin, QueryBuilderBase, RegionMixin
 from nl_core.datalog import DatalogProgram
+from nl_core.probabilistic.expressions import Condition
 from nl_core.datalog.wrapped_collections import (
     WrappedRelationalAlgebraFrozenSet,
 )
@@ -907,11 +908,11 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
 
     @staticmethod
     def _query_bodies(predicate):
-        """The body of a query, in a tuple, if it is a front-end
-        expression, not the condition of a probabilistic query."""
-        if isinstance(predicate, fe.Expression):
-            return (predicate.expression,)
-        return ()
+        """The body of a query, in a tuple, or the two sides of that of a
+        conditional one."""
+        if isinstance(predicate, Condition):
+            return tuple(side.expression for side in predicate.unapply())
+        return (predicate.expression,)
 
     def _close_on_demand_paths(self, bodies=(), closures=None):
         """Make, in the current scope, each predicate that is the transitive
