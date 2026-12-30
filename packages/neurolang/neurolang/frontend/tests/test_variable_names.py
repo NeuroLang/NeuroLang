@@ -109,7 +109,7 @@ def test_refused_in_probabilistic_rules(program):
 
 
 @pytest.mark.parametrize("engine", [NeurolangDL, NeurolangPDL])
-@pytest.mark.parametrize("name", ["sum", "exp", "double"])
+@pytest.mark.parametrize("name", ["sum", "exp", "double", "mean"])
 def test_a_registered_function_or_another_one_is_refused(engine, name):
     nl = engine()
     nl.add_symbol(lambda x: 2 * x, name="double")

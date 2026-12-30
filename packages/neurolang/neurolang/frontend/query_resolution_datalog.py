@@ -12,6 +12,7 @@ from nl_core.datalog.transitive_closure import on_demand_closures
 from nl_expr.config import config
 from nl_core.datalog.range_restriction import (
     check_range_restriction,
+    resolve_function,
     unbound_head_variables_error,
 )
 from nl_expr.exceptions import (
@@ -122,7 +123,6 @@ def check_variable_names(formulas, program):
     predicate and a variable, or names a variable like a function of the
     engine or one registered in *program*.
     """
-    functions = {f.name for f in program.builtins()}
     for formula in formulas:
         if not isinstance(
             formula, (logic.Implication, ir.Query, RightImplication)
@@ -136,7 +136,12 @@ def check_variable_names(formulas, program):
                 "A rule cannot use a name for both a predicate and a "
                 f"variable: rename the variable {', '.join(clashes)}."
             )
-        clashes = sorted(names.variables & functions)
+        # by its value: a function can have no Callable type
+        clashes = sorted(
+            name for name in names.variables
+            if resolve_function(ir.Symbol(name), program.symbol_table)
+            is not None
+        )
         if clashes:
             raise ForbiddenExpressionError(
                 "A variable cannot be named like a function: rename the "
