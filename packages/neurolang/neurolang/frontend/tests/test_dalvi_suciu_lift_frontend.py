@@ -1606,3 +1606,93 @@ def test_negated_conjunctions_beside_an_atom_are_declined_at_once():
         _negated_conjunctions(8, LIFTED_ONLY, "te('d5', 'z'), ")
     found, expected = _negated_conjunctions(8, {}, "te('d5', 'z'), ")
     assert found == pytest.approx(expected)
+
+
+def _two_events():
+    """An engine with the events A and B, "some document relevant and
+    about 'a', or 'b'", and P[A], P[B] and P[A and B]. The documents are
+    independent and the events share some of them."""
+    from .. import NeurolangPDL
+
+    rel = {"d1": .9, "d2": .8, "d3": .7, "d4": .4}
+    te = {
+        ("d1", "a"): .5, ("d2", "a"): .4, ("d3", "a"): .3,
+        ("d2", "b"): .6, ("d3", "b"): .2, ("d4", "b"): .7,
+    }
+    states = {(False, False): 1.}
+    for d, relevant in rel.items():
+        a, b = te.get((d, "a"), 0), te.get((d, "b"), 0)
+        of_d = {
+            (x, y): relevant * (a if x else 1 - a) * (b if y else 1 - b)
+            for x in (False, True) for y in (False, True)
+        }
+        of_d[False, False] += 1 - relevant
+        following = dict()
+        for (x, y), p in states.items():
+            for (z, t), q in of_d.items():
+                state = (x or z, y or t)
+                following[state] = following.get(state, 0) + p * q
+        states = following
+    nl = NeurolangPDL(**LIFTED_ONLY)
+    nl.add_probabilistic_facts_from_tuples(
+        [(p, *row) for row, p in te.items()], name="te"
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(p, d) for d, p in rel.items()], name="rel"
+    )
+    a = sum(p for (x, _), p in states.items() if x)
+    b = sum(p for (_, y), p in states.items() if y)
+    return nl, a, b, states[True, True]
+
+
+@pytest.mark.parametrize("event, expected", [
+    ("((a() & ~b()) | (~a() & b()))", lambda a, b, ab: a + b - 2 * ab),
+    ("((a() & ~b()) | b())", lambda a, b, ab: a + b - ab),
+])
+def test_a_union_of_exclusive_events(event, expected):
+    """Its probability is the sum of those of its disjuncts, one of which
+    negates what the other implies."""
+    nl, a, b, ab = _two_events()
+    [(found,)] = [tuple(row) for row in nl.execute_datalog_program(
+        "a() :- te(d, 'a'), rel(d)\n"
+        "b() :- te(d, 'b'), rel(d)\n"
+        f"ans(p) :- PROB[{event}] = p"
+    )]
+    assert found == pytest.approx(expected(a, b, ab))
+
+
+def test_rules_of_a_predicate_that_exclude_each_other():
+    """The disjuncts are exclusive for each value of the head variable."""
+    from .. import NeurolangPDL
+
+    nl = NeurolangPDL(**LIFTED_ONLY)
+    for name, rows in (
+        ("a", [(.5, 1), (.4, 2)]), ("b", [(.3, 1), (.9, 2)])
+    ):
+        nl.add_probabilistic_facts_from_tuples(rows, name=name)
+    found = nl.execute_datalog_program(
+        "one(x) :- a(x), ~b(x)\n"
+        "one(x) :- b(x), ~a(x)\n"
+        "ans(x, p) :- PROB[one(x)] = p"
+    )
+    assert dict(tuple(row) for row in found) == pytest.approx(
+        {1: .5 + .3 - 2 * .15, 2: .4 + .9 - 2 * .36}
+    )
+
+
+def test_disjuncts_negating_another_value_are_not_exclusive():
+    """`∃x (a(x) ∧ ¬b(x))` and `∃x b(x)` can both hold, their union is
+    `∃x (a(x) ∨ b(x))`."""
+    from .. import NeurolangPDL
+
+    nl = NeurolangPDL()
+    for name in ("a", "b"):
+        nl.add_probabilistic_facts_from_tuples(
+            [(.5, 1), (.5, 2)], name=name
+        )
+    [(found,)] = [tuple(row) for row in nl.execute_datalog_program(
+        "v() :- a(x), ~b(x)\n"
+        "v() :- b(x)\n"
+        "ans(p) :- PROB[v()] = p"
+    )]
+    assert found == pytest.approx(1 - .25 ** 2)
