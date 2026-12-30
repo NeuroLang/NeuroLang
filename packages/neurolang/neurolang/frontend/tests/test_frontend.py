@@ -1487,6 +1487,19 @@ def test_function_without_argument_in_a_head():
     assert sol.to_unnamed() == {("a", 3), ("b", 3)}
 
 
+@pytest.mark.parametrize("frontend_class", [
+    frontend.NeurolangDL, frontend.NeurolangPDL
+])
+def test_variable_named_as_a_later_session_constant(frontend_class):
+    """A rule keeps the names it was written with as variables."""
+    neurolang = frontend_class()
+    neurolang.add_tuple_set([(1, 1), (1, 2), (2, 1), (2, 3)], name="d2")
+    neurolang.execute_datalog_program("h(w, y) :- d2(w, y), d2(w, z)")
+    neurolang.add_symbol(2, name="w")
+    sol = neurolang.execute_datalog_program("ans(v) :- h(1, v)")
+    assert sol.to_unnamed() == {(1,), (2,)}
+
+
 def test_query_head_with_repeated_variable():
     neurolang = frontend.NeurolangDL()
     neurolang.add_tuple_set([(1, "a"), (2, "b")], name="hits")
