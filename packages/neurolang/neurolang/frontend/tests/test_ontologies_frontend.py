@@ -1702,6 +1702,26 @@ def test_the_type_of_a_class_without_axioms(facts, expected, negation):
     assert _rows(nl, f"{facts}ans(x) :- {query}") == {(x,) for x, _ in expected}
 
 
+@pytest.mark.parametrize("before, program", [
+    ("r(x) :- rdf:type(x, k), rdfs:label(k, 'unit')", "ex:Unit('MIND')"),
+    ("", "ex:Unit(x) :- rdf:type(x, k), rdfs:label(k, 'dean')\n"
+         "r(x) :- rdf:type(x, k), rdfs:label(k, 'unit')"),
+])
+def test_the_type_of_a_class_defined_after_it_is_read(before, program):
+    nl = NeurolangPDL()
+    nl.load_ontology(
+        io.StringIO(DEANS_WITH_LABELS.replace("owl:someValuesFrom :Unit",
+                                              "owl:someValuesFrom :Dean")),
+        format="turtle", individuals=True, names="prefixed",
+        prefixes={"ex": "http://ex.org/"},
+    )
+    if before:
+        nl.execute_datalog_program(before)
+    assert _rows(nl, f"{program}\nans(x) :- r(x)") == {
+        ("MIND" if before else "http://ex.org/Juan",)
+    }
+
+
 @pytest.mark.parametrize("body, expected", [
     ("rdf:type(y, k)", {"Ana", "Luis", "http://ex.org/Juan"}),
     ("staff(y, n), ~rdf:type(y, k)", set()),
@@ -2805,6 +2825,16 @@ def test_a_constraint_and_a_rule_of_one_predicate_with_probabilities():
         ("(d(x)) -: r(x, w)\n(d2(x, y)) -: r(x, y)\n"
          "ans(sum(y + u)) :- r(y, u)",
          {(13,)}),
+        ("(d(x)) -: r(x, w)\n(d2(x, y)) -: r(x, y)\n"
+         "ans(x, max(y + u)) :- r(x, w), r(y, u)",
+         {(1, 5), (2, 5), (3, 5)}),
+        ("(d(x)) -: r(x, w)\n(d2(x, y)) -: r(x, y)\n"
+         "ans(x) :- r(x, w), r(y, u), (y + u > 2)",
+         {(1,), (2,), (3,)}),
+        ("(e(x)) -: has(x, 3)\nans(max(x + y)) :- has(x, y), (y + y > 1)",
+         {(8,)}),
+        ("(e(x)) -: has(x, 3)\nans(max(x + y)) :- has(x, y), (y + y > 6)",
+         set()),
     ],
 )
 def test_an_aggregate_reads_a_row_of_a_constraint_once_per_binding(
