@@ -53,6 +53,18 @@ Builtin_pattern = Constant[Callable]
 REBV = ReplaceExpressionsByValues({})
 
 
+def is_ground_term(term):
+    """Whether ``term`` is a constant or a builtin of them, as ``3 + 3``; a
+    column is not."""
+    if isinstance(term, FunctionApplication):
+        return isinstance(term.functor, Constant) and all(
+            map(is_ground_term, term.args)
+        )
+    return isinstance(term, Constant) and not isinstance(
+        term.value, (ColumnInt, ColumnStr)
+    )
+
+
 class TranslateToNamedRA(ExpressionBasicEvaluator):
     """Partial implementation of algorithm 5.4.8 from [1]_.
 
@@ -164,14 +176,15 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
 
     @add_match(
         FunctionApplication(Builtin_pattern, ...),
-        lambda exp: all(
-            isinstance(arg, Constant)
-            and not isinstance(arg.value, (ColumnInt, ColumnStr))
-            for arg in exp.args
-        ),
+        lambda exp: all(map(is_ground_term, exp.args)),
     )
     def translate_builtin_fa_constants(self, expression):
-        return ExpressionBasicEvaluator.evaluate_function(self, expression)
+        return ExpressionBasicEvaluator.evaluate_function(
+            self, FunctionApplication(expression.functor, tuple(
+                self.walk(arg) if isinstance(arg, FunctionApplication)
+                else arg for arg in expression.args
+            ), expression.kwargs)
+        )
 
     @add_match(FunctionApplication)
     def translate_fa(self, expression):
@@ -404,8 +417,11 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
                 classified_formulas["eq_formulas"].append(formula)
             elif isinstance(formula.args[1], FunctionApplication):
                 classified_formulas["ext_proj_formulas"].append(formula)
-        elif formula.functor == CONTAINS and self.is_destroy_target(
-            formula.args[1]
+        elif (
+            formula.functor == CONTAINS
+            # a set that is no column, as one of the session, is a condition
+            and isinstance(formula.args[0], Constant[ColumnStr])
+            and self.is_destroy_target(formula.args[1])
         ):
             classified_formulas["destroy_formulas"].append(formula)
         else:

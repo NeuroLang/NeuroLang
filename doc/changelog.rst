@@ -87,13 +87,86 @@ Unreleased
 
 **Bug fixes:**
 
+- A constraint of a predicate that also has a rule is applied: with
+  ``(d(x)) -: c(x)`` and ``c(x) :- e(x)``, a query of ``c`` gave the rows of
+  the rule only.
+- A constraint that reads the relation of another constraint is applied, as
+  ``(has(x, z)) -: g(x)`` after ``(d(x)) -: has(x, z)``; it gave no row.
+- An aggregate over a predicate of a constraint reads a value once per
+  binding of the body, as over one of a rule: ``sum(x)`` took equal values
+  once.
+- An aggregate without a variable in a condition, ``x > count()``, or in
+  ``EXPECT[count(); ...]``, is refused with a message that names it; it
+  counted 0.
+- An aggregate of an expression, ``sum(x * two)``, ``max(inc(y))``, reads the
+  constants of the session, the functions added from Python and the equalities
+  of the body; it gave wrong sums or an error.
+- A computed value or comparison, ``(y + u > 2)``, over a predicate of a
+  constraint is read also when the constraint leaves one of its variables
+  without a value; it gave an ``UnboundVariablesError``.
+- The probability of a negated predicate whose rule has a negation, ``~v(1)``
+  with ``v(x) :- d(x), ~exists(z; p(z))``, is that of the union of the events,
+  not their sum: it could be too high, above 1 too.
+- ``PROB`` of a conjunction of six negated conjunctions, as
+  ``~b('x', 'd1'), ..., ~b('y', 'd3')`` with ``b(g, d) :- te(d, g), rel(d)``,
+  raised a *RecursionError*: it is lifted, as 1 minus the probability of their
+  union. A lifted solver that recurses too deep on a query leaves it to the
+  next solver.
+- ``PROB[a(1), ~v()]`` with ``v() :- ~exists(x; q(x), c(x))`` and two rules of
+  ``c`` over two outcomes of a choice gave no row: the outcomes were taken as
+  true together.
+- A recursive predicate with a rule whose condition is only a negated
+  probabilistic event, ``~exists(z; s(z), p('a'))``, has its rows; it gave
+  none.
+- ``rdf:type(x, k)`` with a class named by its label has the instances of
+  the subclasses also when another atom reads the class, as
+  ``rdfs:label(k, l)``.
+- ``why`` explains a row of a predicate with an aggregate and other rules
+  by a rule that gives this row, not by the aggregate when it does not.
+- ``exists`` in the body of a rule with a computed probability,
+  ``h(x) :: max(w) :- exists(g; ...)``, is solved, it was an internal error;
+  a probability computed by ``PROB[...]`` as that of a rule is refused with a
+  message.
+- A comparison of two constants in a query, ``~p(1) // (2 > 1)``, is a
+  condition; it was an internal error.
+- ``EXPECT[...]`` can stand beside ``rdf:type(x, k)`` in a body, as
+  ``PROB[...]`` does; it was refused with *No match for EXPECT*.
+- ``contains(roi, v)`` with a region of the session can be used in a rule with
+  a probability or an aggregate; it was an internal error.
+- Constraints, facts, probabilistic facts, choices and ``:=`` are printed as
+  program text, not as expressions (in ``.datalog`` for example), and a ``\``
+  in a text is printed once, as it is written.
+- ``PROB[COUNT(...) == k]`` over a body with an ``|`` ends; ordering its
+  joins could go on without end.
+- ``ans(PROB) :- phi // psi`` with ``phi`` impossible has no row; it could be
+  an internal error.
+- A relation without rows can stand in a ``|`` of ``PROB[...]``, or with its
+  variables in both orders, ``v(x, y), v(y, x)``; it was an internal error.
+- ``add_probabilistic_facts_from_tuples([])`` and
+  ``add_probabilistic_choice_from_tuples([])`` add an empty relation, which a
+  query can use; they were an internal error.
+- A probabilistic choice whose rule has no row chooses nothing:
+  ``em(x) ^ 0.5 :- d(x), (x > 5)`` made ``~em(x)`` false.
+- ``solve_all()`` gives the predicates of the constraints that the rules
+  read; it failed with *Predicate not found*.
+- ``why`` explains a row built through a tuple; it failed with a
+  ``RecursionError``.
+- The probability of the value of an aggregate over a probabilistic relation is
+  refused with a message that names ``PROB[COUNT(...) == k]`` and
+  ``EXPECT[...]``; it gave no row, or the probability 1 to its negation.
 - An answer of probability 0 has no row, whichever solver answers: weighted
   model counting gave a row of probability 0, as for ``ans(PROB) :- ~q('a')``
   where ``q('a')`` has probability 1 or in recursive programs, that rules,
   counts and means over the answer then used.
+- The rules of a program can be in any order. A rule over a predicate defined
+  on a later line, as ``ans(n) :- AGGREGATE[](q(x) @ count(x)) = n`` before the
+  rule of ``q``, warned that ``q`` is not defined, and the assistant refused
+  the program.
 - In ``PROB[exists(x; a(x)) // b(x)]``, and with the ``exists`` as what is
   known, the ``x`` outside of the ``exists`` was taken for the one inside, so
   the probability was that of ``exists(x; a(x), b(x))``. They are two variables.
+- The error for a probabilistic atom outside ``PROB[...]`` writes each query to
+  use instead once, also when the atom is inside ``PROB[...]`` too.
 - A probabilistic query over only deterministic atoms that hold, as
   ``PROB[d('a')] = p`` or a condition ``p(x) // exists(z; d(z))``, failed with
   *unhashable type*.

@@ -36,10 +36,12 @@ from nl_core.datalog.aggregation import (
     BuiltinAggregationMixin,
     DatalogWithAggregationMixin,
     TranslateToLogicWithAggregation,
+    reads_repeated_values,
 )
 from nl_core.datalog.chase import Chase
 from nl_core.datalog.range_restriction import (
     CheckPredicateArities,
+    binds_its_variables,
     check_predicate_arity,
 )
 from nl_core.datalog.constraints_representation import (
@@ -691,16 +693,18 @@ class NeurolangPDL(QueryBuilderDatalog):
                 for row in relation.value.unwrap()
             }
 
-    def _type_bridges(self):
+    def _type_bridges(self, bodies):
         """
         The rules that make the instances of the classes of the
         ontologies from ``rdf:type``, RDF's meaning of it: ``C(x) :-
         rdf:type@files(x, <C>)`` for the types the files state, and, for a
         rule ``rdf:type(x, t) :- body`` of the program, ``C(x) :- body``
         with ``t`` the IRI of ``C``.  Only for the classes of which they
-        give an instance: the rewriting drops the rewritings over the
-        others.  Each class takes its instances from the data that type
-        them, of whatever type their values are.
+        give an instance, as the rewriting drops the rewritings over the
+        others, and for those that nothing defines and the rules or the
+        ``bodies`` of the query read: they have no row.  Each class takes
+        its instances from the data that type them, of whatever type their
+        values are.
         """
         if (
             self._type_predicate is None
@@ -709,12 +713,22 @@ class NeurolangPDL(QueryBuilderDatalog):
             return ()
         x = Symbol.fresh()
         stated = Symbol(f"{self._type_predicate}@files")
+        undefined = {s.name for s in set().union(*(
+            e._symbols for e in
+            (*bodies, *self.program_ir.intensional_database().values())
+        )).difference(
+            self.program_ir.symbol_table,
+            self.program_ir.constraints()._symbols,
+        )}
         bridges = [
             Implication(
                 Symbol(self._class_names[iri])(x),
                 stated(x, Constant[str](iri)),
             )
-            for iri in sorted({c for _, c in self._stated_types})
+            for iri in sorted({c for _, c in self._stated_types} | {
+                iri for iri, name in self._class_names.items()
+                if name in undefined
+            })
         ]
         rules = self.program_ir.symbol_table.get(
             Symbol(self._type_predicate)
@@ -785,7 +799,7 @@ class NeurolangPDL(QueryBuilderDatalog):
     def _resolve_types(self, rule):
         """
         The rule ``rule`` of a query with ``rdf:type(v, k)``, ``k`` fixed
-        by atoms of the query without ``v`` and with no other variable, as
+        by atoms of the query with no other variable than ``k``, as
         ``cogat_term(k, 'response inhibition')``, as the rule of the class
         they name: ``C(v)``, which the ontology's constraints apply to,
         an unnamed ``v`` included.  Rules defining the query's head, one
@@ -802,12 +816,13 @@ class NeurolangPDL(QueryBuilderDatalog):
             ):
                 continue
             v, k = atom.args
+            # the other atoms with k, as its label l, are of each class too
             lookups = [
                 f for f in formulas
-                if f is not atom and k in f._symbols and v not in f._symbols
+                if set(extract_logic_free_variables(f)) == {k}
             ]
-            if not lookups or any(
-                set(extract_logic_free_variables(f)) != {k} for f in lookups
+            if not lookups or not binds_its_variables(
+                Conjunction(tuple(lookups))
             ):
                 continue
             body = lookups[0] if len(lookups) == 1 else Conjunction(
@@ -816,15 +831,19 @@ class NeurolangPDL(QueryBuilderDatalog):
             rows = self._closed_world_rows(body, (k,))
             if not rows or any(row[0] not in self._class_names for row in rows):
                 continue
+            types = [
+                a for a in extract_logic_atoms(rule.antecedent)
+                if a.functor == atom.functor and a.args[1] == k
+            ]
             rules = [
                 Implication(
                     rule.consequent,
-                    Conjunction((EQ(k, Constant[str](iri)), *(
-                        Symbol(self._class_names[iri])(v) if f is atom
-                        else ReplaceExpressionWalker(
-                            {k: Constant[str](iri)}
-                        ).walk(f)
-                        for f in formulas
+                    Conjunction((EQ(k, Constant[str](iri)), *map(
+                        ReplaceExpressionWalker({
+                            k: Constant[str](iri),
+                            **{a: Symbol(self._class_names[iri])(a.args[0])
+                               for a in types},
+                        }).walk, formulas
                     ))),
                 )
                 for iri, in sorted(rows)
@@ -967,7 +986,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         )
         """
         if not self._bridging:
-            bridges = self._type_bridges()
+            bridges = self._type_bridges(self._query_bodies(predicate))
             if bridges:
                 self._bridging = True
                 try:
@@ -1036,10 +1055,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         # ``Dean(x) -> exists y. headOf(x, y)``, is queried as an EDB one:
         # its constraints are not rules to solve, they rewrite the rule.
         symbol_entry = self.program_ir.symbol_table.get(query_pred_symb, None)
-        if any(
-            isinstance(rule, RightImplication)
-            for rule in iter_implications(symbol_entry)
-        ):
+        if query_pred_symb in self.program_ir.categorized_constraints:
             symbol_entry = None
         if _solved_as_query_rule(head, symbol_entry):
             is_edb = symbol_entry is None or isinstance(
@@ -1467,7 +1483,9 @@ class NeurolangPDL(QueryBuilderDatalog):
         ] or [atom]
         names = list(dict.fromkeys(a.functor.name for a in atoms))
         one = len(names) == 1
-        queries = list(filter(None, (_prob_query((a,)) for a in atoms)))
+        queries = list(dict.fromkeys(
+            filter(None, (_prob_query((a,)) for a in atoms))
+        ))
         message = (
             "Queries on probabilistic predicates are not supported: "
             f"{', '.join(names)} {'is' if one else 'are'} probabilistic. "
@@ -1669,6 +1687,12 @@ class NeurolangPDL(QueryBuilderDatalog):
         Dict[str, NamedRelationalAlgebraFrozenSet]
             extensional and intentional facts that have been derived
             through the current program, optionally with probabilities
+
+        Notes
+        -----
+        The rows with known values that constraints give a predicate are in
+        the solution when a rule reads it: the engine applies the constraints
+        the rules need.
 
         Examples
         --------
@@ -2094,14 +2118,16 @@ class NeurolangPDL(QueryBuilderDatalog):
         ``chase_rules``, the warning of the cut, if any, and the heads of the
         cut rewriting."""
         constraints = self._constraints_that_can_hold(holds)
+        carries = {}
         rewriter = OntologyRewriter(
             Union(sum((
                 _split_aggregation(
-                    self._unify_variable_equalities(rule), constraints
+                    self._unify_variable_equalities(rule), constraints,
+                    carries
                 )
                 for rule in deterministic_program.formulas
             ), ())),
-            constraints, chased=True, holds=holds,
+            constraints, chased=True, holds=holds, carries=carries,
         )
         rewrite = rewriter.Xrewrite()
         projecting, valued, projecting_cut = self._projecting_rewritings(holds)
@@ -2116,8 +2142,8 @@ class NeurolangPDL(QueryBuilderDatalog):
             constraints, valued, tuple(rewrite) + projecting, stored
         )
         return (
-            Union(rules), copies, rewriter.cut_warning or projecting_cut,
-            frozenset(cut_heads),
+            Union(_without_unbound(rules, carries)), copies,
+            rewriter.cut_warning or projecting_cut, frozenset(cut_heads),
         )
 
     def add_probabilistic_facts_from_tuples(
@@ -2751,11 +2777,14 @@ def _has_probability(head) -> bool:
     )
 
 
-def _split_aggregation(rule, constraints):
-    """``H(count(x)) :- B`` (or a within-language ``H(x, PROB(x)) :- B``)
-    as ``H(count(x)) :- b(x)`` and ``b(x) :- B`` when ``B`` has a predicate
-    the ``constraints`` derive: the aggregate is then over the union of the
-    rewritings of ``B``."""
+def _split_aggregation(rule, constraints, carries):
+    """``H(sum(x)) :- B`` (or a within-language ``H(x, PROB(x)) :- B``)
+    as ``H(sum(x)) :- b(x, y)`` and ``b(x, y) :- B`` when ``B`` has a
+    predicate the ``constraints`` derive: the aggregate is then over the
+    union of the rewritings of ``B``. It reads a value per binding of the
+    variables ``y`` that ``H`` lacks: ``carries`` gets the number of the
+    others, ``x``. A probability needs no ``y``, nor an aggregate that
+    ignores repeated values."""
     if not (
         is_aggregation_rule(rule) or is_within_language_prob_query(rule)
     ) or not any(
@@ -2763,13 +2792,40 @@ def _split_aggregation(rule, constraints):
         for atom in extract_logic_atoms(rule.antecedent)
     ):
         return (rule,)
+    variables = extract_logic_free_variables(rule.antecedent)
+    in_head = variables & rule.consequent._symbols
     body = ir.Symbol.fresh()(*sorted(
-        extract_logic_free_variables(rule.antecedent)
-        & rule.consequent._symbols, key=lambda symbol: symbol.name
+        variables if reads_repeated_values(rule) else in_head,
+        key=lambda symbol: (symbol not in in_head, symbol.name)
     ))
+    carries[body.functor] = len(in_head)
     return (
         Implication(rule.consequent, body),
         Implication(body, rule.antecedent),
+    )
+
+
+def _without_unbound(rules, carries):
+    """The ``rules`` without the arguments of the predicates of ``carries``
+    that a rule of theirs does not bind: an unnamed value there."""
+    unbound = {
+        (rule.consequent.functor, i) for rule in rules
+        if rule.consequent.functor in carries
+        for i, arg in enumerate(rule.consequent.args)
+        if not arg._symbols <= extract_logic_free_variables(rule.antecedent)
+    }
+
+    def bound(atom):
+        if getattr(atom, "functor", None) not in carries:
+            return atom
+        return atom.functor(*(
+            arg for i, arg in enumerate(atom.args)
+            if (atom.functor, i) not in unbound
+        ))
+
+    return tuple(
+        rule.apply(bound(rule.consequent), bound(rule.antecedent))
+        for rule in rules
     )
 
 

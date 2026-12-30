@@ -1821,3 +1821,21 @@ def test_grammar_cache_ignores_a_directory_others_can_write(fresh_grammar):
     assert standard_syntax._grammar_cache_file() is None
     parser("A(x) :- B(x)")
     assert list(fresh_grammar.iterdir()) == []
+
+
+@pytest.mark.parametrize("program", [
+    "(d(x)) -: c(x)",
+    "(d(x), (x > 1)) -: has(x, z)",
+    "0.3::p('a')",
+    "0.3 ^ p('a')\n0.7 ^ p('b')",
+    "h(x) ^ w :- d(x, w)",
+    "p('a', 3)\nq(x) :- p(x, y)",
+    r"p('a\b', 'x\\d')",
+    "c := 3",
+    "f(x) := x + 1",
+    "h(x) :: w :- d(x, w)",
+    "ans(x, PROB) :- p(x) // q(x)",
+])
+def test_a_printed_program_is_read_back(program):
+    parsed = parser(program)
+    assert parser(DatalogPrettyPrinter().walk(parsed)) == parsed

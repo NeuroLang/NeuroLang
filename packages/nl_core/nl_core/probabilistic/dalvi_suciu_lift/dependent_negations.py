@@ -1,5 +1,6 @@
 import operator
 import functools
+from contextlib import suppress
 from itertools import chain
 
 from ... import relational_algebra_provenance as rap
@@ -158,6 +159,11 @@ def _lift_with_dependent_negations(rule, symbol_table, check):
         if check and config.get_probabilistic_solver_check_unate():
             _verify_that_the_query_has_one_quantifier(rule)
             _verify_that_the_query_is_unate(rule, symbol_table)
+        # before the conjunctive normal form, which multiplies the disjuncts
+        with suppress(NonLiftableException):
+            plan = _independent_disjunction_plan(rule, symbol_table)
+            if plan is not None:
+                return plan
         ucq_rule = MNTA.walk(MQU.walk(convert_rule_to_ucq(rule)))
         plan = _package.dalvi_suciu_lift(ucq_rule, symbol_table)
         if not _package.is_pure_lifted_plan(plan):

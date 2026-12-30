@@ -754,6 +754,21 @@ def test_negation_and_solve_all_over_chased_constraints():
     assert set(solution['c']) == {(2,)}
 
 
+@pytest.mark.parametrize("program, solved", [
+    ("(d(x)) -: c(x)\nk(x) :- c(x)", {"c": {(1,), (2,)}, "k": {(1,), (2,)}}),
+    ("(d(x)) -: has(x, 'a')\nk(x) :- has(x, y)",
+     {"has": {(1, 'a'), (2, 'a')}, "k": {(1,), (2,)}}),
+])
+def test_solve_all_gives_the_predicates_of_the_constraints(program, solved):
+    """A predicate that only constraints define is solved when a rule
+    reads it."""
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,)], name="d")
+    nl.execute_datalog_program(program)
+    solution = nl.solve_all()
+    assert {k: set(solution[k]) for k in solved} == solved
+
+
 def test_intersection_class_holds_on_named_values():
     """``Chair ⊑ Person ⊓ ∃headOf.Department`` gives ``Chair ⊑ Person``,
     which the chase applies before ``Person ⊑ Agent``."""
@@ -1433,6 +1448,76 @@ def _contrast_measures():
     return nl
 
 
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        ("(d(x)) -: has(x, z)\n(has(x, z)) -: g(x)\nans(x) :- g(x)",
+         {(1,), (2,), (3,)}),
+        ("(d(x)) -: has(x, z)\n(has(x, z), d(x)) -: g(x)\nans(x) :- g(x)",
+         {(1,), (2,), (3,)}),
+        ("(d(x)) -: has(x, z)\n"
+         "(has(x, z), (x > 1)) -: g(x, z)\n"
+         "ans(x) :- g(x, z)",
+         {(2,), (3,)}),
+        ("(d(x)) -: has(x, z)\n(has(x, z), (x > 1)) -: g(x)\nans(x) :- g(x)",
+         {(2,), (3,)}),
+        ("(d(x)) -: has(x, z)\n"
+         "(has(x, z), (z > 1)) -: g(x, z)\n"
+         "ans(x) :- g(x, z)",
+         set()),
+        ("(d2(x, z), (z > 1)) -: g(x, z)\nans(x, z) :- g(x, z)",
+         {(1, 2), (2, 3)}),
+        ("(d(x)) -: has(x, z)\n"
+         "(has(x, z), ~e(x), (x > 1)) -: g(x, z)\n"
+         "ans(x) :- g(x, z)",
+         {(2,), (3,)}),
+        ("(d(x)) -: has(x, z)\n"
+         "(has(x, z), (e(x) | (x > 2))) -: g(x, z)\n"
+         "ans(x) :- g(x, z)",
+         {(3,)}),
+        ("(d(x) | e(x)) -: c(x)\nans(x) :- c(x)",
+         {(1,), (2,), (3,), (5,)}),
+        ("(~e(x), d(x)) -: c(x)\nans(x) :- c(x)",
+         {(1,), (2,), (3,)}),
+        ("(exists(y; d2(x, y))) -: c(x)\nans(x) :- c(x)",
+         {(1,), (2,)}),
+        ("(d2(x, y)) -: q(x, y)\n"
+         "(q(x, y), q(y, z)) -: q(x, z)\n"
+         "ans(x, y) :- q(x, y)",
+         {(1, 1), (1, 2), (1, 3), (2, 1), (2, 2), (2, 3)}),
+        ("(d(x)) -: has(x, z)\n"
+         "(has(x, z)) -: has2(z, x)\n"
+         "(has2(z, x)) -: g(x)\n"
+         "ans(x) :- g(x)",
+         {(1,), (2,), (3,)}),
+        ("(d2(x, y)) -: has(y, w)\nans(y) :- d(y), has(y, u)",
+         {(1,), (2,), (3,)}),
+        ("(d2(x, y)) -: has(y, w)\n(has(x, y)) -: g(x)\nans(x) :- g(x)",
+         {(1,), (2,), (3,)}),
+        ("(d(x)) -: has(x, z)\n"
+         "(has(x, y), has(y, z)) -: has(x, z)\n"
+         "ans(x) :- has(x, z)",
+         {(1,), (2,), (3,)}),
+        ("(e(z)) -: r(z, z)\n"
+         "(r(x, z)) -: has(z, z)\n"
+         "(has(x, y)) -: r(x, y)\n"
+         "ans(y, z) :- r(z, y)",
+         {(5, 5)}),
+        ("(pn(x)) -: has(x, z)\n"
+         "(has(x, z), (x > 1)) -: g(x)\n"
+         "ans(x, PROB) :- g(x)",
+         {(2, 0.4)}),
+    ],
+)
+def test_a_constraint_after_a_constraint(program, expected):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,), (3,)], name="d")
+    nl.add_tuple_set([(5,)], name="e")
+    nl.add_tuple_set([(1, 1), (1, 2), (2, 1), (2, 3)], name="d2")
+    nl.add_probabilistic_facts_from_tuples([(0.5, 1), (0.4, 2)], name="pn")
+    assert set(nl.execute_datalog_program(program)) == expected
+
+
 def test_constraints_apply_to_the_instances_a_rule_derives():
     """``c:K(s) :- two_back(s)`` makes ``s1`` a ``c:K``, which measures
     some ``c:WM``, a ``c:CC``: the rule is solved with the query, in the
@@ -1590,6 +1675,79 @@ def test_rdf_type_in_a_question_names_the_class_by_its_label():
     assert _rows(nl, heads + "rdfs:label(k, 'nothing'))") == set()
 
 
+@pytest.mark.parametrize("body, head, expected", [
+    ("rdfs:label(k, 'professor'), rdfs:label(k, l)", "x, l", "professor"),
+    ("rdfs:label(k, l), rdfs:label(k, 'professor')", "x, l", "professor"),
+    ("rdfs:label(k, 'professor'), ~rdfs:label(k, 'unit'), rdfs:label(k, l)",
+     "x, l", "professor"),
+    ("rdfs:label(k, 'professor'), rdfs:subClassOf(j, k)", "x, j",
+     "http://ex.org/Dean"),
+    # no atom names the class: each one is its own, as before
+    ("rdfs:label(k, l)", "x, l", None),
+])
+def test_the_label_of_a_class_beside_its_type(body, head, expected):
+    """Another atom with the class, as its label, does not lose the
+    instances of the subclasses of the class a label names."""
+    nl = _labelled_deans()
+    rows = _rows(nl, TYPED_BY_LABEL + f"ans({head}) :- rdf:type(x, k), {body}")
+    juan = "http://ex.org/Juan"
+    if expected is None:
+        expected = {("Ana", "dean"), ("Luis", "professor"), (juan, "dean")}
+    else:
+        expected = {(x, expected) for x in ("Ana", "Luis", juan)}
+    assert rows == expected
+
+
+@pytest.mark.parametrize("negation", ["closed", "open"])
+@pytest.mark.parametrize("facts, expected", [
+    ("", set()), ("ex:Course('Logic')\n", {("Logic", "course")}),
+])
+def test_the_type_of_a_class_without_axioms(facts, expected, negation):
+    nl = NeurolangPDL()
+    nl.load_ontology(
+        io.StringIO(DEANS_WITH_LABELS.split(":Dean a")[0]
+                    + ':Course a owl:Class ; rdfs:label "course" .'),
+        format="turtle", individuals=True, names="prefixed",
+        prefixes={"ex": "http://ex.org/"}, negation=negation,
+    )
+    query = "rdf:type(x, k), rdfs:label(k, 'course')"
+    assert _rows(
+        nl, f"{facts}ans(x, l) :- {query}, rdfs:label(k, l)"
+    ) == expected
+    assert _rows(nl, f"{facts}ans(x) :- {query}") == {(x,) for x, _ in expected}
+
+
+@pytest.mark.parametrize("before, program", [
+    ("r(x) :- rdf:type(x, k), rdfs:label(k, 'unit')", "ex:Unit('MIND')"),
+    ("", "ex:Unit(x) :- rdf:type(x, k), rdfs:label(k, 'dean')\n"
+         "r(x) :- rdf:type(x, k), rdfs:label(k, 'unit')"),
+])
+def test_the_type_of_a_class_defined_after_it_is_read(before, program):
+    nl = NeurolangPDL()
+    nl.load_ontology(
+        io.StringIO(DEANS_WITH_LABELS.replace("owl:someValuesFrom :Unit",
+                                              "owl:someValuesFrom :Dean")),
+        format="turtle", individuals=True, names="prefixed",
+        prefixes={"ex": "http://ex.org/"},
+    )
+    if before:
+        nl.execute_datalog_program(before)
+    assert _rows(nl, f"{program}\nans(x) :- r(x)") == {
+        ("MIND" if before else "http://ex.org/Juan",)
+    }
+
+
+@pytest.mark.parametrize("body, expected", [
+    ("rdf:type(y, k)", {"Ana", "Luis", "http://ex.org/Juan"}),
+    ("staff(y, n), ~rdf:type(y, k)", set()),
+])
+def test_two_types_of_one_class_have_the_same_instances(body, expected):
+    rows = _rows(_labelled_deans(), TYPED_BY_LABEL + (
+        "ans(y) :- rdf:type(x, k), rdfs:label(k, 'professor'), " + body
+    ))
+    assert rows == {(y,) for y in expected}
+
+
 @pytest.mark.parametrize("body, expected", [
     ("exists(y, k; ex:headOf(x, y), rdf:type(y, k), rdfs:label(k, 'unit'))",
      2),
@@ -1614,6 +1772,21 @@ def test_an_aggregate_of_probabilities_beside_rdf_type():
         "ans(sum(p)) :- PROB[funded(x)] = p, rdf:type(x, k), "
         "rdfs:label(k, 'professor')"
     )) == {(.5,)}
+
+
+@pytest.mark.parametrize("program, expected", [
+    ("ans(sum(m)) :- EXPECT[1; fund(x)] = m, rdf:type(x, k), "
+     "rdfs:label(k, 'professor'), exists(n; staff(x, n))", {(.5,)}),
+    ("ans(x, m) :- EXPECT[1; fund(x)] = m, rdf:type(x, k), "
+     "rdfs:label(k, 'professor')",
+     {("http://ex.org/Juan", .4), ("Ana", .5)}),
+])
+def test_an_expectation_beside_rdf_type(program, expected):
+    nl = _labelled_deans()
+    nl.add_probabilistic_facts_from_tuples(
+        [(.5, "Ana"), (.4, "http://ex.org/Juan")], name="fund"
+    )
+    assert _rows(nl, TYPED_BY_LABEL + program) == expected
 
 
 def test_the_class_that_rdf_type_names_is_counted():
@@ -2589,6 +2762,122 @@ def test_rule_behind_a_constraint_of_a_predicate_with_facts():
     nl.execute_datalog_program("Staff(x) :- employee(x)")
     answer = nl.execute_datalog_program("ans(x) :- Person(x)")
     assert set(answer) == {("bob",), ("eve",), ("zed",)}
+
+
+def pdl_with_facts():
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,), (3,)], name="d")
+    nl.add_tuple_set([(5,)], name="e")
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, 1), (0.4, 2)], name="pn"
+    )
+    return nl
+
+
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        ("ans(x) :- c(x)", {(1,), (2,), (3,), (5,)}),
+        ("ans(count(x)) :- c(x)", {(4,)}),
+        ("k(x) :- c(x)\nans(x) :- k(x)", {(1,), (2,), (3,), (5,)}),
+        ("ans(1) :- c(2)", {(1,)}),
+        ("ans(x) :- d(x), ~c(x)", set()),
+    ],
+)
+def test_a_constraint_and_a_rule_of_one_predicate(program, expected):
+    nl = pdl_with_facts()
+    answer = nl.execute_datalog_program(
+        "(d(x)) -: c(x)\nc(x) :- e(x)\n" + program
+    )
+    assert set(answer) == expected
+
+
+def test_a_constraint_and_a_rule_of_one_predicate_with_probabilities():
+    nl = pdl_with_facts()
+    answer = nl.execute_datalog_program(
+        "(pn(x)) -: c(x)\nc(x) :- e(x)\nans(x, PROB) :- c(x)"
+    )
+    assert set(answer) == {(1, 0.5), (2, 0.4), (5, 1.0)}
+
+
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        ("(d(x)) -: c(x)\nans(sum(x)) :- c(x), lab(g, x)",
+         {(4,)}),
+        ("c(x) :- d(x)\nans(sum(x)) :- c(x), lab(g, x)",
+         {(4,)}),
+        ("(d(x)) -: c(x)\nans(x, count(g)) :- c(x), lab(g, x)",
+         {(1, 2), (2, 1)}),
+        ("(d(x)) -: c(x)\nans(sum(x)) :- c(x), exists(g; lab(g, x))",
+         {(3,)}),
+        ("(d(x)) -: c(x)\nans(max(x)) :- c(x), ~e(x)",
+         {(3,)}),
+        ("(d(x)) -: has(x, z)\nans(sum(x)) :- has(x, z)",
+         {(6,)}),
+        ("(d(x)) -: has(x, z)\nans(sum(x)) :- has(x, z), lab(g, x)",
+         {(4,)}),
+        ("(d(x)) -: has(x, z)\nans(count(x)) :- has(x, z), has(x, w)",
+         {(3,)}),
+        ("(d(x)) -: has(x, z)\n"
+         "(has(x, z)) -: has2(z, x)\n"
+         "ans(sum(x)) :- has2(z, x)",
+         {(6,)}),
+        ("(d(x)) -: has(x, z)\n"
+         "(has(x, z)) -: has2(z, x)\n"
+         "ans(sum(x)) :- has2(z, x), lab(g, x)",
+         {(4,)}),
+        ("(d2(x, y)) -: q(x, y)\nans(sum(x)) :- q(x, y)",
+         {(6,)}),
+        ("(d2(x, y)) -: q(x, y)\nans(sum(x)) :- d(x), q(x, y), lab(g, y)",
+         {(7,)}),
+        ("(d(x)) -: d2(x, z)\nans(sum(x)) :- d2(x, z)",
+         {(6,)}),
+        ("(d(x)) -: c(x)\n(c(x)) -: d2(x, 7)\nans(sum(x)) :- d2(x, y)",
+         {(12,)}),
+        ("(d(x)) -: has(x, z)\nans(sum(x * 2)) :- has(x, z), lab(g, x)",
+         {(8,)}),
+        ("(d(x)) -: r(x, w)\n(d2(x, y)) -: r(x, y)\n"
+         "ans(sum(y + u)) :- r(y, u)",
+         {(13,)}),
+        ("(d(x)) -: r(x, w)\n(d2(x, y)) -: r(x, y)\n"
+         "ans(x, max(y + u)) :- r(x, w), r(y, u)",
+         {(1, 5), (2, 5), (3, 5)}),
+        ("(d(x)) -: r(x, w)\n(d2(x, y)) -: r(x, y)\n"
+         "ans(x) :- r(x, w), r(y, u), (y + u > 2)",
+         {(1,), (2,), (3,)}),
+        ("(e(x)) -: has(x, 3)\nans(max(x + y)) :- has(x, y), (y + y > 1)",
+         {(8,)}),
+        ("(e(x)) -: has(x, 3)\nans(max(x + y)) :- has(x, y), (y + y > 6)",
+         set()),
+    ],
+)
+def test_an_aggregate_reads_a_row_of_a_constraint_once_per_binding(
+    program, expected
+):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,), (3,)], name="d")
+    nl.add_tuple_set([(5,)], name="e")
+    nl.add_tuple_set([(1, 1), (1, 2), (2, 1), (2, 3)], name="d2")
+    nl.add_tuple_set([("a", 1), ("b", 1), ("b", 2)], name="lab")
+    assert set(nl.execute_datalog_program(program)) == expected
+
+
+def test_an_aggregate_reads_a_named_value_found_through_an_unnamed_one():
+    """``grantedBy`` goes through the unnamed unit of a Dean to ``:lab``,
+    which only the rewriting finds."""
+    nl = _deans("""
+        :partOf a owl:ObjectProperty .
+        :Unit rdfs:subClassOf [
+            a owl:Restriction ; owl:onProperty :partOf ; owl:hasValue :lab ] .
+        :grantedBy a owl:ObjectProperty ;
+            owl:propertyChainAxiom ( :headOf :partOf ) .
+    """)
+    nl.add_tuple_set([("Physics",)], name="Dept")
+    nl.add_tuple_set([("Juan", 10), ("Ana", 10)], name="grant")
+    assert _answers(
+        nl, "ans(sum(n)) :- grantedBy(x, y), grant(x, n)"
+    ) == {(20,)}
 
 
 @pytest.mark.parametrize("with_facts", [True, False])

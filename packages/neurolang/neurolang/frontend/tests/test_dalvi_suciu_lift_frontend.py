@@ -1454,3 +1454,155 @@ def test_a_comparison_in_a_negated_existential_of_a_shattered_relation(
         nl.execute_datalog_program(f"ans(p) :- PROB[{event}] = p")
     ]
     assert found == pytest.approx(expected)
+
+
+def _negated_conjunctions(n, solvers, beside=""):
+    """The probability found of `beside` and n negations of conjunctions,
+    ``~b('x', 'd1'), ~b('x', 'd2'), ...``, and the expected one, the
+    documents being independent."""
+    from .. import NeurolangPDL
+
+    rel = {"d1": .9, "d2": .8, "d3": .7, "d4": .4}
+    te = {
+        ("d1", "x"): .5, ("d2", "x"): .4, ("d3", "x"): .3,
+        ("d1", "y"): .6, ("d2", "y"): .2, ("d3", "y"): .7,
+        ("d4", "x"): .3, ("d4", "y"): .8,
+    }
+    negated = list(te)[:n]
+    expected = .5 if beside else 1.
+    for d, p in rel.items():
+        none = 1.
+        for document, g in negated:
+            none *= 1 - te[document, g] if document == d else 1
+        expected *= 1 - p + p * none
+    nl = NeurolangPDL(**solvers)
+    nl.add_probabilistic_facts_from_tuples(
+        [(p, *row) for row, p in te.items()] + [(.5, "d5", "z")], name="te"
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(p, d) for d, p in rel.items()], name="rel"
+    )
+    event = beside + ", ".join(f"~b('{g}', '{d}')" for d, g in negated)
+    [(found,)] = [tuple(row) for row in nl.execute_datalog_program(
+        f"b(g, d) :- te(d, g), rel(d)\nans(p) :- PROB[{event}] = p"
+    )]
+    return found, expected
+
+
+@pytest.mark.parametrize("n", [2, 4, 6, 8])
+def test_a_conjunction_of_negated_conjunctions(n):
+    """It is 1 minus the probability of their union, whose disjunctive
+    normal form the negations multiply: six of them raised a
+    RecursionError."""
+    found, expected = _negated_conjunctions(n, LIFTED_ONLY)
+    assert found == pytest.approx(expected)
+
+
+def test_a_choice_in_the_rules_of_a_negated_predicate():
+    """Guards the union of a negated predicate whose rules join a choice."""
+    from .. import NeurolangPDL
+
+    nl = NeurolangPDL(**LIFTED_ONLY)
+    nl.add_probabilistic_choice_from_tuples(
+        [(.4, "a"), (.6, "b")], name="h"
+    )
+    for name, p in (("q", .5), ("r", .5), ("s", .9)):
+        nl.add_probabilistic_facts_from_tuples([(p, 1)], name=name)
+    [(found,)] = [tuple(row) for row in nl.execute_datalog_program(
+        "c(x) :- h('a'), r(x)\n"
+        "c(x) :- h('b'), s(x)\n"
+        "ans(p) :- PROB[~exists(x; q(x), c(x))] = p"
+    )]
+    assert found == pytest.approx(1 - .5 * (.4 * .5 + .6 * .9))
+
+
+def test_a_negated_predicate_defined_by_negations():
+    """Guards a union with a disjunct made of negations only."""
+    from .. import NeurolangPDL
+
+    nl = NeurolangPDL(**LIFTED_ONLY)
+    nl.add_tuple_set([("x",)], name="group")
+    nl.add_probabilistic_facts_from_tuples(
+        [(.5, "d1", "x"), (.4, "d2", "x")], name="te"
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(.4, "d1", "x"), (.5, "d2", "x")], name="up"
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(.9, "d1"), (.8, "d2")], name="rel"
+    )
+    [(found,)] = [tuple(row) for row in nl.execute_datalog_program(
+        "b(g) :- te(d, g), rel(d)\n"
+        "c(g) :- up(d, g), rel(d)\n"
+        "quiet(g) :- group(g), ~b(g), ~c(g)\n"
+        "ans(p) :- PROB[~quiet('x')] = p"
+    )]
+    assert found == pytest.approx(
+        1 - (.1 + .9 * .5 * .6) * (.2 + .8 * .6 * .5)
+    )
+
+
+@pytest.mark.parametrize("program, event, expected", [
+    # the independent parts of the union apart are declined, not the union
+    (
+        "w() :- h('a'), ~r(1)\nw() :- h('b'), s(1)\nw() :- f(1)",
+        "w()", 1 - (1 - .45) * (1 - .4 * .8 - .6 * .9)
+    ),
+    # the negated body holds in no world
+    ("w() :- h('a'), h('b'), s(1)", "~w()", 1),
+])
+def test_a_union_over_the_outcomes_of_a_choice(program, event, expected):
+    from .. import NeurolangPDL
+
+    nl = NeurolangPDL(**LIFTED_ONLY)
+    nl.add_probabilistic_choice_from_tuples(
+        [(.4, "a"), (.6, "b")], name="h"
+    )
+    for name, p in (("r", .2), ("s", .9), ("f", .45)):
+        nl.add_probabilistic_facts_from_tuples([(p, 1)], name=name)
+    [(found,)] = [tuple(row) for row in nl.execute_datalog_program(
+        f"{program}\nans(p) :- PROB[{event}] = p"
+    )]
+    assert found == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("rules, event, expected", [
+    # the two outcomes of the choice are in different disjuncts
+    ("v() :- ~exists(x; q(x), c(x))", "a(1), ~v()", .8 * .37),
+    ("v() :- b(1), ~exists(x; q(x), c(x))", "a(1), ~v()", .8 * (1 - .2 * .63)),
+    # a union with a negation is not lifted as such: it did not end
+    (
+        "z(x) :- q(x), exists(y; n(x, y), c(y))\n"
+        "z(x) :- q(x), a(x)\n"
+        "v() :- b(1), ~exists(x; z(x))",
+        "~v(), ~b(1)", .8
+    ),
+])
+def test_a_choice_behind_two_negations(rules, event, expected):
+    from .. import NeurolangPDL
+
+    nl = NeurolangPDL()
+    nl.add_probabilistic_choice_from_tuples(
+        [(.4, "a"), (.6, "b")], name="h"
+    )
+    for name, p in (("q", .5), ("r", .5), ("s", .9), ("a", .8), ("b", .2)):
+        nl.add_probabilistic_facts_from_tuples([(p, 1)], name=name)
+    nl.add_probabilistic_facts_from_tuples([(.4, 1, 1)], name="n")
+    [(found,)] = [tuple(row) for row in nl.execute_datalog_program(
+        "c(x) :- h('a'), r(x)\n"
+        "c(x) :- h('b'), s(x)\n"
+        f"{rules}\n"
+        f"ans(p) :- PROB[{event}] = p"
+    )]
+    assert found == pytest.approx(expected)
+
+
+def test_negated_conjunctions_beside_an_atom_are_declined_at_once():
+    """The size of the normal form, 2 ** 8 conjunctions, is counted with
+    the negations at the atoms; model counting then solves the query."""
+    with pytest.raises(
+        dalvi_suciu_lift.NonLiftableException, match="256 formulas"
+    ):
+        _negated_conjunctions(8, LIFTED_ONLY, "te('d5', 'z'), ")
+    found, expected = _negated_conjunctions(8, {}, "te('d5', 'z'), ")
+    assert found == pytest.approx(expected)

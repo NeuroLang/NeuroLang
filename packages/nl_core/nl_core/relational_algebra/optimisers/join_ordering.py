@@ -324,7 +324,12 @@ def _greedy_chain(col_sets, sizes, start, cumulative):
             sorted(remaining), sizes, col_sets, placed, placed_size
         )
         if best is None:
-            best = max(remaining, key=lambda j: len(col_sets[j] & reference))
+            # A tie goes to the operand joined with all those placed, so
+            # that a connected group is chained without a product, which
+            # would be ordered again into the same chain without end.
+            best = max(remaining, key=lambda j: (
+                len(col_sets[j] & reference), len(col_sets[j] & placed)
+            ))
             placed_size = None
         elif placed_size is not None:
             placed_size = _join_size_bound(

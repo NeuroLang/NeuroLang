@@ -606,14 +606,14 @@ def dependency_matrix(datalog, rules=None, instance=None):
         ix_head = idb_symbols.index(head_functor)
         for predicate in extract_logic_atoms(rule.antecedent):
             functor = predicate.functor
-            if (
+            if functor in idb_symbols:
+                ix_functor = idb_symbols.index(functor)
+                dependency_matrix[ix_head, ix_functor] += 1
+            elif (
                 functor in edb or functor in constraint_symbols
                 or functor in existential_symbols
             ):
                 continue
-            elif functor in idb_symbols:
-                ix_functor = idb_symbols.index(functor)
-                dependency_matrix[ix_head, ix_functor] += 1
             elif (
                 isinstance(functor, Symbol)
                 and functor not in previous_symbols
@@ -1027,6 +1027,13 @@ class FlattenQueryInNonRecursiveUCQ(PatternWalker):
         if pred_symb not in self.idb:
             return self._ground_fact_truth_value(qpred)
         ucq = self.idb[pred_symb]
+        if any(map(is_aggregation_rule, ucq.formulas)):
+            raise UnsupportedProgramError(
+                "The probability of the value of an aggregate over a "
+                "probabilistic relation is not computed: ask for that of "
+                "a count, PROB[COUNT(x; a(x)) == 1] = p, or for a mean, "
+                "EXPECT[x; a(x)] = e"
+            )
         cqs = []
         for cq in ucq.formulas:
             cq = self._rule_normaliser.walk(cq)

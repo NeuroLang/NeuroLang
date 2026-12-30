@@ -572,6 +572,15 @@ Juan.  ``ans(x, count(y)) :- headOf(x, y)`` gives ``('Ana', 1)`` and no row
 for Juan, whose department is unnamed: a count over an ontology predicate
 is a lower bound on the count in any world of the ontology.
 
+``sum(x)`` reads a value once per binding of the body, as in a rule.  The
+rewritings hold the other variables of the body in their head, but the
+steps treat them as variables out of it, so the same steps apply.  A
+rewriting that a constant of a constraint enters has it in their place.  One
+that an existential constraint made has no value for its variable, which is
+then left out of all the rewritings: the bindings that differ by it only are
+one.  ``max``, ``min`` and ``count`` ignore repeated values: their rewritings
+hold the variables of the head only.
+
 .. _ontologies-open-negation:
 
 Open-world negation

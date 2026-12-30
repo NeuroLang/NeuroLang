@@ -1,6 +1,6 @@
 import multiprocessing
 from collections import namedtuple
-from operator import add, contains
+from operator import add, contains, gt, invert
 from typing import AbstractSet, Callable, Tuple
 from unittest.mock import patch
 
@@ -1356,6 +1356,10 @@ def test_query_with_aggregation_in_head(aggregate, expected):
     ("ans(count()) :- hits(s, t) | hits(s, t), (s > 1)", "count"),
     ("r(count()) :- hits(s, t)", "count"),
     ("ans(sum()) :- hits(s, t)", "sum"),
+    ("ans(percentile()) :- hits(s, t)", "percentile"),
+    ("ans(s) :- hits(s, t), (s > count())", "count"),
+    ("ans(s, n) :- hits(s, t), (n == count())", "count"),
+    ("ans(s) :- hits(s, t), ~(s > count())", "count"),
 ])
 def test_aggregation_without_argument_refused(
     frontend_class, program, aggregate
@@ -1367,6 +1371,28 @@ def test_aggregation_without_argument_refused(
         exceptions.ForbiddenExpressionError, match=rf"{aggregate}\(x\)"
     ):
         neurolang.execute_datalog_program(program)
+
+
+def test_aggregation_without_argument_in_an_expectation_refused():
+    """``count()`` was 0 for every row."""
+    neurolang = frontend.NeurolangPDL()
+    neurolang.add_probabilistic_facts_from_tuples([(0.5, 1)], name="p")
+    with pytest.raises(
+        exceptions.ForbiddenExpressionError, match=r"count\(x\)"
+    ):
+        neurolang.execute_datalog_program(
+            "ans(m) :- EXPECT[count(); p(x)] = m"
+        )
+
+
+def test_aggregation_of_a_tuple_in_a_condition():
+    """The function of a column, with the name of an aggregate, is applied."""
+    neurolang = frontend.NeurolangDL()
+    neurolang.add_tuple_set([((1, 5),)], name="tt")
+    sol = neurolang.execute_datalog_program(
+        "ans(m) :- tt(t), (m == count(t))"
+    )
+    assert sol.to_unnamed() == {(2,)}
 
 
 def test_function_without_argument_in_a_head():
@@ -1771,6 +1797,17 @@ def test_neurosynth_region(mock_ns_regions):
 
     assert res.type == AbstractSet[Tuple[ExplicitVBR]]
     assert res.value == frozenset((t,) for t in mock_ns_regions.return_value)
+
+
+def test_a_comparison_of_constants_is_kept_as_an_expression():
+    """Python would compute ``2 > 1``, and ``~True`` is -2."""
+    tr = qre.TranslateExpressionToFrontEndExpression(frontend.NeurolangDL())
+    comparison = exp.Constant(gt)(exp.Constant(2), exp.Constant(1))
+
+    translated = tr.walk(comparison)
+
+    assert translated.expression == comparison
+    assert (~translated).expression == exp.Constant(invert)(comparison)
 
 
 def test_translate_expression_to_fronted_expression():
@@ -2233,6 +2270,73 @@ def test_aggregate_beside_an_aggregate_of_the_head():
         "ans(n, m) :- q(n, m)"
     )
     assert set(result.to_unnamed()) == {(2, 2), (1, 1)}
+
+
+def _expression_session():
+    nl = frontend.NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,), (3,)], name="d")
+    nl.add_tuple_set([(1, 1), (1, 2), (2, 1), (2, 3)], name="d2")
+    nl.add_symbol(lambda x: x + 1, name="inc", type_=Callable[[int], int])
+    nl.add_symbol(1, name="one")
+    nl.add_symbol(2, name="two")
+    return nl
+
+
+@pytest.mark.parametrize("program, by_hand, expected", [
+    (
+        "r(g, sum(x * two)) :- d2(g, x), d2(g, two)\nans(g, n) :- r(g, n)",
+        "r(g, sum(v)) :- d2(g, x), d2(g, two), (v == x * two)\n"
+        "ans(g, n) :- r(g, n)",
+        {(1, 6)},
+    ),
+    (
+        "ans(x, max(a + 1)) :- d(a), d(x), (x == a)",
+        "ans(x, max(v)) :- d(a), d(x), (x == a), (v == a + 1)",
+        {(1, 2), (2, 3), (3, 4)},
+    ),
+    (
+        "h(x, max(y + one)) :- d2(x, y)\nans(x, z) :- h(x, z)",
+        "h(x, max(v)) :- d2(x, y), (v == y + one)\nans(x, z) :- h(x, z)",
+        {(1, 3), (2, 4)},
+    ),
+    (
+        "ans(x, max(inc(y))) :- d2(x, y)",
+        "ans(x, max(v)) :- d2(x, y), (v == inc(y))",
+        {(1, 3), (2, 4)},
+    ),
+    (
+        "ans(m, n) :- AGGREGATE[m](d2(m, x) @ sum(x + m)) = n",
+        "ans(m, n) :- AGGREGATE[m](d2(m, x), (v == x + m) @ sum(v)) = n",
+        {(1, 5), (2, 8)},
+    ),
+    (
+        "r(percentile(x, 100 - 50)) :- d(x)\nans(q) :- r(q)",
+        "r(percentile(x, 50)) :- d(x)\nans(q) :- r(q)",
+        {(2,)},
+    ),
+    (
+        "h(x) :: percentile(y / 2, 50) :- d2(x, y)\nans(x, PROB) :- h(x)",
+        "h(x) :: percentile(v, 50) :- d2(x, y), (v == y / 2)\n"
+        "ans(x, PROB) :- h(x)",
+        {(1, 0.75), (2, 1)},
+    ),
+])
+def test_an_aggregate_of_an_expression(program, by_hand, expected):
+    """It reads the constants of the session, its functions and ``==``."""
+    for text in (program, by_hand):
+        rows = _expression_session().execute_datalog_program(text)
+        assert set(rows.to_unnamed()) == expected
+
+
+@pytest.mark.parametrize(
+    "expression", ["x - mean(x)", "x - percentile(x, 50)"]
+)
+def test_an_aggregate_inside_an_aggregated_expression_is_refused(expression):
+    """It would be read one value at a time, and give 0."""
+    with pytest.raises(exceptions.NeuroLangException):
+        _expression_session().execute_datalog_program(
+            f"ans(sum({expression})) :- d(x)"
+        )
 
 
 @pytest.mark.parametrize("frontend_class", [

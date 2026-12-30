@@ -396,6 +396,18 @@ def test_extended_projection_algebraic_expression():
     )
 
 
+def test_a_builtin_of_constants_is_its_value():
+    def scaled(a, k=1):
+        return a * k
+
+    inner = C_(add)(C_(3), C_(3))
+    tr = TranslateToNamedRA()
+
+    assert tr.walk(C_(gt)(inner, C_(1))) == C_(True)
+    assert tr.walk(F_(C_(scaled), (C_(2),), {"k": C_(5)})) == C_(10)
+    assert tr.walk(F_(C_(scaled), (inner,), {"k": C_(5)})) == C_(30)
+
+
 @pytest.mark.parametrize("swap", [False, True])
 def test_equality_expression_with_bound_variable_is_selection(swap):
     x = S_("x")
@@ -669,6 +681,22 @@ def test_set_constant_contains():
     exp_result = Selection(
         NameColumns(Projection(r1, (C_(0),)), (C_("x"),)),
         C_(contains)(C_(ColumnStr("x")), C_(0)),
+    )
+    assert res == exp_result
+
+
+def test_contains_of_a_constant_set_selects():
+    """A set that is no column, as a region of the session, is a condition."""
+    r1 = S_("R1")
+    y = S_("y")
+    region = C_(frozenset({1, 2}))
+    exp = Conjunction((C_(contains)(region, y), r1(y)))
+
+    res = TranslateToNamedRA().walk(exp)
+
+    exp_result = Selection(
+        NameColumns(Projection(r1, (C_(0),)), (C_("y"),)),
+        C_(contains)(region, C_(ColumnStr("y"))),
     )
     assert res == exp_result
 
