@@ -116,6 +116,8 @@ Unreleased
   ``h(x) :: max(w) :- exists(g; ...)``, is solved, it was an internal error;
   a probability computed by ``PROB[...]`` as that of a rule is refused with a
   message.
+- A comparison of two constants in a query, ``~p(1) // (2 > 1)``, is a
+  condition; it was an internal error.
 - An answer of probability 0 has no row, whichever solver answers: weighted
   model counting gave a row of probability 0, as for ``ans(PROB) :- ~q('a')``
   where ``q('a')`` has probability 1 or in recursive programs, that rules,
