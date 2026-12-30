@@ -662,6 +662,16 @@ facts, for instance, is declined, as :math:`y` occurs in no choice, and
 is lifted by the next solver. Queries with negations or disjunctions are
 declined too.
 
+The first two conditions are also checked on the quantifiers that are
+explicit in the query once its double negations are removed. A negated
+rule is unfolded, and :math:`\neg\neg\exists z\,\varphi(z)` is
+:math:`\exists z\,\varphi(z)`: the quantifier of the rule is projected by
+the same sum. By inclusion and exclusion, :math:`P[\exists z\,\varphi(z)] =
+\sum_z P[\varphi(z)]` if and only if :math:`P[\varphi(z) \land
+\varphi(z')] = 0` for :math:`z \neq z'`. This holds for the labels of one
+choice, and not for independent facts of positive probability, for which
+the sum is too high: such a query goes to the next solver.
+
 Once the join is ordered (``RAQueryGOOOptimiser``), the projection is
 pushed through it (``PushSumsThroughJoins``): at each join, each side is
 summed over the columns of its own that the projection drops, before the

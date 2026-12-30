@@ -3095,6 +3095,41 @@ def test_negated_atom_with_an_existential_variable(solver, head, answers):
     assert got == pytest.approx(expected)
 
 
+@pytest.mark.parametrize("program, answers", [
+    ("ans(PROB) :- ~v(1)", lambda w: {()} if w["q"] else set()),
+    ("ans(x, PROB) :- d(x), ~v(x)",
+     lambda w: {(x,) for x in (1, 2) if w["q"]}),
+    ("ans(PROB) :- ~v(1), ~u(1)",
+     lambda w: {()} if w["q"] and w["q2"] else set()),
+])
+@pytest.mark.parametrize("certain", [False, True])
+def test_negated_rule_with_a_negation_against_the_possible_worlds(
+    program, answers, certain
+):
+    """``~v(x)`` with ``v(x) :- d(x), ~exists(z; q(z))`` is ``exists z q(z)``,
+    a union of events that are independent, not disjoint."""
+    facts = {"q": [(.5, 1), (.25, 2)], "q2": [(.4, 1)]}
+    if certain:
+        facts["q"].append((1., 3))
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,)], name="d")
+    for name, rows in facts.items():
+        nl.add_probabilistic_facts_from_tuples(rows, name=name)
+    result = nl.execute_datalog_program(
+        "v(x) :- d(x), ~exists(z; q(z))\n"
+        "u(x) :- d(x), ~exists(z; q2(z))\n" + program
+    )
+    expected = {}
+    for world, probability in _possible_worlds(facts):
+        for answer in answers(world):
+            expected[answer] = expected.get(answer, 0) + probability
+    got = {
+        tuple(row[:-1]): row[-1]
+        for row in result.as_pandas_dataframe().itertuples(index=False)
+    }
+    assert got == pytest.approx(expected)
+
+
 def _some_s(world, x):
     return any((s, x) not in world["n"] for (s,) in world["k"])
 

@@ -101,6 +101,9 @@ Unreleased
 - A computed value or comparison, ``(y + u > 2)``, over a predicate of a
   constraint is read also when the constraint leaves one of its variables
   without a value; it gave an ``UnboundVariablesError``.
+- The probability of a negated predicate whose rule has a negation, ``~v(1)``
+  with ``v(x) :- d(x), ~exists(z; p(z))``, is that of the union of the events,
+  not their sum: it could be too high, above 1 too.
 - An answer of probability 0 has no row, whichever solver answers: weighted
   model counting gave a row of probability 0, as for ``ans(PROB) :- ~q('a')``
   where ``q('a')`` has probability 1 or in recursive programs, that rules,

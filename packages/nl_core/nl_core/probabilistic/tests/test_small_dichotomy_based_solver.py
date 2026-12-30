@@ -5,7 +5,7 @@ import pytest
 from ...datalog.expression_processing import EQ
 from nl_expr.exceptions import UnsupportedSolverError
 from nl_expr.expressions import Constant, Symbol
-from nl_expr.logic import Conjunction, Implication, Union
+from nl_expr.logic import Conjunction, Implication, Negation, Union
 from ..cplogic.program import CPLogicProgram
 from ..small_dichotomy_theorem_based_solver import (
     is_hierarchical_without_self_joins,
@@ -77,3 +77,30 @@ def test_union_too_large_once_shattered_is_declined(limit):
     )))
     with pytest.raises(UnsupportedSolverError, match="normal form"):
         solve_succ_query(Implication(S(x, y, z), Q(x, y, z)), program)
+
+
+@pytest.mark.parametrize("add_relation, raises", [
+    (CPLogicProgram.add_probabilistic_facts_from_tuples, True),
+    (CPLogicProgram.add_probabilistic_choice_from_tuples, False),
+])
+def test_negated_rule_with_a_negation_projects_disjoint_events(
+    add_relation, raises
+):
+    """¬v(1) with v(x) ← d(x) ∧ ¬n(x), n(x) ← d(x) ∧ q(z) is ∃z q(z): the
+    sum over z is right for the labels of a choice, not for facts."""
+    cpl = CPLogicProgram()
+    add_relation(cpl, Q, [(0.5, 1), (0.5, 2)])
+    cpl.add_extensional_predicate_from_tuples(S, [(1,)])
+    cpl.walk(Union((
+        Implication(T(x), Conjunction((S(x), Q(z)))),
+        Implication(R(x), Conjunction((S(x), Negation(T(x))))),
+    )))
+    query = Implication(Symbol("ans")(), Negation(R(Constant(1))))
+    if raises:
+        with pytest.raises(UnsupportedSolverError):
+            solve_succ_query(query, cpl)
+    else:
+        result = solve_succ_query(query, cpl)
+        assert result.relation.value.as_pandas_dataframe().iloc[0, 0] == (
+            pytest.approx(1.0)
+        )
