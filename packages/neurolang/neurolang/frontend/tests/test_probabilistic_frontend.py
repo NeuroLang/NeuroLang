@@ -5572,3 +5572,33 @@ def test_a_formula_that_cannot_hold_given_another(query, e, expected):
     nl.add_probabilistic_facts_from_tuples([(.5, "a"), (.25, "b")], name="p")
     res = nl.execute_datalog_program(query)
     assert {tuple(round(v, 6) for v in row) for row in res} == expected
+
+
+@pytest.mark.parametrize("n", [[(1, 3)], [(1, 3), (1, 1)]])
+def test_a_relation_without_rows_in_a_union_of_a_query(n):
+    """``u`` has no row, so neither side of ``|`` holds; with ``n(1, 1)``
+    the query was already solved."""
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,)], name="d")
+    nl.add_tuple_set(n, name="n")
+    res = nl.execute_datalog_program(
+        "u(x) :: 0.25 :- d(x), (x > 5)\n"
+        "ans(x, w) :- PROB[d(c), (d(x), u(c) | u(x))] = w, n(x, x)"
+    )
+    assert set(res) == set()
+
+
+@pytest.mark.parametrize("empty", [
+    "v(x, y) :: 0.25 :- n(x, y), (x > 5)",
+    "v(x, y) :- n(x, y), (x > 5)",
+])
+@pytest.mark.parametrize("event, expected", [
+    ("v(x, y), v(y, x)", set()),
+    ("(v(x, y), v(y, x) | p(x))", {(.5,)}),
+])
+def test_a_relation_without_rows_in_both_orders(empty, event, expected):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1, 3)], name="n")
+    nl.add_probabilistic_facts_from_tuples([(.5, 1)], name="p")
+    res = nl.execute_datalog_program(f"{empty}\nans(w) :- PROB[{event}] = w")
+    assert set(res) == expected
