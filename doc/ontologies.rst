@@ -263,23 +263,28 @@ unifies with it.  An existential constraint applies only if the variable in
 its ``∃`` position is a variable of the query that occurs nowhere else than
 in the positions of the same existential, as ``y`` of ``t(x, y, y)`` for
 ``d(x) → t(x, z, z)``, and is not in the head.  A *factorisation* step first
-unifies atoms that share that variable.  On (I), the rewriting of the query is the union of eight
-rules, among which
+unifies atoms that share that variable.  Each atom is tested alone:
+``r(v, 8)`` in ``r(x, y), r(v, 8)`` does not prevent the step on the other
+one.  Each rewriting is kept minimal, without the atoms that the others
+imply, as one of ``r(x, y), r(x, z)``; then a rewriting that another one
+contains can be dropped with all those it would give.  On (I), the rewriting
+of the query is a union of rules, among which
 
 .. code-block:: neurolang
 
    ans(x) :- headOf(x, y), Unit(y)
    ans(x) :- headOf(x, y), Dept(y)
-   ans(x) :- aux(x, y), Dept(y)
-   ans(x) :- aux(x, y), aux(z, y)
+   ans(x) :- aux(x, y), Unit(y)
+   ans(x) :- headOf(x, y), aux(z, y)
    ans(x) :- aux(x, y)
    ans(x) :- Dean(x)
 
 ``Unit(y)`` becomes ``Dept(y)``, then ``aux(z, y)`` by the
-full constraint ``aux(z, y) → Dept(y)``; the two ``aux`` atoms are factorised
-into ``aux(x, y)``, where ``y`` occurs once; finally, the existential
-constraint rewrites ``aux(x, y)`` into ``Dean(x)``.  The rules over
-``aux``, which has no values, are dropped before evaluation.
+full constraint ``aux(z, y) → Dept(y)``; with ``headOf(x, y)`` replaced by
+``aux(x, y)``, the atom ``aux(z, y)`` is implied and dropped, so ``y`` occurs
+once; finally, the existential constraint rewrites ``aux(x, y)`` into
+``Dean(x)``.  The rules over ``aux``, which has no values, are dropped before
+evaluation.
 
 **Dead rewritings.**  Some rewritings are dropped as soon as they appear,
 with all those they would give.  Let ``P`` be a predicate without facts or

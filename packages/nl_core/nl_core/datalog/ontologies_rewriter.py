@@ -1,5 +1,6 @@
+import math
 import warnings
-from itertools import permutations, product
+from itertools import combinations, permutations, product
 
 from nl_expr.config import config
 from nl_expr.exceptions import (
@@ -26,7 +27,11 @@ from nl_expr.logic.transformations import (
     CollapseConjunctions,
     LogicExpressionWalker,
 )
-from nl_expr.logic.unification import apply_substitution, most_general_unifier
+from nl_expr.logic.unification import (
+    apply_substitution,
+    most_general_unifier,
+    most_general_unifier_arguments,
+)
 from .expression_processing import (
     conjunct_if_needed,
     extract_logic_atoms,
@@ -211,6 +216,11 @@ def projecting_rules(constraints):
         for sigmas in constraints.values() for sigma in sigmas
         if _projects(sigma) and not _existential_variables(sigma)
     )
+
+
+def _size(q):
+    """The number of atoms and formulas of the body of ``q``."""
+    return len(getattr(q.antecedent, "formulas", (q.antecedent,)))
 
 
 def _repeated_functors(q):
@@ -457,17 +467,17 @@ class OntologyRewriter:
         rename_count = 0
         Q_rew = set({})
         found = {}
-        for t in self.query.formulas:
+        for t in map(self._minimal, self.query.formulas):
             Q_rew.add((t, "r", "u"))
             self._register(found, t)
 
-        Q_temp = set({})
         Q_explored = set({})
-        while Q_rew != Q_temp:
-            Q_temp = Q_rew.copy()
-            for q in Q_temp:
+        while Q_rew:
+            # the smallest first, as they subsume larger ones
+            size = min(_size(q[0]) for q in Q_rew)
+            for q in [q for q in Q_rew if _size(q[0]) == size]:
                 q0 = q[0]
-                if q0 in Q_explored:
+                if q0 in Q_explored or self._subsumed(q0, found, size - 1):
                     Q_rew.remove(q)
                     continue
                 selected_sigmas = self._get_related_sigmas(
@@ -483,6 +493,7 @@ class OntologyRewriter:
                             )
                             and not self._dead(new_q0)
                         ):
+                            new_q0 = self._minimal(new_q0)
                             Q_rew.add((new_q0, "r", "u"))
                             self._register(found, new_q0)
                     if sigma.consequent.functor not in repeated:
@@ -491,9 +502,7 @@ class OntologyRewriter:
                     list_q0 = self.factorization_step(q0, sigma)
                     for new_q0 in list_q0:
                         if (
-                            self._is_new_factorization(
-                                new_q0, Q_rew, Q_explored
-                            )
+                            not self._subsumed(new_q0, found, _size(new_q0))
                             and not self._dead(new_q0)
                         ):
                             Q_rew.add((new_q0, "f", "u"))
@@ -770,86 +779,103 @@ class OntologyRewriter:
         found.setdefault(key, []).append((head, functors, q))
 
     @staticmethod
-    def _subsumed(new_q0, found):
-        """Whether a query found maps homomorphically into ``new_q0``:
-        ``new_q0`` is contained in it and adds no answer to the union of
-        the rewritings.  A homomorphism maps each atom to one of the same
-        predicate, so it is searched only among the queries found under a
-        predicate of ``new_q0``, and with all of theirs in it."""
+    def _subsumed(new_q0, found, size=math.inf):
+        """Whether a query found, of at most ``size`` atoms, maps
+        homomorphically into ``new_q0``: ``new_q0`` is contained in it and
+        adds no answer to the union of the rewritings.  A homomorphism maps
+        each atom to one of the same predicate, so it is searched only among
+        the queries found under a predicate of ``new_q0``, and with all of
+        theirs in it."""
         head, functors = OntologyRewriter._signature(new_q0)
         return any(
-            q_head == head and q_functors <= functors
+            q_head == head and q_functors <= functors and _size(q) <= size
             and is_contained_rule(q, new_q0)
             for key in (None, *functors)
             for q_head, q_functors, q in found.get(key, ())
         )
 
     def factorization_step(self, q0, sigma):
-        """Unify the atoms of ``q0`` that ``sigma`` factorizes, in all of
-        ``q0``, and keep one copy of each atom."""
-        functor = sigma.consequent.functor
-        if len({
-            f for f in getattr(q0.antecedent, "formulas", (q0.antecedent,))
-            if getattr(f, "functor", None) == functor
-        }) < 2:
-            # one atom unifies only with itself: q0, never a new query
-            return []
-        S = self._get_factorizable(sigma, q0.antecedent)
-        unified = self._full_unification(S) if len(S) > 1 else None
-        if unified is None:
-            return []
-        q = ReplaceSymbolWalker({
-            arg.name: u
-            for atom in S for arg, u in zip(atom.args, unified.args)
-            if isinstance(arg, Symbol) and arg != u
-        }).walk(q0)
-        body = q.antecedent.apply(tuple(dict.fromkeys(q.antecedent.formulas)))
-        return [Implication(q.consequent, CollapseConjunctions().walk(body))]
+        """The queries where the atoms of ``q0`` that are to be one atom of
+        the head of ``sigma`` are one: those that ``sigma`` factorizes, and
+        any that a head with a constant or a repeated variable makes the
+        same, as ``a(x) → r(x, x)`` those of ``r(x, y) ∧ r(y, x)``: a step
+        on one of them binds a variable of the others."""
+        groups = self._get_factorizable(sigma, q0)
+        if not self._sigma(sigma)[2]:
+            atoms = self._get_term(q0.antecedent, sigma.consequent)
+            args = sigma.consequent.args
+            binding = [
+                i for i, arg in enumerate(args)
+                if isinstance(arg, Constant) or args.count(arg) > 1
+            ]
+            groups += [
+                S for k in range(2, len(atoms) + 1)
+                for S in combinations(atoms, k)
+                if all(any(
+                    a is not b and isinstance(c.args[i], Symbol)
+                    and c.args[i] in d.args
+                    for b in S for c, d in ((a, b), (b, a)) for i in binding
+                ) for a in S)
+            ]
+        head = apply_substitution(sigma.consequent, {
+            arg: Symbol.fresh() for arg in sigma.consequent._symbols
+        })
+        queries = []
+        for S in groups:
+            unified = self._full_unification([*S, head])
+            if unified is not None:
+                queries.append(self._minimal(ReplaceSymbolWalker({
+                    arg.name: u
+                    for atom in S for arg, u in zip(atom.args, unified.args)
+                    if isinstance(arg, Symbol) and arg != u
+                }).walk(q0)))
+        return queries
 
-    def _is_new_factorization(self, new_q0, Q_rew, Q_explored):
-        return (
-            (new_q0, "r", "u") not in Q_rew
-            and (new_q0, "r", "e") not in Q_explored
-            and (new_q0, "f", "u") not in Q_rew
-            and (new_q0, "f", "e") not in Q_explored
-        )
+    @staticmethod
+    def _minimal(q):
+        """``q`` without the atoms it does not need, as one of ``r(x, y) ∧
+        r(x, z)``: ``q`` maps homomorphically into the others."""
+        repeated = _repeated_functors(q)
+        if not repeated:
+            return q
+        kept = tuple(dict.fromkeys(q.antecedent.formulas))
+        for atom in kept:
+            others = tuple(f for f in kept if f is not atom)
+            if getattr(atom, "functor", None) in repeated and (
+                is_contained_rule(q, q.apply(
+                    q.consequent, q.antecedent.apply(others)
+                ))
+            ):
+                kept = others
+        return q.apply(q.consequent, q.antecedent.apply(kept))
 
     def _full_unification(self, S):
-        acum = S[0]
-        for term in S:
-            temp = most_general_unifier(term, acum)
-            if temp is None:
-                return None
-            acum = apply_substitution(temp[1], temp[0])
-
-        return acum
+        """The atom that all the atoms ``S`` are once unified, or None."""
+        unifier = most_general_unifier_arguments(
+            sum((atom.args for atom in S[:-1]), ()),
+            sum((atom.args for atom in S[1:]), ()),
+        )
+        return unifier and S[0].apply(
+            S[0].functor, unifier[1][:len(S[0].args)]
+        )
 
     def _get_factorizable(self, sigma, q):
+        """The atoms of ``q`` with a variable ``v`` in the position of an
+        existential of ``sigma``, for each ``v`` of two atoms or more that is
+        nowhere else in ``q``: all are to be one for ``v`` to occur once."""
+        atoms = self._get_term(q.antecedent, sigma.consequent)
         factorizable = []
         for fv in self._sigma(sigma)[0]:
             pos = self._get_position_existential(sigma.consequent, fv)
-            S = self._get_term(q, sigma.consequent)
-            if (
-                S
-                and self._is_factorizable(S, pos)
-                and self._var_same_position(pos, q, S)
-            ):
-                factorizable.append(S)
-
-        return sum(factorizable, [])
-
-    def _var_same_position(self, pos, q, S):
-        return all(
-            self._only_in(var, pos, q, S)
-            for var in self._equivalent_var(pos, S)
-        )
-
-    def _equivalent_var(self, pos, S):
-        eq_vars = []
-        for elem in pos:
-            eq_vars.append(S[0].args[elem])
-
-        return eq_vars
+            for var in dict.fromkeys(a.args[i] for a in atoms for i in pos):
+                S = [atom for atom in atoms if var in atom.args]
+                if (
+                    len(S) > 1 and isinstance(var, Symbol)
+                    and not self._is_distinguished(var, q)
+                    and self._only_in(var, pos, q.antecedent, S)
+                ):
+                    factorizable.append(S)
+        return factorizable
 
     def _only_in(self, var, positions, q, S):
         """Whether ``var`` is, in all of ``q``, only in the ``positions`` of
@@ -872,10 +898,7 @@ class OntologyRewriter:
                     for arg in s.args
                 )
             ]
-        if self._is_applicable(sigma, q, S):
-            return S
-
-        return []
+        return [s for s in S if self._is_applicable(sigma, q, [s])]
 
     def _get_term(self, q, sigma_con):
         q_args = []
@@ -896,9 +919,6 @@ class OntologyRewriter:
         return self._unifies(S, sigma.consequent) and self._not_in_existential(
             q, S, sigma
         )
-
-    def _is_factorizable(self, S, pos):
-        return all(most_general_unifier(term, S[0]) for term in S) or pos
 
     def _unifies(self, S, sigma):
         return all(most_general_unifier(term, sigma) for term in S)
