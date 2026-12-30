@@ -100,6 +100,9 @@ Unreleased
   ``ans((n, count(k))) :- pet(n, k)`` counted the letters of each ``k``. In
   the body of a rule, as ``(count(k) > 2)``, it is refused, with the
   ``AGGREGATE`` form to write.
+- A stored rule keeps its variables when the session gives a value to the name
+  of one later: with ``h(w, y) :- d2(w, y), d2(w, z)`` and then ``w := 2``,
+  ``ans(v) :- h(1, v)`` had no row.
 - A constraint of a predicate that also has a rule is applied: with
   ``(d(x)) -: c(x)`` and ``c(x) :- e(x)``, a query of ``c`` gave the rows of
   the rule only.
