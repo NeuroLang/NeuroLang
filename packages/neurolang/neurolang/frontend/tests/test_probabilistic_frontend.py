@@ -5480,3 +5480,29 @@ def test_warning_of_rules_added_to_the_program_before_an_import(tmp_path):
 
     with pytest.warns(UserWarning, match="h already defined"):
         nl.execute_datalog_program(f'.import("{module}")\nans(x) :- h(x)')
+
+
+@pytest.mark.parametrize("rule, expected", [
+    ("h(x) :: 0.5 :- exists(g; d2(g, x))", {(1, .5), (2, .5), (3, .5)}),
+    ("h(x) :: max(w) :- exists(g; d2(g, x), (w == 0.5))",
+     {(1, .5), (2, .5), (3, .5)}),
+    # the rule that has no `exists` is unchanged
+    ("h(x) :: max(w) :- d2(x, y), (w == 0.1 * y)",
+     {(1, .2), (2, .3)}),
+])
+def test_exists_in_the_body_of_a_rule_with_a_computed_probability(
+    rule, expected
+):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1, 1), (1, 2), (2, 1), (2, 3)], name="d2")
+    res = nl.execute_datalog_program(rule + "\nans(x, PROB) :- h(x)")
+    assert {(x, round(p, 6)) for x, p in res} == expected
+
+
+def test_probability_computed_by_prob_as_that_of_a_rule_is_refused():
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(.5, 1), (.4, 2)], name="pn")
+    with pytest.raises(UnsupportedProgramError, match="dependency between"):
+        nl.execute_datalog_program(
+            "h(x) :: w :- PROB[pn(x)] = w\nans(x, PROB) :- h(x)"
+        )

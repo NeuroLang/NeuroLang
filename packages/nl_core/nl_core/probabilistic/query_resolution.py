@@ -156,6 +156,7 @@ def _qbased_probfact_needs_translation(formula: Implication) -> bool:
     elif (
         isinstance(formula.antecedent, Conjunction)
         and len(formula.antecedent.formulas) == 1
+        and isinstance(formula.antecedent.formulas[0], FunctionApplication)
     ):
         antecedent_pred = formula.antecedent.formulas[0]
     else:
