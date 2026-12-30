@@ -1316,6 +1316,9 @@ class RelationalAlgebraSolver(
         value = expression.value.value
 
         new_relation = relation.replace_null(column, value)
+        if new_relation.is_empty() and column not in new_relation.columns:
+            # the join with an empty relation has no columns, nor nulls
+            return self._build_relation_constant(new_relation)
         null_index = new_relation.columns.index(column)
         tuple_type = type_system.get_args(type_system.get_args(
             expression.relation.type)[0]

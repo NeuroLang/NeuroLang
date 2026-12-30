@@ -635,9 +635,10 @@ def test_magic_rules_leave_out_unconnected_atoms():
 def test_rules_ordered_definitions_first():
     """
     A rule comes after the rules defining the predicates of its body,
-    taken in passes in the order of the rules; a predicate defined by no
-    rule, as ``r``, waits on nothing. When the rules left all wait, as
-    those of ``s`` and ``t`` on each other, the first is taken.
+    those of a predicate in their order; a predicate defined by no rule,
+    as ``r``, is known. In the recursion of ``s`` and ``t``, the rule of
+    ``s`` over ``r`` is first, and those of ``t`` and ``s`` over each
+    other follow.
     """
     p, q, s, t, r = S_("p"), S_("q"), S_("s"), S_("t"), S_("r")
     x, y = S_("x"), S_("y")
@@ -650,7 +651,7 @@ def test_rules_ordered_definitions_first():
         Imp_(s(x), r(x)),
     ]
     ordered = order_rules_definitions_first(rules)
-    assert [rules.index(rule) for rule in ordered] == [1, 4, 5, 0, 2, 3]
+    assert [rules.index(rule) for rule in ordered] == [1, 4, 5, 3, 2, 0]
 
 
 def test_resolution_works_builtin():

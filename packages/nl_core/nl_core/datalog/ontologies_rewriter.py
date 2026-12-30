@@ -181,8 +181,11 @@ class ExtractFreeVariablesRightImplicationWalker(ExtractFreeVariablesWalker):
 
 
 def _arguments(formula):
-    """The arguments of an atom, the symbols of a negated one."""
-    return getattr(formula, "args", formula._symbols)
+    """The arguments of an atom of a relation, the symbols of another
+    formula, as of ``¬p(x)`` or ``v = x + y``."""
+    if isinstance(getattr(formula, "functor", None), Symbol):
+        return formula.args
+    return formula._symbols
 
 
 def _existential_variables(sigma):
@@ -206,7 +209,7 @@ def projecting_rules(constraints):
     return tuple(
         Implication(sigma.consequent, sigma.antecedent)
         for sigmas in constraints.values() for sigma in sigmas
-        if _projects(sigma)
+        if _projects(sigma) and not _existential_variables(sigma)
     )
 
 
@@ -400,15 +403,21 @@ class OntologyRewriter:
     With ``holds``, the predicates with facts or rules, a rewriting with
     an atom that is never rewritten and has no values is left out, with
     all the rewritings it would give (see :meth:`_dead`).
+
+    ``carries`` has, for a predicate of the queries' heads, how many of its
+    arguments are distinguished, the first ones. The others are carried
+    along: a rewriting may not bind them.
     """
 
     def __init__(
-        self, query, union_of_constraints, chased=False, holds=None
+        self, query, union_of_constraints, chased=False, holds=None,
+        carries=None
     ):
         self.query = query
         self.union_of_constraints = union_of_constraints
         self.chased = chased
         self.holds = holds
+        self.carries = carries or {}
         self._null_positions_cache = {}
         self._backward_cache = {}
         self._moves_cache = {}
@@ -519,7 +528,7 @@ class OntologyRewriter:
         return self._dead_atoms(
             [(f.functor, f.args) for f in formulas if hasattr(f, "functor")],
             [f for f in formulas if not hasattr(f, "functor")],
-            q.consequent._symbols,
+            self._distinguished(q),
         )
 
     def _dead_atoms(self, atoms, others, distinguished):
@@ -599,7 +608,7 @@ class OntologyRewriter:
         key = id(q)
         cached = self._occurrences_cache.get(key)
         if cached is None or cached[0] is not q:
-            occurrences, blocked = {}, set(q.consequent._symbols)
+            occurrences, blocked = {}, set(self._distinguished(q))
             for f in getattr(q.antecedent, "formulas", (q.antecedent,)):
                 if hasattr(f, "functor"):
                     for k, arg in enumerate(f.args):
@@ -639,7 +648,7 @@ class OntologyRewriter:
             for atom in body
         ]
         others = [f for f in formulas if not hasattr(f, "functor")]
-        return self._dead_atoms(atoms, others, q.consequent._symbols)
+        return self._dead_atoms(atoms, others, self._distinguished(q))
 
     def _null_positions(self, functor):
         """The positions of the existential of every constraint deriving
@@ -922,7 +931,15 @@ class OntologyRewriter:
         )
 
     def _is_distinguished(self, var, q):
-        return var in q.consequent._symbols
+        return var in self._distinguished(q)
+
+    def _distinguished(self, q):
+        head = q.consequent
+        if head.functor not in self.carries:
+            return head._symbols
+        return set().union(*(
+            arg._symbols for arg in head.args[:self.carries[head.functor]]
+        ))
 
     def _is_shared(self, a, q):
         """Whether ``a`` occurs more than once in ``q``, whose body counts as

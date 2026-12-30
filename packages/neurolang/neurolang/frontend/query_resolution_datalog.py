@@ -4,10 +4,14 @@ Query Builder Datalog
 Complements QueryBuilderBase with query capabilities,
 as well as Region and Neurosynth capabilities
 """
+import re
 import warnings
 from collections import defaultdict
 from nl_core.datalog.constant_restriction import restrict_to_constants_used
-from nl_core.datalog.magic_sets import magic_rewrite
+from nl_core.datalog.magic_sets import (
+    magic_rewrite,
+    order_rules_definitions_first,
+)
 from nl_core.datalog.transitive_closure import on_demand_closures
 from nl_expr.config import config
 from nl_core.datalog.range_restriction import (
@@ -418,7 +422,19 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         # hold in all of it: they are defined before it is translated
         first = (ir.Statement, ir.Command)
         formulas = intermediate_representation.formulas
-        self._walk_program([f for f in formulas if isinstance(f, first)])
+        commands = [f for f in formulas if isinstance(f, first)]
+        if commands:
+            # a module may read what the program defines, not yet there
+            defined = NamesOfRules()
+            for rule in formulas:
+                if isinstance(rule, (logic.Implication, RightImplication)):
+                    defined.walk(rule.consequent)
+            names = "|".join(map(re.escape, defined.predicates))
+            with warnings.catch_warnings():
+                warnings.filterwarnings(
+                    "ignore", f"Symbol (?-i:{names}) used in rule body"
+                )
+                self._walk_program(commands)
         intermediate_representation = probabilities_as_rules(
             logic.Union(tuple(
                 f for f in formulas if not isinstance(f, first)
@@ -669,6 +685,14 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         others, as they rewrite the rules they depend on, and the rules
         over theirs last.
         """
+        # the types of a rule, and of the body of a constraint, are inferred
+        # from the predicates of the body
+        rules = [
+            *order_rules_definitions_first(
+                r for r in rules if isinstance(r, logic.Implication)
+            ),
+            *(r for r in rules if not isinstance(r, logic.Implication)),
+        ]
         later = {id(r) for r in rules if uses_resampling(r)}
         heads = set()
         while later:

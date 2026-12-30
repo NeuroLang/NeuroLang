@@ -26,6 +26,7 @@ from .. import (
 from ..cplogic import testing
 from ..cplogic.program import CPLogicProgram
 from ..exceptions import NotHierarchicalQueryException
+from ..query_resolution import solve_with_first_solver
 
 try:
     from contextlib import nullcontext
@@ -2075,3 +2076,14 @@ def test_lifted_solvers_decline_recursive_predicates(solver, monkeypatch):
     monkeypatch.setattr(FlattenQueryInNonRecursiveUCQ, "walk", refuse_to_walk)
     with pytest.raises(RecursiveProgramError):
         solver.solve_succ_query(Implication(ans(x, y), Q(x, y)), program)
+
+
+def test_a_solver_recursing_too_deep_leaves_the_query_to_the_next():
+    def solve(solver):
+        if solver == "lifted":
+            raise RecursionError
+        return solver
+
+    assert solve_with_first_solver(("lifted", "wmc"), solve) == "wmc"
+    with pytest.raises(RecursionError):
+        solve_with_first_solver(("lifted",), solve)

@@ -158,6 +158,7 @@ def _qbased_probfact_needs_translation(formula: Implication) -> bool:
     elif (
         isinstance(formula.antecedent, Conjunction)
         and len(formula.antecedent.formulas) == 1
+        and isinstance(formula.antecedent.formulas[0], FunctionApplication)
     ):
         antecedent_pred = formula.antecedent.formulas[0]
     else:
@@ -272,10 +273,11 @@ class QueryBasedProbFactToDetRule(PatternWalker):
             )
             prob_antecedent = det_consequent
         else:
-            assert len(impl.consequent.probability.args) == 1
-            eq_formula = EQ(prob_symb, impl.consequent.probability.args[0])
+            aggregated, *parameters = impl.consequent.probability.args
+            eq_formula = EQ(prob_symb, aggregated)
             det_consequent = det_pred_symb(
-                agg_functor(prob_symb), *impl.consequent.body.args
+                agg_functor(prob_symb, *parameters),
+                *impl.consequent.body.args
             )
             prob_antecedent = det_pred_symb(
                 prob_symb, *impl.consequent.body.args
@@ -370,11 +372,12 @@ def _solve_for_probabilistic_rule(
 
 def solve_with_first_solver(solvers, solve):
     """Return ``solve`` of the first solver not raising
-    :class:`UnsupportedSolverError`; the last one's error propagates."""
+    :class:`UnsupportedSolverError`, nor :class:`RecursionError` on a query
+    too deep for it; the last one's error propagates."""
     for solver in solvers[:-1]:
         try:
             return solve(solver)
-        except UnsupportedSolverError:
+        except (UnsupportedSolverError, RecursionError):
             pass
     return solve(solvers[-1])
 

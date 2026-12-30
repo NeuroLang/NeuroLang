@@ -55,7 +55,8 @@ from nl_expr.logic.transformations import (
     RemoveExistentialOnVariables,
     RemoveTrivialOperationsMixin,
     SimplifyTruthValuesMixin,
-    _rewrite_given_asserted
+    existential_variables_and_body,
+    rewrite_given_asserted,
 )
 from ..relational_algebra import Projection, RelationalAlgebraSolver
 from nl_expr.utils.orderedset import OrderedSet
@@ -533,6 +534,11 @@ def lift_optimization_for_choice_predicates(query, program):
     """
     if len(program.pchoice_pred_symbs) == 0:
         return query
+    if not isinstance(query, Disjunction):
+        # A disjunction within an existential is seen as one outside of it.
+        query = GuaranteeConjunction().walk(
+            existential_variables_and_body(query, nested=True)[1]
+        )
     # Two atoms of a choice are the same tuple only when they are true
     # together, in a conjunction: the disjuncts of a disjunction are
     # optimised apart, and the atoms of a conjunction are not unified with
@@ -626,7 +632,7 @@ class UnifyChoicesInNegationsMixin(PatternWalker):
     )
     def conjunction(self, conjunction):
         formulas = tuple(
-            self.walk(formula) for formula in _rewrite_given_asserted(
+            self.walk(formula) for formula in rewrite_given_asserted(
                 conjunction, Negation, self._unify_choice
             )
         )

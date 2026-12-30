@@ -20,7 +20,6 @@ from ..datalog.expression_processing import (
     extract_logic_atoms,
     extract_logic_predicates,
     flatten_query,
-    maybe_deconjunct_single_pred,
     maybe_disjunct,
     reachable_code,
     recursive_components
@@ -43,6 +42,7 @@ from nl_expr.expressions import (
 )
 from nl_expr.logic import (
     FALSE,
+    TRUE,
     Conjunction,
     Disjunction,
     ExistentialPredicate,
@@ -1052,28 +1052,17 @@ def depends_on_probabilistic(functor, cpl_program):
 
 
 def drop_negated_literals(cpl_program):
-    """A walker dropping the negated literals of the conjunctions that
-    depend on probabilistic predicates, the others being the same in every
-    world: the tuples of the rules without them hold in some world,
-    whatever the facts that are negated."""
-    def negated_probabilistic(formula):
-        return isinstance(formula, Negation) and any(
-            depends_on_probabilistic(atom.functor, cpl_program)
-            for atom in extract_logic_atoms(formula)
-        )
-
+    """A walker replacing by ⊤ the negated literals that depend on
+    probabilistic predicates, the others being the same in every world:
+    the tuples of the rules without them hold in some world, whatever the
+    facts that are negated."""
     class DropNegatedLiterals(ExpressionWalker):
-        @add_match(
-            Conjunction,
-            lambda conjunction: any(
-                map(negated_probabilistic, conjunction.formulas)
-            )
-        )
-        def conjunction_with_negations(self, conjunction):
-            return maybe_deconjunct_single_pred(Conjunction(tuple(
-                formula for formula in conjunction.formulas
-                if not negated_probabilistic(formula)
-            )))
+        @add_match(Negation, lambda negation: any(
+            depends_on_probabilistic(atom.functor, cpl_program)
+            for atom in extract_logic_atoms(negation)
+        ))
+        def negated_literal(self, negation):
+            return TRUE
 
     return DropNegatedLiterals()
 

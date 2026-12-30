@@ -22,6 +22,7 @@ import threading
 import time
 import warnings
 from dataclasses import dataclass, field
+from operator import eq
 from typing import Optional
 
 from neurolang.frontend.datalog.standard_syntax import query_symbol
@@ -1039,15 +1040,19 @@ class _Derivation(PatternWalker):
         """The lines of *atom* derived by the first rule that gives it,
         None if no rule does."""
         said, cyclic = self.printer.walk(atom), False
-        for label, rule in self.rules_of(atom.functor):
+        rules = self.rules_of(atom.functor)
+        for label, rule in rules:
             head, body = rule.consequent, rule.antecedent
             if len(head.args) != len(atom.args):
                 continue
-            # only aggregations and PROB remain possible as applications
-            keep = [
-                k for k, a in enumerate(head.args)
-                if not isinstance(a, FunctionApplication)
-            ]
+            # besides aggregations and PROB, told below, an application is a
+            # tuple, whose elements the witness must have
+            keep, computed = [], ()
+            for k, pair in enumerate(zip(head.args, atom.args)):
+                if any(isinstance(a, FunctionApplication) for a in pair):
+                    computed += (Constant(eq)(*pair),)
+                else:
+                    keep.append(k)
             unifier = most_general_unifier(
                 head.functor(*(head.args[k] for k in keep)),
                 atom.functor(*(atom.args[k] for k in keep)),
@@ -1060,6 +1065,14 @@ class _Derivation(PatternWalker):
             ):
                 return self.line(said, note=PROBABILISTIC)
             if is_aggregation_predicate(head):
+                alone = head.functor.fresh()
+                if len(rules) > 1 and self.run(_probe(
+                    (*self.defined, Implication(alone(*head.args), body)),
+                    alone(*atom.args), (),
+                ), bool) is not True:
+                    if self.run.stopped:
+                        return self.line(said, note=self.run.stopped)
+                    continue  # another rule gives the row
                 aggregation, value = next(
                     (a, v) for a, v in zip(head.args, atom.args)
                     if isinstance(a, AggregationApplication)
@@ -1077,7 +1090,9 @@ class _Derivation(PatternWalker):
                 return self.line(said, FACT)
             if self.level >= self.depth:
                 return self.line(said, note="depth limit")
-            found = self.witness(body, unifier[0])
+            found = self.witness(
+                Conjunction(extract_conjuncts(body) + computed), unifier[0]
+            )
             if found is None:
                 if self.run.stopped:
                     return self.line(said, note=self.run.stopped)

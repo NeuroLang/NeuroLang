@@ -17,10 +17,12 @@ from nl_expr.expressions import (
     FunctionApplication,
     Lambda,
     Query,
+    Statement,
     Symbol,
 )
 from nl_expr.utils.various import TUPLE_BUILDERS
 from .aggregation import BuiltinAggregationMixin
+from .constraints_representation import RightImplication
 from .expressions import Implication
 from .magic_sets import AdornedSymbol
 from nl_expr.logic import (
@@ -30,10 +32,13 @@ from nl_expr.logic import (
     Negation,
     ExistentialPredicate,
     UniversalPredicate,
+    Union,
 )
 from ..probabilistic.expressions import (
     Condition,
     Expectation,
+    ProbabilisticChoice,
+    ProbabilisticFact,
     Probability,
     ProbabilityOfCount,
     RelativeRisk,
@@ -124,6 +129,10 @@ class DatalogPrettyPrinter(PatternWalker):
             return f"\u27e8{v.__qualname__}\u27e9"
         if isinstance(v, (tuple, list)):
             return self._format_arg(v)
+        if isinstance(v, str) and "\n" not in v:
+            # the texts of a program have no escapes
+            quote = '"' if "'" in v else "'"
+            return f"{quote}{v}{quote}"
         return repr(v)
 
     @add_match(
@@ -290,6 +299,46 @@ class DatalogPrettyPrinter(PatternWalker):
     @add_match(ExpressionBlock)
     def format_block(self, expr: ExpressionBlock) -> str:
         return "\n\n".join(self.walk(e) for e in expr.expressions)
+
+    @add_match(Union)
+    def format_union(self, expr: Union) -> str:
+        return "\n".join(map(self.walk, expr.formulas))
+
+    @add_match(RightImplication)
+    def format_constraint(self, expr: RightImplication) -> str:
+        body = self._format_body(expr.antecedent)
+        return f"({body}) -: {self.walk(expr.consequent)}"
+
+    @add_match(Statement(..., Lambda))
+    def format_function_definition(self, expr: Statement) -> str:
+        head = self.walk(expr.lhs(*expr.rhs.args))
+        return f"{head} := {self.walk(expr.rhs.function_expression)}"
+
+    @add_match(Statement)
+    def format_statement(self, expr: Statement) -> str:
+        return f"{self.walk(expr.lhs)} := {self.walk(expr.rhs)}"
+
+    @add_match(ProbabilisticFact)
+    def format_probabilistic_fact(self, expr: ProbabilisticFact) -> str:
+        return f"{self.walk(expr.body)} :: {self.walk(expr.probability)}"
+
+    @add_match(ProbabilisticChoice)
+    def format_probabilistic_choice(self, expr: ProbabilisticChoice) -> str:
+        return f"{self.walk(expr.body)} ^ {self.walk(expr.probability)}"
+
+    @add_match(Implication(ProbabilisticFact, TRUE))
+    def format_probabilistic_fact_alone(self, imp: Implication) -> str:
+        fact = imp.consequent
+        return f"{self.walk(fact.probability)}::{self.walk(fact.body)}"
+
+    @add_match(Implication(ProbabilisticChoice, TRUE))
+    def format_probabilistic_choice_alone(self, imp: Implication) -> str:
+        choice = imp.consequent
+        return f"{self.walk(choice.probability)} ^ {self.walk(choice.body)}"
+
+    @add_match(Implication(..., TRUE))
+    def format_fact(self, imp: Implication) -> str:
+        return self.walk(imp.consequent)
 
     @add_match(Implication)
     def format_implication(self, imp: Implication) -> str:

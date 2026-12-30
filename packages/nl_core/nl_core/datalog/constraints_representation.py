@@ -87,6 +87,15 @@ class DatalogConstraintsMixin(PatternWalker):
         sym_constraints = Symbol("__constraints__")
         return self.symbol_table.get(sym_constraints, Union(()))
 
+    def predicate_terms(self, predicate):
+        """The terms of the head of the first constraint of a predicate that
+        no rule and no fact defines."""
+        if predicate not in self.symbol_table:
+            for constraint in self.constraints().formulas:
+                if constraint.consequent.functor == predicate:
+                    return constraint.consequent.args
+        return super().predicate_terms(predicate)
+
     def add_constraints(self, categorized_constraints):
         '''Add constraints, organised by the functor of their consequent,
         to those of the program.
