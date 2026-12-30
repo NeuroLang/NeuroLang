@@ -300,6 +300,43 @@ def test_choice_facts_defined_twice():
         cpl.walk(_choice_facts((0.4, "a"), (0.6, "b")))
 
 
+def _probabilistic_facts(*facts):
+    return Union(tuple(
+        Implication(ProbabilisticFact(Constant(p), P(Constant(v))), TRUE)
+        for p, v in facts
+    ))
+
+
+@pytest.mark.parametrize("define", [
+    lambda cpl: cpl.add_probabilistic_facts_from_tuples(P, [(0.5, "a")]),
+    lambda cpl: cpl.walk(_probabilistic_facts((0.5, "a"), (0.2, "b"))),
+    lambda cpl: cpl.walk(_choice_facts((0.4, "a"), (0.6, "b"))),
+    lambda cpl: cpl.add_extensional_predicate_from_tuples(P, [("a",)]),
+])
+@pytest.mark.parametrize("facts", [
+    [(0.4, "c")], [(0.4, "c"), (0.3, "d")],
+])
+@pytest.mark.parametrize("scoped", [False, True])
+def test_probabilistic_facts_of_a_predicate_with_a_relation(
+    define, facts, scoped
+):
+    cpl = CPLogicProgram()
+    define(cpl)
+    relation = cpl.symbol_table[P]
+    if scoped:
+        cpl.push_scope()
+    with pytest.raises(ForbiddenDisjunctionError, match="from sets and from"):
+        cpl.walk(_probabilistic_facts(*facts))
+    assert cpl.symbol_table[P] is relation
+
+
+def test_probabilistic_facts_add_to_the_one_written_before():
+    cpl = CPLogicProgram()
+    cpl.walk(_probabilistic_facts((0.5, "a")))
+    cpl.walk(_probabilistic_facts((0.4, "b"), (0.3, "c")))
+    assert cpl.symbol_table[P].value == {(0.5, "a"), (0.4, "b"), (0.3, "c")}
+
+
 def test_within_language_succ_query():
     rule = Implication(
         P(x, y, ProbabilisticQuery(PROB, (x, y))), Conjunction((Q(x), Z(y, z)))
