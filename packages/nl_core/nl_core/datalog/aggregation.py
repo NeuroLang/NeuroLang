@@ -85,6 +85,16 @@ def is_builtin_aggregation_functor(functor):
     )
 
 
+def reads_repeated_values(rule):
+    """Whether an aggregation of *rule* depends on how often a value is
+    repeated, as ``sum`` does and ``max`` does not."""
+    return any(
+        isinstance(arg, AggregationApplication)
+        and arg.functor not in (AGG_MAX, AGG_MIN, AGG_COUNT)
+        for arg in rule.consequent.args
+    )
+
+
 class BuiltinAggregationMixin:
     """The aggregations of the engine, registered as keywords."""
 
