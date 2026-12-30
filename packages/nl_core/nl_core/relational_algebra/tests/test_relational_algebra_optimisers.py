@@ -1510,6 +1510,38 @@ def test_greedy_join_ordering_joins_small_relation_first():
     assert GreedyJoinOrderingWalker().walk(result) is result
 
 
+def test_greedy_join_ordering_makes_no_join_without_a_common_column():
+    """
+    Check that the chain of a connected group has a common column at each join.
+
+    In ``w(500), xz(50), x(50), wz(?)`` with the size of the last unknown,
+    ``w`` shares no column with ``xz`` and ``x``, which come first: the one
+    that shares most columns with all the operands placed, ``wz``, must
+    come before it. Else the join has no common column, and if an operand
+    has a product inside, as that of an ``|``, the join is made a product
+    and ordered again into the same chain, without end.
+    """
+    tree = Product((
+        _sized_constant(("w",), 500),
+        _sized_constant(("x", "z"), 50),
+        _sized_constant(("x",), 50),
+        _named_symbol("S", "wz"),
+    ))
+
+    result = GreedyJoinOrderingWalker().walk(tree)
+
+    joins, node = [], result
+    while isinstance(node, NaturalJoin):
+        joins.append(node)
+        node = node.relation_left
+    assert all(
+        set(ra_columns(join.relation_left))
+        & set(ra_columns(join.relation_right))
+        for join in joins
+    )
+    assert GreedyJoinOrderingWalker().walk(result) is result
+
+
 def test_greedy_join_ordering_unknown_sizes_keep_order():
     """
     Check that joins of relations of unknown size are not reordered.
