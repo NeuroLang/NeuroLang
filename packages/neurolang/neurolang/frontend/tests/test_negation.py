@@ -114,3 +114,21 @@ def test_probabilistic_query_on_aggregation_over_negated_body():
         {(2, 2, 0.5), (3, 2, 0.3)},
     )
     assert len(result) == 2
+
+
+@pytest.mark.parametrize("negated, expected", [
+    ("(c(x) & named('a'))", {(2,), (3,)}),
+    ("(c(x) & named('b'))", {(1,), (2,), (3,)}),
+    ("((c(x) & named('a')) | (b(x) & named('a')))", {(2,)}),
+])
+def test_a_negation_with_an_atom_of_no_variable_beside_a_disjunction(
+    negated, expected
+):
+    nl = NeurolangPDL()
+    for name, rows in (
+        ("a", [(1,), (2,)]), ("b", [(3,)]), ("c", [(1,)]), ("named", [("a",)])
+    ):
+        nl.add_tuple_set(rows, name=name)
+    assert set(nl.execute_datalog_program(
+        f"ans(x) :- (a(x) | b(x)), ~{negated}"
+    )) == expected
