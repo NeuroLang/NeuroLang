@@ -1027,6 +1027,13 @@ class FlattenQueryInNonRecursiveUCQ(PatternWalker):
         if pred_symb not in self.idb:
             return self._ground_fact_truth_value(qpred)
         ucq = self.idb[pred_symb]
+        if any(map(is_aggregation_rule, ucq.formulas)):
+            raise UnsupportedProgramError(
+                "The probability of the value of an aggregate over a "
+                "probabilistic relation is not computed: ask for that of "
+                "a count, PROB[COUNT(x; a(x)) == 1] = p, or for a mean, "
+                "EXPECT[x; a(x)] = e"
+            )
         cqs = []
         for cq in ucq.formulas:
             cq = self._rule_normaliser.walk(cq)
