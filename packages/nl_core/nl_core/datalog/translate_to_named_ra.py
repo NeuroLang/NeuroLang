@@ -53,6 +53,18 @@ Builtin_pattern = Constant[Callable]
 REBV = ReplaceExpressionsByValues({})
 
 
+def is_ground_term(term):
+    """Whether ``term`` is a constant or a builtin of them, as ``3 + 3``; a
+    column is not."""
+    if isinstance(term, FunctionApplication):
+        return isinstance(term.functor, Constant) and all(
+            map(is_ground_term, term.args)
+        )
+    return isinstance(term, Constant) and not isinstance(
+        term.value, (ColumnInt, ColumnStr)
+    )
+
+
 class TranslateToNamedRA(ExpressionBasicEvaluator):
     """Partial implementation of algorithm 5.4.8 from [1]_.
 
@@ -164,14 +176,15 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
 
     @add_match(
         FunctionApplication(Builtin_pattern, ...),
-        lambda exp: all(
-            isinstance(arg, Constant)
-            and not isinstance(arg.value, (ColumnInt, ColumnStr))
-            for arg in exp.args
-        ),
+        lambda exp: all(map(is_ground_term, exp.args)),
     )
     def translate_builtin_fa_constants(self, expression):
-        return ExpressionBasicEvaluator.evaluate_function(self, expression)
+        return ExpressionBasicEvaluator.evaluate_function(
+            self, expression.functor(*(
+                self.walk(arg) if isinstance(arg, FunctionApplication)
+                else arg for arg in expression.args
+            ))
+        )
 
     @add_match(FunctionApplication)
     def translate_fa(self, expression):
