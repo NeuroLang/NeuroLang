@@ -1577,6 +1577,17 @@ def test_a_tuple_in_the_head_of_a_rule_over_a_constraint(
     assert set(nl.execute_datalog_program(program)) == expected
 
 
+def test_a_variable_of_the_query_named_as_a_renamed_one():
+    """The step on the second atom renames ``x`` to ``x2``."""
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,)], name="d")
+    nl.add_tuple_set([(5, 5)], name="r")
+    nl.add_tuple_set([(5,)], name="e")
+    assert set(nl.execute_datalog_program(
+        "(d(x)) -: r(x, z)\nans(u, v, x2) :- r(u, y), r(v, w), e(x2)"
+    )) == {(u, v, 5) for u in (1, 2, 5) for v in (1, 2, 5)}
+
+
 def test_constraints_apply_to_the_instances_a_rule_derives():
     """``c:K(s) :- two_back(s)`` makes ``s1`` a ``c:K``, which measures
     some ``c:WM``, a ``c:CC``: the rule is solved with the query, in the
