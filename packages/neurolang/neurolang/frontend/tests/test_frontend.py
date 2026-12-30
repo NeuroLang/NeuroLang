@@ -1416,6 +1416,7 @@ def engine_with_pets(frontend_class):
         {("alice", ("alice", 2)), ("bob", ("bob", 1))},
     ),
     ("ans((count(k), 1)) :- pet(n, k)", {((2, 1),)}),
+    ("ans((x * 0, count(x))) :- d(x)", {((0, 3),)}),
     (
         "ans((n, (count(k), sum(m)))) :- pet(n, k), d(m)",
         {(("alice", (2, 12)),), (("bob", (1, 6)),)},
@@ -1473,6 +1474,8 @@ def test_symbol_named_as_an_aggregate_in_a_body(frontend_class):
         "ans(x, v) :- d(x), (v == max(x))"
     )
     assert sol.to_unnamed() == {(1, 2), (2, 3), (3, 4)}
+    sol = neurolang.execute_datalog_program("ans((1, max(x))) :- d(x)")
+    assert sol.to_unnamed() == {((1, 2),), ((1, 3),), ((1, 4),)}
 
 
 def test_function_without_argument_in_a_head():

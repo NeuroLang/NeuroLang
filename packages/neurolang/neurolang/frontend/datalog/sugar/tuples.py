@@ -31,13 +31,19 @@ from nl_expr.expression_walker import (
     add_match,
     expression_iterator,
 )
-from nl_expr.expressions import Constant, FunctionApplication, Symbol
+from nl_expr.expressions import (
+    Constant,
+    FunctionApplication,
+    Keyword,
+    Symbol,
+)
 from nl_expr.logic import (
     Conjunction,
     Disjunction,
     ExistentialPredicate,
     Implication,
     Negation,
+    Union,
 )
 from nl_expr.logic.expression_processing import (
     ExtractRelationalAtoms,
@@ -121,6 +127,17 @@ def is_sugared(formula):
     )
 
 
+def aggregates_in_tuples(head, symbol_table):
+    """The aggregates of the engine in the tuples of *head*, not a function
+    of the session with the name of one."""
+    return isinstance(head, FunctionApplication) and [
+        e for arg in head.args if is_literal(arg)
+        for _, e in expression_iterator(arg)
+        if is_builtin_aggregation_functor(getattr(e, "functor", None))
+        and isinstance(symbol_table.get(e.functor), Keyword)
+    ]
+
+
 def is_value(value):
     """Whether *value*, of a symbol, is a constant other than a relation."""
     return isinstance(value, Constant) and not isinstance(value.value, Set)
@@ -191,6 +208,8 @@ class DesugarTuples(ExpressionWalker):
 
     @add_match(Implication, lambda rule: holds_literals(rule.consequent))
     def literal_in_head(self, rule):
+        if aggregates_in_tuples(rule.consequent, self.symbol_table):
+            return rule  # it is two rules, which the program adds
         names = {}
         head = NameLiterals(names).walk(rule.consequent)
         return self.walk(rule.apply(
@@ -346,6 +365,32 @@ def taken_apart(formula):
     return formulas
 
 
+def aggregate_apart(rule, aggregates):
+    """P((f(x), sum(y))) ← φ ≡
+    P((u, v)) ← F(u, v), F(u, sum(y)) ← φ, u == f(x)."""
+    head = rule.consequent
+    names = {e: Symbol.fresh() for e in (*aggregates, *(
+        arg for arg in head.args
+        if isinstance(arg, FunctionApplication) and not is_literal(arg)
+    ))}
+    head = ReplaceExpressionWalker(names).walk(head)
+    groups = {
+        e: Symbol.fresh() for _, e in expression_iterator(head)
+        if isinstance(e, FunctionApplication) and not is_literal(e)
+        and e._symbols.isdisjoint(names.values())
+    }
+    head = ReplaceExpressionWalker(groups).walk(head)
+    results = Symbol.fresh()(*extract_logic_free_variables(head))
+    terms = {name: e for e, name in names.items()}
+    return Union((
+        rule.apply(
+            results.functor(*(terms.get(v, v) for v in results.args)),
+            Conjunction((rule.antecedent, *equalities(groups))),
+        ),
+        rule.apply(head, results),
+    ))
+
+
 class DesugarTuplesMixin(PatternWalker):
     """`DesugarTuples` on the rules added to a program."""
 
@@ -354,7 +399,11 @@ class DesugarTuplesMixin(PatternWalker):
         lambda rule: holds_literals(rule) or is_sugared(rule.antecedent),
     )
     def desugar_tuples(self, rule):
-        return self.walk(DesugarTuples(self.symbol_table).walk(rule))
+        aggregates = aggregates_in_tuples(rule.consequent, self.symbol_table)
+        return self.walk(
+            aggregate_apart(rule, aggregates) if aggregates
+            else DesugarTuples(self.symbol_table).walk(rule)
+        )
 
     @add_match(
         Implication(FunctionApplication, ...),

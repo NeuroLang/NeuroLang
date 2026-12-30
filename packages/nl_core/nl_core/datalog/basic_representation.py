@@ -283,13 +283,13 @@ class DatalogProgramMixin(TypedSymbolTableMixin, PatternWalker):
     ))
     def statement_intensional(self, expression):
         original_expression = expression
+        check_head_is_a_predicate(
+            expression.consequent, expression.consequent, self.symbol_table
+        )
         consequent = self.walk(expression.consequent)
         antecedent = self.walk(expression.antecedent)
         expression = Implication(consequent, antecedent)
 
-        check_head_is_a_predicate(
-            original_expression.consequent, consequent, self.symbol_table
-        )
         self._validate_implication_syntax(consequent, antecedent)
         check_range_restriction(expression, self.symbol_table)
 

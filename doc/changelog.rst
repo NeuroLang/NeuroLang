@@ -96,6 +96,10 @@ Unreleased
   twice, a query between them, ``sum(x)`` gave 18.
 - A fact written in ``with nl.scope:`` goes with the scope: added to a
   relation that existed before the block, it stayed after it.
+- An aggregate inside a tuple of a head is that of a group:
+  ``ans((n, count(k))) :- pet(n, k)`` counted the letters of each ``k``. In
+  the body of a rule, as ``(count(k) > 2)``, it is refused, with the
+  ``AGGREGATE`` form to write.
 - A constraint of a predicate that also has a rule is applied: with
   ``(d(x)) -: c(x)`` and ``c(x) :- e(x)``, a query of ``c`` gave the rows of
   the rule only.
