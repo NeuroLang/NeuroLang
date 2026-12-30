@@ -404,8 +404,11 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
                 classified_formulas["eq_formulas"].append(formula)
             elif isinstance(formula.args[1], FunctionApplication):
                 classified_formulas["ext_proj_formulas"].append(formula)
-        elif formula.functor == CONTAINS and self.is_destroy_target(
-            formula.args[1]
+        elif (
+            formula.functor == CONTAINS
+            # a set that is no column, as one of the session, is a condition
+            and isinstance(formula.args[0], Constant[ColumnStr])
+            and self.is_destroy_target(formula.args[1])
         ):
             classified_formulas["destroy_formulas"].append(formula)
         else:

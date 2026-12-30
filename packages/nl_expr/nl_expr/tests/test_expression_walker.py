@@ -244,6 +244,14 @@ def test_replace_expression_with_tuple():
     assert result[1][1] is s2 and result[1][1].is_fresh
 
 
+def test_replace_expression_leaves_a_tuple_of_plain_values():
+    """As in the value of a region of the session."""
+    application = expressions.FunctionApplication(S_("f"), (1, 2))
+    replacer = expression_walker.ReplaceExpressionWalker({S_("s"): S_("t")})
+
+    assert replacer.walk(application) is application
+
+
 def test_resolve_symbol_mixin():
     class ResolveSymbols(
         expression_walker.ResolveSymbolMixin,

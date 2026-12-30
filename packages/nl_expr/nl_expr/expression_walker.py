@@ -345,7 +345,9 @@ class ReplaceExpressionWalker(ExpressionWalker):
             if isinstance(arg, Expression):
                 new_arg = self.walk(arg)
                 changed |= new_arg is not arg
-            elif isinstance(arg, tuple):
+            elif isinstance(arg, tuple) and isinstance(
+                next(iter(arg), None), Expression
+            ):
                 new_arg, change = self.process_iterable_argument(arg)
                 changed |= change
             elif arg is Ellipsis:
