@@ -1054,10 +1054,12 @@ the instances they make.
 In a question, ``rdf:type(c, k)``, with ``k`` fixed by atoms without ``c``
 and with no other variable, as ``cogat_term(k, 'response inhibition')``,
 is the atom of the class they name, ``cogat:CAO_00487(c)``, which the
-constraints apply to an unnamed ``c`` too.  NeuroLang finds the class
-before rewriting, in the query's rule and in the rules of the program; a
-label of several classes gives a rule for each, and a label of none gives
-no answer.  ``rdf:type(e, t)`` with ``t`` free reads the types stated,
+constraints apply to an unnamed ``c`` too, and so is ``rdf:type(c, C)``
+with the IRI of the class.  NeuroLang finds the class before rewriting, in
+the queries and the rules of the program, wherever the atom and those that
+fix ``k`` stand side by side: within ``exists``, ``|``, ``~`` and brackets
+too.  A label of several classes gives a case for each, and a label of none
+gives no answer.  ``rdf:type(e, t)`` with ``t`` free reads the types stated,
 those of the files and of the rules; with ``k`` fixed, the instances of
 the class include those of its subclasses.
 

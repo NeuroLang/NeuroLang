@@ -437,9 +437,9 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
                 )
                 self._walk_program(commands)
         intermediate_representation = probabilities_as_rules(
-            logic.Union(tuple(
+            logic.Union(tuple(self._typed_rules([
                 f for f in formulas if not isinstance(f, first)
-            )), self.symbol_table
+            ]))), self.symbol_table
         )
         self._check_variable_names(intermediate_representation.formulas)
         queries = [
@@ -448,9 +448,7 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             if isinstance(rule, ir.Query)
         ]
         if len(queries) == 0:
-            self._walk_program(
-                self._typed_rules(intermediate_representation.formulas)
-            )
+            self._walk_program(intermediate_representation.formulas)
             return
         elif len(queries) == 1:
             # The query in Datalog, as the other rules: an exists(...) of
@@ -458,16 +456,13 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             rule, helpers = rule_to_datalog(logic.Implication(
                 queries[0].head, queries[0].body
             ), self.symbol_table)
-            # The rules of the program come first: the types of the query
-            # are resolved with them.
-            self._walk_program(self._typed_rules([
+            self._walk_program([
                 rule
                 for rule in intermediate_representation.formulas
                 if not isinstance(rule, ir.Query)
-            ]))
-            rule, types = self._resolve_types(rule)
+            ])
             query = ir.Query(rule.consequent, rule.antecedent)
-            self._walk_program(self._typed_rules(helpers) + types)
+            self._walk_program(helpers)
             self._warn_added_rules(counts)
             query = self.frontend_translator.walk(
                 self._expand_resamplings(query)
@@ -651,15 +646,10 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             for symbol, rules in self.program_ir.intensional_database().items()
         }
 
-    def _resolve_types(self, rule):
-        """The rule of a query and the rules it needs, with the classes its
-        ``rdf:type`` atoms name, in a frontend with ontologies."""
-        return rule, []
-
     def _typed_rules(self, rules):
-        """The rules of a program, those with ``rdf:type`` atoms with the
-        classes they name, in a frontend with ontologies."""
-        return list(rules)
+        """The rules and queries of a program, those with ``rdf:type`` atoms
+        with the classes they name, in a frontend with ontologies."""
+        return rules
 
     def _warn_added_rules(self, counts):
         """
