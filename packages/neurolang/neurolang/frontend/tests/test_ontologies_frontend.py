@@ -2290,6 +2290,37 @@ def test_open_negation_in_a_constraint_of_a_property(disjoint_nl):
     )) == {("eve", "logic")}
 
 
+@pytest.mark.parametrize(
+    "staff", ["(name(x), ~Course(x)) -: Staff(x)",
+              "Staff(x) :- name(x), ~Course(x)"]
+)
+def test_open_negation_reached_through_a_disjoint_class(staff):
+    """``~Student(x)`` reads Staff, whose own negation is open too: dan
+    is not known to be no Course, so nor to be Staff."""
+    nl = NeurolangPDL()
+    nl.load_ontology(
+        io.StringIO(DISJOINT_ONTOLOGY), format="turtle", negation="open"
+    )
+    nl.add_tuple_set([("ann",), ("dan",)], name="name")
+    nl.add_tuple_set([("ann",)], name="Professor")
+    assert _individuals(
+        nl, f"{staff}\nans(x) :- name(x), ~Student(x)"
+    ) == {"ann"}
+
+
+@pytest.mark.parametrize("negation", [
+    "~(Student(x), retired(x))", "~~Student(x)",
+])
+def test_open_negation_of_a_formula_in_a_constraint_is_refused(
+    disjoint_nl, negation
+):
+    disjoint_nl.add_tuple_set([("bob",)], name="retired")
+    with pytest.raises(NeuroLangException, match="applies to an atom"):
+        disjoint_nl.execute_datalog_program(
+            f"(name(x), {negation}) -: lead(x)\nans(x) :- lead(x)"
+        )
+
+
 AXIOMS_ONTOLOGY = """
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix owl: <http://www.w3.org/2002/07/owl#> .

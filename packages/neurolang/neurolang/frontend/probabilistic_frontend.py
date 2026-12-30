@@ -49,6 +49,7 @@ from nl_core.datalog.constraints_representation import (
     RightImplication,
     iter_implications,
     open_world_negations,
+    reachable_code,
 )
 from nl_core.datalog.exceptions import (
     InvalidMagicSetError,
@@ -64,7 +65,6 @@ from nl_core.datalog.expression_processing import (
     extract_logic_predicates,
     is_aggregation_rule,
     is_symb_to_const_equality,
-    reachable_code,
 )
 from nl_core.datalog.magic_sets import (
     edb_with_prob_symbols, magic_rewrite, symbols_depending_on,
@@ -1001,10 +1001,8 @@ class NeurolangPDL(QueryBuilderDatalog):
         # a conditional body is solved through a rule, rewritten then
         with self._open_world_scope(
             () if isinstance(predicate, Condition) else tuple(
-                rule for atom in extract_logic_atoms(predicate.expression)
-                for rule in iter_implications(
-                    self.program_ir.symbol_table.get(atom.functor)
-                )
+                Implication(atom, TRUE)
+                for atom in extract_logic_atoms(predicate.expression)
             ),
             self._query_bodies(predicate),
         ):
@@ -1113,8 +1111,10 @@ class NeurolangPDL(QueryBuilderDatalog):
         with self.scope:
             if close:
                 self._close_on_demand_paths(bodies, closures)
-            if open_world:
+            while open_world:
                 self._rewrite_open_world_negations(open_world)
+                # the disjoint atoms these read now may reach other rules
+                open_world = self._open_world_rules(query)
             yield
 
     def _open_world_rules(self, query=None):
@@ -1147,7 +1147,7 @@ class NeurolangPDL(QueryBuilderDatalog):
                 rule.antecedent, "formulas", (rule.antecedent,)
             )
             if isinstance(literal, Negation)
-            and isinstance(literal.formula.functor, Symbol)
+            and isinstance(getattr(literal.formula, "functor", None), Symbol)
             and literal.formula.functor.is_fresh
             for helper in iter_implications(
                 self.program_ir.symbol_table.get(literal.formula.functor)

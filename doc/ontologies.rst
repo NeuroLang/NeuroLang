@@ -643,7 +643,8 @@ atoms, :math:`\mathrm{UCQ}^{\neg}`, rewritten under existential rules in
 default ``closed`` mode, where :math:`\mathord{\sim}C(x)` holds when
 :math:`C(x)` is not derived: for a consistent ontology and facts,
 :math:`\neg C(x)` implies :math:`\mathord{\sim}C(x)`, not the converse.
-In ``open`` mode ``~C(x)`` of a rule is answered by this :math:`\neg C(x)`.
+In ``open`` mode ``~C(x)`` of a rule, or of the body of a constraint, is
+answered by this :math:`\neg C(x)`.
 
 The rewriting is done before the program is stratified: a rule with
 ``~C(x)`` reads the disjoint atoms as any rule, probabilistic ones among

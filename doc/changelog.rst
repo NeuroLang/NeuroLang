@@ -112,6 +112,9 @@ Unreleased
   applied to each value in the head of a rule: ``ans(g, inc(x)) :- d2(g, x)``
   had an array in a cell. In ``AGGREGATE`` it is refused, and so is a function
   without annotations that gives several values for a group.
+- The negation of a class or property in the body of a constraint
+  follows the option ``negation="open"`` of its ontology, as in a rule; it
+  was read as ``closed``.
 - A constraint of a predicate that also has a rule is applied: with
   ``(d(x)) -: c(x)`` and ``c(x) :- e(x)``, a query of ``c`` gave the rows of
   the rule only.
