@@ -160,9 +160,13 @@ def _qbased_probfact_needs_translation(formula: Implication) -> bool:
         antecedent_pred = formula.antecedent.formulas[0]
     else:
         return True
-    return not (
-        isinstance(antecedent_pred.functor, Symbol)
-        and antecedent_pred.functor.is_fresh
+    # A rule already translated has a fresh probability too: an AGGREGATE
+    # of the body is an atom of a fresh symbol
+    return not all(
+        isinstance(symbol, Symbol) and symbol.is_fresh
+        for symbol in (
+            antecedent_pred.functor, formula.consequent.probability
+        )
     )
 
 

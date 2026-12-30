@@ -2195,6 +2195,9 @@ def test_a_relation_united_names_its_prefixed_predicate_in_a_failure(
         "no constant"
     ) == 2  # a number is not asked in VALUES
     assert live_reads(nl, "ans(x :-") == ""
+    assert "endpoint_worksFor" in live_reads(
+        nl, "w := 3\n%% Workers.\nh(x) :- worksFor(x, w)\nans(x) :- h(x)"
+    )
 
 
 def test_a_reply_that_is_not_results_fails_but_a_bad_limit_does_not(

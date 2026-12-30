@@ -13,6 +13,7 @@ from ..datalog.constraints_representation import (
     get_list_of_intensional_rules,
     reachable_code,
 )
+from ..datalog.range_restriction import check_functions
 from nl_expr.exceptions import (
     ForbiddenRecursivityError,
     UnsupportedProgramError,
@@ -79,6 +80,7 @@ def stratify_program(query, program):
 
     """
     idb = list(reachable_code_from_query(query, program).formulas)
+    check_functions(idb, program.symbol_table)
     idb_symbs, dep_mat = dependency_matrix(program, idb)
     wlq_symbs = set(program.within_language_prob_queries()).intersection(
         idb_symbs

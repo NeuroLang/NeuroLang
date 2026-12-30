@@ -227,6 +227,7 @@ class CPLogicMixin(PatternWalker):
             code
         )
         for pred_symb, pfacts in pfacts.items():
+            pfacts = self._with_probability_values(pfacts)
             if len(pfacts) > 1:
                 constant = self._checked_fact_set(pred_symb, pfacts)
                 self._register_prob_pred_symb_set_symb(
@@ -234,7 +235,7 @@ class CPLogicMixin(PatternWalker):
                 )
                 self.symbol_table[pred_symb] = constant
             else:
-                self.walk(list(pfacts)[0])
+                self.walk(pfacts[0])
         self.walk(Union(other_expressions))
 
     @add_match(Union, union_contains_probabilistic_choice_facts)
@@ -249,9 +250,24 @@ class CPLogicMixin(PatternWalker):
             head = facts[0].consequent.body
             check_head_is_a_predicate(head, head, self.symbol_table)
             self.add_probabilistic_choice_from_tuples(
-                pred_symb, probabilistic_fact_tuples(facts)
+                pred_symb,
+                probabilistic_fact_tuples(self._with_probability_values(facts))
             )
         self.walk(Union(other_expressions))
+
+    def _with_probability_values(self, facts):
+        """The *facts*, ``w::P(a)``, with the values of the session symbols
+        in their probabilities."""
+        return [
+            fact.apply(
+                fact.consequent.apply(
+                    self.walk(fact.consequent.probability),
+                    fact.consequent.body,
+                ),
+                fact.antecedent,
+            )
+            for fact in facts
+        ]
 
     def _register_prob_pred_symb_set_symb(self, pred_symb, set_symb):
         if set_symb.name not in self.protected_keywords:

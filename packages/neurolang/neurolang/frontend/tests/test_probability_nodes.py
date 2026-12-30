@@ -5,6 +5,7 @@ rewrites into rules: checked against the enumeration of the possible
 worlds, and refused clearly where they are not a conjunct of a rule body.
 """
 import itertools
+import operator
 import warnings
 
 import pytest
@@ -449,3 +450,91 @@ def test_a_variable_not_shared_by_different_events_is_not_warned_of(rule):
     assert shared_warnings(
         lambda: rows(f"m(1)\nr(1, 2)\n{rule}")
     ) == []
+
+
+@pytest.mark.parametrize("written, holds", [
+    (">", operator.gt), (">=", operator.ge), ("<", operator.lt),
+    ("<=", operator.le), ("==", operator.eq), ("!=", operator.ne),
+])
+def test_a_bracket_is_compared_directly(written, holds):
+    """``PROB[e] > 0.5`` is ``PROB[e] = w, w > 0.5``, on either side."""
+    possible = {(x,) for x, p in FACTS.items() if holds(p, 0.5)}
+    assert rows(f"ans(x) :- PROB[pa(x)] {written} 0.5") == possible
+    assert rows(f"q(x) :- a(x), PROB[pa(x)] {written} 1 / 2") == possible
+    assert rows(f"ans(x) :- 0.5 {written} PROB[pa(x)]") == {
+        (x,) for x, p in FACTS.items() if holds(0.5, p)
+    }
+
+
+@pytest.mark.parametrize("compared, bound", [
+    ("PROB[pa(x) // pb(x)] > 0.3", "PROB[pa(x) // pb(x)] = w, (w > 0.3)"),
+    ("MARG[pa(x), pb(x)] > 0.15", "MARG[pa(x), pb(x)] = w, (w > 0.15)"),
+    # the other brackets, x being that of a(x)
+    (
+        "PROB[COUNT(y; pa(y), (y >= x)) >= 1] > 0.6",
+        "PROB[COUNT(y; pa(y), (y >= x)) >= 1] = w, (w > 0.6)",
+    ),
+    (
+        "PROB[1 <= COUNT(y; pa(y), (y >= x)) // "
+        "COUNT(y; pa(y), (y >= x)) >= 1] == 1",
+        "PROB[1 <= COUNT(y; pa(y), (y >= x)) // "
+        "COUNT(y; pa(y), (y >= x)) >= 1] = w, (w == 1)",
+    ),
+    ("EXPECT[x; pa(x)] >= 1", "EXPECT[x; pa(x)] = w, (w >= 1)"),
+    (
+        "1.4 < EXPECT[y; pa(y), (y >= x) // pb(x)]",
+        "EXPECT[y; pa(y), (y >= x) // pb(x)] = w, (1.4 < w)",
+    ),
+    (
+        "EXPECT_NORM[y; pa(y), (y >= x)] > 2.2",
+        "EXPECT_NORM[y; pa(y), (y >= x)] = w, (w > 2.2)",
+    ),
+    (
+        "REL_RISK[pa(x) // pb(y), (y >= x)] < 2",
+        "REL_RISK[pa(x) // pb(y), (y >= x)] = w, (w < 2)",
+    ),
+    # a variable of the expression compared is a group
+    ("PROB[pa(y), (y <= x)] > y / 5", "PROB[pa(y), (y <= x)] = w, (w > y / 5)"),
+    # both sides
+    (
+        "PROB[pa(x)] > PROB[pb(x)]",
+        "PROB[pa(x)] = u, PROB[pb(x)] = v, (u > v)",
+    ),
+])
+def test_a_compared_bracket_is_the_bracket_and_a_comparison(compared, bound):
+    found = rows(f"ans(x) :- a(x), {compared}")
+    assert found == rows(f"ans(x) :- a(x), {bound}")
+    assert found
+
+
+def test_a_bracket_has_a_result_for_what_can_happen_only():
+    """What has the probability 0 does not exist, so that no row has it,
+    below a bound included; an expected value of 0 is a value."""
+    assert rows("ans(x) :- a(x), PROB[pa(x), (x < 3)] < 0.4") == {(1,)}
+    assert rows("ans(x) :- a(x), PROB[pa(x), (x < 3)] == 0") == set()
+    assert rows("ans(x) :- a(x), EXPECT[x - 1; pa(x)] == 0") == {(1,)}
+    assert rows("ans(x) :- a(x), EXPECT_NORM[x - 1; pa(x)] == 0") == {(1,)}
+
+
+def test_a_bracket_compared_inside_an_aggregate():
+    assert rows(
+        "ans(n) :- AGGREGATE[](PROB[pa(x)] > 0.4 @ count(x)) = n"
+    ) == {(2,)}
+    with pytest.raises(NeuroLangFrontendException, match="EXPECT cannot be"):
+        rows("ans(n) :- AGGREGATE[](EXPECT[x; pa(x)] > 1 @ count(x)) = n")
+
+
+def test_a_bracket_compared_in_a_query_that_aggregates():
+    assert rows("ans(count(x)) :- PROB[pa(x)] > 0.4") == {(2,)}
+
+
+@pytest.mark.parametrize("body", [
+    "a(x), ~(PROB[pa(x)] > 0.4)",
+    "a(x), (x > 2 | PROB[pa(x)] > 0.4)",
+    "a(x), exists(y; a(y), PROB[pa(x)] > 0.4)",
+    "a(x), exists(y; 0.4 < EXPECT[y; pa(y)])",
+])
+@pytest.mark.parametrize("head", ["ans", "q"])
+def test_a_bracket_compared_out_of_a_conjunct_is_refused(head, body):
+    with pytest.raises(ForbiddenExpressionError, match="conjunct"):
+        rows(f"{head}(x) :- {body}")

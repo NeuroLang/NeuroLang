@@ -4,19 +4,32 @@ from nl_expr.expression_walker import (
     ExpressionWalker, PatternWalker, add_match,
 )
 from nl_expr.exceptions import ForbiddenExpressionError
-from nl_expr.expressions import ExpressionBlock, NeuroLangException, Symbol
-from nl_expr.logic import Conjunction, Implication, ExistentialPredicate
+from nl_expr.expressions import (
+    ExpressionBlock, FunctionApplication, NeuroLangException, Query, Symbol,
+)
+from nl_expr.logic.expression_processing import extract_conjuncts
+from nl_expr.logic import (
+    Conjunction, ExistentialPredicate, Implication, Union,
+)
+from nl_expr.logic.transformations import ReplaceFreeSymbolWalker
+from nl_core.datalog.constraints_representation import RightImplication
 from nl_core.datalog.horn_clauses import (
     Fol2DatalogTranslationException,
     fol_query_to_datalog_program,
 )
 from nl_core.probabilistic.expressions import (
+    PROB,
     Condition,
     Expectation,
     ProbabilityNode,
     contains_expectation,
     contains_probability,
 )
+
+from .sugar import (
+    AggregatesAsRules, TranslateProbability, TranslateProbabilityMixin,
+)
+from .sugar.tuples import with_session_values
 
 
 class ProbFol2DatalogMixin(PatternWalker):
@@ -52,7 +65,7 @@ class ProbFol2DatalogMixin(PatternWalker):
         ),
     )
     def decompose_non_conjunctive_condition(self, imp):
-        condition = imp.antecedent
+        condition = with_session_values(imp, self.symbol_table).antecedent
         results = []
         new_args = []
         head = extract_logic_free_variables(imp.consequent)
@@ -121,11 +134,37 @@ class ProbFol2DatalogMixin(PatternWalker):
 
     @add_match(
         Implication,
+        lambda imp: any(
+            isinstance(arg, FunctionApplication) and arg.functor != PROB
+            for arg in imp.consequent.args
+        )
+        and not isinstance(imp.antecedent, Condition)
+        and not is_conjunctive_negation(imp.antecedent),
+    )
+    def project_body_of_aggregate(self, imp):
+        """An aggregate reads a value per binding of the free variables:
+        P(f(x)) ← ∃y φ(x, y) ≡ P(f(x)) ← B(x), B(x) ← ∃y φ(x, y)."""
+        imp = with_session_values(imp, self.symbol_table)
+        body = Symbol.fresh()(*extract_logic_free_variables(imp.antecedent))
+        # those of P are variables, also if a session symbol has their name
+        names = ReplaceFreeSymbolWalker({
+            variable: variable.fresh()
+            for variable in extract_logic_free_variables(imp.consequent)
+            if variable in self.symbol_table
+        })
+        return self.walk(ExpressionBlock((
+            names.walk(Implication(body, imp.antecedent)),
+            Implication(imp.consequent, body),
+        )))
+
+    @add_match(
+        Implication,
         lambda imp: not isinstance(imp.antecedent, Condition)
         and not is_conjunctive_negation(imp.antecedent),
     )
     def translate_implication(self, imp):
         try:
+            imp = with_session_values(imp, self.symbol_table)
             program = fol_query_to_datalog_program(
                 imp.consequent, imp.antecedent, self.symbol_table
             )
@@ -133,8 +172,25 @@ class ProbFol2DatalogMixin(PatternWalker):
             raise Fol2DatalogTranslationException(str(e)) from e
         return self.walk(program)
 
+    @add_match(RightImplication, lambda constraint: not all(
+        isinstance(formula, FunctionApplication)
+        and isinstance(formula.functor, Symbol)
+        for formula in extract_conjuncts(constraint.antecedent)
+    ))
+    def constraint_body_as_rule(self, constraint):
+        """A constraint whose body is not a conjunction of atoms of
+        relations: φ(x, y) → c(x, z) ≡ ∃b: b(x) ← φ(x, y), b(x) → c(x, z)."""
+        body = Symbol.fresh()(*(
+            extract_logic_free_variables(constraint.antecedent)
+            & extract_logic_free_variables(constraint.consequent)
+        ))
+        self.walk(Implication(body, constraint.antecedent))
+        return self.walk(constraint.apply(body, constraint.consequent))
 
-class TranslateRuleToDatalog(ProbFol2DatalogMixin, ExpressionWalker):
+
+class TranslateRuleToDatalog(
+    TranslateProbabilityMixin, ProbFol2DatalogMixin, ExpressionWalker
+):
     """``ProbFol2DatalogMixin`` on its own, outside a program."""
 
     def __init__(self, symbol_table):
@@ -150,9 +206,34 @@ def rule_to_datalog(rule, symbol_table):
     """
     def rules(expression):
         if isinstance(expression, ExpressionBlock):
-            return [r for e in expression.expressions for r in rules(e)]
+            expression = expression.expressions
+        if isinstance(expression, tuple):
+            return [r for e in expression for r in rules(e)]
         return [expression]
 
     translated = rules(TranslateRuleToDatalog(symbol_table).walk(rule))
-    head = next(r for r in translated if r.consequent == rule.consequent)
+    # its head may have the values of the session's constants
+    name = rule.consequent.functor
+    head = next(r for r in translated if r.consequent.functor == name)
     return head, [r for r in translated if r is not head]
+
+
+def probabilities_as_rules(program, symbol_table):
+    """
+    The *program* with the constants of *symbol_table* as values in its
+    queries, and each ``PROB[...]`` of these, which a query cannot hold, a
+    rule of its own before it.
+    """
+    formulas = []
+    for formula in AggregatesAsRules(symbol_table).walk(program).formulas:
+        if isinstance(formula, Query):
+            rule = TranslateProbability(symbol_table).walk(with_session_values(
+                Implication(formula.head, formula.body), symbol_table
+            ))
+            *probabilities, rule = (
+                rule if isinstance(rule, tuple) else (rule,)
+            )
+            formulas += probabilities
+            formula = Query(rule.consequent, rule.antecedent)
+        formulas.append(formula)
+    return Union(tuple(formulas))

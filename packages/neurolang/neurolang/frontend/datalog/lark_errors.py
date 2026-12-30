@@ -33,15 +33,18 @@ def lark_errors_as_neurolang(message_prefix=""):
     :class:`NeuroLangException` raised by the transformer, which is raised
     as it is. The original Lark error is kept as ``__cause__``.
     """
+    # Imported here: it imports the parser, which imports this module
+    from ..error_formatting import lark_error_message
+
     try:
         yield
     except UnexpectedToken as e:
         raise UnexpectedTokenError(
-            str(e), line=e.line, column=e.column
+            lark_error_message(e), line=e.line, column=e.column
         ) from e
     except UnexpectedCharacters as e:
         raise UnexpectedCharactersError(
-            str(e), line=e.line, column=e.column
+            lark_error_message(e), line=e.line, column=e.column
         ) from e
     except VisitError as e:
         if isinstance(e.orig_exc, NeuroLangException):

@@ -223,7 +223,9 @@ def check_probabilities(pred_symb, ra_set, unique=True):
         If a tuple has several.
 
     """
-    values = numpy.asarray(ra_set.unique_values(0), dtype=float)
+    if ra_set.is_empty():
+        return
+    values = ra_set.as_pandas_dataframe().iloc[:, 0].to_numpy(dtype=float)
     # 1 + p, as the tolerance is relative and none is left around p = 0
     invalid = values[
         ~numpy.isclose(1 + values, 1 + numpy.clip(values, 0, 1))

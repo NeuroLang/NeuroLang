@@ -708,6 +708,40 @@ def test_the_terms_of_two_comparisons(comparison, known_comparison):
             )
 
 
+@pytest.mark.parametrize("comparison, groups", [
+    ("< 1", {"g1", "g2", "g3"}), ("== 1", {"g1", "g2", "g3"}),
+    ("< 3", {"g1", "g2", "g3", "g4"}), ("!= 2", {"g1", "g2", "g3"}),
+    ("== 0 // COUNT(x; seen(g, x)) >= 1", set()),
+])
+def test_a_comparison_of_probability_0_has_no_row(comparison, groups):
+    """The two values of ``g4`` are certain: its count is 2."""
+    found = _by_group(
+        f"ans(g, p) :- PROB[COUNT(x; seen(g, x)) {comparison}] = p"
+    )
+    assert {group for (group,) in found} == groups
+
+
+def test_a_count_without_a_group_of_probability_0_has_no_row():
+    assert _rows(
+        "ans(p) :- PROB[COUNT(x; seen('g4', x)) < 1] = p"
+    ) == []
+
+
+def test_a_rule_with_a_count_is_read_for_some_groups():
+    """The groups that the query binds reach the event of the count."""
+    nl = NeurolangPDL()
+    nl.execute_datalog_program("""
+        0.5::p(1)
+        0.2::p(2)
+        d('a', 1)
+        d('b', 2)
+        m(g, x, w) :- d(g, x), PROB[COUNT(y; p(y), y <= x) < 1] = w
+        k('b')
+    """)
+    [row] = nl.execute_datalog_program("ans(g, x, w) :- k(g), m(g, x, w)")
+    assert tuple(row) == ("b", 2, pytest.approx(.4))
+
+
 def test_the_tutorial_block():
     """The facts and the three queries of the tutorial, as written."""
     answers = NeurolangPDL().execute_datalog_program("""

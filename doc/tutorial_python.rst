@@ -303,6 +303,11 @@ quantified. Every person has a parent, even if the data does not name it,
     >>> sorted(res.as_pandas_dataframe()["x"])
     ['Chris', 'Pat']
 
+The antecedent is read as the body of a rule: it may have comparisons,
+negations and ``exists``:
+``nl.add_constraint(e.age[e.x, e.y] & (e.y >= 18), e.adult[e.x])``.
+Constraints need ``NeurolangPDL``.
+
 
 The REPL's commands in Python
 -----------------------------

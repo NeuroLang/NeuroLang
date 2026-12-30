@@ -19,8 +19,14 @@ from nl_expr.exceptions import (
     SymbolNotFoundError,
     WrongArgumentsInPredicateError,
 )
+from ..datalog.standard_syntax import compiled_grammar
 from ..datalog.standard_syntax import parser as datalog_parser
-from ..error_formatting import format_error, print_formatted_error, use_color
+from ..error_formatting import (
+    describe_terminal,
+    format_error,
+    print_formatted_error,
+    use_color,
+)
 from ..probabilistic_frontend import NeurolangPDL
 
 PARSERS = {"Datalog": datalog_parser}
@@ -141,6 +147,74 @@ def test_expected_terminals_shown_as_literals():
     out = _format_parse_error("ans(x) :- R(x) S", "Datalog")
     assert "'&', '(', '*'" in out
     assert "PROBA_OP" not in out
+
+
+@pytest.mark.parametrize("code, message, expected", [
+    ("ans(x) :- d(st)", "Unexpected token 'st' at line 1, column 13",
+     ["a name", "a number", "a text"]),
+    ("ans(x) :- d(x, z y)", "Unexpected token 'y' at line 1, column 18",
+     ["')'", "','"]),
+    ("ans(x) :- not d(x), k(x)", "Unexpected token 'not' at",
+     ["a name", "a number"]),
+    ("ans(x) : d(x)", "Unexpected token ':' at line 1, column 8", ["':-'"]),
+    ("ans(x) // d(x)", "Unexpected token '//' at line 1, column 8", ["':-'"]),
+    ("ans(x) :- d(x), 'a'", "Unexpected end of input",
+     ["a comparison operator"]),
+    ("ans(x) :- d(x", "Unexpected end of input at line 1",
+     ["')', ','"]),
+    ("ans(x) :- ?d(x)", "Unexpected character '?' at line 1, column 11",
+     ["a name", "a number"]),
+])
+def test_syntax_error_names_what_is_written(code, message, expected):
+    """As the exception and as the formatted error say it."""
+    with pytest.raises(ParserError) as error:
+        datalog_parser(code)
+    formatted = format_error(error.value, code)
+    assert str(error.value).startswith(message)
+    for text in expected:
+        assert text in str(error.value)
+        assert text in formatted
+    if len(expected) == 1:
+        assert str(error.value).endswith(f"Expected: {expected[0]}")
+    for internal in ("Token(", "SUCC_INNER", "CMD_IDENTIFIER", "FLOAT"):
+        assert internal not in str(error.value)
+        assert internal not in formatted
+
+
+@pytest.mark.parametrize("code, word", [
+    ("st(x) :- d(x)", "st"),
+    ("ans(st) :- d(st)", "st"),
+    ("ans(x) :- d(x), st(x)", "st"),
+    ("exists(x) :- d(x)", "exists"),
+    ("ans(x) :- d(x), exists(x, y)", "exists"),
+    ("ans(x) :- exists(y, d(y))", "exists"),
+    ("ans(x) :- d(exists)", "exists"),
+    ("ans(x) :- d(x), ans(x)", "ans"),
+    ("ans(AGGREGATE) :- d(AGGREGATE)", "AGGREGATE"),
+])
+def test_a_reserved_word_used_as_a_name_is_said_to_be_one(code, word):
+    with pytest.raises(ParserError) as error:
+        datalog_parser(code)
+    message = f"{word} is a reserved word"
+    assert message in str(error.value)
+    assert message in format_error(error.value, code)
+
+
+@pytest.mark.parametrize("code", [
+    "ans(x) :- d(x", "ans(x) :- d(x), exists(z", "ans(x) :- d(x) and k(x)",
+    "ans(x) :- d(x), )", "ans(y) :- d(x), y == 3x",
+])
+def test_no_reserved_word_is_named_in_another_syntax_error(code):
+    with pytest.raises(ParserError) as error:
+        datalog_parser(code)
+    assert "reserved word" not in str(error.value)
+
+
+def test_each_terminal_of_the_grammar_has_a_readable_name():
+    grammar = compiled_grammar()
+    for terminal in grammar.terminals:
+        if terminal.name not in grammar.lexer_conf.ignore:
+            assert describe_terminal(grammar, terminal.name) != terminal.name
 
 
 def test_raw_lark_error_is_formatted():

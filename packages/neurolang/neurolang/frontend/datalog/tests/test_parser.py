@@ -35,6 +35,7 @@ from nl_core.probabilistic.expressions import (
 from ..pretty_printer import DatalogPrettyPrinter
 from .. import standard_syntax
 from ..standard_syntax import ExternalSymbol, parser
+from .test_prob_body_parser import parse_translated
 
 
 def test_rule_head_starting_with_a_constant():
@@ -499,6 +500,27 @@ def test_existential():
         res = parser("C(x) :- B(x), exists(s1; )")
 
 
+@pytest.mark.parametrize("bare, in_parentheses", [
+    ("a(z) | b(z)", "(a(z) | b(z))"),
+    ("a(z) \N{LOGICAL OR} b(z)", "(a(z) | b(z))"),
+    ("a(z), b(z) | c(z)", "((a(z), b(z)) | c(z))"),
+    ("a(z) | b(z), c(z)", "(a(z) | (b(z), c(z)))"),
+    ("a(z) | z > 3", "(a(z) | (z > 3))"),
+    ("a(z) & b(z)", "a(z), b(z)"),
+])
+def test_an_existential_body_reads_as_a_rule_body(bare, in_parentheses):
+    """, binds tighter than |, and no parentheses are needed around it."""
+    rule = "C(p) :- PROB[~exists(z; {})] = p"
+    assert parser(rule.format(bare)) == parser(rule.format(in_parentheses))
+
+
+def test_an_existential_with_st_reads_a_disjunction_without_parentheses():
+    rule = "C(x) :- B(x), ~exists(z st {})"
+    assert parser(rule.format("a(z) | b(z)")) == parser(
+        rule.format("(a(z) | b(z))")
+    )
+
+
 def test_existential_body_keeps_negations_and_nested_existentials():
     A = Symbol("A")
     B = Symbol("B")
@@ -834,7 +856,7 @@ def test_prob_body_simple():
     pred = Symbol("pred")
     x = Symbol("x")
     p = Symbol("p")
-    res = parser("ans(x, p):-PROB[pred(x)]=p")
+    res = parse_translated("ans(x, p):-PROB[pred(x)]=p")
 
     fresh = res.formulas[0].consequent.functor
     assert fresh.is_fresh
@@ -859,7 +881,7 @@ def test_prob_body_with_filter():
     pred = Symbol("pred")
     x = Symbol("x")
     p = Symbol("p")
-    res = parser("ans(x, p):-filter(x) & PROB[pred(x)]=p")
+    res = parse_translated("ans(x, p):-filter(x) & PROB[pred(x)]=p")
 
     fresh = res.formulas[0].consequent.functor
     assert fresh.is_fresh
@@ -884,7 +906,7 @@ def test_prob_body_conditional():
     cond = Symbol("cond")
     x = Symbol("x")
     p = Symbol("p")
-    res = parser("ans(x, p):-PROB[pred(x) // cond(x)]=p")
+    res = parse_translated("ans(x, p):-PROB[pred(x) // cond(x)]=p")
 
     fresh = res.formulas[0].consequent.functor
     assert fresh.is_fresh
@@ -910,7 +932,7 @@ def test_prob_body_conditional_with_filter():
     cond = Symbol("cond")
     x = Symbol("x")
     p = Symbol("p")
-    res = parser("ans(x, p):-filter(x) & PROB[pred(x) // cond(x)]=p")
+    res = parse_translated("ans(x, p):-filter(x) & PROB[pred(x) // cond(x)]=p")
 
     fresh = res.formulas[0].consequent.functor
     assert fresh.is_fresh
@@ -936,7 +958,7 @@ def test_marg_body_simple():
     pred = Symbol("pred")
     x = Symbol("x")
     p = Symbol("p")
-    res = parser("ans(x, p):-MARG[pred(x)]=p")
+    res = parse_translated("ans(x, p):-MARG[pred(x)]=p")
 
     fresh = res.formulas[0].consequent.functor
     assert fresh.is_fresh
@@ -962,7 +984,7 @@ def test_marg_body_conjunction():
     x = Symbol("x")
     y = Symbol("y")
     p = Symbol("p")
-    res = parser("ans(x, y, p):-MARG[pred1(x) & pred2(y)]=p")
+    res = parse_translated("ans(x, y, p):-MARG[pred1(x) & pred2(y)]=p")
 
     fresh = res.formulas[0].consequent.functor
     assert fresh.is_fresh
@@ -987,7 +1009,7 @@ def test_marg_body_with_filter():
     pred = Symbol("pred")
     x = Symbol("x")
     p = Symbol("p")
-    res = parser("ans(x, p):-filter(x) & MARG[pred(x)]=p")
+    res = parse_translated("ans(x, p):-filter(x) & MARG[pred(x)]=p")
 
     fresh = res.formulas[0].consequent.functor
     assert fresh.is_fresh
@@ -1012,7 +1034,7 @@ def test_marg_body_conditional():
     cond = Symbol("cond")
     x = Symbol("x")
     p = Symbol("p")
-    res = parser("ans(x, p):-MARG[pred(x) // cond(x)]=p")
+    res = parse_translated("ans(x, p):-MARG[pred(x) // cond(x)]=p")
 
     fresh = res.formulas[0].consequent.functor
     assert fresh.is_fresh
@@ -1038,7 +1060,7 @@ def test_marg_body_conditional_with_filter():
     cond = Symbol("cond")
     x = Symbol("x")
     p = Symbol("p")
-    res = parser("ans(x, p):-filter(x) & MARG[pred(x) // cond(x)]=p")
+    res = parse_translated("ans(x, p):-filter(x) & MARG[pred(x) // cond(x)]=p")
 
     fresh = res.formulas[0].consequent.functor
     assert fresh.is_fresh
@@ -1065,7 +1087,7 @@ def test_body_pipe_is_a_disjunction_not_a_condition(operator):
     pred = Symbol("pred")
     cond = Symbol("cond")
     x = Symbol("x")
-    res = parser(f"ans(x, p):-{operator}[(pred(x) | cond(x))]=p")
+    res = parse_translated(f"ans(x, p):-{operator}[(pred(x) | cond(x))]=p")
 
     fml = res.formulas[0]
     assert isinstance(fml, Implication)
@@ -1139,6 +1161,30 @@ def test_an_event_after_the_separator_is_refused(program, form):
     such."""
     with pytest.raises(NeuroLangFrontendException, match=re.escape(form)):
         parser(program)
+
+
+@pytest.mark.parametrize("rule", [
+    "ans(PROB * 2) :- p(x)",
+    "ans(x, 1 - PROB) :- p(x) // q(x)",
+    "ans(x, PROB, PROB) :- p(x)",
+    "h(x, PROB * 2) :- p(x) | q(x)",
+    "ans(max(PROB)) :- p(x)",
+    "ans(x, PROB * u) :- PROB[p(x)] = u",
+])
+def test_a_value_computed_from_the_prob_of_a_head_is_refused(rule):
+    """The error says to compute it in the body, not that PROB is unbound."""
+    with pytest.raises(ParserError, match=r"PROB\[p\(x\)\] = u") as error:
+        parser(f"a(x) :- b(x)\n{rule}")
+    assert (error.value.line, error.value.column) == (2, rule.index(":-") + 1)
+
+
+def test_a_variable_named_prob_may_be_computed_with():
+    PROB_ = Symbol("PROB")
+    h, d, x = Symbol("h"), Symbol("d"), Symbol("x")
+    assert parser("h(x, max(PROB)) :- d(x, PROB)") == Union((Implication(
+        h(x, AggregationApplication(Symbol("max"), (PROB_,))),
+        Conjunction((d(x, PROB_),)),
+    ),))
 
 
 def test_disjunction():
@@ -1407,7 +1453,7 @@ def test_disjunction_pretty_printer_round_trip():
 def test_body_conditional_in_parentheses(operator):
     """PROB[(a, (x < y)) // (b, c)] = p is PROB[a, (x < y) // b, c] = p, as
     (a, (x < y)) // (b, c) is a rule's condition."""
-    bare = parser(
+    bare = parse_translated(
         f"ans(x, y, p):-{operator}[a(x, s), a(y, s), (x < y) "
         "// b(s), c(s)]=p"
     )
@@ -1419,7 +1465,7 @@ def test_body_conditional_in_parentheses(operator):
         f"ans(x, y, p):-{operator}[a(x, s), a(y, s), (x < y) "
         "// (b(s), c(s))]=p",
     ):
-        res = parser(program)
+        res = parse_translated(program)
         assert res.formulas[0].antecedent == bare.formulas[0].antecedent
 
 
@@ -1429,10 +1475,18 @@ def test_body_conditional_in_parentheses(operator):
     "MARG[h(x) // q(x)]",
     "MARG[(h(x), g(x)) // (q(x), r(x))]",
     "PROB[h(x) // q(x)]",
+    "PROB[h(x), g(x) // q(x)]",
     "SUCC[h(x)]",
+    "PROB[h(x), g(x)]",
+    "PROB[(h(x) | g(x))]",
+    "PROB[~h(x)]",
+    "PROB[exists(y; h(y))]",
+    "PROB[x > 1]",
+    "PROB[True]",
+    "PROB[PROB[h(x)] = u]",
 ])
 @pytest.mark.parametrize("body", ["p(x)", "p(x) // q(x)"])
-def test_marg_succ_and_a_condition_are_refused_in_a_head(head, body):
+def test_only_the_prob_of_an_atom_is_accepted_in_a_head(head, body):
     """The error says what to write, at the // of the head or its :-."""
     rule = f"{head} :- {body}"
     with pytest.raises(ParserError) as error:
@@ -1448,6 +1502,10 @@ def test_several_atoms_in_a_head_are_refused_with_one_rule_each():
         parser("MARG[h(x), g(x)] :- p(x)")
 
 
+def test_the_atom_of_a_prob_head_may_be_in_parentheses():
+    assert parser("PROB[(h(x))] :- p(x)") == parser("PROB[h(x)] :- p(x)")
+
+
 # ── Negation and Existential inside PROB body ─────────────────────────────────
 
 def test_prob_body_negation():
@@ -1456,7 +1514,7 @@ def test_prob_body_negation():
     pred = Symbol("pred")
     x = Symbol("x")
     p = Symbol("p")
-    res = parser("ans(x, p):-PROB[~pred(x)]=p")
+    res = parse_translated("ans(x, p):-PROB[~pred(x)]=p")
 
     fresh = res.formulas[0].consequent.functor
     assert fresh.is_fresh
@@ -1481,7 +1539,7 @@ def test_prob_body_negation_conditional():
     cond = Symbol("cond")
     x = Symbol("x")
     p = Symbol("p")
-    res = parser("ans(x, p):-PROB[~pred(x) // cond(x)]=p")
+    res = parse_translated("ans(x, p):-PROB[~pred(x) // cond(x)]=p")
 
     fresh = res.formulas[0].consequent.functor
     assert fresh.is_fresh
@@ -1505,7 +1563,7 @@ def test_prob_body_existential():
     pred = Symbol("pred")
     x = Symbol("x")
     p = Symbol("p")
-    res = parser("ans(x, p):-PROB[exists(Y; pred(x, Y))]=p")
+    res = parse_translated("ans(x, p):-PROB[exists(Y; pred(x, Y))]=p")
 
     fresh = res.formulas[0].consequent.functor
     assert fresh.is_fresh
@@ -1662,7 +1720,7 @@ def test_agg_body_simple():
     AGGREGATE[group](body @ count(var)) = result
     → Implication with AggregationApplication in head args.
     """
-    res = parser(
+    res = parse_translated(
         "study_count(r, c) :-"
         " AGGREGATE[r](reported_activation(s, x, y, z)"
         " & voxel_in_region(x, y, z, r) @ count(s)) = c"
@@ -1681,7 +1739,7 @@ def test_agg_body_simple():
 
 def test_agg_body_empty_group():
     """AGGREGATE[()] — empty group desugars into fresh predicate + main rule."""
-    res = parser("avg_w(m) :- AGGREGATE[()](weights(w) @ mean(w)) = m")
+    res = parse_translated("avg_w(m) :- AGGREGATE[()](weights(w) @ mean(w)) = m")
     assert len(res.formulas) == 2
     fresh_fml = res.formulas[0]
     main_fml = res.formulas[1]
@@ -1689,18 +1747,22 @@ def test_agg_body_empty_group():
     assert isinstance(main_fml, Implication)
     fresh_args = fresh_fml.consequent.args
     assert len(fresh_args) == 1
-    assert fresh_args[0] == Symbol("mean")(Symbol("w"))
+    assert fresh_args[0] == AggregationApplication(
+        Symbol("mean"), (Symbol("w"),)
+    )
 
 
 def test_agg_body_single_predicate():
     """AGGREGATE with a single body atom (no conjunction), empty group."""
-    res = parser("max_v(m) :- AGGREGATE[()](value(v) @ max(v)) = m")
+    res = parse_translated("max_v(m) :- AGGREGATE[()](value(v) @ max(v)) = m")
     assert len(res.formulas) == 2
     fresh_fml = res.formulas[0]
     assert isinstance(fresh_fml, Implication)
     fresh_args = fresh_fml.consequent.args
     assert len(fresh_args) == 1
-    assert fresh_args[0] == Symbol("max")(Symbol("v"))
+    assert fresh_args[0] == AggregationApplication(
+        Symbol("max"), (Symbol("v"),)
+    )
     assert isinstance(fresh_fml.antecedent, Conjunction)
     assert len(fresh_fml.antecedent.formulas) == 1
 

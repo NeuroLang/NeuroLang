@@ -466,8 +466,8 @@ def rewrite_resample_markers(formula, resampled_predicate):
     for f in _body_formulas(body):
         if is_resample_marker(f):
             name, atom, replicate, *size = f.args
-            f = resampled_predicate(name, atom.functor, *size)(
-                replicate, *atom.args
-            )
+            f = resampled_predicate(
+                ir.Symbol(name.value), atom.functor, *size
+            )(replicate, *atom.args)
         formulas.append(f)
     return formula.apply(head, Conjunction(tuple(formulas)))

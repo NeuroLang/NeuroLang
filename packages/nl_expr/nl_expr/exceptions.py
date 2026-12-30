@@ -175,7 +175,7 @@ class SymbolNotFoundError(NeuroLangException):
 
     suggestion = (
         "Check the spelling, or define the symbol before using it "
-        "(e.g. with nl.add_tuple_set)."
+        "(e.g. with nl.add_tuple_set, or nl.add_symbol for a function)."
     )
 
 

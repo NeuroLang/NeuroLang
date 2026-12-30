@@ -78,8 +78,9 @@ def check_head_is_a_predicate(head, walked_head, symbol_table):
         functor = symbol_table.get(functor, functor)
     if not isinstance(functor, (Symbol, Union, Constant[AbstractSet])):
         raise ForbiddenExpressionError(
-            f"`{head.functor.name}` is a function of the engine: a rule "
-            "or a fact cannot define it; give the predicate another name"
+            f"`{head.functor.name}` is a function of the engine or a name "
+            "given a value: a rule or a fact cannot define it; give the "
+            "predicate another name"
         )
 
 

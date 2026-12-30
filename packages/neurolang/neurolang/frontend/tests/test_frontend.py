@@ -13,7 +13,9 @@ from ... import frontend
 from nl_core.datalog import DatalogProgram, Fact, Implication
 from nl_core.datalog.horn_clauses import Fol2DatalogTranslationException
 from nl_expr.exceptions import (
+    ForbiddenExpressionError,
     NeuroLangException,
+    SymbolNotFoundError,
     UnsupportedProgramError,
     WrongArgumentsInPredicateError,
 )
@@ -761,6 +763,15 @@ def test_neurolang_dl_datalog_code_statement():
     }
 
 
+def test_autocompletion_of_a_program_with_prob():
+    neurolang = frontend.NeurolangPDL()
+    res = neurolang.compute_datalog_program_for_autocompletion(
+        "ans(x, u) :- PROB[p(x)] = u", "ans(x) :- "
+    )
+
+    assert "Reserved words" in res
+
+
 def test_neurolang_dl_datalog_code_statement_autocompletion():
     neurolang = frontend.NeurolangDL()
     res = neurolang.compute_datalog_program_for_autocompletion(
@@ -814,16 +825,70 @@ def test_neurolang_dl_datalog_code_statement_autocompletion():
     assert res == expected
 
 
-@pytest.mark.xfail(
-    raises=TypeError,
-    strict=True,
-    reason=(
-        "Named lambda statements (`f := lambda ...`) are never stored in "
-        "the program symbol table, so `plus_one` cannot be resolved. "
-        "The test used to pass only because `y == plus_one(4)` was "
-        "silently dropped for the already bound `y`."
-    ),
+@pytest.mark.parametrize(
+    "engine", [frontend.NeurolangDL, frontend.NeurolangPDL]
 )
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        ("w := 3\nans(x) :- d(x), (x == w)", {(3,)}),
+        # it holds in the whole program, also for the rules above it
+        ("h(x) :- d(x), (x == w)\nw := 3\nans(x) :- h(x)", {(3,)}),
+        ("a := 1\nw := a + 2\nans(x) :- d(x), (x == w)", {(3,)}),
+        (
+            "w := 1\nans(x) :- d(x), ~exists(y; d(y), (y > x + w))",
+            {(2,), (3,)},
+        ),
+        ("w := 1\nans[q](x) :- d(x), (x == w)", {(1,)}),
+        ("f(x) := x + 1\nans(x) :- d(x), (f(x) == 3)", {(2,)}),
+        ("f(x) := x + 1\nw := f(2)\nans(x) :- d(x), (x == w)", {(3,)}),
+        # the arguments of a function are not the variables of the rule
+        (
+            "f(x, y) := x - y\n"
+            "ans(x) :- d(x), d(y), (y == 2), (f(y, x) == 1)", {(1,)},
+        ),
+        ("f(x) := x + 1\nans(x) :- d(x), (f(f(x)) == 3)", {(1,)}),
+        ("x := 7\nf(x) := x + 1\nans(y) :- d(y), (f(y) == 3)", {(2,)}),
+    ],
+)
+def test_a_statement_gives_a_name_its_value(engine, program, expected):
+    neurolang = engine()
+    neurolang.add_tuple_set([(1,), (2,), (3,)], name="d")
+
+    assert set(neurolang.execute_datalog_program(program)) == expected
+
+
+def test_a_statement_holds_in_the_programs_after_it():
+    neurolang = frontend.NeurolangDL()
+    neurolang.add_tuple_set([(1,), (2,), (3,)], name="d")
+    query = "ans(x) :- d(x), (x == w)"
+
+    neurolang.execute_datalog_program("w := 3\nh(x) :- d(x), (x == w)")
+    assert set(neurolang.execute_datalog_program(query)) == {(3,)}
+    neurolang.execute_datalog_program("w := 2")
+    assert set(neurolang.execute_datalog_program(query)) == {(2,)}
+    # a rule keeps the value it was given
+    assert set(neurolang.execute_datalog_program("ans(x) :- h(x)")) == {(3,)}
+
+
+@pytest.mark.parametrize(
+    "program, match",
+    [
+        ("w := v + 1", "w := ... has no value: its expression uses v,"),
+        ("w := d", "w := ... has no value"),
+        ("f(x) := x + v", "f := ... has no value"),
+        ("d := 3", "d is a relation"),
+        ("w := 3\nw := 2", "w := ... is given twice"),
+    ],
+)
+def test_a_statement_without_a_value_is_refused(program, match):
+    neurolang = frontend.NeurolangDL()
+    neurolang.add_tuple_set([(1,), (2,), (3,)], name="d")
+
+    with pytest.raises(UnsupportedProgramError, match=match):
+        neurolang.execute_datalog_program(program)
+
+
 def test_neurolang_dl_datalog_code_lambda_def():
     neurolang = frontend.NeurolangDL()
     neurolang.execute_datalog_program(
@@ -1279,6 +1344,38 @@ def test_query_with_aggregation_in_head(aggregate, expected):
         )
     assert sol.columns == ("t", aggregate)
     assert sol.to_unnamed() == expected
+
+
+@pytest.mark.parametrize("frontend_class", [
+    frontend.NeurolangDL, frontend.NeurolangPDL
+])
+@pytest.mark.parametrize("program, aggregate", [
+    ("ans(count()) :- hits(s, t)", "count"),
+    ("ans(t, count()) :- hits(s, t)", "count"),
+    ("ans[n](t, count(), max(s)) :- hits(s, t)", "count"),
+    ("ans(count()) :- hits(s, t) | hits(s, t), (s > 1)", "count"),
+    ("r(count()) :- hits(s, t)", "count"),
+    ("ans(sum()) :- hits(s, t)", "sum"),
+])
+def test_aggregation_without_argument_refused(
+    frontend_class, program, aggregate
+):
+    """``count()`` was 0 for every group."""
+    neurolang = frontend_class()
+    neurolang.add_tuple_set([(1, "a"), (2, "a"), (5, "b")], name="hits")
+    with pytest.raises(
+        exceptions.ForbiddenExpressionError, match=rf"{aggregate}\(x\)"
+    ):
+        neurolang.execute_datalog_program(program)
+
+
+def test_function_without_argument_in_a_head():
+    """One of the user, not an aggregation of the engine, is applied."""
+    neurolang = frontend.NeurolangDL()
+    neurolang.add_tuple_set([(1, "a"), (2, "b")], name="hits")
+    neurolang.add_symbol(lambda: 3, name="three")
+    sol = neurolang.execute_datalog_program("ans(t, three()) :- hits(s, t)")
+    assert sol.to_unnamed() == {("a", 3), ("b", 3)}
 
 
 def test_query_head_with_repeated_variable():
@@ -1846,7 +1943,7 @@ def test_aggregate_in_ans_query(frontend_class, query, expected):
 
 @pytest.mark.parametrize("query, variable", [
     ("ans(n) :- AGGREGATE[z](mentions(s, t) @ count(s)) = n", "z"),
-    ("ans(t, n) :- AGGREGATE[z](mentions(s, t) @ count(s)) = n", "z"),
+    ("ans(t, n) :- AGGREGATE[z](mentions(s, t) @ count(s)) = n", "t"),
     ("ans(t, s, n) :- AGGREGATE[t](mentions(s, t) @ count(s)) = n", "s"),
 ])
 def test_aggregate_refuses_variables_out_of_its_groups(query, variable):
@@ -1855,7 +1952,8 @@ def test_aggregate_refuses_variables_out_of_its_groups(query, variable):
     nl = frontend.NeurolangPDL()
     nl.add_tuple_set([(1, "pain"), (2, "pain")], name="mentions")
     with pytest.raises(
-        exceptions.UnboundVariablesError, match=f"variable {variable} "
+        exceptions.ForbiddenExpressionError,
+        match=f"{variable} (of the head|is used inside)",
     ):
         nl.execute_datalog_program(query)
 
@@ -1872,6 +1970,269 @@ def test_aggregate_refuses_a_computed_result(result):
         nl.execute_datalog_program(
             f"ans(t) :- AGGREGATE[t](mentions(s, t) @ count(s)) = {result}"
         )
+
+
+def _weighed(frontend_class=frontend.NeurolangPDL):
+    nl = frontend_class()
+    nl.add_tuple_set(
+        [("a", 1), ("a", 2), ("b", 1), ("b", 3), ("c", 7)], name="w"
+    )
+    nl.add_tuple_set([("a",), ("b",)], name="r")
+    nl.add_tuple_set([(1,), (2,), (3,), (4,)], name="d")
+    return nl
+
+
+SUMS = {"a": 3, "b": 4, "c": 7}
+
+
+@pytest.mark.parametrize("frontend_class", [
+    frontend.NeurolangDL, frontend.NeurolangPDL
+])
+@pytest.mark.parametrize("body, holds", [
+    ("AGGREGATE[g](w(g, x) @ sum(x)) = n, n > 3", lambda g, n: n > 3),
+    ("r(g), AGGREGATE[g](w(g, x) @ sum(x)) = n", lambda g, n: g in "ab"),
+    (
+        "AGGREGATE[g](w(g, x) @ sum(x)) = n, n > 3, r(g)",
+        lambda g, n: n > 3 and g in "ab",
+    ),
+    ("AGGREGATE[g](w(g, x) @ sum(x)) = n, ~r(g)", lambda g, n: g == "c"),
+    (
+        "AGGREGATE[g](w(g, x) @ sum(x)) = n, (r(g) | n == 7)",
+        lambda g, n: g in "ab" or n == 7,
+    ),
+    # several, whose variables inside are each its own
+    (
+        "AGGREGATE[g](w(g, x) @ sum(x)) = n, "
+        "AGGREGATE[g](w(g, x) @ count(x)) = 2",
+        lambda g, n: g in "ab",
+    ),
+    (
+        "AGGREGATE[g](w(g, x) @ sum(x)) = n, AGGREGATE[](d(x) @ max(x)) = m, "
+        "(m == n)",
+        lambda g, n: n == 4,
+    ),
+    # a group bound by the rest of the body, a variable renamed apart
+    (
+        "w(g, y), AGGREGATE[g](w(g, x) @ sum(x)) = n, (n == 2 * y + 1)",
+        lambda g, n: g == "a",
+    ),
+])
+def test_aggregate_is_a_conjunct(frontend_class, body, holds):
+    """AGGREGATE is joined with the other conjuncts of a body, in a query
+    and in a rule."""
+    expected = {(g, n) for g, n in SUMS.items() if holds(g, n)}
+    for program in (
+        f"ans(g, n) :- {body}", f"q(g, n) :- {body}\nans(g, n) :- q(g, n)"
+    ):
+        result = _weighed(frontend_class).execute_datalog_program(program)
+        assert set(result.to_unnamed()) == expected
+
+
+@pytest.mark.parametrize("comparison, holds", [
+    ("AGGREGATE[g](w(g, x) @ sum(x)) > 3", lambda n: n > 3),
+    ("AGGREGATE[g](w(g, x) @ sum(x)) == 3", lambda n: n == 3),
+    ("4 >= AGGREGATE[g](w(g, x) @ sum(x))", lambda n: n <= 4),
+    (
+        "AGGREGATE[g](w(g, x) @ sum(x)) != AGGREGATE[](d(x) @ count(x))",
+        lambda n: n != 4,
+    ),
+    # another relation compared with
+    ("d(y), AGGREGATE[g](w(g, x) @ sum(x)) == y", lambda n: n <= 4),
+])
+def test_aggregate_is_compared_directly(comparison, holds):
+    result = _weighed().execute_datalog_program(f"ans(g) :- {comparison}")
+    assert set(result.to_unnamed()) == {
+        (g,) for g, n in SUMS.items() if holds(n)
+    }
+
+
+@pytest.mark.parametrize("bound, expected", [(1, True), (2, False)])
+def test_aggregate_in_a_yes_or_no_question(bound, expected):
+    assert _weighed().execute_datalog_program(
+        f"ans() :- d(1), AGGREGATE[](r(g) @ count(g)) > {bound}"
+    ) is expected
+
+
+@pytest.mark.parametrize("query, variable", [
+    ("ans(g, n) :- w(g, x), AGGREGATE[g](w(g, x) @ sum(x)) = n", "x"),
+    ("ans(x) :- d(x), AGGREGATE[](d(x) @ max(x)) > x", "x"),
+    ("ans(n) :- d(y), AGGREGATE[](d(x) @ sum(x * y)) = n", "y"),
+    # the result of an AGGREGATE read inside another one
+    (
+        "ans(n) :- AGGREGATE[](d(x) @ count(x)) = n, "
+        "AGGREGATE[](d(n) @ sum(n)) = m", "n",
+    ),
+    # aggregated, so a variable, though a constant of the program is so named
+    ("x := 2\nans(g, n) :- w(g, x), AGGREGATE[g](w(g, x) @ sum(x)) = n", "x"),
+    # the result has the name of a variable inside, and is read elsewhere
+    ("ans(g, x) :- AGGREGATE[g](w(g, x) @ count(x)) = x, d(x)", "x"),
+    ("h(g) :: x / 10 :- AGGREGATE[g](w(g, x) @ sum(x)) = n", "x"),
+    ("ans(n, p) :- AGGREGATE[](d(x) @ sum(x)) = n, PROB[d(x)] = p", "x"),
+])
+def test_aggregate_refuses_a_variable_used_inside_and_outside(query, variable):
+    with pytest.raises(
+        exceptions.ForbiddenExpressionError,
+        match=f"{variable} is used inside .* brackets.* rename it",
+    ):
+        _weighed().execute_datalog_program(query)
+
+
+@pytest.mark.parametrize("query", [
+    "ans(g) :- r(g), ~(AGGREGATE[g](w(g, x) @ sum(x)) > 3)",
+    "ans(g) :- (r(g) | AGGREGATE[g](w(g, x) @ sum(x)) > 3)",
+    "ans(g) :- r(g), exists(n; AGGREGATE[g](w(g, x) @ sum(x)) = n)",
+    "ans(g) :- (r(g), AGGREGATE[g](w(g, x) @ sum(x)) = n) // r(g)",
+    "ans(p) :- PROB[r(g), AGGREGATE[g](w(g, x) @ sum(x)) > 3] = p",
+    "ans(m) :- AGGREGATE[](AGGREGATE[g](w(g, x) @ sum(x)) = n @ max(n)) = m",
+    "q(g, m) :- AGGREGATE[g](AGGREGATE[g](w(g, x) @ sum(x)) = n @ max(n)) = m",
+    "(r(g), AGGREGATE[g](w(g, x) @ sum(x)) > 3) -: h(g)",
+])
+def test_aggregate_out_of_a_conjunct_is_refused(query):
+    with pytest.raises(
+        exceptions.ForbiddenExpressionError,
+        match="AGGREGATE must be a conjunct",
+    ):
+        _weighed().execute_datalog_program(query)
+
+
+@pytest.mark.parametrize("program, expected", [
+    # beside a probabilistic atom, and a PROB
+    (
+        "ans(g, PROB) :- p(g), AGGREGATE[g](w(g, x) @ sum(x)) > 3",
+        {("b", .4)},
+    ),
+    (
+        "ans(g, u) :- PROB[p(g)] = u, AGGREGATE[g](w(g, x) @ sum(x)) = 3",
+        {("a", .5)},
+    ),
+    ("ans(g, n, PROB) :- p(g), AGGREGATE[g](w(g, x) @ count(x)) = n",
+     {("a", 2, .5), ("b", 2, .4)}),
+    # in a rule with a probabilistic head: the probability is the result
+    (
+        "h(g) :: n / 10 :- AGGREGATE[g](w(g, x) @ sum(x)) = n\n"
+        "ans(g, PROB) :- h(g)",
+        {("a", .3), ("b", .4), ("c", .7)},
+    ),
+    (
+        "h(g) :: n / 10 :- r(g), AGGREGATE[g](w(g, x) @ sum(x)) = n\n"
+        "ans(g, PROB) :- h(g)",
+        {("a", .3), ("b", .4)},
+    ),
+    (
+        "h(g) ^ n / 14 :- AGGREGATE[g](w(g, x) @ sum(x)) = n\n"
+        "ans(g, PROB) :- h(g), r(g)",
+        {("a", 3 / 14), ("b", 4 / 14)},
+    ),
+    (
+        "PROB[h(g, n)] :- p(g), AGGREGATE[g](w(g, x) @ sum(x)) = n\n"
+        "ans(g, n, u) :- h(g, n, u)",
+        {("a", 3, .5), ("b", 4, .4)},
+    ),
+])
+def test_aggregate_in_a_probabilistic_rule(program, expected):
+    nl = _weighed()
+    nl.add_probabilistic_facts_from_tuples([(.5, "a"), (.4, "b")], name="p")
+    result = nl.execute_datalog_program(program)
+    assert {
+        tuple(round(v, 9) if isinstance(v, float) else v for v in row)
+        for row in result.to_unnamed()
+    } == {
+        tuple(round(v, 9) if isinstance(v, float) else v for v in row)
+        for row in expected
+    }
+
+
+@pytest.mark.parametrize("head, result", [
+    ("q(g, 3)", "3"), ("q(g, three)", "three")
+])
+def test_a_constant_result_of_aggregate_selects(head, result):
+    """Also if the head has it, and if it is a constant of the session."""
+    nl = _weighed()
+    nl.add_symbol(3, name="three")
+    rows = nl.execute_datalog_program(
+        f"{head} :- AGGREGATE[g](w(g, x) @ sum(x)) = {result}\n"
+        "ans(g, n) :- q(g, n)"
+    )
+    assert set(rows.to_unnamed()) == {("a", 3)}
+
+
+@pytest.mark.parametrize("program, expected", [
+    (
+        "q(g, three, n) :- AGGREGATE[g](w(g, x), x < three @ sum(x)) = n\n"
+        "ans(g, y, n) :- q(g, y, n)", {("a", 3, 3), ("b", 3, 1)},
+    ),
+    (
+        "bound := 1 + 2\n"
+        "ans(g) :- AGGREGATE[g](w(g, x), x < bound @ sum(x)) >= bound",
+        {("a",)},
+    ),
+    # in the expression aggregated too, read with a PROB
+    (
+        "ans(g) :- AGGREGATE[g](w(g, x), PROB[d(x)] = p @ sum(p * three)) "
+        "> three",
+        {("a",), ("b",)},
+    ),
+    (
+        "ans(g, n) :- AGGREGATE[g](w(g, x), w(g, three) @ sum(x * three)) = n",
+        {("b", 12)},
+    ),
+])
+def test_a_constant_is_used_inside_and_outside_of_aggregate(program, expected):
+    """It is no variable, whether of the session or of the program."""
+    nl = _weighed()
+    nl.add_symbol(3, name="three")
+    assert set(nl.execute_datalog_program(program).to_unnamed()) == expected
+
+
+def test_a_constant_of_a_module_is_used_inside_and_outside_of_aggregate(
+    tmp_path
+):
+    """Also in the program that imports it, and in a module that does."""
+    (tmp_path / "bound.dl").write_text("bound := 3")
+    (tmp_path / "m.dl").write_text(
+        ".import('bound.dl')\n"
+        "q(g, bound) :- AGGREGATE[g](w(g, x) @ sum(x)) = bound"
+    )
+    result = _weighed().execute_datalog_program(
+        f".import('{tmp_path / 'm.dl'}')\n"
+        "p(g, bound) :- AGGREGATE[g](w(g, x) @ sum(x)) = bound\n"
+        "ans(g, h) :- p(g, n), q(h, m), "
+        "AGGREGATE[g](w(g, x), x < bound @ sum(x)) >= bound"
+    )
+    assert set(result.to_unnamed()) == {("a", "a")}
+
+
+@pytest.mark.parametrize("rule, expected", [
+    ("{}(g, x) :- AGGREGATE[g](w(g, x) @ sum(x)) = x", set(SUMS.items())),
+    ("{}(g, y) :- AGGREGATE[g, y](w(g, x), d(y) @ max(x)) = y",
+     {("a", 2), ("b", 3)}),
+])
+def test_the_result_of_aggregate_has_the_name_of_another_variable(
+    rule, expected
+):
+    """Of the one aggregated, or of a group, which it selects."""
+    for program in (
+        rule.format("ans"), rule.format("q") + "\nans(g, n) :- q(g, n)"
+    ):
+        result = _weighed().execute_datalog_program(program)
+        assert set(result.to_unnamed()) == expected
+
+
+def test_a_rule_of_an_aggregate_alone_leaves_no_other_rule():
+    nl = _weighed()
+    nl.execute_datalog_program("q(n, g) :- AGGREGATE[g](w(g, x) @ sum(x)) = n")
+    solution = nl.solve_all()
+    assert not any(symbol.is_fresh for symbol in nl.program_ir.symbol_table)
+    assert set(solution["q"].to_unnamed()) == {(n, g) for g, n in SUMS.items()}
+
+
+def test_aggregate_beside_an_aggregate_of_the_head():
+    """The head aggregates the results: they were not grouped by."""
+    result = _weighed().execute_datalog_program(
+        "q(n, count(g)) :- AGGREGATE[g](w(g, x) @ count(x)) = n\n"
+        "ans(n, m) :- q(n, m)"
+    )
+    assert set(result.to_unnamed()) == {(2, 2), (1, 1)}
 
 
 @pytest.mark.parametrize("frontend_class", [
@@ -1955,6 +2316,77 @@ def test_a_false_condition_gives_no_row(program, constraint):
         with nl.environment as e:
             nl.add_constraint(e.zz1[e.x], e.zz2[e.x])
     assert set(nl.execute_datalog_program(program)) == set()
+
+
+DETERMINISTIC_USES_OF_G = [
+    "ans(x, z) :- d(x), (z == g(x))",
+    "ans(x) :- d(x), (z == g(x))",
+    "ans(x) :- d(x), (x > g(x))",
+    "ans(x) :- d(x), (x == 1 + g(x))",
+    "ans(x) :- d(x), ~(x == g(x))",
+    "ans(x) :- d(x), ((x == g(x)) | (x == 1))",
+    "ans(x) :- d(x), ~exists(z; d(z), (z == g(x)))",
+    "r(x) :- d(x), (z == g(x))\nans(x) :- r(x)",
+]
+PROBABILISTIC_USES_OF_G = [
+    "ans(x, PROB) :- p(x), (x == g(x))",
+    "ans(x, PROB) :- p(x), (z == g(x))",
+    "ans(x, u) :- PROB[p(x), (x == g(x))] = u",
+    "ans(m) :- EXPECT[g(x); p(x)] = m",
+]
+
+
+def engine_for_functions(engine):
+    nl = engine()
+    nl.add_tuple_set([(1,), (2,), (3,)], name="d")
+    if engine is frontend.NeurolangPDL:
+        nl.add_probabilistic_facts_from_tuples([(0.5, 1), (0.4, 2)], name="p")
+    return nl
+
+
+@pytest.mark.parametrize("engine, program", [
+    (engine, program)
+    for engine in (frontend.NeurolangDL, frontend.NeurolangPDL)
+    for program in DETERMINISTIC_USES_OF_G
+] + [
+    (frontend.NeurolangPDL, program) for program in PROBABILISTIC_USES_OF_G
+])
+def test_an_undefined_function_is_named(engine, program):
+    with pytest.raises(SymbolNotFoundError, match="g is not a function"):
+        engine_for_functions(engine).execute_datalog_program(program)
+
+
+@pytest.mark.parametrize("engine", [
+    frontend.NeurolangDL, frontend.NeurolangPDL
+])
+@pytest.mark.parametrize("statement, error, name", [
+    ("g(1)", ForbiddenExpressionError, "g"),
+    ("g := 3", SymbolNotFoundError, "3"),
+])
+def test_a_relation_or_constant_used_as_a_function_is_told(
+    engine, statement, error, name
+):
+    with pytest.raises(error, match=f"^{name} is not a function"):
+        engine_for_functions(engine).execute_datalog_program(
+            f"{statement}\nans(x) :- d(x), (z == g(x))"
+        )
+
+
+@pytest.mark.parametrize("engine", [
+    frontend.NeurolangDL, frontend.NeurolangPDL
+])
+def test_a_rule_can_be_added_before_its_function(engine):
+    nl = engine_for_functions(engine)
+    nl.execute_datalog_program("r(x, z) :- d(x), (z == g(x))")
+    assert len(nl.execute_datalog_program("ans(x) :- d(x), (x == u)")) == 3
+
+    def g(x: int) -> int:
+        return x + 1
+
+    nl.add_symbol(g)
+    assert set(nl.execute_datalog_program("ans(x, z) :- r(x, z)")) == {
+        (1, 2), (2, 3), (3, 4)
+    }
 
 
 @pytest.mark.parametrize(

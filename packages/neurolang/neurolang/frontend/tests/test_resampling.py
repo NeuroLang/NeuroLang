@@ -221,6 +221,14 @@ ans(b, x) :- RESAMPLE[boot_studies](bayes_factor('r1', 't1', x)) = b.
     })
 
 
+def test_resample_beside_an_exists_in_the_aggregate_of_a_query(resampled):
+    body = "RESAMPLE[boot_studies](bayes_factor(r, 't1', x)) = b"
+    expected = rows(resampled, f"ans(b, sum(x)) :- {body}.")
+    assert rows(
+        resampled, f"ans(b, sum(x)) :- {body}, exists(t; term(t))."
+    ) == pytest.approx(expected)
+
+
 @pytest.mark.parametrize(
     "scheme, size",
     [("bayesian", None), ("multinomial", None), ("poisson", None),

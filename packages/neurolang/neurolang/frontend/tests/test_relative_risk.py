@@ -228,12 +228,13 @@ def test_the_values_of_the_definition():
 
 
 def test_a_relative_risk_that_the_negation_form_does_not_lift():
-    """PROB[a // ~b] negates an existential: the lifted solvers refuse it,
-    and the default engine counts the models. The relative risk is lifted
+    """PROB[a // ~b] negates what has link twice: the lifted solvers refuse
+    it, and the default engine counts the models. The relative risk is lifted
     from the three positive queries."""
-    a, b = "exists(y; link(1, y))", "exists(y; link(1, y), other(y))"
+    a = "exists(y; link(1, y))"
+    b = "link(1, 'u'), exists(y; link(1, y), other(y))"
     with pytest.raises(NonLiftableException):
-        rows(f"ans(p) :- PROB[{a} // ~{b}] = p", lifted_only=True)
+        rows(f"ans(p) :- PROB[{a} // ~({b})] = p", lifted_only=True)
     expected = relative_risks(
         lambda c, w: {(): (
             any(("link", (1, y)) in w for y in ("u", "v")),
