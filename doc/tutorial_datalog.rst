@@ -494,6 +494,12 @@ condition that exclude each other. A rule that uses ``p`` has no row for it
 either, even if the rule does not return ``p``. A probability that is 0 only
 up to the rounding of floating-point numbers may keep a row, of some 1e-16.
 
+A condition without any probabilistic atom holds in every possible world and
+changes no probability: ``PROB[a(s) // c(s)]``, with ``c`` a plain relation, is
+``PROB[a(s), c(s)]``, that *some* ``s`` with ``c`` has ``a``. The engine warns
+of it. For a randomly chosen ``s``, write its probabilistic choice after
+``//``: ``PROB[a(s) // chosen(s), c(s)]``.
+
 5.2.1 PROB[COUNT] — Probability of a Count
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -560,6 +566,15 @@ equivalent is refused. Another event is known with ``exists``, as in
 ``PROB[COUNT(x; a(x)) >= 2 // exists(y; b(y))] = p``. A condition of
 probability at most ``min_condition_probability`` (``config.ini``), even if
 possible, gives no row.
+
+A projected variable that what is known shares with the event is the same in
+both, as in ``PROB``: with ``chosen`` a probabilistic choice of one ``s``,
+``PROB[COUNT(x; a(s, x)) >= 2 // chosen(s), c(s)] = p`` counts the ``x`` of
+the chosen ``s``, knowing that it has ``c``. It is the count of
+``a(s, x), chosen(s), c(s)`` knowing ``chosen(t), c(t)``: the pairs counted
+are those where both hold of the same ``s``, and that some ``s`` is known does
+not depend on its name. ``EXPECT[COUNT(x; a(s, x)) // chosen(s), c(s)]``
+is read alike.
 
 **Correctness.** The count is the sum of the indicators :math:`I_a` of
 :math:`a(g, x{=}a)`. When the indicators are independent, :math:`T_{i,j}`,
@@ -915,6 +930,7 @@ study ``s`` of the answers is the chosen study and ``close('fear', t)``
 says that the chosen study is close to fear, so the expectation is the
 expected number of regions that the chosen study activates, knowing it is
 close to fear.
+The engine warns of a variable that is summed and that ``c`` has too.
 
 **Normalised expectation.** ``EXPECT_NORM[f; a] = e`` is the average of
 ``f`` under the distribution of :math:`x` that ``a`` defines,

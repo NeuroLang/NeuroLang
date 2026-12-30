@@ -115,9 +115,12 @@ Unreleased
 - ``PROB[a(1), ~v()]`` with ``v() :- ~exists(x; q(x), c(x))`` and two rules of
   ``c`` over two outcomes of a choice gave no row: the outcomes were taken as
   true together.
+<<<<<<< HEAD
 - ``PROB`` of an exclusive or of two events, ``(a() & ~b()) | (~a() & b())``,
   is lifted, as the sum of the probabilities of the two sides: model counting
   solved it, in time and memory exponential in the facts.
+=======
+>>>>>>> origin/master
 - A recursive predicate with a rule whose condition is only a negated
   probabilistic event, ``~exists(z; s(z), p('a'))``, has its rows; it gave
   none.
@@ -168,6 +171,8 @@ Unreleased
 - In ``PROB[exists(x; a(x)) // b(x)]``, and with the ``exists`` as what is
   known, the ``x`` outside of the ``exists`` was taken for the one inside, so
   the probability was that of ``exists(x; a(x), b(x))``. They are two variables.
+- The error for a probabilistic atom outside ``PROB[...]`` writes each query to
+  use instead once, also when the atom is inside ``PROB[...]`` too.
 - A probabilistic query over only deterministic atoms that hold, as
   ``PROB[d('a')] = p`` or a condition ``p(x) // exists(z; d(z))``, failed with
   *unhashable type*.
@@ -497,6 +502,12 @@ Unreleased
   alone, the same for every dataset: its examples have no neuroscience, and
   what is particular to a dataset is in the ``assistant_guidance`` of its
   engine.
+- A condition after ``//`` without any probabilistic atom, which changes no
+  probability, is warned of, and so is a variable that ``EXPECT`` sums and that
+  its condition has too, which conditions each term on its own value.
+- ``PROB[COUNT(x; a(s, x)) >= 2 // chosen(s), c(s)]`` and the ``EXPECT`` of
+  a count accept a projected variable that the event shares with what is
+  known: it is the same ``s`` in both, as in ``PROB``.  It was refused.
 - Query assistant: corrected maps of a term.  The ``neurosynth`` bank has two
   examples, a map controlling the false discovery rate (the default) and one
   corrected for the family-wise error (Bonferroni, when asked), by the exact
