@@ -270,10 +270,11 @@ class QueryBasedProbFactToDetRule(PatternWalker):
             )
             prob_antecedent = det_consequent
         else:
-            assert len(impl.consequent.probability.args) == 1
-            eq_formula = EQ(prob_symb, impl.consequent.probability.args[0])
+            aggregated, *parameters = impl.consequent.probability.args
+            eq_formula = EQ(prob_symb, aggregated)
             det_consequent = det_pred_symb(
-                agg_functor(prob_symb), *impl.consequent.body.args
+                agg_functor(prob_symb, *parameters),
+                *impl.consequent.body.args
             )
             prob_antecedent = det_pred_symb(
                 prob_symb, *impl.consequent.body.args

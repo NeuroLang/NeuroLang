@@ -4,6 +4,10 @@ from collections import namedtuple
 import pandas as pd
 import pytest
 
+from nl_expr.expression_walker import ExpressionWalker
+from nl_expr.expressions import Symbol
+from nl_expr.logic import Implication
+from nl_expr.logic.expression_processing import extract_conjuncts
 from nl_expr.exceptions import (
     ForbiddenExpressionError,
     NeuroLangFrontendException,
@@ -15,7 +19,7 @@ from ....deterministic_frontend import NeurolangDL
 from ....probabilistic_frontend import NeurolangPDL
 from ...standard_syntax import parser
 from .. import tuples
-from ..tuples import element, has_length
+from ..tuples import EQ, element, has_length
 
 
 def assert_almost_equal(rows, expected):
@@ -749,3 +753,34 @@ def test_completion_after_a_tuple_on_the_left_of_a_comparison():
     options = parser("ans(x) :- ((y, 'b') == ", interactive=True)
 
     assert options["Signs"]["values"] == {"(", "...", "@"}
+
+
+class Desugar(tuples.DesugarTuplesMixin, ExpressionWalker):
+    symbol_table = {}
+
+
+def rule_of(program):
+    query = parser(program).formulas[0]
+    return Implication(query.head, query.body)
+
+
+def test_an_expression_in_an_aggregate_is_named_by_an_equality():
+    """``P(x, sum(f(y))) <- phi`` is ``P(x, sum(v)) <- phi, v == f(y)``."""
+    rule = rule_of("ans(x, sum(y + 1)) :- d2(x, y)")
+
+    walked = Desugar().walk(rule)
+
+    (name,) = walked.consequent.args[1].args
+    assert isinstance(name, Symbol) and name.is_fresh
+    assert extract_conjuncts(walked.antecedent)[1:] == (
+        EQ(name, rule.consequent.args[1].args[0]),
+    )
+
+
+@pytest.mark.parametrize("aggregate", ["sum(y)", "sum(y - mean(y))"])
+def test_an_aggregate_of_no_expression_or_of_one_with_an_aggregate_stays(
+    aggregate
+):
+    rule = rule_of(f"ans(x, {aggregate}) :- d2(x, y)")
+
+    assert Desugar().walk(rule) == rule
