@@ -180,10 +180,10 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
     )
     def translate_builtin_fa_constants(self, expression):
         return ExpressionBasicEvaluator.evaluate_function(
-            self, expression.functor(*(
+            self, FunctionApplication(expression.functor, tuple(
                 self.walk(arg) if isinstance(arg, FunctionApplication)
                 else arg for arg in expression.args
-            ))
+            ), expression.kwargs)
         )
 
     @add_match(FunctionApplication)
