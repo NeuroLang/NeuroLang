@@ -1,0 +1,1458 @@
+[
+ {
+  "id": "any-0",
+  "level": "any",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about motor learning. State the probability that the left lateral prefrontal cortex is active in it, through one parcel or several."
+ },
+ {
+  "id": "any-1",
+  "level": "any",
+  "template": "V1",
+  "split": "scored",
+  "question": "For a random study about mental imagery, what is the chance, as a decimal number, that the left precuneus and posterior cingulate cortex has an active parcel?"
+ },
+ {
+  "id": "any-2",
+  "level": "any",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about semantic processing. State the probability that the left dorsal prefrontal cortex is active in it, through one parcel or several."
+ },
+ {
+  "id": "any-3",
+  "level": "any",
+  "template": "V1",
+  "split": "scored",
+  "question": "For a random study about auditory perception, what is the chance, as a decimal number, that the left frontal operculum has an active parcel?"
+ },
+ {
+  "id": "any-4",
+  "level": "any",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about cognitive control. State the probability that the left dorsal prefrontal cortex is active in it, through one parcel or several."
+ },
+ {
+  "id": "any-5",
+  "level": "any",
+  "template": "V1",
+  "split": "scored",
+  "question": "For a random study about executive control, what is the chance, as a decimal number, that the left frontal eye field has an active parcel?"
+ },
+ {
+  "id": "any-6",
+  "level": "any",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about verbal fluency. State the probability that the right temporo-occipital cortex is active in it, through one parcel or several."
+ },
+ {
+  "id": "any-7",
+  "level": "any",
+  "template": "V1",
+  "split": "scored",
+  "question": "For a random study about semantic memory, what is the chance, as a decimal number, that the right intraparietal sulcus has an active parcel?"
+ },
+ {
+  "id": "any-8",
+  "level": "any",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about speech perception. State the probability that the left medial prefrontal cortex is active in it, through one parcel or several."
+ },
+ {
+  "id": "any-9",
+  "level": "any",
+  "template": "V1",
+  "split": "scored",
+  "question": "For a random study about response inhibition, what is the chance, as a decimal number, that the right parietal operculum has an active parcel?"
+ },
+ {
+  "id": "any-10",
+  "level": "any",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about executive function. State the probability that the right dorsal prefrontal cortex is active in it, through one parcel or several."
+ },
+ {
+  "id": "any-11",
+  "level": "any",
+  "template": "V1",
+  "split": "scored",
+  "question": "For a random study about inhibition, what is the chance, as a decimal number, that the right postcentral cortex has an active parcel?"
+ },
+ {
+  "id": "any-12",
+  "level": "any",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about motor execution. State the probability that the right parietal operculum is active in it, through one parcel or several."
+ },
+ {
+  "id": "any-13",
+  "level": "any",
+  "template": "V1",
+  "split": "scored",
+  "question": "For a random study about episodic memory, what is the chance, as a decimal number, that the left frontal operculum has an active parcel?"
+ },
+ {
+  "id": "any-14",
+  "level": "any",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about object recognition. State the probability that the left lateral temporal cortex is active in it, through one parcel or several."
+ },
+ {
+  "id": "any-15",
+  "level": "any",
+  "template": "V1",
+  "split": "scored",
+  "question": "For a random study about social cognition, what is the chance, as a decimal number, that the right retrosplenial cortex has an active parcel?"
+ },
+ {
+  "id": "any-16",
+  "level": "any",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about emotion recognition. State the probability that the right temporo-occipital cortex is active in it, through one parcel or several."
+ },
+ {
+  "id": "any-17",
+  "level": "any",
+  "template": "V1",
+  "split": "scored",
+  "question": "For a random study about task switching, what is the chance, as a decimal number, that the right frontal eye field has an active parcel?"
+ },
+ {
+  "id": "any-18",
+  "level": "any",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about autobiographical memory. State the probability that the left somatomotor cortex is active in it, through one parcel or several."
+ },
+ {
+  "id": "any-19",
+  "level": "any",
+  "template": "V1",
+  "split": "scored",
+  "question": "For a random study about visual perception, what is the chance, as a decimal number, that the left frontal operculum has an active parcel?"
+ },
+ {
+  "id": "any-20",
+  "level": "any",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about cognitive load. State the probability that the left parietal operculum is active in it, through one parcel or several."
+ },
+ {
+  "id": "any-21",
+  "level": "any",
+  "template": "V1",
+  "split": "scored",
+  "question": "For a random study about working memory, what is the chance, as a decimal number, that the right superior parietal lobule has an active parcel?"
+ },
+ {
+  "id": "any-22",
+  "level": "any",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about visual attention. State the probability that the right medial prefrontal cortex is active in it, through one parcel or several."
+ },
+ {
+  "id": "any-23",
+  "level": "any",
+  "template": "V1",
+  "split": "scored",
+  "question": "For a random study about memory retrieval, what is the chance, as a decimal number, that the left frontal eye field has an active parcel?"
+ },
+ {
+  "id": "either-0",
+  "level": "either",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about language comprehension. State the probability that the left insula has an active parcel, or the left lateral temporal cortex has one, or both have."
+ },
+ {
+  "id": "either-1",
+  "level": "either",
+  "template": "V1",
+  "split": "scored",
+  "question": "For a random study about cognitive control, what is the chance, as a decimal number, that an active parcel lies in the left frontal operculum or in the left intraparietal sulcus?"
+ },
+ {
+  "id": "either-2",
+  "level": "either",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about semantic processing. State the probability that the right temporo-occipital cortex has an active parcel, or the right lateral prefrontal cortex has one, or both have."
+ },
+ {
+  "id": "either-3",
+  "level": "either",
+  "template": "V1",
+  "split": "scored",
+  "question": "For a random study about memory, what is the chance, as a decimal number, that an active parcel lies in the right parieto-occipital cortex or in the left superior parietal lobule?"
+ },
+ {
+  "id": "either-4",
+  "level": "either",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about motor control. State the probability that the left medial prefrontal cortex has an active parcel, or the left temporal pole has one, or both have."
+ },
+ {
+  "id": "either-5",
+  "level": "either",
+  "template": "V1",
+  "split": "scored",
+  "question": "For a random study about task switching, what is the chance, as a decimal number, that an active parcel lies in the left frontal eye field or in the left orbitofrontal cortex?"
+ },
+ {
+  "id": "either-6",
+  "level": "either",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about anticipation. State the probability that the left temporo-occipital cortex has an active parcel, or the right postcentral cortex has one, or both have."
+ },
+ {
+  "id": "either-7",
+  "level": "either",
+  "template": "V1",
+  "split": "scored",
+  "question": "For a random study about auditory perception, what is the chance, as a decimal number, that an active parcel lies in the right medial prefrontal cortex or in the left parietal operculum?"
+ },
+ {
+  "id": "either-8",
+  "level": "either",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about working memory. State the probability that the right intraparietal sulcus has an active parcel, or the right frontal eye field has one, or both have."
+ },
+ {
+  "id": "either-9",
+  "level": "either",
+  "template": "V1",
+  "split": "scored",
+  "question": "For a random study about response inhibition, what is the chance, as a decimal number, that an active parcel lies in the right orbitofrontal cortex or in the left medial prefrontal cortex?"
+ },
+ {
+  "id": "either-10",
+  "level": "either",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about sustained attention. State the probability that the right temporal pole has an active parcel, or the right lateral temporal cortex has one, or both have."
+ },
+ {
+  "id": "either-11",
+  "level": "either",
+  "template": "V1",
+  "split": "scored",
+  "question": "For a random study about inhibition, what is the chance, as a decimal number, that an active parcel lies in the left lateral prefrontal cortex or in the left parietal operculum?"
+ },
+ {
+  "id": "either-12",
+  "level": "either",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about motor learning. State the probability that the right dorsal prefrontal cortex has an active parcel, or the right lateral temporal cortex has one, or both have."
+ },
+ {
+  "id": "either-13",
+  "level": "either",
+  "template": "V1",
+  "split": "scored",
+  "question": "For a random study about speech perception, what is the chance, as a decimal number, that an active parcel lies in the right retrosplenial cortex or in the left intraparietal sulcus?"
+ },
+ {
+  "id": "either-14",
+  "level": "either",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about visual attention. State the probability that the left dorsal prefrontal cortex has an active parcel, or the right frontal operculum has one, or both have."
+ },
+ {
+  "id": "either-15",
+  "level": "either",
+  "template": "V1",
+  "split": "scored",
+  "question": "For a random study about motor execution, what is the chance, as a decimal number, that an active parcel lies in the left insula or in the right parieto-occipital cortex?"
+ },
+ {
+  "id": "either-16",
+  "level": "either",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about syntactic processing. State the probability that the left orbitofrontal cortex has an active parcel, or the left temporal pole has one, or both have."
+ },
+ {
+  "id": "either-17",
+  "level": "either",
+  "template": "V1",
+  "split": "scored",
+  "question": "For a random study about speech production, what is the chance, as a decimal number, that an active parcel lies in the left somatomotor cortex or in the right lateral temporal cortex?"
+ },
+ {
+  "id": "either-18",
+  "level": "either",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about theory of mind. State the probability that the right parietal operculum has an active parcel, or the left frontal operculum has one, or both have."
+ },
+ {
+  "id": "either-19",
+  "level": "either",
+  "template": "V1",
+  "split": "scored",
+  "question": "For a random study about decision making, what is the chance, as a decimal number, that an active parcel lies in the right intraparietal sulcus or in the right insula?"
+ },
+ {
+  "id": "either-20",
+  "level": "either",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about attention. State the probability that the right frontal eye field has an active parcel, or the left postcentral cortex has one, or both have."
+ },
+ {
+  "id": "either-21",
+  "level": "either",
+  "template": "V1",
+  "split": "scored",
+  "question": "For a random study about executive control, what is the chance, as a decimal number, that an active parcel lies in the right temporal pole or in the left dorsal prefrontal cortex?"
+ },
+ {
+  "id": "either-22",
+  "level": "either",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about language processing. State the probability that the right temporo-occipital cortex has an active parcel, or the right postcentral cortex has one, or both have."
+ },
+ {
+  "id": "either-23",
+  "level": "either",
+  "template": "V1",
+  "split": "scored",
+  "question": "For a random study about memory retrieval, what is the chance, as a decimal number, that an active parcel lies in the right temporal pole or in the right dorsal prefrontal cortex?"
+ },
+ {
+  "id": "onlyfirst-0",
+  "level": "onlyfirst",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about emotion recognition. State the probability that the left frontal operculum has an active parcel and the left orbitofrontal cortex has none."
+ },
+ {
+  "id": "onlyfirst-1",
+  "level": "onlyfirst",
+  "template": "V1",
+  "split": "scored",
+  "question": "For a random study about multisensory integration, what is the chance, as a decimal number, that an active parcel lies in the right postcentral cortex while no active parcel lies in the left orbitofrontal cortex?"
+ },
+ {
+  "id": "onlyfirst-2",
+  "level": "onlyfirst",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about mental imagery. State the probability that the left somatomotor cortex has an active parcel and the left precuneus and posterior cingulate cortex has none."
+ },
+ {
+  "id": "onlyfirst-3",
+  "level": "onlyfirst",
+  "template": "V1",
+  "split": "scored",
+  "question": "For a random study about episodic memory, what is the chance, as a decimal number, that an active parcel lies in the right parietal operculum while no active parcel lies in the left orbitofrontal cortex?"
+ },
+ {
+  "id": "onlyfirst-4",
+  "level": "onlyfirst",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about language comprehension. State the probability that the left auditory cortex has an active parcel and the left medial prefrontal cortex has none."
+ },
+ {
+  "id": "onlyfirst-5",
+  "level": "onlyfirst",
+  "template": "V1",
+  "split": "scored",
+  "question": "For a random study about attention, what is the chance, as a decimal number, that an active parcel lies in the right frontal eye field while no active parcel lies in the left inferior parietal lobule?"
+ },
+ {
+  "id": "onlyfirst-6",
+  "level": "onlyfirst",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about autobiographical memory. State the probability that the right parietal operculum has an active parcel and the left parahippocampal cortex has none."
+ },
+ {
+  "id": "onlyfirst-7",
+  "level": "onlyfirst",
+  "template": "V1",
+  "split": "scored",
+  "question": "For a random study about object recognition, what is the chance, as a decimal number, that an active parcel lies in the right lateral prefrontal cortex while no active parcel lies in the left somatomotor cortex?"
+ },
+ {
+  "id": "onlyfirst-8",
+  "level": "onlyfirst",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about anticipation. State the probability that the right intraparietal sulcus has an active parcel and the right insula has none."
+ },
+ {
+  "id": "onlyfirst-9",
+  "level": "onlyfirst",
+  "template": "V1",
+  "split": "scored",
+  "question": "For a random study about task switching, what is the chance, as a decimal number, that an active parcel lies in the left lateral temporal cortex while no active parcel lies in the right frontal eye field?"
+ },
+ {
+  "id": "onlyfirst-10",
+  "level": "onlyfirst",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about empathy. State the probability that the right frontal operculum has an active parcel and the right frontal eye field has none."
+ },
+ {
+  "id": "onlyfirst-11",
+  "level": "onlyfirst",
+  "template": "V1",
+  "split": "scored",
+  "question": "For a random study about cognitive load, what is the chance, as a decimal number, that an active parcel lies in the right somatomotor cortex while no active parcel lies in the right frontal operculum?"
+ },
+ {
+  "id": "onlyfirst-12",
+  "level": "onlyfirst",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about motor learning. State the probability that the left superior parietal lobule has an active parcel and the right inferior parietal lobule has none."
+ },
+ {
+  "id": "onlyfirst-13",
+  "level": "onlyfirst",
+  "template": "V1",
+  "split": "scored",
+  "question": "For a random study about cognitive control, what is the chance, as a decimal number, that an active parcel lies in the left inferior parietal lobule while no active parcel lies in the left parietal operculum?"
+ },
+ {
+  "id": "onlyfirst-14",
+  "level": "onlyfirst",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about auditory perception. State the probability that the left precuneus and posterior cingulate cortex has an active parcel and the right temporal pole has none."
+ },
+ {
+  "id": "onlyfirst-15",
+  "level": "onlyfirst",
+  "template": "V1",
+  "split": "scored",
+  "question": "For a random study about visual perception, what is the chance, as a decimal number, that an active parcel lies in the right parieto-occipital cortex while no active parcel lies in the right superior parietal lobule?"
+ },
+ {
+  "id": "onlyfirst-16",
+  "level": "onlyfirst",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about sustained attention. State the probability that the right frontal operculum has an active parcel and the left parietal operculum has none."
+ },
+ {
+  "id": "onlyfirst-17",
+  "level": "onlyfirst",
+  "template": "V1",
+  "split": "scored",
+  "question": "For a random study about semantic memory, what is the chance, as a decimal number, that an active parcel lies in the right parahippocampal cortex while no active parcel lies in the left retrosplenial cortex?"
+ },
+ {
+  "id": "onlyfirst-18",
+  "level": "onlyfirst",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about working memory. State the probability that the right frontal eye field has an active parcel and the right inferior parietal lobule has none."
+ },
+ {
+  "id": "onlyfirst-19",
+  "level": "onlyfirst",
+  "template": "V1",
+  "split": "scored",
+  "question": "For a random study about response inhibition, what is the chance, as a decimal number, that an active parcel lies in the left auditory cortex while no active parcel lies in the left postcentral cortex?"
+ },
+ {
+  "id": "onlyfirst-20",
+  "level": "onlyfirst",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about verbal fluency. State the probability that the left somatomotor cortex has an active parcel and the right parahippocampal cortex has none."
+ },
+ {
+  "id": "onlyfirst-21",
+  "level": "onlyfirst",
+  "template": "V1",
+  "split": "scored",
+  "question": "For a random study about memory, what is the chance, as a decimal number, that an active parcel lies in the left retrosplenial cortex while no active parcel lies in the right auditory cortex?"
+ },
+ {
+  "id": "onlyfirst-22",
+  "level": "onlyfirst",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about selective attention. State the probability that the right frontal eye field has an active parcel and the right dorsal prefrontal cortex has none."
+ },
+ {
+  "id": "onlyfirst-23",
+  "level": "onlyfirst",
+  "template": "V1",
+  "split": "scored",
+  "question": "For a random study about semantic processing, what is the chance, as a decimal number, that an active parcel lies in the left postcentral cortex while no active parcel lies in the right frontal eye field?"
+ },
+ {
+  "id": "given-0",
+  "level": "given",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about emotion recognition, and the right lateral prefrontal cortex is found to have an active parcel. State the probability that the left precuneus and posterior cingulate cortex has an active parcel too."
+ },
+ {
+  "id": "given-1",
+  "level": "given",
+  "template": "V1",
+  "split": "scored",
+  "question": "A random study about theory of mind is seen to have an active parcel in the left inferior parietal lobule. What is the chance, as a decimal number, that it also has one in the left frontal operculum?"
+ },
+ {
+  "id": "given-2",
+  "level": "given",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about autobiographical memory, and the left inferior parietal lobule is found to have an active parcel. State the probability that the right temporal pole has an active parcel too."
+ },
+ {
+  "id": "given-3",
+  "level": "given",
+  "template": "V1",
+  "split": "scored",
+  "question": "A random study about attention is seen to have an active parcel in the right parahippocampal cortex. What is the chance, as a decimal number, that it also has one in the left temporal pole?"
+ },
+ {
+  "id": "given-4",
+  "level": "given",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about memory, and the left inferior parietal lobule is found to have an active parcel. State the probability that the left orbitofrontal cortex has an active parcel too."
+ },
+ {
+  "id": "given-5",
+  "level": "given",
+  "template": "V1",
+  "split": "scored",
+  "question": "A random study about working memory is seen to have an active parcel in the right parieto-occipital cortex. What is the chance, as a decimal number, that it also has one in the left temporal pole?"
+ },
+ {
+  "id": "given-6",
+  "level": "given",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about executive control, and the left lateral prefrontal cortex is found to have an active parcel. State the probability that the left retrosplenial cortex has an active parcel too."
+ },
+ {
+  "id": "given-7",
+  "level": "given",
+  "template": "V1",
+  "split": "scored",
+  "question": "A random study about empathy is seen to have an active parcel in the left insula. What is the chance, as a decimal number, that it also has one in the right retrosplenial cortex?"
+ },
+ {
+  "id": "given-8",
+  "level": "given",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about motor control, and the left medial prefrontal cortex is found to have an active parcel. State the probability that the right somatomotor cortex has an active parcel too."
+ },
+ {
+  "id": "given-9",
+  "level": "given",
+  "template": "V1",
+  "split": "scored",
+  "question": "A random study about decision making is seen to have an active parcel in the right frontal operculum. What is the chance, as a decimal number, that it also has one in the left insula?"
+ },
+ {
+  "id": "given-10",
+  "level": "given",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about visual perception, and the left medial prefrontal cortex is found to have an active parcel. State the probability that the left dorsal prefrontal cortex has an active parcel too."
+ },
+ {
+  "id": "given-11",
+  "level": "given",
+  "template": "V1",
+  "split": "scored",
+  "question": "A random study about social cognition is seen to have an active parcel in the left intraparietal sulcus. What is the chance, as a decimal number, that it also has one in the right precuneus and posterior cingulate cortex?"
+ },
+ {
+  "id": "given-12",
+  "level": "given",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about cognitive load, and the right lateral prefrontal cortex is found to have an active parcel. State the probability that the right dorsal prefrontal cortex has an active parcel too."
+ },
+ {
+  "id": "given-13",
+  "level": "given",
+  "template": "V1",
+  "split": "scored",
+  "question": "A random study about speech production is seen to have an active parcel in the right somatomotor cortex. What is the chance, as a decimal number, that it also has one in the left lateral prefrontal cortex?"
+ },
+ {
+  "id": "given-14",
+  "level": "given",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about response inhibition, and the right somatomotor cortex is found to have an active parcel. State the probability that the left dorsal prefrontal cortex has an active parcel too."
+ },
+ {
+  "id": "given-15",
+  "level": "given",
+  "template": "V1",
+  "split": "scored",
+  "question": "A random study about cognitive control is seen to have an active parcel in the right insula. What is the chance, as a decimal number, that it also has one in the left temporo-occipital cortex?"
+ },
+ {
+  "id": "given-16",
+  "level": "given",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about episodic memory, and the right somatomotor cortex is found to have an active parcel. State the probability that the right frontal operculum has an active parcel too."
+ },
+ {
+  "id": "given-17",
+  "level": "given",
+  "template": "V1",
+  "split": "scored",
+  "question": "A random study about semantic processing is seen to have an active parcel in the left lateral prefrontal cortex. What is the chance, as a decimal number, that it also has one in the right medial prefrontal cortex?"
+ },
+ {
+  "id": "given-18",
+  "level": "given",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about executive function, and the left lateral prefrontal cortex is found to have an active parcel. State the probability that the left frontal eye field has an active parcel too."
+ },
+ {
+  "id": "given-19",
+  "level": "given",
+  "template": "V1",
+  "split": "scored",
+  "question": "A random study about memory retrieval is seen to have an active parcel in the left dorsal prefrontal cortex. What is the chance, as a decimal number, that it also has one in the right somatomotor cortex?"
+ },
+ {
+  "id": "given-20",
+  "level": "given",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about language processing, and the left auditory cortex is found to have an active parcel. State the probability that the right dorsal prefrontal cortex has an active parcel too."
+ },
+ {
+  "id": "given-21",
+  "level": "given",
+  "template": "V1",
+  "split": "scored",
+  "question": "A random study about episodic memory is seen to have an active parcel in the left parahippocampal cortex. What is the chance, as a decimal number, that it also has one in the left somatomotor cortex?"
+ },
+ {
+  "id": "given-22",
+  "level": "given",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from those about empathy, and the left postcentral cortex is found to have an active parcel. State the probability that the left parieto-occipital cortex has an active parcel too."
+ },
+ {
+  "id": "given-23",
+  "level": "given",
+  "template": "V1",
+  "split": "scored",
+  "question": "A random study about semantic processing is seen to have an active parcel in the left dorsal prefrontal cortex. What is the chance, as a decimal number, that it also has one in the left lateral prefrontal cortex?"
+ },
+ {
+  "id": "reverse-0",
+  "level": "reverse",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from all studies, and the right dorsal prefrontal cortex is found to have an active parcel. State the probability that this study is about empathy."
+ },
+ {
+  "id": "reverse-1",
+  "level": "reverse",
+  "template": "V1",
+  "split": "scored",
+  "question": "A random study, whatever its topic, is seen to have an active parcel in the right frontal eye field. What is the chance, as a decimal number, that it is about motor execution?"
+ },
+ {
+  "id": "reverse-2",
+  "level": "reverse",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from all studies, and the left postcentral cortex is found to have an active parcel. State the probability that this study is about working memory."
+ },
+ {
+  "id": "reverse-3",
+  "level": "reverse",
+  "template": "V1",
+  "split": "scored",
+  "question": "A random study, whatever its topic, is seen to have an active parcel in the right intraparietal sulcus. What is the chance, as a decimal number, that it is about executive function?"
+ },
+ {
+  "id": "reverse-4",
+  "level": "reverse",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from all studies, and the right frontal operculum is found to have an active parcel. State the probability that this study is about decision making."
+ },
+ {
+  "id": "reverse-5",
+  "level": "reverse",
+  "template": "V1",
+  "split": "scored",
+  "question": "A random study, whatever its topic, is seen to have an active parcel in the right temporal pole. What is the chance, as a decimal number, that it is about autobiographical memory?"
+ },
+ {
+  "id": "reverse-6",
+  "level": "reverse",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from all studies, and the left frontal operculum is found to have an active parcel. State the probability that this study is about semantic processing."
+ },
+ {
+  "id": "reverse-7",
+  "level": "reverse",
+  "template": "V1",
+  "split": "scored",
+  "question": "A random study, whatever its topic, is seen to have an active parcel in the left temporo-occipital cortex. What is the chance, as a decimal number, that it is about object recognition?"
+ },
+ {
+  "id": "reverse-8",
+  "level": "reverse",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from all studies, and the right auditory cortex is found to have an active parcel. State the probability that this study is about speech production."
+ },
+ {
+  "id": "reverse-9",
+  "level": "reverse",
+  "template": "V1",
+  "split": "scored",
+  "question": "A random study, whatever its topic, is seen to have an active parcel in the right dorsal prefrontal cortex. What is the chance, as a decimal number, that it is about social cognition?"
+ },
+ {
+  "id": "reverse-10",
+  "level": "reverse",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from all studies, and the right lateral temporal cortex is found to have an active parcel. State the probability that this study is about emotion recognition."
+ },
+ {
+  "id": "reverse-11",
+  "level": "reverse",
+  "template": "V1",
+  "split": "scored",
+  "question": "A random study, whatever its topic, is seen to have an active parcel in the right lateral temporal cortex. What is the chance, as a decimal number, that it is about episodic memory?"
+ },
+ {
+  "id": "reverse-12",
+  "level": "reverse",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from all studies, and the right lateral temporal cortex is found to have an active parcel. State the probability that this study is about speech perception."
+ },
+ {
+  "id": "reverse-13",
+  "level": "reverse",
+  "template": "V1",
+  "split": "scored",
+  "question": "A random study, whatever its topic, is seen to have an active parcel in the left lateral temporal cortex. What is the chance, as a decimal number, that it is about syntactic processing?"
+ },
+ {
+  "id": "reverse-14",
+  "level": "reverse",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from all studies, and the left superior parietal lobule is found to have an active parcel. State the probability that this study is about visual attention."
+ },
+ {
+  "id": "reverse-15",
+  "level": "reverse",
+  "template": "V1",
+  "split": "scored",
+  "question": "A random study, whatever its topic, is seen to have an active parcel in the right retrosplenial cortex. What is the chance, as a decimal number, that it is about memory?"
+ },
+ {
+  "id": "reverse-16",
+  "level": "reverse",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from all studies, and the right frontal eye field is found to have an active parcel. State the probability that this study is about cognitive load."
+ },
+ {
+  "id": "reverse-17",
+  "level": "reverse",
+  "template": "V1",
+  "split": "scored",
+  "question": "A random study, whatever its topic, is seen to have an active parcel in the right frontal operculum. What is the chance, as a decimal number, that it is about memory retrieval?"
+ },
+ {
+  "id": "reverse-18",
+  "level": "reverse",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from all studies, and the right lateral prefrontal cortex is found to have an active parcel. State the probability that this study is about motor control."
+ },
+ {
+  "id": "reverse-19",
+  "level": "reverse",
+  "template": "V1",
+  "split": "scored",
+  "question": "A random study, whatever its topic, is seen to have an active parcel in the left auditory cortex. What is the chance, as a decimal number, that it is about theory of mind?"
+ },
+ {
+  "id": "reverse-20",
+  "level": "reverse",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from all studies, and the right auditory cortex is found to have an active parcel. State the probability that this study is about auditory perception."
+ },
+ {
+  "id": "reverse-21",
+  "level": "reverse",
+  "template": "V1",
+  "split": "scored",
+  "question": "A random study, whatever its topic, is seen to have an active parcel in the left lateral prefrontal cortex. What is the chance, as a decimal number, that it is about response inhibition?"
+ },
+ {
+  "id": "reverse-22",
+  "level": "reverse",
+  "template": "V0",
+  "split": "scored",
+  "question": "A study is selected at random from all studies, and the right parahippocampal cortex is found to have an active parcel. State the probability that this study is about cognitive control."
+ },
+ {
+  "id": "reverse-23",
+  "level": "reverse",
+  "template": "V1",
+  "split": "scored",
+  "question": "A random study, whatever its topic, is seen to have an active parcel in the left frontal eye field. What is the chance, as a decimal number, that it is about attention?"
+ },
+ {
+  "id": "any-net-0",
+  "level": "any-net",
+  "template": "V0",
+  "split": "scored",
+  "question": "One study about working memory is taken by lot. Give its probability of having an active parcel anywhere in the DefaultC network."
+ },
+ {
+  "id": "any-net-1",
+  "level": "any-net",
+  "template": "V1",
+  "split": "scored",
+  "question": "Consider a study about speech perception taken by lot: what probability should be given to activity in the ContB network, meaning in at least one parcel of it?"
+ },
+ {
+  "id": "any-net-2",
+  "level": "any-net",
+  "template": "V0",
+  "split": "scored",
+  "question": "One study about motor control is taken by lot. Give its probability of having an active parcel anywhere in the ContC network."
+ },
+ {
+  "id": "any-net-3",
+  "level": "any-net",
+  "template": "V1",
+  "split": "scored",
+  "question": "Consider a study about motor learning taken by lot: what probability should be given to activity in the LimbicB network, meaning in at least one parcel of it?"
+ },
+ {
+  "id": "any-net-4",
+  "level": "any-net",
+  "template": "V0",
+  "split": "scored",
+  "question": "One study about memory retrieval is taken by lot. Give its probability of having an active parcel anywhere in the VisPeri network."
+ },
+ {
+  "id": "any-net-5",
+  "level": "any-net",
+  "template": "V1",
+  "split": "scored",
+  "question": "Consider a study about theory of mind taken by lot: what probability should be given to activity in the LimbicA network, meaning in at least one parcel of it?"
+ },
+ {
+  "id": "any-net-6",
+  "level": "any-net",
+  "template": "V0",
+  "split": "scored",
+  "question": "One study about selective attention is taken by lot. Give its probability of having an active parcel anywhere in the TempPar network."
+ },
+ {
+  "id": "any-net-7",
+  "level": "any-net",
+  "template": "V1",
+  "split": "scored",
+  "question": "Consider a study about object recognition taken by lot: what probability should be given to activity in the DefaultA network, meaning in at least one parcel of it?"
+ },
+ {
+  "id": "any-net-8",
+  "level": "any-net",
+  "template": "V0",
+  "split": "scored",
+  "question": "One study about inhibition is taken by lot. Give its probability of having an active parcel anywhere in the ContB network."
+ },
+ {
+  "id": "any-net-9",
+  "level": "any-net",
+  "template": "V1",
+  "split": "scored",
+  "question": "Consider a study about cognitive load taken by lot: what probability should be given to activity in the TempPar network, meaning in at least one parcel of it?"
+ },
+ {
+  "id": "any-net-10",
+  "level": "any-net",
+  "template": "V0",
+  "split": "scored",
+  "question": "One study about language comprehension is taken by lot. Give its probability of having an active parcel anywhere in the VisCent network."
+ },
+ {
+  "id": "any-net-11",
+  "level": "any-net",
+  "template": "V1",
+  "split": "scored",
+  "question": "Consider a study about episodic memory taken by lot: what probability should be given to activity in the TempPar network, meaning in at least one parcel of it?"
+ },
+ {
+  "id": "any-net-12",
+  "level": "any-net",
+  "template": "V0",
+  "split": "scored",
+  "question": "One study about response inhibition is taken by lot. Give its probability of having an active parcel anywhere in the SomMotB network."
+ },
+ {
+  "id": "any-net-13",
+  "level": "any-net",
+  "template": "V1",
+  "split": "scored",
+  "question": "Consider a study about sustained attention taken by lot: what probability should be given to activity in the ContC network, meaning in at least one parcel of it?"
+ },
+ {
+  "id": "any-net-14",
+  "level": "any-net",
+  "template": "V0",
+  "split": "scored",
+  "question": "One study about attention is taken by lot. Give its probability of having an active parcel anywhere in the SalVentAttnB network."
+ },
+ {
+  "id": "any-net-15",
+  "level": "any-net",
+  "template": "V1",
+  "split": "scored",
+  "question": "Consider a study about memory taken by lot: what probability should be given to activity in the SomMotB network, meaning in at least one parcel of it?"
+ },
+ {
+  "id": "any-net-16",
+  "level": "any-net",
+  "template": "V0",
+  "split": "scored",
+  "question": "One study about syntactic processing is taken by lot. Give its probability of having an active parcel anywhere in the ContC network."
+ },
+ {
+  "id": "any-net-17",
+  "level": "any-net",
+  "template": "V1",
+  "split": "scored",
+  "question": "Consider a study about executive control taken by lot: what probability should be given to activity in the SalVentAttnB network, meaning in at least one parcel of it?"
+ },
+ {
+  "id": "any-net-18",
+  "level": "any-net",
+  "template": "V0",
+  "split": "scored",
+  "question": "One study about mental imagery is taken by lot. Give its probability of having an active parcel anywhere in the SomMotB network."
+ },
+ {
+  "id": "any-net-19",
+  "level": "any-net",
+  "template": "V1",
+  "split": "scored",
+  "question": "Consider a study about task switching taken by lot: what probability should be given to activity in the SomMotB network, meaning in at least one parcel of it?"
+ },
+ {
+  "id": "any-net-20",
+  "level": "any-net",
+  "template": "V0",
+  "split": "scored",
+  "question": "One study about auditory perception is taken by lot. Give its probability of having an active parcel anywhere in the ContC network."
+ },
+ {
+  "id": "any-net-21",
+  "level": "any-net",
+  "template": "V1",
+  "split": "scored",
+  "question": "Consider a study about empathy taken by lot: what probability should be given to activity in the SomMotB network, meaning in at least one parcel of it?"
+ },
+ {
+  "id": "any-net-22",
+  "level": "any-net",
+  "template": "V0",
+  "split": "scored",
+  "question": "One study about visual perception is taken by lot. Give its probability of having an active parcel anywhere in the DefaultA network."
+ },
+ {
+  "id": "any-net-23",
+  "level": "any-net",
+  "template": "V1",
+  "split": "scored",
+  "question": "Consider a study about motor execution taken by lot: what probability should be given to activity in the ContB network, meaning in at least one parcel of it?"
+ },
+ {
+  "id": "both-net-0",
+  "level": "both-net",
+  "template": "V0",
+  "split": "scored",
+  "question": "One study about motor execution is taken by lot. Give its probability of having active parcels in the VisPeri network and in the SalVentAttnB network alike."
+ },
+ {
+  "id": "both-net-1",
+  "level": "both-net",
+  "template": "V1",
+  "split": "scored",
+  "question": "Consider a study about object recognition taken by lot: what probability should be given to activity in both the SalVentAttnA network and the SalVentAttnB network, meaning in at least one parcel of each?"
+ },
+ {
+  "id": "both-net-2",
+  "level": "both-net",
+  "template": "V0",
+  "split": "scored",
+  "question": "One study about inhibition is taken by lot. Give its probability of having active parcels in the SalVentAttnB network and in the ContC network alike."
+ },
+ {
+  "id": "both-net-3",
+  "level": "both-net",
+  "template": "V1",
+  "split": "scored",
+  "question": "Consider a study about mental imagery taken by lot: what probability should be given to activity in both the DefaultA network and the DefaultB network, meaning in at least one parcel of each?"
+ },
+ {
+  "id": "both-net-4",
+  "level": "both-net",
+  "template": "V0",
+  "split": "scored",
+  "question": "One study about language processing is taken by lot. Give its probability of having active parcels in the ContB network and in the DefaultB network alike."
+ },
+ {
+  "id": "both-net-5",
+  "level": "both-net",
+  "template": "V1",
+  "split": "scored",
+  "question": "Consider a study about cognitive load taken by lot: what probability should be given to activity in both the ContA network and the ContC network, meaning in at least one parcel of each?"
+ },
+ {
+  "id": "both-net-6",
+  "level": "both-net",
+  "template": "V0",
+  "split": "scored",
+  "question": "One study about selective attention is taken by lot. Give its probability of having active parcels in the VisCent network and in the SomMotA network alike."
+ },
+ {
+  "id": "both-net-7",
+  "level": "both-net",
+  "template": "V1",
+  "split": "scored",
+  "question": "Consider a study about motor control taken by lot: what probability should be given to activity in both the SomMotA network and the DefaultA network, meaning in at least one parcel of each?"
+ },
+ {
+  "id": "both-net-8",
+  "level": "both-net",
+  "template": "V0",
+  "split": "scored",
+  "question": "One study about speech production is taken by lot. Give its probability of having active parcels in the DorsAttnB network and in the VisPeri network alike."
+ },
+ {
+  "id": "both-net-9",
+  "level": "both-net",
+  "template": "V1",
+  "split": "scored",
+  "question": "Consider a study about executive control taken by lot: what probability should be given to activity in both the DefaultC network and the ContC network, meaning in at least one parcel of each?"
+ },
+ {
+  "id": "both-net-10",
+  "level": "both-net",
+  "template": "V0",
+  "split": "scored",
+  "question": "One study about semantic processing is taken by lot. Give its probability of having active parcels in the DefaultA network and in the SomMotA network alike."
+ },
+ {
+  "id": "both-net-11",
+  "level": "both-net",
+  "template": "V1",
+  "split": "scored",
+  "question": "Consider a study about auditory perception taken by lot: what probability should be given to activity in both the VisPeri network and the SalVentAttnA network, meaning in at least one parcel of each?"
+ },
+ {
+  "id": "both-net-12",
+  "level": "both-net",
+  "template": "V0",
+  "split": "scored",
+  "question": "One study about sustained attention is taken by lot. Give its probability of having active parcels in the VisPeri network and in the DefaultC network alike."
+ },
+ {
+  "id": "both-net-13",
+  "level": "both-net",
+  "template": "V1",
+  "split": "scored",
+  "question": "Consider a study about visual attention taken by lot: what probability should be given to activity in both the SomMotA network and the VisPeri network, meaning in at least one parcel of each?"
+ },
+ {
+  "id": "both-net-14",
+  "level": "both-net",
+  "template": "V0",
+  "split": "scored",
+  "question": "One study about autobiographical memory is taken by lot. Give its probability of having active parcels in the LimbicA network and in the DefaultB network alike."
+ },
+ {
+  "id": "both-net-15",
+  "level": "both-net",
+  "template": "V1",
+  "split": "scored",
+  "question": "Consider a study about memory taken by lot: what probability should be given to activity in both the SomMotB network and the VisCent network, meaning in at least one parcel of each?"
+ },
+ {
+  "id": "both-net-16",
+  "level": "both-net",
+  "template": "V0",
+  "split": "scored",
+  "question": "One study about syntactic processing is taken by lot. Give its probability of having active parcels in the VisPeri network and in the ContB network alike."
+ },
+ {
+  "id": "both-net-17",
+  "level": "both-net",
+  "template": "V1",
+  "split": "scored",
+  "question": "Consider a study about speech perception taken by lot: what probability should be given to activity in both the DorsAttnA network and the ContB network, meaning in at least one parcel of each?"
+ },
+ {
+  "id": "both-net-18",
+  "level": "both-net",
+  "template": "V0",
+  "split": "scored",
+  "question": "One study about emotion recognition is taken by lot. Give its probability of having active parcels in the SomMotB network and in the DorsAttnB network alike."
+ },
+ {
+  "id": "both-net-19",
+  "level": "both-net",
+  "template": "V1",
+  "split": "scored",
+  "question": "Consider a study about working memory taken by lot: what probability should be given to activity in both the DefaultC network and the VisCent network, meaning in at least one parcel of each?"
+ },
+ {
+  "id": "both-net-20",
+  "level": "both-net",
+  "template": "V0",
+  "split": "scored",
+  "question": "One study about decision making is taken by lot. Give its probability of having active parcels in the ContA network and in the VisCent network alike."
+ },
+ {
+  "id": "both-net-21",
+  "level": "both-net",
+  "template": "V1",
+  "split": "scored",
+  "question": "Consider a study about anticipation taken by lot: what probability should be given to activity in both the ContC network and the VisCent network, meaning in at least one parcel of each?"
+ },
+ {
+  "id": "both-net-22",
+  "level": "both-net",
+  "template": "V0",
+  "split": "scored",
+  "question": "One study about executive function is taken by lot. Give its probability of having active parcels in the SomMotB network and in the ContB network alike."
+ },
+ {
+  "id": "both-net-23",
+  "level": "both-net",
+  "template": "V1",
+  "split": "scored",
+  "question": "Consider a study about task switching taken by lot: what probability should be given to activity in both the ContC network and the ContB network, meaning in at least one parcel of each?"
+ },
+ {
+  "id": "given-net-0",
+  "level": "given-net",
+  "template": "V0",
+  "split": "scored",
+  "question": "One study about memory retrieval is taken by lot, and it turns out that the SomMotB network has an active parcel in it. Give its probability of having one in the DefaultA network as well."
+ },
+ {
+  "id": "given-net-1",
+  "level": "given-net",
+  "template": "V1",
+  "split": "scored",
+  "question": "Consider a study about task switching taken by lot and known to show activity in the DorsAttnB network, meaning in at least one parcel of it: what probability should be given to activity in the DorsAttnA network, meant in the same way?"
+ },
+ {
+  "id": "given-net-2",
+  "level": "given-net",
+  "template": "V0",
+  "split": "scored",
+  "question": "One study about executive function is taken by lot, and it turns out that the DorsAttnA network has an active parcel in it. Give its probability of having one in the VisCent network as well."
+ },
+ {
+  "id": "given-net-3",
+  "level": "given-net",
+  "template": "V1",
+  "split": "scored",
+  "question": "Consider a study about anticipation taken by lot and known to show activity in the SalVentAttnB network, meaning in at least one parcel of it: what probability should be given to activity in the DefaultA network, meant in the same way?"
+ },
+ {
+  "id": "given-net-4",
+  "level": "given-net",
+  "template": "V0",
+  "split": "scored",
+  "question": "One study about visual perception is taken by lot, and it turns out that the DefaultA network has an active parcel in it. Give its probability of having one in the DorsAttnA network as well."
+ },
+ {
+  "id": "given-net-5",
+  "level": "given-net",
+  "template": "V1",
+  "split": "scored",
+  "question": "Consider a study about attention taken by lot and known to show activity in the ContC network, meaning in at least one parcel of it: what probability should be given to activity in the SomMotB network, meant in the same way?"
+ },
+ {
+  "id": "given-net-6",
+  "level": "given-net",
+  "template": "V0",
+  "split": "scored",
+  "question": "One study about sustained attention is taken by lot, and it turns out that the DorsAttnA network has an active parcel in it. Give its probability of having one in the ContB network as well."
+ },
+ {
+  "id": "given-net-7",
+  "level": "given-net",
+  "template": "V1",
+  "split": "scored",
+  "question": "Consider a study about inhibition taken by lot and known to show activity in the DefaultA network, meaning in at least one parcel of it: what probability should be given to activity in the DorsAttnA network, meant in the same way?"
+ },
+ {
+  "id": "given-net-8",
+  "level": "given-net",
+  "template": "V0",
+  "split": "scored",
+  "question": "One study about speech perception is taken by lot, and it turns out that the ContA network has an active parcel in it. Give its probability of having one in the VisCent network as well."
+ },
+ {
+  "id": "given-net-9",
+  "level": "given-net",
+  "template": "V1",
+  "split": "scored",
+  "question": "Consider a study about language processing taken by lot and known to show activity in the VisCent network, meaning in at least one parcel of it: what probability should be given to activity in the LimbicB network, meant in the same way?"
+ },
+ {
+  "id": "given-net-10",
+  "level": "given-net",
+  "template": "V0",
+  "split": "scored",
+  "question": "One study about episodic memory is taken by lot, and it turns out that the DorsAttnA network has an active parcel in it. Give its probability of having one in the VisPeri network as well."
+ },
+ {
+  "id": "given-net-11",
+  "level": "given-net",
+  "template": "V1",
+  "split": "scored",
+  "question": "Consider a study about mental imagery taken by lot and known to show activity in the ContA network, meaning in at least one parcel of it: what probability should be given to activity in the SomMotB network, meant in the same way?"
+ },
+ {
+  "id": "given-net-12",
+  "level": "given-net",
+  "template": "V0",
+  "split": "scored",
+  "question": "One study about cognitive control is taken by lot, and it turns out that the ContA network has an active parcel in it. Give its probability of having one in the SomMotA network as well."
+ },
+ {
+  "id": "given-net-13",
+  "level": "given-net",
+  "template": "V1",
+  "split": "scored",
+  "question": "Consider a study about syntactic processing taken by lot and known to show activity in the TempPar network, meaning in at least one parcel of it: what probability should be given to activity in the DefaultC network, meant in the same way?"
+ },
+ {
+  "id": "given-net-14",
+  "level": "given-net",
+  "template": "V0",
+  "split": "scored",
+  "question": "One study about emotion recognition is taken by lot, and it turns out that the VisCent network has an active parcel in it. Give its probability of having one in the DefaultA network as well."
+ },
+ {
+  "id": "given-net-15",
+  "level": "given-net",
+  "template": "V1",
+  "split": "scored",
+  "question": "Consider a study about auditory perception taken by lot and known to show activity in the SomMotB network, meaning in at least one parcel of it: what probability should be given to activity in the DefaultC network, meant in the same way?"
+ },
+ {
+  "id": "given-net-16",
+  "level": "given-net",
+  "template": "V0",
+  "split": "scored",
+  "question": "One study about motor execution is taken by lot, and it turns out that the SomMotA network has an active parcel in it. Give its probability of having one in the SalVentAttnA network as well."
+ },
+ {
+  "id": "given-net-17",
+  "level": "given-net",
+  "template": "V1",
+  "split": "scored",
+  "question": "Consider a study about motor learning taken by lot and known to show activity in the SomMotA network, meaning in at least one parcel of it: what probability should be given to activity in the DefaultB network, meant in the same way?"
+ },
+ {
+  "id": "given-net-18",
+  "level": "given-net",
+  "template": "V0",
+  "split": "scored",
+  "question": "One study about cognitive load is taken by lot, and it turns out that the SomMotB network has an active parcel in it. Give its probability of having one in the ContB network as well."
+ },
+ {
+  "id": "given-net-19",
+  "level": "given-net",
+  "template": "V1",
+  "split": "scored",
+  "question": "Consider a study about response inhibition taken by lot and known to show activity in the SalVentAttnA network, meaning in at least one parcel of it: what probability should be given to activity in the DorsAttnB network, meant in the same way?"
+ },
+ {
+  "id": "given-net-20",
+  "level": "given-net",
+  "template": "V0",
+  "split": "scored",
+  "question": "One study about working memory is taken by lot, and it turns out that the DorsAttnA network has an active parcel in it. Give its probability of having one in the DefaultB network as well."
+ },
+ {
+  "id": "given-net-21",
+  "level": "given-net",
+  "template": "V1",
+  "split": "scored",
+  "question": "Consider a study about theory of mind taken by lot and known to show activity in the DorsAttnB network, meaning in at least one parcel of it: what probability should be given to activity in the VisCent network, meant in the same way?"
+ },
+ {
+  "id": "given-net-22",
+  "level": "given-net",
+  "template": "V0",
+  "split": "scored",
+  "question": "One study about autobiographical memory is taken by lot, and it turns out that the DefaultC network has an active parcel in it. Give its probability of having one in the DorsAttnB network as well."
+ },
+ {
+  "id": "given-net-23",
+  "level": "given-net",
+  "template": "V1",
+  "split": "scored",
+  "question": "Consider a study about semantic processing taken by lot and known to show activity in the ContC network, meaning in at least one parcel of it: what probability should be given to activity in the DorsAttnB network, meant in the same way?"
+ },
+ {
+  "id": "any-24",
+  "level": "any",
+  "template": "V0",
+  "split": "dev",
+  "question": "A study is selected at random from those about attention shifting. State the probability that the left parietal operculum is active in it, through one parcel or several."
+ },
+ {
+  "id": "any-25",
+  "level": "any",
+  "template": "V1",
+  "split": "dev",
+  "question": "For a random study about visual imagery, what is the chance, as a decimal number, that the left auditory cortex has an active parcel?"
+ },
+ {
+  "id": "either-24",
+  "level": "either",
+  "template": "V0",
+  "split": "dev",
+  "question": "A study is selected at random from those about visual working memory. State the probability that the left frontal eye field has an active parcel, or the left temporal pole has one, or both have."
+ },
+ {
+  "id": "either-25",
+  "level": "either",
+  "template": "V1",
+  "split": "dev",
+  "question": "For a random study about spatial attention, what is the chance, as a decimal number, that an active parcel lies in the left retrosplenial cortex or in the right auditory cortex?"
+ },
+ {
+  "id": "onlyfirst-24",
+  "level": "onlyfirst",
+  "template": "V0",
+  "split": "dev",
+  "question": "A study is selected at random from those about recognition. State the probability that the left precuneus and posterior cingulate cortex has an active parcel and the right orbitofrontal cortex has none."
+ },
+ {
+  "id": "onlyfirst-25",
+  "level": "onlyfirst",
+  "template": "V1",
+  "split": "dev",
+  "question": "For a random study about emotion perception, what is the chance, as a decimal number, that an active parcel lies in the right inferior parietal lobule while no active parcel lies in the left precuneus and posterior cingulate cortex?"
+ },
+ {
+  "id": "given-24",
+  "level": "given",
+  "template": "V0",
+  "split": "dev",
+  "question": "A study is selected at random from those about face perception, and the right frontal operculum is found to have an active parcel. State the probability that the right medial prefrontal cortex has an active parcel too."
+ },
+ {
+  "id": "given-25",
+  "level": "given",
+  "template": "V1",
+  "split": "dev",
+  "question": "A random study about familiarity is seen to have an active parcel in the left frontal operculum. What is the chance, as a decimal number, that it also has one in the right auditory cortex?"
+ },
+ {
+  "id": "reverse-24",
+  "level": "reverse",
+  "template": "V0",
+  "split": "dev",
+  "question": "A study is selected at random from all studies, and the left lateral temporal cortex is found to have an active parcel. State the probability that this study is about familiarity."
+ },
+ {
+  "id": "reverse-25",
+  "level": "reverse",
+  "template": "V1",
+  "split": "dev",
+  "question": "A random study, whatever its topic, is seen to have an active parcel in the left parahippocampal cortex. What is the chance, as a decimal number, that it is about spatial memory?"
+ },
+ {
+  "id": "any-net-24",
+  "level": "any-net",
+  "template": "V0",
+  "split": "dev",
+  "question": "One study about emotion is taken by lot. Give its probability of having an active parcel anywhere in the DefaultC network."
+ },
+ {
+  "id": "any-net-25",
+  "level": "any-net",
+  "template": "V1",
+  "split": "dev",
+  "question": "Consider a study about arousal taken by lot: what probability should be given to activity in the SomMotB network, meaning in at least one parcel of it?"
+ },
+ {
+  "id": "both-net-24",
+  "level": "both-net",
+  "template": "V0",
+  "split": "dev",
+  "question": "One study about interference resolution is taken by lot. Give its probability of having active parcels in the ContB network and in the VisCent network alike."
+ },
+ {
+  "id": "both-net-25",
+  "level": "both-net",
+  "template": "V1",
+  "split": "dev",
+  "question": "Consider a study about lexical retrieval taken by lot: what probability should be given to activity in both the ContB network and the SomMotB network, meaning in at least one parcel of each?"
+ },
+ {
+  "id": "given-net-24",
+  "level": "given-net",
+  "template": "V0",
+  "split": "dev",
+  "question": "One study about word generation is taken by lot, and it turns out that the DefaultB network has an active parcel in it. Give its probability of having one in the VisPeri network as well."
+ },
+ {
+  "id": "given-net-25",
+  "level": "given-net",
+  "template": "V1",
+  "split": "dev",
+  "question": "Consider a study about source memory taken by lot and known to show activity in the LimbicB network, meaning in at least one parcel of it: what probability should be given to activity in the VisPeri network, meant in the same way?"
+ }
+]

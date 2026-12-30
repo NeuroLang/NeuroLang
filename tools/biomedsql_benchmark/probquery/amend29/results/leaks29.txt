@@ -1,0 +1,20 @@
+# leaks29.py; no model call
+1. names of the dataset in the language part: language
+2. SQL prompt: five words in a row of a question: none; reference answers: none
+2. language part: five words in a row of a question: none; reference answers: none
+2. dataset part: five words in a row of a question: none; reference answers: none
+2. whole NeuroLang prompt: five words in a row of a question: none; reference answers: none
+3. language part: 42 constructs, with the form of a question: none
+3. dataset part: 0 constructs, with the form of a question: none
+4. sample row value 'VisCent': asked in any-net-10, both-net-6, both-net-15, both-net-19, both-net-20, both-net-21, given-net-2, given-net-8, given-net-9, given-net-14, given-net-21, both-net-24
+4. sample row value 'cognitive control': asked in any-4, either-1, onlyfirst-13, given-15, reverse-22, given-net-12
+4. sample row value 'left visual cortex': asked in no question
+4. sample row value 'working memory': asked in any-21, either-8, onlyfirst-18, given-5, reverse-2, any-net-0, both-net-19, given-net-20, either-24
+2. prompt alone: five words in a row of a question: none; reference answers: none
+5. prompt alone: names of the dataset: ContB, DefaultA; words of a database: none
+2. prompt alonebase: five words in a row of a question: none; reference answers: none
+5. prompt alonebase: names of the dataset: ContB, DefaultA; words of a database: none
+5. questions whose reference equals the constant of their type to three decimals: none
+6. 16 wordings, 0 among the 118 of the earlier amendments; longest run of words shared: 6: at least one parcel of each; the x is active in it
+6. 16 of the 16 wordings are those of Amendment 28, on purpose: only the concepts and the regions are new
+7. fields of questions_n29.json: id, level, question, split, template; of gold_n29.json: A, B, a, b, concept, free, gold, kind, n_train, one_constant, type, type_constant

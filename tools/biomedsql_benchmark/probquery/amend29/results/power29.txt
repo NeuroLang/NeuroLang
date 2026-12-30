@@ -1,0 +1,35 @@
+# power29.py: 300 simulated tests per cell; Brier differences x 1000; no model call
+wrong answers stored, of the types used: NeuroLang 2 of 408, SQL 4 of 216
+
+## 1 run per arm
+NeuroLang minus the LLM told the base rate: share of tests with the interval wholly below 0 [wholly above 0]
+  L0     rms error 0.080, mean difference -3.13: N=192 0.71 [0.00], N=256 0.73 [0.00], N=320 0.77 [0.00]
+  L0.25  rms error 0.068, mean difference -1.37: N=192 0.35 [0.00], N=256 0.38 [0.00], N=320 0.43 [0.00]
+  L0.5   rms error 0.065, mean difference -0.96: N=192 0.29 [0.00], N=256 0.31 [0.00], N=320 0.33 [0.00]
+  L1     rms error 0.090, mean difference -4.86: N=192 0.84 [0.00], N=256 0.87 [0.00], N=320 0.94 [0.00]
+NeuroLang minus SQL: mean difference -3.27
+  N=192: median half-width 5.93; below 0 0.10, above 0 0.00; inside the margin 1.0: 0.18, 1.5: 0.21, 2.0: 0.24
+  N=256: median half-width 4.93; below 0 0.12, above 0 0.00; inside the margin 1.0: 0.12, 1.5: 0.16, 2.0: 0.20
+  N=320: median half-width 4.86; below 0 0.24, above 0 0.00; inside the margin 1.0: 0.06, 1.5: 0.09, 2.0: 0.11
+
+## 3 runs per arm
+NeuroLang minus the LLM told the base rate: share of tests with the interval wholly below 0 [wholly above 0]
+  L0     rms error 0.080, mean difference -3.05: N=192 0.69 [0.00], N=256 0.80 [0.00], N=320 0.84 [0.00]
+  L0.25  rms error 0.068, mean difference -1.30: N=192 0.21 [0.00], N=256 0.23 [0.00], N=320 0.31 [0.00]
+  L0.5   rms error 0.065, mean difference -0.89: N=192 0.25 [0.00], N=256 0.22 [0.00], N=320 0.26 [0.00]
+  L1     rms error 0.090, mean difference -4.72: N=192 0.98 [0.00], N=256 1.00 [0.00], N=320 1.00 [0.00]
+NeuroLang minus SQL: mean difference -2.92
+  N=192: median half-width 3.74; below 0 0.33, above 0 0.01; inside the margin 1.0: 0.01, 1.5: 0.02, 2.0: 0.03
+  N=256: median half-width 3.34; below 0 0.50, above 0 0.00; inside the margin 1.0: 0.01, 1.5: 0.01, 2.0: 0.02
+  N=320: median half-width 2.97; below 0 0.60, above 0 0.01; inside the margin 1.0: 0.01, 1.5: 0.02, 2.0: 0.03
+
+## Cost, USD, Sonnet 5.5
+per question: LLM alone 0.0056, NeuroLang 0.0539, SQL 0.0277, LLM told the base rate 0.0056 (the LLM told the base rate is taken as the LLM alone)
+  192 questions and 16 for development, four arms: one run 19.33, three runs 55.01
+  256 questions and 16 for development, four arms: one run 25.27, three runs 72.85
+  320 questions and 16 for development, four arms: one run 31.22, three runs 90.69
+
+## New questions, none with the event, concept and first area of an earlier one
+  192: 192 drawn, 38 concepts
+  256: 256 drawn, 38 concepts
+  320: 320 drawn, 38 concepts
