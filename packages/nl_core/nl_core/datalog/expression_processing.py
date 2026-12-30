@@ -55,6 +55,7 @@ from nl_expr.logic.transformations import (
     GuaranteeConjunction,
     LogicExpressionWalker,
     RemoveTrivialOperations,
+    ReplaceFreeSymbolWalker,
     SimplifyTruthValuesMixin,
 )
 from nl_expr.logic.unification import most_general_unifier
@@ -1188,6 +1189,22 @@ def session_values(expression, symbol_table):
     }
     free = extract_logic_free_variables(expression) if values else ()
     return {symbol: values[symbol] for symbol in free if symbol in values}
+
+
+def with_values_in_head(rule, symbol_table):
+    """*rule*, whose head computes a term, with the values of the session's
+    constants: P(c, count(y)) ← φ(c, y) ≡ P(1, count(y)) ← φ(1, y). The
+    name that is aggregated, the ``y`` of ``count(y)``, is a variable."""
+    head = rule.consequent
+    aggregated = set().union(*(
+        arg.args[:1] for arg in head.args
+        if isinstance(arg, AggregationApplication)
+    ))
+    return ReplaceFreeSymbolWalker({
+        name: value for name, value in session_values(
+            Conjunction((head, rule.antecedent)), symbol_table
+        ).items() if name not in aggregated
+    }).walk(rule)
 
 
 def is_equality_to_unify(functor):

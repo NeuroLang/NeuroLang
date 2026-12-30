@@ -21,6 +21,7 @@ from nl_core.datalog.expression_processing import (
     is_finite_set,
     order_conjunction_by_shared_variables,
     session_values,
+    with_values_in_head,
 )
 from nl_core.datalog.expressions import (
     AdornedSymbol,
@@ -1333,6 +1334,7 @@ class TranslateProbabilisticQueryMixin(ew.PatternWalker):
         ),
     )
     def within_language_prob_query(self, implication):
+        implication = with_values_in_head(implication, self.symbol_table)
         csqt_args = tuple()
         for arg in implication.consequent.args:
             if (

@@ -100,6 +100,9 @@ Unreleased
   ``ans((n, count(k))) :- pet(n, k)`` counted the letters of each ``k``. In
   the body of a rule, as ``(count(k) > 2)``, it is refused, with the
   ``AGGREGATE`` form to write.
+- A constant of the session in the head of a rule is its value also beside an
+  aggregate or ``PROB``: with ``one`` = 1, ``ans(one, PROB) :- p(one)`` listed
+  every row of ``p``.
 - A stored rule keeps its variables when the session gives a value to the name
   of one later: with ``h(w, y) :- d2(w, y), d2(w, z)`` and then ``w := 2``,
   ``ans(v) :- h(1, v)`` had no row.
