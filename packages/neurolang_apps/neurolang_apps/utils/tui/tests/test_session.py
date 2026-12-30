@@ -702,7 +702,10 @@ def test_probabilistic_facts_are_forgotten(app, tmp_path, facts):
     _submit(app, facts)
     _command(app, ".drop p")
     assert _query(app, "ans(x) :- plays(x)") == {("alice",)}
-    _submit(app, f'.import("{module}")\n{facts}\nans(x, PROB) :- p(x)')
+    # one submission: _submit would run the import on its own
+    app._execute_and_display(
+        f'.import("{module}")\n{facts}\nans(x, PROB) :- p(x)'
+    )
     assert _query(app, "ans(x) :- plays(x)") == {("alice",)}
     assert _query(app, "ans(x, PROB) :- q(x)") == {(1, 0.3)}
     _submit(app, "p(1)")
