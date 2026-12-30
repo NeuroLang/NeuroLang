@@ -86,6 +86,7 @@ def test_symbol_table_scopes():
     solver.push_scope()
     assert len(solver.symbol_table) == 0
     assert solver.symbol_table[s] == c
+    assert symbol_table.is_own(s) and not solver.symbol_table.is_own(s)
     solver.pop_scope()
     assert solver.symbol_table[s] is c
     with raises(expressions.NeuroLangException):
