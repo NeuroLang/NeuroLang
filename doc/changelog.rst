@@ -129,6 +129,8 @@ Unreleased
   joins could go on without end.
 - ``ans(PROB) :- phi // psi`` with ``phi`` impossible has no row; it could be
   an internal error.
+- A relation without rows can stand in a ``|`` of ``PROB[...]``, or with its
+  variables in both orders, ``v(x, y), v(y, x)``; it was an internal error.
 - An answer of probability 0 has no row, whichever solver answers: weighted
   model counting gave a row of probability 0, as for ``ans(PROB) :- ~q('a')``
   where ``q('a')`` has probability 1 or in recursive programs, that rules,
