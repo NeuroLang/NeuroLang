@@ -1,0 +1,3 @@
+given-net-9: NeuroLang 0.30022253465252147
+computed again for 'language': np.float64(0.3002225346525214)
+computed again for 'language processing': np.float64(0.05280363704403725), reference 0.05280363704403725
