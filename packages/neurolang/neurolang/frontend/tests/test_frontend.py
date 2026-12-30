@@ -1,7 +1,7 @@
 import multiprocessing
 from collections import namedtuple
 from operator import add, contains, gt, invert
-from typing import AbstractSet, Callable, Iterable, Tuple
+from typing import AbstractSet, Any, Callable, Iterable, Tuple, Union
 from unittest.mock import patch
 
 import numpy as np
@@ -1372,6 +1372,22 @@ def engine_with_functions(frontend_class):
     def total(x: Iterable) -> int:
         return sum(x)
 
+    @neurolang.add_symbol
+    def half_sum(x: Union[Iterable, float]) -> float:
+        return sum(x) / 2
+
+    @neurolang.add_symbol
+    def largest(x: np.typing.ArrayLike) -> int:
+        return max(x)
+
+    @neurolang.add_symbol
+    def ends(x: Iterable) -> np.ndarray:
+        return np.array([min(x), max(x)])
+
+    @neurolang.add_symbol
+    def width(ends: Any) -> int:
+        return ends[1] - ends[0]
+
     neurolang.add_symbol(lambda x: max(x) - min(x), name="spread")
     neurolang.add_symbol(lambda x: x + 1, name="raw")
     neurolang.add_symbol(lambda x, y: x + y, name="raw_add")
@@ -1394,6 +1410,12 @@ def engine_with_functions(frontend_class):
     ("r(1)\nr(inc(x)) :- r(x), (x < 3)\nans(x) :- r(x)", {(1,), (2,), (3,)}),
     # of a column, by its annotation or as it has none
     ("ans(g, total(x)) :- d2(g, x)", {(1, 3), (2, 4)}),
+    ("ans(g, half_sum(x)) :- d2(g, x)", {(1, 1.5), (2, 2.0)}),
+    ("ans(g, largest(x)) :- d2(g, x)", {(1, 2), (2, 3)}),
+    (
+        "e(g, ends(x)) :- d2(g, x)\nans(g, width(v)) :- e(g, v)",
+        {(1, 1), (2, 2)},
+    ),
     ("ans(g, spread(x)) :- d2(g, x)", {(1, 1), (2, 2)}),
     ("ans(g, x, raw(x)) :- d2(g, x)", {
         (1, 1, 2), (1, 2, 3), (2, 1, 2), (2, 3, 4)
@@ -1427,6 +1449,18 @@ def test_function_of_single_values_applied_to_a_group_refused(
         match=rf"in the body.*\(v == {function}\(x\)\)",
     ):
         neurolang.execute_datalog_program(program)
+
+
+@pytest.mark.parametrize("frontend_class", [
+    frontend.NeurolangDL, frontend.NeurolangPDL
+])
+def test_aggregate_in_a_function_of_single_values_refused(frontend_class):
+    """``max(x)`` would be that of each row, as in ``(v == inc(max(x)))``."""
+    neurolang = engine_with_functions(frontend_class)
+    with pytest.raises(
+        exceptions.ForbiddenExpressionError, match="max is an aggregate"
+    ):
+        neurolang.execute_datalog_program("ans(g, inc(max(x))) :- d2(g, x)")
 
 
 @pytest.mark.parametrize("frontend_class", [

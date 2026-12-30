@@ -106,6 +106,10 @@ Unreleased
 - A stored rule keeps its variables when the session gives a value to the name
   of one later: with ``h(w, y) :- d2(w, y), d2(w, z)`` and then ``w := 2``,
   ``ans(v) :- h(1, v)`` had no row.
+- A Python function annotated with single values, as ``inc(x: int) -> int``, is
+  applied to each value in the head of a rule: ``ans(g, inc(x)) :- d2(g, x)``
+  had an array in a cell. In ``AGGREGATE`` it is refused, and so is a function
+  without annotations that gives several values for a group.
 - A constraint of a predicate that also has a rule is applied: with
   ``(d(x)) -: c(x)`` and ``c(x) :- e(x)``, a query of ``c`` gave the rows of
   the rule only.
