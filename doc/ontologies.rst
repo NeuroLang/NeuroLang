@@ -578,7 +578,8 @@ steps treat them as variables out of it, so the same steps apply.  A
 rewriting that a constant of a constraint enters has it in their place.  One
 that an existential constraint made has no value for its variable, which is
 then left out of all the rewritings: the bindings that differ by it only are
-one.
+one.  ``max``, ``min`` and ``count`` ignore repeated values: their rewritings
+hold the variables of the head only.
 
 .. _ontologies-open-negation:
 
