@@ -1330,7 +1330,9 @@ def existential_variables_and_body(formula, nested=False):
     or, if `nested`, those of the conjuncts of the bodies too."""
     variables, body = ExtractExistentialPrefix().walk(
         FactorConjunctQuantifiers().walk(
-            RemoveTrivialOperations().walk(formula)
+            CollapseConjunctions().walk(
+                RemoveTrivialOperations().walk(formula)
+            )
         )
     )
     variables, body = set(variables), CollapseConjunctions().walk(body)

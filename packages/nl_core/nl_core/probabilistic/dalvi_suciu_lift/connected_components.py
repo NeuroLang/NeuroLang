@@ -96,8 +96,7 @@ def _normal_form(convert, size, formula):
     of `size` formulas, is too large (`verify_the_expansion_is_bounded`):
     counted once the negations are at the atoms, as `convert` moves them."""
     try:
-        formula = MNA.walk(formula)
-        verify_the_expansion_is_bounded(formula, size)
+        verify_the_expansion_is_bounded(MNA.walk(formula), size)
         return convert(formula)
     except NotInFONegE as error:
         raise NonLiftableException(str(error), formula) from error
