@@ -1550,6 +1550,33 @@ def test_no_row_of_a_repeated_unnamed_value(program):
     assert set(nl.execute_datalog_program(program)) == set()
 
 
+@pytest.mark.parametrize(
+    "rule, query, expected",
+    [
+        ("q((1, x)) :- r(z, y), d(x)", "ans(t) :- q(t)",
+         {((1, 1),), ((1, 2),), ((1, 3),)}),
+        ("q((1, x)) :- r(x, y)", "ans(t) :- q(t)",
+         {((1, 1),), ((1, 2),), ((1, 3),)}),
+        ("q((1, x), (x, 2)) :- r(x, y), d(x)", "ans(t, u) :- q(t, u)",
+         {((1, 1), (1, 2)), ((1, 2), (2, 2)), ((1, 3), (3, 2))}),
+        ("q((1, (x, 2))) :- r(z, y), d(x)", "ans(t) :- q(t)",
+         {((1, (1, 2)),), ((1, (2, 2)),), ((1, (3, 2)),)}),
+        ("q((1, x), count(z)) :- r(z, y), d(x)", "ans(t, c) :- q(t, c)",
+         {((1, 1), 3), ((1, 2), 3), ((1, 3), 3)}),
+        ("q((1, x)) :- r(z, y), d(x)", "ans(x) :- q((1, x))",
+         {(1,), (2,), (3,)}),
+        ("q((x, y)) :- r(x, y), d(x)", "ans(t) :- q(t)", set()),
+    ],
+)
+def test_a_tuple_in_the_head_of_a_rule_over_a_constraint(
+    rule, query, expected
+):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,), (3,)], name="d")
+    program = f"(d(x)) -: r(x, w)\n{rule}\n{query}"
+    assert set(nl.execute_datalog_program(program)) == expected
+
+
 def test_constraints_apply_to_the_instances_a_rule_derives():
     """``c:K(s) :- two_back(s)`` makes ``s1`` a ``c:K``, which measures
     some ``c:WM``, a ``c:CC``: the rule is solved with the query, in the
