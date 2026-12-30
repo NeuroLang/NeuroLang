@@ -112,6 +112,19 @@ class CPLogicMixin(PatternWalker):
             | self.pchoice_pred_symbs
         )
 
+    def add_extensional_predicate_from_tuples(
+        self, symbol, iterable, type_=Unknown
+    ):
+        """The predicate is deterministic from now on, whatever it was."""
+        super().add_extensional_predicate_from_tuples(symbol, iterable, type_)
+        for set_symb in (
+            self.pfact_pred_symb_set_symb, self.pchoice_pred_symb_set_symb
+        ):
+            if symbol in self._get_pred_symbs(set_symb):
+                self.symbol_table[set_symb] = Constant[typing.AbstractSet](
+                    self._get_pred_symbs(set_symb) - {symbol}
+                )
+
     def add_probabilistic_facts_from_tuples(
         self, symbol, iterable, check=True
     ):

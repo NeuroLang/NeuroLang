@@ -5635,6 +5635,17 @@ def test_probabilistic_facts_added_again(tuples, expected):
     assert set(res) == expected
 
 
+@pytest.mark.parametrize("before", ["facts", "choice"])
+def test_no_facts_replace_those_of_several_columns(before):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1, 2), (2, 2)], name="n")
+    em = pd.DataFrame({"p": [1.], "a": [1], "b": [2]})
+    getattr(nl, f"add_probabilistic_{before}_from_tuples")(em, name="em")
+    nl.add_probabilistic_facts_from_tuples(em[em.p < .5], name="em")
+    res = nl.execute_datalog_program("ans(x, y, PROB) :- n(x, y), ~em(x, y)")
+    assert set(res) == {(1, 2, 1.), (2, 2, 1.)}
+
+
 @pytest.mark.parametrize("rule, query, expected", [
     # no tuple is chosen: the negation is certain
     ("em(x) ^ 0.5 :- d(x), (x > 5)", "ans(x, w) :- PROB[d(x), ~em(x)] = w",
