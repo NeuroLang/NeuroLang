@@ -394,6 +394,7 @@ def test_a_module_uses_the_values_named_before_its_import(
     '.import("{module}")\nu(x) :- d(x)',
     'u(1)\nu(2)\n.import("{module}")',
     '1.0::u(1)\n1.0::u(2)\n.import("{module}")',
+    '(d(x)) -: u(x)\n.import("{module}")',
 ])
 def test_a_module_reads_the_predicates_of_the_program(tmp_path, program):
     """Without a warning that they are not defined."""
@@ -409,11 +410,18 @@ def test_a_module_reads_the_predicates_of_the_program(tmp_path, program):
     assert _rows(result) == {(1, 1.0), (2, 1.0)}
 
 
-def test_a_module_that_reads_a_predicate_without_definition_warns(tmp_path):
+@pytest.mark.parametrize("program", [
+    "u(1)", "k(unknown) :- d(unknown)", "UNKNOWN(x) :- d(x)",
+    "k(x) :- d(x), unknown(x)",
+])
+def test_a_module_that_reads_a_predicate_without_definition_warns(
+    tmp_path, program
+):
     module = _write(tmp_path / "module.dl", "h(x) :- unknown(x)\n")
     nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,)], name="d")
     with pytest.warns(UserWarning, match="Symbol unknown used in rule body"):
-        nl.execute_datalog_program(f'u(1)\n.import("{module}")')
+        nl.execute_datalog_program(f'.import("{module}")\n{program}')
 
 
 def test_import_paths_are_relative_to_the_importing_file(tmp_path):
