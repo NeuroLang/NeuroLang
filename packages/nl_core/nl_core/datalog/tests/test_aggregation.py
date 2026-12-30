@@ -23,10 +23,13 @@ from ..aggregation import (
     AGG_COUNT,
     AGG_MAX,
     AGG_MEAN,
+    AGG_MIN,
+    AGG_SUM,
     AggregationApplication,
     BuiltinAggregationMixin,
     DatalogWithAggregationMixin,
     TranslateToLogicWithAggregation,
+    reads_repeated_values,
 )
 from ..chase import Chase, ChaseAggregationSN
 from ..negation import DatalogProgramNegationMixin
@@ -482,3 +485,15 @@ def test_aggregation_without_argument_refused(name, in_head):
     )
     with pytest.raises(ForbiddenExpressionError, match=rf"{name}\(x\)"):
         dl.walk(rule)
+
+
+@pytest.mark.parametrize("aggregates, expected", [
+    ((AGG_MAX, AGG_MIN, AGG_COUNT), False),
+    ((AGG_SUM,), True),
+    ((AGG_MAX, AGG_MEAN), True),
+    ((S_('mine'),), True),
+])
+def test_reads_repeated_values(aggregates, expected):
+    x, y, P, Q = S_('x'), S_('y'), S_('P'), S_('Q')
+    rule = Imp_(P(x, *(Fa_(f, (y,)) for f in aggregates)), Q(x, y))
+    assert reads_repeated_values(rule) is expected
