@@ -1,6 +1,5 @@
 from nl_expr.logic.transformations import (
     AbsorbAssertedConjuncts,
-    FactorNegationsOfDisjunctions,
     GuaranteeConjunction,
     MoveNegationsToAtoms,
     MoveQuantifiersUp,
@@ -11,9 +10,6 @@ from nl_expr.logic.transformations import (
 
 
 AACN = AbsorbAssertedConjuncts()
-
-
-FNOD = FactorNegationsOfDisjunctions()
 
 
 GC = GuaranteeConjunction()

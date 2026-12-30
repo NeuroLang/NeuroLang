@@ -51,6 +51,7 @@ from .. import dalvi_suciu_lift as _package
 from .at_least import _at_least_copies
 from .choices import _materialised_atom
 from .connected_components import (
+    OpaqueNegations,
     args_co_occurence_graph,
     connected_components,
     symbol_connected_components,
@@ -158,7 +159,10 @@ def _lift_with_dependent_negations(rule, symbol_table, check):
         if check and config.get_probabilistic_solver_check_unate():
             _verify_that_the_query_has_one_quantifier(rule)
             _verify_that_the_query_is_unate(rule, symbol_table)
-        ucq_rule = MNTA.walk(MQU.walk(convert_rule_to_ucq(rule)))
+        opaque = OpaqueNegations()
+        ucq_rule = opaque.restore(MNTA.walk(opaque.walk(
+            MQU.walk(convert_rule_to_ucq(rule))
+        )))
         plan = _package.dalvi_suciu_lift(ucq_rule, symbol_table)
         if not _package.is_pure_lifted_plan(plan):
             shattered_plan = existential_shattering_plan(

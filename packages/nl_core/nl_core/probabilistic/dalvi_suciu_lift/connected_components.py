@@ -1,9 +1,15 @@
 import numpy as np
 
 from nl_expr.exceptions import NonLiftableException, NotInFONegE
-from nl_expr.expression_walker import ReplaceExpressionWalker
+from nl_expr.expression_walker import ReplaceExpressionWalker, add_match
 from nl_expr.expressions import Symbol
-from nl_expr.logic import Conjunction, NaryLogicOperator, Quantifier
+from nl_expr.logic import (
+    Conjunction,
+    ExistentialPredicate,
+    NaryLogicOperator,
+    Negation,
+    Quantifier,
+)
 from nl_expr.logic.expression_processing import (
     extract_functors,
     extract_logic_atoms,
@@ -13,7 +19,9 @@ from nl_expr.logic.transformations import (
     ExtractConjunctiveQueryWithNegation,
     GuaranteeConjunction,
     GuaranteeDisjunction,
+    LogicExpressionWalker,
 )
+from ...datalog.range_restriction import binds_its_variables
 from ..transforms import (
     CNF_SIZE,
     DNF_SIZE,
@@ -25,6 +33,34 @@ from ..transforms import (
 )
 
 from .helpers import MNTA, PQD, RUP
+
+
+class OpaqueNegations(LogicExpressionWalker):
+    """
+    Replace each negated conjunction, quantified or not, that binds its
+    variables by an atom of a fresh relation on its free variables, kept in
+    `negations`. The normal forms then hold for any relation, so for the
+    negation, and do not split it from the atom that restricts it.
+    """
+
+    def __init__(self):
+        self.negations = {}
+
+    def restore(self, expression):
+        """Put the negations back in place of their atoms."""
+        return ReplaceExpressionWalker(
+            {atom: negation for negation, atom in self.negations.items()}
+        ).walk(expression)
+
+    @add_match(Negation, lambda negation: isinstance(
+        negation.formula, (Conjunction, ExistentialPredicate)
+    ) and binds_its_variables(negation.formula))
+    def guarded_negation(self, negation):
+        if negation not in self.negations:
+            self.negations[negation] = Symbol.fresh()(*sorted(
+                extract_logic_free_variables(negation), key=lambda v: v.name
+            ))
+        return self.negations[negation]
 
 
 def convert_ucq_to_ccq(rule, transformation='CNF'):
@@ -47,7 +83,8 @@ def convert_ucq_to_ccq(rule, transformation='CNF'):
         Transformation of the initial expression
         in a connected component query.
     """
-    rule = PQD.walk(RUP.walk(PQD.walk(MNTA.walk(rule))))
+    opaque = OpaqueNegations()
+    rule = PQD.walk(RUP.walk(PQD.walk(MNTA.walk(opaque.walk(rule)))))
     free_vars = extract_logic_free_variables(rule)
     existential_vars = set()
     for atom in extract_logic_atoms(rule):
@@ -86,7 +123,7 @@ def convert_ucq_to_ccq(rule, transformation='CNF'):
     except NotInFONegE:
         pass
 
-    return gcd.walk(final_expression)
+    return gcd.walk(opaque.restore(final_expression))
 
 
 def _normal_form(convert, size, formula):
