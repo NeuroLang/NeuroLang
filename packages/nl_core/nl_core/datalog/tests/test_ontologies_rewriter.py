@@ -1,4 +1,5 @@
 import io
+from itertools import combinations
 from typing import AbstractSet, Tuple
 
 import pytest
@@ -16,6 +17,7 @@ from nl_expr.logic import (
     Union,
 )
 from nl_expr.logic.transformations import CollapseConjunctions
+from ...probabilistic.containment import is_contained_rule
 from ..aggregation import DatalogWithAggregationMixin
 from ..expressions import TranslateToLogic
 from ..ontologies_parser import OntologyParser, RightImplication
@@ -250,7 +252,9 @@ def test_example_4_3():
     orw = OntologyRewriter(qB, sigmaB)
     rewrite = orw.Xrewrite()
 
-    assert len(rewrite) == 4
+    # the fourth of the paper, hasC(a, b, c) ∧ hasC(a, e, f), is
+    # hasC(a, b, c)
+    assert len(rewrite) == 3
 
 
 def test_infinite_walker():
@@ -918,6 +922,25 @@ def test_rewriting_of_a_repeated_existential(unnamed, expected, pruned):
     assert sorted(sorted(
         a.functor.name for a in extract_logic_atoms(r.antecedent)
     ) for r in rewritings) == expected
+
+
+def test_each_atom_of_a_chain_is_rewritten_once():
+    """``d(x) → ∃y r(x, y)`` and ``r(x, y) → d(y)`` rewrite ``r(x, y) ∧
+    r(y, z)`` into ``d(x)``, the last atom first; no two rewritings are the
+    same query."""
+    d, r, q = S_("d"), S_("r"), S_("q")
+    x, y, z = S_("x"), S_("y"), S_("z")
+    constraints = _categorize_constraints([
+        RI_(d(x), r(x, y)), RI_(r(x, y), d(y))
+    ])
+    rewritings = OntologyRewriter(
+        Union((I_(q(x), Conjunction((r(x, y), r(y, z)))),)), constraints
+    ).Xrewrite()
+    assert ((x,), frozenset({("d", (x,))})) in _bodies(rewritings)
+    assert not any(
+        is_contained_rule(a, b) and is_contained_rule(b, a)
+        for a, b in combinations(rewritings, 2)
+    )
 
 
 def test_a_repeated_atom_a_rewriting_step_creates_is_rewritten():

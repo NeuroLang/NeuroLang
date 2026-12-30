@@ -1577,6 +1577,35 @@ def test_a_tuple_in_the_head_of_a_rule_over_a_constraint(
     assert set(nl.execute_datalog_program(program)) == expected
 
 
+@pytest.mark.parametrize(
+    "query, expected",
+    [
+        ("ans(x) :- r(x, y), r(v, 8)", {(1,), (2,), (3,), (7,), (9,)}),
+        ("ans(x) :- r(x, y), r(v, w), d(w)", {(1,), (2,), (3,), (7,), (9,)}),
+        ("ans(x, u) :- r(x, y), r(u, y), r(v, 8)",
+         {(1, 1), (2, 2), (3, 3), (7, 7), (9, 9)}),
+        ("ans(y) :- g(u, x, y), g(y, z, u)", {(1,), (2,), (3,)}),
+        ("(r(x, y)) -: s(x, y)\n(r(x, y)) -: c(y)\n"
+         "ans(x) :- s(x, y), c(y), s(x, w), c(w)",
+         {(1,), (2,), (3,), (7,), (9,)}),
+        ("(d(y)) -: t(y, y, 1, z)\n"
+         "ans(c) :- t(a, a, a, u), t(c, b, c, v), t(b, c, b, w)", {(1,)}),
+        ("(d(x), d(y)) -: p(x, x, x, y)\n"
+         "ans(a) :- p(b, c, a, c), p(b, k, k, a)", {(1,), (2,), (3,)}),
+        ("ans(x) :- r(x, y), r(x, 8)", {(9,)}),
+        ("ans(x) :- r(x, y), r(x, w), (w > 1)", {(9,)}),
+        ("ans(count(x)) :- r(x, y), r(x, w)", {(5,)}),
+    ],
+)
+def test_each_atom_of_a_predicate_is_rewritten(query, expected):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,), (3,)], name="d")
+    nl.add_tuple_set([(9, 8), (7, 1)], name="r")
+    assert set(nl.execute_datalog_program(
+        "(d(x)) -: r(x, z)\n(d(y)) -: g(y, v, y)\n" + query
+    )) == expected
+
+
 def test_a_variable_of_the_query_named_as_a_renamed_one():
     """The step on the second atom renames ``x`` to ``x2``."""
     nl = NeurolangPDL()
