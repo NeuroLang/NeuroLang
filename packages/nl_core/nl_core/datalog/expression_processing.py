@@ -606,14 +606,14 @@ def dependency_matrix(datalog, rules=None, instance=None):
         ix_head = idb_symbols.index(head_functor)
         for predicate in extract_logic_atoms(rule.antecedent):
             functor = predicate.functor
-            if (
+            if functor in idb_symbols:
+                ix_functor = idb_symbols.index(functor)
+                dependency_matrix[ix_head, ix_functor] += 1
+            elif (
                 functor in edb or functor in constraint_symbols
                 or functor in existential_symbols
             ):
                 continue
-            elif functor in idb_symbols:
-                ix_functor = idb_symbols.index(functor)
-                dependency_matrix[ix_head, ix_functor] += 1
             elif (
                 isinstance(functor, Symbol)
                 and functor not in previous_symbols

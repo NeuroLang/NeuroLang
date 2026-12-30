@@ -90,6 +90,8 @@ Unreleased
 - A constraint of a predicate that also has a rule is applied: with
   ``(d(x)) -: c(x)`` and ``c(x) :- e(x)``, a query of ``c`` gave the rows of
   the rule only.
+- A constraint that reads the relation of another constraint is applied, as
+  ``(has(x, z)) -: g(x)`` after ``(d(x)) -: has(x, z)``; it gave no row.
 - An answer of probability 0 has no row, whichever solver answers: weighted
   model counting gave a row of probability 0, as for ``ans(PROB) :- ~q('a')``
   where ``q('a')`` has probability 1 or in recursive programs, that rules,
