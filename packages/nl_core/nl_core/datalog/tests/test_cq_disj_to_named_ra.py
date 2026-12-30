@@ -396,6 +396,18 @@ def test_extended_projection_algebraic_expression():
     )
 
 
+def test_a_builtin_of_constants_is_its_value():
+    def scaled(a, k=1):
+        return a * k
+
+    inner = C_(add)(C_(3), C_(3))
+    tr = TranslateToNamedRA()
+
+    assert tr.walk(C_(gt)(inner, C_(1))) == C_(True)
+    assert tr.walk(F_(C_(scaled), (C_(2),), {"k": C_(5)})) == C_(10)
+    assert tr.walk(F_(C_(scaled), (inner,), {"k": C_(5)})) == C_(30)
+
+
 @pytest.mark.parametrize("swap", [False, True])
 def test_equality_expression_with_bound_variable_is_selection(swap):
     x = S_("x")
