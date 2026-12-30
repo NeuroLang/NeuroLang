@@ -10,6 +10,7 @@ import pytest
 
 from nl_expr.exceptions import NeuroLangException
 from ...frontend import NeurolangDL, NeurolangPDL
+from ...regions import Region, SphericalVolume
 
 Q = {("a",): 0.5, ("b",): 0.4}
 LINKS = {("a", "b"): 0.5, ("b", "c"): 0.3, ("z", "c"): 0.2, ("c", "a"): 0.6}
@@ -201,3 +202,17 @@ def test_a_fact_written_again_after_a_query_counts_once(engine):
     assert solve("ans(sum(x)) :- em(x)") == [(10,)]
     nl.execute_datalog_program("em(2)\nem(2)")
     assert solve("ans(sum(x)) :- em(x)") == [(12,)]
+
+
+def test_a_region_of_another_kind_written_after_a_query():
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(SphericalVolume((0, 0, 0), 2),)], name="em")
+    box = Region((0, 0, 0), (1, 1, 1))
+    for _ in range(2):
+        with nl.scope:
+            nl.execute_datalog_program("ans(count(x)) :- em(x)")
+        with nl.environment as e:
+            e.em[box] = True
+    with nl.scope:
+        result = nl.execute_datalog_program("ans(count(x)) :- em(x)")
+        assert [tuple(row) for row in result] == [(2,)]
