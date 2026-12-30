@@ -145,6 +145,10 @@ class TypedSymbolTable(collections.abc.MutableMapping):
 
         return ret
 
+    def is_own(self, key):
+        """Whether *key* is of the table, not of a scope enclosing it."""
+        return key in self._symbols
+
     def create_scope(self):
         subscope = TypedSymbolTable(enclosing_scope=self)
         return subscope

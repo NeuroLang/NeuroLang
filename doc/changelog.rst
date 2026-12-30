@@ -94,6 +94,8 @@ Unreleased
   the import.
 - A fact written again after a query counts once: with ``em(9)`` written
   twice, a query between them, ``sum(x)`` gave 18.
+- A fact written in ``with nl.scope:`` goes with the scope: added to a
+  relation that existed before the block, it stayed after it.
 - A constraint of a predicate that also has a rule is applied: with
   ``(d(x)) -: c(x)`` and ``c(x) :- e(x)``, a query of ``c`` gave the rows of
   the rule only.
