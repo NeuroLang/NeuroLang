@@ -1683,6 +1683,25 @@ def test_the_label_of_a_class_beside_its_type(body, head, expected):
     assert rows == expected
 
 
+@pytest.mark.parametrize("negation", ["closed", "open"])
+@pytest.mark.parametrize("facts, expected", [
+    ("", set()), ("ex:Course('Logic')\n", {("Logic", "course")}),
+])
+def test_the_type_of_a_class_without_axioms(facts, expected, negation):
+    nl = NeurolangPDL()
+    nl.load_ontology(
+        io.StringIO(DEANS_WITH_LABELS.split(":Dean a")[0]
+                    + ':Course a owl:Class ; rdfs:label "course" .'),
+        format="turtle", individuals=True, names="prefixed",
+        prefixes={"ex": "http://ex.org/"}, negation=negation,
+    )
+    query = "rdf:type(x, k), rdfs:label(k, 'course')"
+    assert _rows(
+        nl, f"{facts}ans(x, l) :- {query}, rdfs:label(k, l)"
+    ) == expected
+    assert _rows(nl, f"{facts}ans(x) :- {query}") == {(x,) for x, _ in expected}
+
+
 @pytest.mark.parametrize("body, expected", [
     ("rdf:type(y, k)", {"Ana", "Luis", "http://ex.org/Juan"}),
     ("staff(y, n), ~rdf:type(y, k)", set()),
@@ -2766,6 +2785,11 @@ def test_a_constraint_and_a_rule_of_one_predicate_with_probabilities():
          {(6,)}),
         ("(d(x)) -: c(x)\n(c(x)) -: d2(x, 7)\nans(sum(x)) :- d2(x, y)",
          {(12,)}),
+        ("(d(x)) -: has(x, z)\nans(sum(x * 2)) :- has(x, z), lab(g, x)",
+         {(8,)}),
+        ("(d(x)) -: r(x, w)\n(d2(x, y)) -: r(x, y)\n"
+         "ans(sum(y + u)) :- r(y, u)",
+         {(13,)}),
     ],
 )
 def test_an_aggregate_reads_a_row_of_a_constraint_once_per_binding(

@@ -181,8 +181,11 @@ class ExtractFreeVariablesRightImplicationWalker(ExtractFreeVariablesWalker):
 
 
 def _arguments(formula):
-    """The arguments of an atom, the symbols of a negated one."""
-    return getattr(formula, "args", formula._symbols)
+    """The arguments of an atom of a relation, the symbols of another
+    formula, as of ``¬p(x)`` or ``v = x + y``."""
+    if isinstance(getattr(formula, "functor", None), Symbol):
+        return formula.args
+    return formula._symbols
 
 
 def _existential_variables(sigma):
