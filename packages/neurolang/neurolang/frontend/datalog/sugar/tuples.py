@@ -382,7 +382,9 @@ class DesugarTuplesMixin(PatternWalker):
                 )) if isinstance(arg, AggregationApplication) else arg
                 for arg in head.args
             )),
-            Conjunction((rule.antecedent, *equalities(names))),
+            Conjunction((
+                *extract_conjuncts(rule.antecedent), *equalities(names)
+            )),
         ))
 
     @add_match(RightImplication, is_sugared)
