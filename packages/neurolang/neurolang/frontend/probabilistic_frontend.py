@@ -1036,10 +1036,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         # ``Dean(x) -> exists y. headOf(x, y)``, is queried as an EDB one:
         # its constraints are not rules to solve, they rewrite the rule.
         symbol_entry = self.program_ir.symbol_table.get(query_pred_symb, None)
-        if any(
-            isinstance(rule, RightImplication)
-            for rule in iter_implications(symbol_entry)
-        ):
+        if query_pred_symb in self.program_ir.categorized_constraints:
             symbol_entry = None
         if _solved_as_query_rule(head, symbol_entry):
             is_edb = symbol_entry is None or isinstance(

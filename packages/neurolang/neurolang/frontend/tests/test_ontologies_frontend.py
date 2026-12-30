@@ -2591,6 +2591,42 @@ def test_rule_behind_a_constraint_of_a_predicate_with_facts():
     assert set(answer) == {("bob",), ("eve",), ("zed",)}
 
 
+def pdl_with_facts():
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,), (3,)], name="d")
+    nl.add_tuple_set([(5,)], name="e")
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, 1), (0.4, 2)], name="pn"
+    )
+    return nl
+
+
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        ("ans(x) :- c(x)", {(1,), (2,), (3,), (5,)}),
+        ("ans(count(x)) :- c(x)", {(4,)}),
+        ("k(x) :- c(x)\nans(x) :- k(x)", {(1,), (2,), (3,), (5,)}),
+        ("ans(1) :- c(2)", {(1,)}),
+        ("ans(x) :- d(x), ~c(x)", set()),
+    ],
+)
+def test_a_constraint_and_a_rule_of_one_predicate(program, expected):
+    nl = pdl_with_facts()
+    answer = nl.execute_datalog_program(
+        "(d(x)) -: c(x)\nc(x) :- e(x)\n" + program
+    )
+    assert set(answer) == expected
+
+
+def test_a_constraint_and_a_rule_of_one_predicate_with_probabilities():
+    nl = pdl_with_facts()
+    answer = nl.execute_datalog_program(
+        "(pn(x)) -: c(x)\nc(x) :- e(x)\nans(x, PROB) :- c(x)"
+    )
+    assert set(answer) == {(1, 0.5), (2, 0.4), (5, 1.0)}
+
+
 @pytest.mark.parametrize("with_facts", [True, False])
 def test_solve_all_has_what_is_chased_into_a_predicate(with_facts):
     nl = NeurolangPDL()
