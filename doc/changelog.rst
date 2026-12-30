@@ -95,6 +95,9 @@ Unreleased
 - An aggregate over a predicate of a constraint reads a value once per
   binding of the body, as over one of a rule: ``sum(x)`` took equal values
   once.
+- An aggregate of an expression, ``sum(x * two)``, ``max(inc(y))``, reads the
+  constants of the session, the functions added from Python and the equalities
+  of the body; it gave wrong sums or an error.
 - An answer of probability 0 has no row, whichever solver answers: weighted
   model counting gave a row of probability 0, as for ``ans(PROB) :- ~q('a')``
   where ``q('a')`` has probability 1 or in recursive programs, that rules,

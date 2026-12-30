@@ -16,8 +16,9 @@ from functools import wraps
 from operator import contains, eq, floordiv
 from typing import Any
 
+from nl_core.datalog.aggregation import is_builtin_aggregation_functor
 from nl_core.datalog.constraints_representation import RightImplication
-from nl_core.datalog.expressions import is_literal
+from nl_core.datalog.expressions import AggregationApplication, is_literal
 from nl_core.datalog.range_restriction import bound_variables
 from nl_expr.exceptions import (
     ForbiddenExpressionError,
@@ -281,6 +282,15 @@ class NameExpressions(NameLiterals):
         return self.names.setdefault(expression, Symbol.fresh())
 
 
+def is_computed(term, body):
+    """Whether *term* is an expression of a variable of *body*."""
+    return isinstance(term, FunctionApplication) and not (
+        extract_logic_free_variables(term).isdisjoint(
+            extract_logic_free_variables(body)
+        )
+    )
+
+
 def equalities(names):
     """The equality of each variable with the expression it names."""
     return tuple(EQ(name, value) for value, name in names.items())
@@ -345,6 +355,35 @@ class DesugarTuplesMixin(PatternWalker):
     )
     def desugar_tuples(self, rule):
         return self.walk(DesugarTuples(self.symbol_table).walk(rule))
+
+    @add_match(
+        Implication(FunctionApplication, ...),
+        lambda rule: any(
+            is_computed(term, rule.antecedent)
+            for arg in rule.consequent.args
+            if isinstance(arg, AggregationApplication)
+            for term in arg.args
+        ) and not any(  # an aggregate inside it would read one value
+            is_builtin_aggregation_functor(getattr(e, "functor", None))
+            for arg in rule.consequent.args
+            for _, e in expression_iterator(getattr(arg, "args", ()))
+        ),
+    )
+    def name_aggregated_expression(self, rule):
+        """P(x, sum(f(y))) ← φ ≡ P(x, sum(v)) ← φ, v == f(y)."""
+        names = {}
+        name = NameExpressions(names)
+        head = rule.consequent
+        return self.walk(rule.apply(
+            head.functor(*(
+                AggregationApplication(arg.functor, tuple(
+                    name.walk(term) if is_computed(term, rule.antecedent)
+                    else term for term in arg.args
+                )) if isinstance(arg, AggregationApplication) else arg
+                for arg in head.args
+            )),
+            Conjunction((rule.antecedent, *equalities(names))),
+        ))
 
     @add_match(RightImplication, is_sugared)
     def refuse_tuples_in_constraint(self, constraint):

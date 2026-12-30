@@ -68,6 +68,7 @@ AGG_SUM = Symbol("sum")
 AGG_STD = Symbol("std")
 AGG_MIN = Symbol("min")
 AGG_AVG = Symbol("avg")
+AGG_PERCENTILE = Symbol("percentile")
 
 
 def aggregated_column(position):
@@ -79,7 +80,8 @@ def aggregated_column(position):
 
 def is_builtin_aggregation_functor(functor):
     return functor in (
-        AGG_MAX, AGG_MIN, AGG_MEAN, AGG_AVG, AGG_COUNT, AGG_SUM, AGG_STD
+        AGG_MAX, AGG_MIN, AGG_MEAN, AGG_AVG, AGG_COUNT, AGG_SUM, AGG_STD,
+        AGG_PERCENTILE
     )
 
 
