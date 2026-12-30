@@ -1433,6 +1433,76 @@ def _contrast_measures():
     return nl
 
 
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        ("(d(x)) -: has(x, z)\n(has(x, z)) -: g(x)\nans(x) :- g(x)",
+         {(1,), (2,), (3,)}),
+        ("(d(x)) -: has(x, z)\n(has(x, z), d(x)) -: g(x)\nans(x) :- g(x)",
+         {(1,), (2,), (3,)}),
+        ("(d(x)) -: has(x, z)\n"
+         "(has(x, z), (x > 1)) -: g(x, z)\n"
+         "ans(x) :- g(x, z)",
+         {(2,), (3,)}),
+        ("(d(x)) -: has(x, z)\n(has(x, z), (x > 1)) -: g(x)\nans(x) :- g(x)",
+         {(2,), (3,)}),
+        ("(d(x)) -: has(x, z)\n"
+         "(has(x, z), (z > 1)) -: g(x, z)\n"
+         "ans(x) :- g(x, z)",
+         set()),
+        ("(d2(x, z), (z > 1)) -: g(x, z)\nans(x, z) :- g(x, z)",
+         {(1, 2), (2, 3)}),
+        ("(d(x)) -: has(x, z)\n"
+         "(has(x, z), ~e(x), (x > 1)) -: g(x, z)\n"
+         "ans(x) :- g(x, z)",
+         {(2,), (3,)}),
+        ("(d(x)) -: has(x, z)\n"
+         "(has(x, z), (e(x) | (x > 2))) -: g(x, z)\n"
+         "ans(x) :- g(x, z)",
+         {(3,)}),
+        ("(d(x) | e(x)) -: c(x)\nans(x) :- c(x)",
+         {(1,), (2,), (3,), (5,)}),
+        ("(~e(x), d(x)) -: c(x)\nans(x) :- c(x)",
+         {(1,), (2,), (3,)}),
+        ("(exists(y; d2(x, y))) -: c(x)\nans(x) :- c(x)",
+         {(1,), (2,)}),
+        ("(d2(x, y)) -: q(x, y)\n"
+         "(q(x, y), q(y, z)) -: q(x, z)\n"
+         "ans(x, y) :- q(x, y)",
+         {(1, 1), (1, 2), (1, 3), (2, 1), (2, 2), (2, 3)}),
+        ("(d(x)) -: has(x, z)\n"
+         "(has(x, z)) -: has2(z, x)\n"
+         "(has2(z, x)) -: g(x)\n"
+         "ans(x) :- g(x)",
+         {(1,), (2,), (3,)}),
+        ("(d2(x, y)) -: has(y, w)\nans(y) :- d(y), has(y, u)",
+         {(1,), (2,), (3,)}),
+        ("(d2(x, y)) -: has(y, w)\n(has(x, y)) -: g(x)\nans(x) :- g(x)",
+         {(1,), (2,), (3,)}),
+        ("(d(x)) -: has(x, z)\n"
+         "(has(x, y), has(y, z)) -: has(x, z)\n"
+         "ans(x) :- has(x, z)",
+         {(1,), (2,), (3,)}),
+        ("(e(z)) -: r(z, z)\n"
+         "(r(x, z)) -: has(z, z)\n"
+         "(has(x, y)) -: r(x, y)\n"
+         "ans(y, z) :- r(z, y)",
+         {(5, 5)}),
+        ("(pn(x)) -: has(x, z)\n"
+         "(has(x, z), (x > 1)) -: g(x)\n"
+         "ans(x, PROB) :- g(x)",
+         {(2, 0.4)}),
+    ],
+)
+def test_a_constraint_after_a_constraint(program, expected):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,), (3,)], name="d")
+    nl.add_tuple_set([(5,)], name="e")
+    nl.add_tuple_set([(1, 1), (1, 2), (2, 1), (2, 3)], name="d2")
+    nl.add_probabilistic_facts_from_tuples([(0.5, 1), (0.4, 2)], name="pn")
+    assert set(nl.execute_datalog_program(program)) == expected
+
+
 def test_constraints_apply_to_the_instances_a_rule_derives():
     """``c:K(s) :- two_back(s)`` makes ``s1`` a ``c:K``, which measures
     some ``c:WM``, a ``c:CC``: the rule is solved with the query, in the

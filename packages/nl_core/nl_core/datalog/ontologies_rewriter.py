@@ -206,7 +206,7 @@ def projecting_rules(constraints):
     return tuple(
         Implication(sigma.consequent, sigma.antecedent)
         for sigmas in constraints.values() for sigma in sigmas
-        if _projects(sigma)
+        if _projects(sigma) and not _existential_variables(sigma)
     )
 
 

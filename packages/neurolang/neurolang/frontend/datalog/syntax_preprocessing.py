@@ -1,4 +1,6 @@
-from nl_core.datalog.expression_processing import extract_logic_free_variables
+from nl_core.datalog.expression_processing import (
+    conjunct_if_needed, extract_logic_free_variables,
+)
 from nl_core.datalog.negation import is_conjunctive_negation
 from nl_expr.expression_walker import (
     ExpressionWalker, PatternWalker, add_match,
@@ -30,6 +32,13 @@ from .sugar import (
     AggregatesAsRules, TranslateProbability, TranslateProbabilityMixin,
 )
 from .sugar.tuples import with_session_values
+
+
+def is_relational_atom(formula):
+    """Whether *formula* is an atom of a relation, not of an operator."""
+    return isinstance(formula, FunctionApplication) and isinstance(
+        formula.functor, Symbol
+    )
 
 
 class ProbFol2DatalogMixin(PatternWalker):
@@ -172,20 +181,36 @@ class ProbFol2DatalogMixin(PatternWalker):
             raise Fol2DatalogTranslationException(str(e)) from e
         return self.walk(program)
 
-    @add_match(RightImplication, lambda constraint: not all(
-        isinstance(formula, FunctionApplication)
-        and isinstance(formula.functor, Symbol)
-        for formula in extract_conjuncts(constraint.antecedent)
+    # one that reads its own head, as transitivity, is for the chase
+    @add_match(RightImplication(Conjunction, ...), lambda constraint: (
+        constraint.consequent.functor not in constraint.antecedent._symbols
+        and extract_logic_free_variables(constraint.antecedent)
+        - extract_logic_free_variables(constraint.consequent)
     ))
-    def constraint_body_as_rule(self, constraint):
-        """A constraint whose body is not a conjunction of atoms of
-        relations: φ(x, y) → c(x, z) ≡ ∃b: b(x) ← φ(x, y), b(x) → c(x, z)."""
+    def constraint_that_projects(self, constraint):
+        """φ(x, y) → c(x, z) ≡ b(x) → c(x, z), b(x) ← φ(x, y)."""
         body = Symbol.fresh()(*(
             extract_logic_free_variables(constraint.antecedent)
             & extract_logic_free_variables(constraint.consequent)
         ))
         self.walk(Implication(body, constraint.antecedent))
         return self.walk(constraint.apply(body, constraint.consequent))
+
+    @add_match(RightImplication, lambda constraint: not all(
+        map(is_relational_atom, extract_conjuncts(constraint.antecedent))
+    ))
+    def constraint_body_as_rule(self, constraint):
+        """r(x, y) ∧ φ(x) → c(x, y) ≡
+        r(x, y) ∧ b(x) → c(x, y), b(x) ← r(x, y), φ(x)."""
+        formulas = extract_conjuncts(constraint.antecedent)
+        atoms = tuple(filter(is_relational_atom, formulas))
+        body = Symbol.fresh()(*extract_logic_free_variables(Conjunction(
+            tuple(f for f in formulas if f not in atoms)
+        )))
+        self.walk(Implication(body, constraint.antecedent))
+        return self.walk(constraint.apply(
+            conjunct_if_needed((*atoms, body)), constraint.consequent
+        ))
 
 
 class TranslateRuleToDatalog(
