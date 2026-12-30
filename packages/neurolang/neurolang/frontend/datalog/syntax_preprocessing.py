@@ -1,4 +1,6 @@
-from nl_core.datalog.expression_processing import extract_logic_free_variables
+from nl_core.datalog.expression_processing import (
+    conjunct_if_needed, extract_logic_free_variables,
+)
 from nl_core.datalog.negation import is_conjunctive_negation
 from nl_expr.expression_walker import (
     ExpressionWalker, PatternWalker, add_match,
@@ -180,12 +182,6 @@ class ProbFol2DatalogMixin(PatternWalker):
             raise Fol2DatalogTranslationException(str(e)) from e
         return self.walk(program)
 
-    @add_match(RightImplication(Conjunction((FunctionApplication,)), ...))
-    def constraint_of_one_atom(self, constraint):
-        """⋀(r(x, y)) → c(x) ≡ r(x, y) → c(x)."""
-        (atom,), head = constraint.antecedent.formulas, constraint.consequent
-        return self.walk(constraint.apply(atom, head))
-
     # one that reads its own head, as transitivity, is for the chase
     @add_match(RightImplication(Conjunction, ...), lambda constraint: (
         constraint.consequent.functor not in constraint.antecedent._symbols
@@ -214,7 +210,7 @@ class ProbFol2DatalogMixin(PatternWalker):
         )))
         self.walk(Implication(body, constraint.antecedent))
         return self.walk(constraint.apply(
-            Conjunction((*atoms, body)), constraint.consequent
+            conjunct_if_needed((*atoms, body)), constraint.consequent
         ))
 
 
