@@ -693,16 +693,18 @@ class NeurolangPDL(QueryBuilderDatalog):
                 for row in relation.value.unwrap()
             }
 
-    def _type_bridges(self):
+    def _type_bridges(self, bodies):
         """
         The rules that make the instances of the classes of the
         ontologies from ``rdf:type``, RDF's meaning of it: ``C(x) :-
         rdf:type@files(x, <C>)`` for the types the files state, and, for a
         rule ``rdf:type(x, t) :- body`` of the program, ``C(x) :- body``
         with ``t`` the IRI of ``C``.  Only for the classes of which they
-        give an instance: the rewriting drops the rewritings over the
-        others.  Each class takes its instances from the data that type
-        them, of whatever type their values are.
+        give an instance, as the rewriting drops the rewritings over the
+        others, and for those that nothing defines and the rules or the
+        ``bodies`` of the query read: they have no row.  Each class takes
+        its instances from the data that type them, of whatever type their
+        values are.
         """
         if (
             self._type_predicate is None
@@ -711,12 +713,22 @@ class NeurolangPDL(QueryBuilderDatalog):
             return ()
         x = Symbol.fresh()
         stated = Symbol(f"{self._type_predicate}@files")
+        undefined = {s.name for s in set().union(*(
+            e._symbols for e in
+            (*bodies, *self.program_ir.intensional_database().values())
+        )).difference(
+            self.program_ir.symbol_table,
+            self.program_ir.constraints()._symbols,
+        )}
         bridges = [
             Implication(
                 Symbol(self._class_names[iri])(x),
                 stated(x, Constant[str](iri)),
             )
-            for iri in sorted({c for _, c in self._stated_types})
+            for iri in sorted({c for _, c in self._stated_types} | {
+                iri for iri, name in self._class_names.items()
+                if name in undefined
+            })
         ]
         rules = self.program_ir.symbol_table.get(
             Symbol(self._type_predicate)
@@ -823,11 +835,6 @@ class NeurolangPDL(QueryBuilderDatalog):
                 a for a in extract_logic_atoms(rule.antecedent)
                 if a.functor == atom.functor and a.args[1] == k
             ]
-            # rdf:type of a class nothing defines stays: the instances stated
-            defined = {
-                *self.program_ir.symbol_table,
-                *self.program_ir.constraints()._symbols,
-            }
             rules = [
                 Implication(
                     rule.consequent,
@@ -835,8 +842,7 @@ class NeurolangPDL(QueryBuilderDatalog):
                         ReplaceExpressionWalker({
                             k: Constant[str](iri),
                             **{a: Symbol(self._class_names[iri])(a.args[0])
-                               for a in types
-                               if self._class_names[iri] in defined},
+                               for a in types},
                         }).walk, formulas
                     ))),
                 )
@@ -980,7 +986,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         )
         """
         if not self._bridging:
-            bridges = self._type_bridges()
+            bridges = self._type_bridges(self._query_bodies(predicate))
             if bridges:
                 self._bridging = True
                 try:
