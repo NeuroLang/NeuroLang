@@ -1,0 +1,27 @@
+# Amendment 28, analyse28.py, sonnet: 192 questions, 38 concepts, runs 1; differences in Brier score x 1000
+
+PRIMARY, NeuroLang minus LLM alone: -57.82 [-71.06, -46.14]: SUCCESS, better calibrated
+BOUND ON THE CLAIM, NeuroLang minus one number per question type: -3.23 [-6.00, -0.59]: better than a base rate
+
+Secondary, Brier score x 1000
+  NeuroLang minus one number per type: -3.23 [-6.00, -0.59]
+  NeuroLang minus one number: -7.74 [-12.43, -3.67]
+  NeuroLang minus concept left out: -0.77 [-2.38, +0.51]
+  NeuroLang minus reference: -0.02 [-0.21, +0.12]
+Secondary, log score x 1000, probabilities cut to [0.001, 0.999]
+  NeuroLang minus LLM alone: -153.3 [-185.5, -124.2]
+
+                         rms error                 slope    intercept at slope 1  reliability  resolution   stated/observed in five equal-count bins
+LLM alone                    0.247  +0.68 [+0.54, +0.87]    -1.52 [-1.75, -1.31]      0.05327     0.00349   0.079/0.036 0.182/0.057 0.273/0.079 0.396/0.146 0.583/0.195
+NeuroLang                    0.057  +0.92 [+0.81, +1.04]    -0.09 [-0.30, +0.09]      0.00041     0.00614   0.026/0.023 0.044/0.038 0.075/0.081 0.125/0.131 0.284/0.240
+one number per type          0.080  +1.03 [+0.79, +1.25]    -0.11 [-0.31, +0.06]      0.00014     0.00378   0.047/0.049 0.062/0.045 0.092/0.087 0.131/0.119 0.229/0.213
+one number                   0.105
+concept left out             0.063  +0.88 [+0.76, +0.99]    -0.08 [-0.29, +0.10]      0.00021     0.00602   0.023/0.030 0.047/0.052 0.073/0.070 0.130/0.113 0.274/0.248
+reference                    0.057  +0.92 [+0.81, +1.04]    -0.09 [-0.30, +0.09]      0.00046     0.00600   0.026/0.023 0.044/0.038 0.075/0.081 0.123/0.134 0.284/0.237
+
+Answers: missing, outside of [0, 1], equal to 0, more than 0.2 from the reference, within the tolerance of Amendment 27
+  LLM alone: 0, 0, 0, 78, 1 of 192
+  NeuroLang: 0, 0, 0, 0, 191 of 192
+
+By question type, NeuroLang minus LLM alone, Brier x 1000, no interval: any -84.06, either -143.49, onlyfirst -30.48, given -57.84, reverse -4.60, any-net -77.33, both-net -26.23, given-net -38.51
+Billed: 11.44 USD

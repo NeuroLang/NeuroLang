@@ -1,0 +1,37 @@
+# Amendment 28, analyse28.py, qwen: 192 questions, 38 concepts, runs 3; differences in Brier score x 1000
+
+SECONDARY, second model, NeuroLang minus LLM alone: -87.73 [-115.63, -58.82]: SUCCESS, better calibrated
+BOUND ON THE CLAIM, NeuroLang minus one number per question type: +19.89 [+5.54, +37.19]: NOT shown to beat a base rate, to be said in the paper
+
+Secondary, Brier score x 1000
+  NeuroLang minus SQL: +5.07 [-12.50, +25.05]
+  NeuroLang minus LLM alone + base rate: -19.01 [-38.59, +2.61]
+  LLM alone + base rate minus LLM alone: -68.72 [-85.70, -53.39]
+  SQL minus LLM alone: -92.80 [-116.21, -69.81]
+  NeuroLang minus one number per type: +19.89 [+5.54, +37.19]
+  NeuroLang minus one number: +15.38 [+0.60, +33.38]
+  NeuroLang minus concept left out: +22.35 [+7.87, +39.95]
+  NeuroLang minus reference: +23.10 [+8.93, +40.55]
+Secondary, log score x 1000, probabilities cut to [0.001, 0.999]
+  NeuroLang minus LLM alone: -130.0 [-241.4, -2.6]
+  NeuroLang minus LLM alone + base rate: +36.5 [-61.4, +151.5]
+  NeuroLang minus SQL: +88.3 [-13.8, +208.6]
+
+                         rms error                 slope    intercept at slope 1  reliability  resolution   stated/observed in five equal-count bins
+LLM alone                    0.338  +0.29 [+0.19, +0.39]    -1.99 [-2.32, -1.67]      0.10257     0.00138   0.054/0.047 0.134/0.075 0.284/0.109 0.477/0.128 0.749/0.152
+LLM alone + base rate        0.213  +0.37 [+0.27, +0.48]    -1.12 [-1.41, -0.82]      0.03453     0.00192   0.035/0.043 0.077/0.077 0.135/0.092 0.261/0.128 0.562/0.171
+NeuroLang                    0.162  +0.17 [+0.10, +0.36]    -0.42 [-0.79, -0.13]      0.00537     0.00526   0.026/0.025 0.045/0.040 0.079/0.087 0.132/0.133 0.390/0.226
+SQL                          0.146  +0.40 [+0.30, +0.53]    -0.51 [-0.77, -0.30]      0.00681     0.00516   0.026/0.026 0.047/0.042 0.087/0.087 0.150/0.129 0.410/0.227
+one number per type          0.080  +1.03 [+0.79, +1.25]    -0.11 [-0.31, +0.06]      0.00014     0.00378   0.047/0.049 0.062/0.045 0.092/0.087 0.131/0.119 0.229/0.213
+one number                   0.105
+concept left out             0.063  +0.88 [+0.76, +0.99]    -0.08 [-0.29, +0.10]      0.00021     0.00602   0.023/0.030 0.047/0.052 0.073/0.070 0.130/0.113 0.274/0.248
+reference                    0.057  +0.92 [+0.81, +1.04]    -0.09 [-0.30, +0.09]      0.00046     0.00600   0.026/0.023 0.044/0.038 0.075/0.081 0.123/0.134 0.284/0.237
+
+Answers: missing, outside of [0, 1], equal to 0, more than 0.2 from the reference, within the tolerance of Amendment 27
+  LLM alone: 72, 0, 0, 269, 5 of 576
+  LLM alone + base rate: 145, 0, 0, 134, 6 of 576
+  NeuroLang: 1, 0, 0, 16, 555 of 576
+  SQL: 1, 0, 0, 28, 451 of 576
+
+By question type, NeuroLang minus LLM alone, Brier x 1000, no interval: any -146.44, either -195.34, onlyfirst -59.10, given -67.45, reverse +146.94, any-net -168.43, both-net -92.26, given-net -119.77
+Billed: 0.00 USD
