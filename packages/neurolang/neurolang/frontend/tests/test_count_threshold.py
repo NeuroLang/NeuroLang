@@ -790,3 +790,30 @@ def test_the_documented_limits_of_the_count_are_the_configured_ones():
     assert f"The number ``k`` is at most about {k}:" in text
     assert f"bear {conjuncts} of them" in text
     assert f"(at most about {k})" in " ".join(prompts.read_text().split())
+
+
+@pytest.mark.parametrize("comparison", ["==", ">="])
+@pytest.mark.parametrize("k", range(4))
+@pytest.mark.parametrize("disjuncts, holds", [
+    ("groups(h), flag(g) | groups(g), flag(h)",
+     lambda flags, g, h: g in flags or h in flags),
+    ("flag(g), flag(h) | groups(h)", lambda flags, g, h: True),
+], ids=["of_two_conjunctions", "with_a_certain_disjunct"])
+def test_a_count_over_a_body_with_an_or_ends(
+    disjuncts, holds, k, comparison
+):
+    """Ordering the joins of the body used to go on without end."""
+    def counts(chosen, world):
+        flags = {g for _, (g,) in world}
+        return {
+            (g,): sum(holds(flags, g, h) for h in GROUPS) for g in GROUPS
+        }
+
+    found = _by_group(
+        "ans(g, p) :- PROB[COUNT(h; groups(g), groups(h), "
+        f"({disjuncts})) {comparison} {k}] = p",
+        lifted_only=False
+    )
+    _assert_close(
+        found, _expected(_distribution(counts, ["flag"]), comparison, k)
+    )
