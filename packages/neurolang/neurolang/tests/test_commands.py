@@ -1,4 +1,5 @@
 import sys
+import warnings
 from collections import namedtuple
 from pathlib import Path
 from unittest.mock import patch
@@ -386,6 +387,33 @@ def test_a_module_uses_the_values_named_before_its_import(
         f'w := 3\n.import("{module}")\n{query}'
     )
     assert _rows(result) == {(3,)}
+
+
+@pytest.mark.parametrize("program", [
+    'u(x) :- d(x)\n.import("{module}")',
+    '.import("{module}")\nu(x) :- d(x)',
+    'u(1)\nu(2)\n.import("{module}")',
+    '1.0::u(1)\n1.0::u(2)\n.import("{module}")',
+])
+def test_a_module_reads_the_predicates_of_the_program(tmp_path, program):
+    """Without a warning that they are not defined."""
+    module = _write(tmp_path / "module.dl", "h(x) :- u(x)\n")
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,)], name="d")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        result = nl.execute_datalog_program(
+            program.replace("{module}", str(module))
+            + "\nans(x, PROB) :- h(x)"
+        )
+    assert _rows(result) == {(1, 1.0), (2, 1.0)}
+
+
+def test_a_module_that_reads_a_predicate_without_definition_warns(tmp_path):
+    module = _write(tmp_path / "module.dl", "h(x) :- unknown(x)\n")
+    nl = NeurolangPDL()
+    with pytest.warns(UserWarning, match="Symbol unknown used in rule body"):
+        nl.execute_datalog_program(f'u(1)\n.import("{module}")')
 
 
 def test_import_paths_are_relative_to_the_importing_file(tmp_path):
