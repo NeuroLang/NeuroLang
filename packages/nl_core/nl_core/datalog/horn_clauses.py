@@ -305,7 +305,7 @@ def convert_srnf_to_horn_clauses(head, expression, symbol_table=None):
             )
         )
 
-    stack = [(head, expression, set())]
+    stack = [(head, expression, set(), ())]
     processed = []
     # The heads of the auxiliary queries do not restrict the variables of
     # their subqueries: an auxiliary query would then depend on itself,
@@ -314,17 +314,32 @@ def convert_srnf_to_horn_clauses(head, expression, symbol_table=None):
     converter = ConvertSRNFToHornClause()
 
     while stack:
-        head, exp, restrictive_atoms = stack.pop()
+        head, exp, restrictive_atoms, bound = stack.pop()
         body, remainder = converter.walk(exp)
         body = _restrict_variables(
             head, body, restrictive_atoms, symbol_table
         )
+        # a disjunction beside this one that restricts all its variables
+        # reads no other: it can restrict those that no atom does
+        missing = extract_logic_free_variables(
+            head
+        ) - _restricted_variables(body, symbol_table)
+        body = tuple(
+            atom for atom in bound
+            if not missing.isdisjoint(extract_logic_free_variables(atom))
+        ) + body
         auxiliary_heads |= {r[0].functor for r in remainder}
         restrictive_atoms = restrictive_atoms | {
             atom for atom in _restrictive_atoms(body, symbol_table)
             if atom.functor not in auxiliary_heads
         }
-        remainder = [r + (restrictive_atoms,) for r in remainder]
+        bound = tuple(
+            atom for atom in body if atom in dict(remainder) and all(
+                range_restricted_variables(exp).issuperset(atom.args)
+                for new_head, exp in remainder if new_head == atom
+            )
+        )
+        remainder = [r + (restrictive_atoms, bound) for r in remainder]
         processed.append(_to_horn_clause(head, body))
         stack += remainder
 
