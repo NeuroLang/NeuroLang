@@ -1660,6 +1660,79 @@ def test_rdf_type_in_a_question_names_the_class_by_its_label():
     assert _rows(nl, heads + "rdfs:label(k, 'nothing'))") == set()
 
 
+@pytest.mark.parametrize("body, head, expected", [
+    ("rdfs:label(k, 'professor'), rdfs:label(k, l)", "x, l", "professor"),
+    ("rdfs:label(k, l), rdfs:label(k, 'professor')", "x, l", "professor"),
+    ("rdfs:label(k, 'professor'), ~rdfs:label(k, 'unit'), rdfs:label(k, l)",
+     "x, l", "professor"),
+    ("rdfs:label(k, 'professor'), rdfs:subClassOf(j, k)", "x, j",
+     "http://ex.org/Dean"),
+    # no atom names the class: each one is its own, as before
+    ("rdfs:label(k, l)", "x, l", None),
+])
+def test_the_label_of_a_class_beside_its_type(body, head, expected):
+    """Another atom with the class, as its label, does not lose the
+    instances of the subclasses of the class a label names."""
+    nl = _labelled_deans()
+    rows = _rows(nl, TYPED_BY_LABEL + f"ans({head}) :- rdf:type(x, k), {body}")
+    juan = "http://ex.org/Juan"
+    if expected is None:
+        expected = {("Ana", "dean"), ("Luis", "professor"), (juan, "dean")}
+    else:
+        expected = {(x, expected) for x in ("Ana", "Luis", juan)}
+    assert rows == expected
+
+
+@pytest.mark.parametrize("negation", ["closed", "open"])
+@pytest.mark.parametrize("facts, expected", [
+    ("", set()), ("ex:Course('Logic')\n", {("Logic", "course")}),
+])
+def test_the_type_of_a_class_without_axioms(facts, expected, negation):
+    nl = NeurolangPDL()
+    nl.load_ontology(
+        io.StringIO(DEANS_WITH_LABELS.split(":Dean a")[0]
+                    + ':Course a owl:Class ; rdfs:label "course" .'),
+        format="turtle", individuals=True, names="prefixed",
+        prefixes={"ex": "http://ex.org/"}, negation=negation,
+    )
+    query = "rdf:type(x, k), rdfs:label(k, 'course')"
+    assert _rows(
+        nl, f"{facts}ans(x, l) :- {query}, rdfs:label(k, l)"
+    ) == expected
+    assert _rows(nl, f"{facts}ans(x) :- {query}") == {(x,) for x, _ in expected}
+
+
+@pytest.mark.parametrize("before, program", [
+    ("r(x) :- rdf:type(x, k), rdfs:label(k, 'unit')", "ex:Unit('MIND')"),
+    ("", "ex:Unit(x) :- rdf:type(x, k), rdfs:label(k, 'dean')\n"
+         "r(x) :- rdf:type(x, k), rdfs:label(k, 'unit')"),
+])
+def test_the_type_of_a_class_defined_after_it_is_read(before, program):
+    nl = NeurolangPDL()
+    nl.load_ontology(
+        io.StringIO(DEANS_WITH_LABELS.replace("owl:someValuesFrom :Unit",
+                                              "owl:someValuesFrom :Dean")),
+        format="turtle", individuals=True, names="prefixed",
+        prefixes={"ex": "http://ex.org/"},
+    )
+    if before:
+        nl.execute_datalog_program(before)
+    assert _rows(nl, f"{program}\nans(x) :- r(x)") == {
+        ("MIND" if before else "http://ex.org/Juan",)
+    }
+
+
+@pytest.mark.parametrize("body, expected", [
+    ("rdf:type(y, k)", {"Ana", "Luis", "http://ex.org/Juan"}),
+    ("staff(y, n), ~rdf:type(y, k)", set()),
+])
+def test_two_types_of_one_class_have_the_same_instances(body, expected):
+    rows = _rows(_labelled_deans(), TYPED_BY_LABEL + (
+        "ans(y) :- rdf:type(x, k), rdfs:label(k, 'professor'), " + body
+    ))
+    assert rows == {(y,) for y in expected}
+
+
 @pytest.mark.parametrize("body, expected", [
     ("exists(y, k; ex:headOf(x, y), rdf:type(y, k), rdfs:label(k, 'unit'))",
      2),
