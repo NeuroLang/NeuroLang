@@ -1996,6 +1996,24 @@ def test_the_class_that_rdf_type_names_in_a_constraint():
     ) == PEOPLE
 
 
+@pytest.mark.parametrize("label, expected", [
+    ("professor", PEOPLE), ("course", set()), ("person", PEOPLE),
+])
+def test_a_class_named_by_its_label_in_python(label, expected):
+    nl = _labelled_deans(COURSE + """
+        :Dean rdfs:label "person" . :Professor rdfs:label "person" .""")
+    nl.execute_datalog_program(TYPED_BY_LABEL)
+    with nl.environment as e:
+        body = e["rdf:type"](e.x, e.k) & e["rdfs:label"](e.k, label)
+        rules = len(nl.current_program)
+        assert set(nl.query((e.x,), body)) == expected
+        assert len(nl.current_program) == rules
+        e.r[e.x] = body
+        assert set(nl.query((e.x,), e.r(e.x))) == expected
+        nl.add_constraint(body, e.leads(e.x))
+        assert set(nl.query((e.x,), e.leads(e.x))) == expected
+
+
 def test_the_class_that_rdf_type_names_is_counted():
     """It is a value as another, not the text of its IRI."""
     assert _rows(
