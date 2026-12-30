@@ -1676,8 +1676,8 @@ class NeurolangPDL(QueryBuilderDatalog):
 
         Notes
         -----
-        A predicate that only constraints define is given when a rule reads
-        it; the engine applies the constraints that the rules need.
+        The rows that constraints give a predicate are in the solution when
+        a rule reads it: the engine applies the constraints the rules need.
 
         Examples
         --------
