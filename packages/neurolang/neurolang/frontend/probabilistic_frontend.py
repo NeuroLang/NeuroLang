@@ -823,6 +823,11 @@ class NeurolangPDL(QueryBuilderDatalog):
                 a for a in extract_logic_atoms(rule.antecedent)
                 if a.functor == atom.functor and a.args[1] == k
             ]
+            # rdf:type of a class nothing defines stays: the instances stated
+            defined = {
+                *self.program_ir.symbol_table,
+                *self.program_ir.constraints()._symbols,
+            }
             rules = [
                 Implication(
                     rule.consequent,
@@ -830,7 +835,8 @@ class NeurolangPDL(QueryBuilderDatalog):
                         ReplaceExpressionWalker({
                             k: Constant[str](iri),
                             **{a: Symbol(self._class_names[iri])(a.args[0])
-                               for a in types},
+                               for a in types
+                               if self._class_names[iri] in defined},
                         }).walk, formulas
                     ))),
                 )
