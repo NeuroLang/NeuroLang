@@ -18,11 +18,15 @@ typ, label, knows, C, D, x, k, l = map(
 c, d, other = map(Constant[str], ("iri:C", "iri:D", "iri:other"))
 
 
-def resolve(formula, *values):
+def resolver(*values):
     return ResolveTypes(
         typ, {"iri:C": "C", "iri:D": "D"}, {},
         lambda variable, body: set(values)
-    ).walk(formula)
+    )
+
+
+def resolve(formula, *values):
+    return resolver(*values).walk(formula)
 
 
 @pytest.mark.parametrize("atom, expected", [
@@ -40,12 +44,17 @@ def test_a_class_with_several_values_is_a_case_for_each():
     assert resolve(Conjunction((typ(x, k), named)), "iri:C") == Conjunction(
         (EQ(k, c), C(x), case[c])
     )
-    assert resolve(
-        Conjunction((typ(x, k), named)), "iri:C", "iri:D"
-    ) == Conjunction((Disjunction((
+    walker, cases = resolver("iri:C", "iri:D"), Disjunction((
         Conjunction((EQ(k, c), C(x), case[c])),
         Conjunction((EQ(k, d), D(x), case[d])),
-    )),))
+    ))
+    body = Conjunction((typ(x, k), named, knows(x, l)))
+    atom, other = walker.walk(body).formulas
+    assert other == knows(x, l) and set(atom.args) == {x, k}
+    assert walker.walk(body) == Conjunction((atom, other))  # the same rules
+    assert walker.rules == {
+        cases: tuple(Implication(atom, case) for case in cases.formulas)
+    }
 
 
 def test_a_class_that_nothing_names_stays_a_variable():

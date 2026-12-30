@@ -1969,6 +1969,11 @@ SURE = {(JUAN, 1.), ("Ana", 1.), ("Luis", 1.)}
     (f"ans(x, PROB) :- ({PROFESSOR}) // fund(x)", SURE),
     (f"f(x) :: 1. :- {PROFESSOR}\nans(x, PROB) :- f(x)", SURE),
     (f"f(x) :: w :- {PROFESSOR}, (w == 1.)\nans(x, PROB) :- f(x)", SURE),
+    ("c(<http://ex.org/Dean>)\nc(<http://ex.org/Professor>)\n"
+     "f(x) :: w :- rdf:type(x, k), c(k), (w == 1.)\nans(x, PROB) :- f(x)",
+     SURE),
+    ("k := <http://ex.org/Professor>\nans(x, k, PROB) :- fund(x) // "
+     "rdf:type(x, k)", {(x, "http://ex.org/Professor", w) for x, w in FUNDED}),
 ])
 def test_the_class_that_rdf_type_names_in_a_probability(program, expected):
     nl = _labelled_deans()
