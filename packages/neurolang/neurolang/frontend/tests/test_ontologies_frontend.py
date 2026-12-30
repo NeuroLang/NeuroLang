@@ -1660,6 +1660,40 @@ def test_rdf_type_in_a_question_names_the_class_by_its_label():
     assert _rows(nl, heads + "rdfs:label(k, 'nothing'))") == set()
 
 
+@pytest.mark.parametrize("body, head, expected", [
+    ("rdfs:label(k, 'professor'), rdfs:label(k, l)", "x, l", "professor"),
+    ("rdfs:label(k, l), rdfs:label(k, 'professor')", "x, l", "professor"),
+    ("rdfs:label(k, 'professor'), ~rdfs:label(k, 'unit'), rdfs:label(k, l)",
+     "x, l", "professor"),
+    ("rdfs:label(k, 'professor'), rdfs:subClassOf(j, k)", "x, j",
+     "http://ex.org/Dean"),
+    # no atom names the class: each one is its own, as before
+    ("rdfs:label(k, l)", "x, l", None),
+])
+def test_the_label_of_a_class_beside_its_type(body, head, expected):
+    """Another atom with the class, as its label, does not lose the
+    instances of the subclasses of the class a label names."""
+    nl = _labelled_deans()
+    rows = _rows(nl, TYPED_BY_LABEL + f"ans({head}) :- rdf:type(x, k), {body}")
+    juan = "http://ex.org/Juan"
+    if expected is None:
+        expected = {("Ana", "dean"), ("Luis", "professor"), (juan, "dean")}
+    else:
+        expected = {(x, expected) for x in ("Ana", "Luis", juan)}
+    assert rows == expected
+
+
+@pytest.mark.parametrize("body, expected", [
+    ("rdf:type(y, k)", {"Ana", "Luis", "http://ex.org/Juan"}),
+    ("staff(y, n), ~rdf:type(y, k)", set()),
+])
+def test_two_types_of_one_class_have_the_same_instances(body, expected):
+    rows = _rows(_labelled_deans(), TYPED_BY_LABEL + (
+        "ans(y) :- rdf:type(x, k), rdfs:label(k, 'professor'), " + body
+    ))
+    assert rows == {(y,) for y in expected}
+
+
 @pytest.mark.parametrize("body, expected", [
     ("exists(y, k; ex:headOf(x, y), rdf:type(y, k), rdfs:label(k, 'unit'))",
      2),

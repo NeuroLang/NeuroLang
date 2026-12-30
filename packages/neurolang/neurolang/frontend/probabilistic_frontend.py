@@ -40,6 +40,7 @@ from nl_core.datalog.aggregation import (
 from nl_core.datalog.chase import Chase
 from nl_core.datalog.range_restriction import (
     CheckPredicateArities,
+    binds_its_variables,
     check_predicate_arity,
 )
 from nl_core.datalog.constraints_representation import (
@@ -785,7 +786,7 @@ class NeurolangPDL(QueryBuilderDatalog):
     def _resolve_types(self, rule):
         """
         The rule ``rule`` of a query with ``rdf:type(v, k)``, ``k`` fixed
-        by atoms of the query without ``v`` and with no other variable, as
+        by atoms of the query with no other variable than ``k``, as
         ``cogat_term(k, 'response inhibition')``, as the rule of the class
         they name: ``C(v)``, which the ontology's constraints apply to,
         an unnamed ``v`` included.  Rules defining the query's head, one
@@ -802,12 +803,13 @@ class NeurolangPDL(QueryBuilderDatalog):
             ):
                 continue
             v, k = atom.args
+            # the other atoms with k, as its label l, are of each class too
             lookups = [
                 f for f in formulas
-                if f is not atom and k in f._symbols and v not in f._symbols
+                if set(extract_logic_free_variables(f)) == {k}
             ]
-            if not lookups or any(
-                set(extract_logic_free_variables(f)) != {k} for f in lookups
+            if not lookups or not binds_its_variables(
+                Conjunction(tuple(lookups))
             ):
                 continue
             body = lookups[0] if len(lookups) == 1 else Conjunction(
@@ -816,15 +818,19 @@ class NeurolangPDL(QueryBuilderDatalog):
             rows = self._closed_world_rows(body, (k,))
             if not rows or any(row[0] not in self._class_names for row in rows):
                 continue
+            types = [
+                a for a in extract_logic_atoms(rule.antecedent)
+                if a.functor == atom.functor and a.args[1] == k
+            ]
             rules = [
                 Implication(
                     rule.consequent,
-                    Conjunction((EQ(k, Constant[str](iri)), *(
-                        Symbol(self._class_names[iri])(v) if f is atom
-                        else ReplaceExpressionWalker(
-                            {k: Constant[str](iri)}
-                        ).walk(f)
-                        for f in formulas
+                    Conjunction((EQ(k, Constant[str](iri)), *map(
+                        ReplaceExpressionWalker({
+                            k: Constant[str](iri),
+                            **{a: Symbol(self._class_names[iri])(a.args[0])
+                               for a in types},
+                        }).walk, formulas
                     ))),
                 )
                 for iri, in sorted(rows)
