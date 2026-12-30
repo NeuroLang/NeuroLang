@@ -48,13 +48,12 @@ class FrozenVariable(Constant[str]):
 
 def freeze_atom(atom):
     '''
-    Converts all symbols of the atom to `FrozenVariable` constants.
+    Converts all symbols of the atom, those inside a term as `x + y` too,
+    to `FrozenVariable` constants.
     '''
-    args = (
-        FrozenVariable(arg) if isinstance(arg, Symbol) else arg
-        for arg in atom.args
+    return apply_substitution(
+        atom, {symbol: FrozenVariable(symbol) for symbol in atom._symbols}
     )
-    return atom.functor(*args)
 
 
 class NegatedSymbol(Symbol):
