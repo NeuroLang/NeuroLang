@@ -1497,6 +1497,7 @@ def test_function_without_argument_in_a_head():
     ("ans(k, max(y)) :- d2(k, y)\nk := 2", {(2, 3)}),
     ("ans(k, max(y)) :- d2(k, y)\nk := 5", set()),
     ("ans(max(one)) :- d2(g, one)", {(3,)}),
+    ("ans((g, count(one))) :- d2(g, one)", {((1, 2),), ((2, 2),)}),
 ])
 def test_session_constant_beside_an_aggregate(
     frontend_class, program, expected
