@@ -1688,8 +1688,9 @@ class NeurolangPDL(QueryBuilderDatalog):
 
         Notes
         -----
-        The rows that constraints give a predicate are in the solution when
-        a rule reads it: the engine applies the constraints the rules need.
+        The rows with known values that constraints give a predicate are in
+        the solution when a rule reads it: the engine applies the constraints
+        the rules need.
 
         Examples
         --------
