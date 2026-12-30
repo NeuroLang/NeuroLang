@@ -419,15 +419,19 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         # hold in all of it: they are defined before it is translated
         first = (ir.Statement, ir.Command)
         formulas = intermediate_representation.formulas
-        with warnings.catch_warnings():
-            # a module may read the predicates of the program, not yet there
-            names = "|".join(
-                re.escape(s.name) for s in intermediate_representation._symbols
-            )
-            warnings.filterwarnings(
-                "ignore", f"Symbol ({names}) used in rule body"
-            )
-            self._walk_program([f for f in formulas if isinstance(f, first)])
+        commands = [f for f in formulas if isinstance(f, first)]
+        if commands:
+            # a module may read what the program defines, not yet there
+            defined = NamesOfRules()
+            for rule in formulas:
+                if isinstance(rule, (logic.Implication, RightImplication)):
+                    defined.walk(rule.consequent)
+            names = "|".join(map(re.escape, defined.predicates))
+            with warnings.catch_warnings():
+                warnings.filterwarnings(
+                    "ignore", f"Symbol (?-i:{names}) used in rule body"
+                )
+                self._walk_program(commands)
         intermediate_representation = probabilities_as_rules(
             logic.Union(tuple(
                 f for f in formulas if not isinstance(f, first)
