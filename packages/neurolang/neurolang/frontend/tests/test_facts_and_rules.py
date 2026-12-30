@@ -184,3 +184,20 @@ def test_facts_and_rules_of_separate_programs_are_refused(
 
     with pytest.raises(NeuroLangException, match=message):
         nl.execute_datalog_program(second)
+
+
+@pytest.mark.parametrize("engine", [NeurolangDL, NeurolangPDL])
+def test_a_fact_written_again_after_a_query_counts_once(engine):
+    nl = engine()
+    nl.add_tuple_set([(9,), (1,)], name="em")
+
+    def solve(query):
+        with nl.scope:
+            return [tuple(row) for row in nl.execute_datalog_program(query)]
+
+    assert solve("ans(sum(x)) :- em(x)") == [(10,)]
+    nl.execute_datalog_program("em(9)")
+    assert sorted(solve("ans(x) :- em(x)")) == [(1,), (9,)]
+    assert solve("ans(sum(x)) :- em(x)") == [(10,)]
+    nl.execute_datalog_program("em(2)\nem(2)")
+    assert solve("ans(sum(x)) :- em(x)") == [(12,)]
