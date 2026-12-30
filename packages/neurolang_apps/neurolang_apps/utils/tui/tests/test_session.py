@@ -149,6 +149,13 @@ def test_datalog_prints_the_last_datalog_query(app, capsys):
     assert "── query ──\nans(x) :-\n    fan(x)" in out
 
 
+def test_datalog_prints_a_statement_as_written(app, capsys):
+    app._execute_and_display("c := 3\nans(x) :- active(x), (x < c)")
+    capsys.readouterr()
+    out = _command(app, ".datalog") + capsys.readouterr().out
+    assert "── rule ──\nc := 3" in out
+
+
 def _command(app, line):
     """Run the dot-command *line* and return what it printed."""
     app.console.file.seek(0)
