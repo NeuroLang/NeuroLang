@@ -1574,7 +1574,7 @@ def test_a_union_over_the_outcomes_of_a_choice(program, event, expected):
     # the two outcomes of the choice are in different disjuncts
     ("v() :- ~exists(x; q(x), c(x))", "a(1), ~v()", .8 * .37),
     ("v() :- b(1), ~exists(x; q(x), c(x))", "a(1), ~v()", .8 * (1 - .2 * .63)),
-    # a conjunction within a conjunction, of a chain of four negated rules
+    # a conjunction within a conjunction, of a chain of four negations
     (
         "u() :- ~exists(x; c(x))\n"
         "w() :- b(1), ~u()\n"
