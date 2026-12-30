@@ -1039,7 +1039,8 @@ class _Derivation(PatternWalker):
         """The lines of *atom* derived by the first rule that gives it,
         None if no rule does."""
         said, cyclic = self.printer.walk(atom), False
-        for label, rule in self.rules_of(atom.functor):
+        rules = self.rules_of(atom.functor)
+        for label, rule in rules:
             head, body = rule.consequent, rule.antecedent
             if len(head.args) != len(atom.args):
                 continue
@@ -1060,6 +1061,14 @@ class _Derivation(PatternWalker):
             ):
                 return self.line(said, note=PROBABILISTIC)
             if is_aggregation_predicate(head):
+                alone = head.functor.fresh()
+                if len(rules) > 1 and self.run(_probe(
+                    (*self.defined, Implication(alone(*head.args), body)),
+                    alone(*atom.args), (),
+                ), bool) is not True:
+                    if self.run.stopped:
+                        return self.line(said, note=self.run.stopped)
+                    continue  # another rule gives the row
                 aggregation, value = next(
                     (a, v) for a, v in zip(head.args, atom.args)
                     if isinstance(a, AggregationApplication)
