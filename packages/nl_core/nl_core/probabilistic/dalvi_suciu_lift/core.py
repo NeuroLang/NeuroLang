@@ -2,6 +2,8 @@ import logging
 from contextlib import suppress
 from itertools import chain
 
+import numpy as np
+
 from ... import relational_algebra_provenance as rap
 from nl_expr.config import config
 from ...datalog.expression_processing import (
@@ -23,6 +25,7 @@ from nl_expr.logic import (
     Implication,
     Negation,
 )
+from ...relational_algebra import str2columnstr_constant
 from nl_expr.logic.expression_processing import (
     extract_conjuncts,
     extract_logic_atoms,
@@ -63,6 +66,7 @@ from ..query_resolution import (
     generate_provenance_query_solver,
     lift_solve_marg_query,
 )
+from ..containment import is_contained
 from ..non_repeating_lift import is_non_repeating, non_repeating_plan
 from ..ranking import (
     partially_rank_query,
@@ -83,7 +87,7 @@ from ..transforms import (
 
 from .. import dalvi_suciu_lift as _package
 from .at_least import AtLeastOutsideAFilter
-from .choices import _exclusive_disjuncts_plan
+from .choices import _disjoint_union_plan, _exclusive_disjuncts_plan
 from .components import (
     components_plan,
     components_sharing_free_variables,
@@ -92,6 +96,7 @@ from .components import (
 )
 from .connected_components import (
     _normal_form,
+    connected_components,
     convert_ucq_to_ccq,
     symbol_connected_components,
 )
@@ -204,6 +209,25 @@ def _solve_succ_query_on(
     ):
         return empty_succ_answer(query)
 
+    answer_variables = query.consequent.args
+    groups = _exclusive_groups(
+        RTO.walk(standardise_apart(flat_query_body)), answer_variables
+    )
+    if groups is not None:
+        plan = _disjoint_union_plan(
+            [
+                solve_succ_query(
+                    Implication(query.consequent, group), cpl_program,
+                    run_relational_algebra_solver=False
+                ).relation
+                for group in groups
+            ],
+            tuple(str2columnstr_constant(v.name) for v in answer_variables)
+        )
+        return generate_provenance_query_solver(
+            {}, run_relational_algebra_solver
+        ).walk(plan)
+
     with log_performance(LOG, "Translation to extensional plan"):
         # The lifting rules identify variables by their names, which
         # standardising apart makes unambiguous.
@@ -274,6 +298,56 @@ def _solve_succ_query_on(
         prob_set_result = query_solver.walk(ra_query)
 
     return prob_set_result
+
+
+def _exclusive_groups(formula, answer_variables):
+    """The disjunctions of the disjuncts of `formula` that fall into two or
+    more groups, any two disjuncts of different groups being exclusive for
+    each value of the `answer_variables`, otherwise None. Then
+    P[Q] is the sum of the probabilities of the groups, see "Exclusive
+    disjuncts" in ``doc/probabilistic_lifting.rst``.
+
+    Two disjuncts are exclusive when one has a conjunct `¬N`, with no
+    variable but answer ones, and the positive conjuncts of the other
+    imply `N`."""
+    if not (
+        isinstance(formula, Disjunction) and
+        all(isinstance(v, Symbol) for v in answer_variables) and
+        all(
+            set(answer_variables) <= extract_logic_free_variables(disjunct)
+            for disjunct in formula.formulas
+        )
+    ):
+        return None
+    conjuncts = [
+        extract_conjuncts(existential_variables_and_body(disjunct)[1])
+        for disjunct in formula.formulas
+    ]
+
+    def refutes(first, second):
+        positive = tuple(f for f in second if not isinstance(f, Negation))
+        return bool(positive) and any(
+            isinstance(f, Negation) and
+            extract_logic_free_variables(f) <= set(answer_variables) and
+            is_contained(f.formula, Conjunction(positive))
+            for f in first
+        )
+
+    components = connected_components(np.array([
+        [
+            not (refutes(first, second) or refutes(second, first))
+            for second in conjuncts
+        ]
+        for first in conjuncts
+    ]))
+    if len(components) < 2:
+        return None
+    return [
+        RTO.walk(Disjunction(tuple(
+            formula.formulas[i] for i in sorted(component)
+        )))
+        for component in components
+    ]
 
 
 def _negated_union(formula):

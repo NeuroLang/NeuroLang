@@ -97,22 +97,36 @@ def _exclusive_disjuncts_plan(disjunction, symbol_table):
         str2columnstr_constant(v.name)
         for v in extract_logic_free_variables(disjunction)
     )
-    tag = str2columnstr_constant(Symbol.fresh().name)
-    plans = [
-        ExtendedProjection(
+    return _disjoint_union_plan(
+        [
             _package.dalvi_suciu_lift(
                 Disjunction(tuple(
                     disjunction.formulas[i] for i in sorted(group)
                 )),
                 symbol_table
-            ),
-            (FunctionApplicationListMember(Constant[int](g), tag),) +
+            )
+            for group in groups
+        ],
+        attributes
+    )
+
+
+def _disjoint_union_plan(plans, attributes):
+    """Plan of the union of mutually exclusive events, the sum of the
+    probabilities of the `plans` for each value of the `attributes`: the
+    disjoint projection of the union of the plans, each tagged by a column
+    of its number."""
+    tag = str2columnstr_constant(Symbol.fresh().name)
+    tagged = [
+        ExtendedProjection(
+            plan,
+            (FunctionApplicationListMember(Constant[int](i), tag),) +
             tuple(FunctionApplicationListMember(a, a) for a in attributes)
         )
-        for g, group in enumerate(groups)
+        for i, plan in enumerate(plans)
     ]
     return rap.DisjointProjection(
-        join_in_chunks(plans, rap.Union), attributes
+        join_in_chunks(tagged, rap.Union), attributes
     )
 
 

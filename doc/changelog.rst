@@ -115,6 +115,9 @@ Unreleased
 - ``PROB[a(1), ~v()]`` with ``v() :- ~exists(x; q(x), c(x))`` and two rules of
   ``c`` over two outcomes of a choice gave no row: the outcomes were taken as
   true together.
+- ``PROB`` of an exclusive or of two events, ``(a() & ~b()) | (~a() & b())``,
+  is lifted, as the sum of the probabilities of the two sides: model counting
+  solved it, in time and memory exponential in the facts.
 - A recursive predicate with a rule whose condition is only a negated
   probabilistic event, ``~exists(z; s(z), p('a'))``, has its rows; it gave
   none.

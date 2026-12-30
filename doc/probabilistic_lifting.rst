@@ -1785,6 +1785,14 @@ Exclusive disjuncts
    are tried on the union as it is. The proof is in `Correctness of the
    plans`_.
 
+   Two disjuncts are exclusive too when one has a conjunct
+   :math:`\lnot N`, with no variable but answer ones, and the positive
+   conjuncts of the other imply :math:`N` (``is_contained``), as in the
+   exclusive or :math:`(A \land \lnot B) \lor (B \land \lnot A)`. Such
+   a union is not unate, so it is split before the normal forms and the
+   checks (``_exclusive_groups``), each group being solved as a query of
+   its own and the answers added up as above.
+
    *Bayesian networks.* Let the probability table of each node :math:`Y`
    of a network be given by one choice :math:`C_{Y, \bar c}` per value
    :math:`\bar c` of its parents, and the node by the rules
@@ -3055,6 +3063,12 @@ Exclusive disjuncts
    positive conjuncts are looked at (``ExtractConjunctAtoms`` of
    ``_existential_variables_and_body``): an atom within a negation, a
    quantifier or a disjunction is not implied by the disjunct.
+
+   For a negated conjunct, a world satisfying :math:`Q_j\theta` satisfies
+   the positive conjuncts of :math:`Q_j` under :math:`\theta`, so
+   :math:`N\theta`, and one satisfying :math:`Q_i\theta` satisfies
+   :math:`\lnot N\theta`, as :math:`N` has no quantified variable of
+   :math:`Q_i` free. No world satisfies both.
 
    *Groups.* Two disjuncts of different groups are exclusive, otherwise
    an edge of the graph would join them. For groups :math:`g \neq h`,
