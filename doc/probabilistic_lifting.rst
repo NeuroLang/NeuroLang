@@ -319,7 +319,14 @@ program are taken to their fixpoint as in the Tp-compilation of
    probabilistic facts as certain, ignoring the negated literals of the
    predicates that depend on probabilistic facts or choices
    (``drop_negated_literals``): a tuple that holds in some world must be in
-   the support whatever the facts that are negated. The negation of a
+   the support whatever the facts that are negated. Each of these literals
+   becomes :math:`\top`, also when it is the whole body, as that of
+   ``f() :- ~p('a')``: for each world :math:`W`, :math:`W \models \neg p`
+   implies :math:`W \models \top`, and the rules without negation are
+   monotone, so a tuple that a rule derives in some world is derived in the
+   support; its formula, computed on the original rules, gives its
+   probability, and a tuple of the support that holds in no world has
+   probability 0. The negation of a
    deterministic predicate is the same in every world: the chase keeps it,
    which can bound a recursion, as a deterministic ``limit`` bounds
    ``cnt(n) :- cnt(m), (n == m + 1), ~limit(m)``, and a row of the step that

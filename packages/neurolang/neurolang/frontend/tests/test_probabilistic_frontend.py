@@ -5145,6 +5145,69 @@ def test_recursive_prob_over_an_equality_or_a_comparison():
     assert_almost_equal(res, {("b", .5), ("c", .25), ("d", .125)})
 
 
+def _reachable(start, edges):
+    reached = set(start)
+    while True:
+        more = {x for x, y in edges if y in reached} - reached
+        if not more:
+            return reached
+        reached |= more
+
+
+@pytest.mark.parametrize("body, base, steps", [
+    (
+        "s(x), ~exists(z; s(z), p('a'))",
+        lambda w: set() if ("a",) in w["p"] else {"a", "b"},
+        lambda w: w["r"],
+    ),
+    (
+        "s(x), ~exists(z; s(z), p('a')), ~exists(z; s(z), p('b'))",
+        lambda w: set() if w["p"] else {"a", "b"},
+        lambda w: w["r"],
+    ),
+    (
+        "s(x), ~p(x)",
+        lambda w: {"a", "b"} - {x for (x,) in w["p"]},
+        lambda w: w["r"],
+    ),
+    (
+        "s(x), ~nd(x)",
+        lambda w: {"a"},
+        lambda w: w["r"],
+    ),
+    (
+        "s(x), (x == 'a')\nt(x) :- t(y), r(x, y), ~exists(z; s(z), p('a'))",
+        lambda w: {"a"},
+        lambda w: set() if ("a",) in w["p"] else w["r"],
+    ),
+])
+def test_negated_probabilistic_atom_beside_a_recursive_rule(
+    body, base, steps
+):
+    """A negated probabilistic atom bounds no recursion: the rows that
+    hold in some world are those of the rule without it."""
+    facts = {"p": [(.25, "a"), (.5, "b")], "r": [(.5, "a", "b"), (.5, "b", "a")]}
+    nl = NeurolangPDL()
+    nl.add_tuple_set([("a",), ("b",)], name="s")
+    nl.add_tuple_set([("b",)], name="nd")
+    for name, rows in facts.items():
+        nl.add_probabilistic_facts_from_tuples(rows, name=name)
+    result = nl.execute_datalog_program(
+        f"t(x) :- {body}\n"
+        + ("" if "t(y)" in body else "t(x) :- t(y), r(x, y)\n")
+        + "ans(x, PROB) :- t(x)"
+    )
+    expected = {}
+    for world, probability in _possible_worlds(facts):
+        for x in _reachable(base(world), steps(world)):
+            expected[(x,)] = expected.get((x,), 0) + probability
+    got = {
+        tuple(row[:-1]): row[-1]
+        for row in result.as_pandas_dataframe().itertuples(index=False)
+    }
+    assert got == pytest.approx(expected)
+
+
 def test_probability_falling_with_the_square_of_a_distance():
     nl = NeurolangPDL()
     nl.add_tuple_set([("v", 1.)], name="a")
