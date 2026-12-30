@@ -4533,6 +4533,31 @@ def test_session_constant_in_first_order_logic(
     assert set(nl.execute_datalog_program(program)) == expected
 
 
+@pytest.mark.parametrize("program, expected", [
+    ("ans(PROB) :- ~pn(1) // (2 > 1)", {(0.5,)}),
+    ("ans(PROB) :- pn(1) // (2 > 1)", {(0.5,)}),
+    ("ans(x, PROB) :- pn(x) // (2 > 1)", {(1, 0.5), (2, 0.4)}),
+    ("ans(x, PROB) :- pn(x) // (2 < 1)", set()),
+    ("ans(PROB) :- (2 > 1) // pn(1)", {(1.0,)}),
+    ("ans(x, PROB) :- pn(x), ~(2 > 1)", set()),
+    ("ans(x) :- d(x), ~(2 > 1)", set()),
+    ("ans(x) :- d(x), ~(2 < 1)", {(1,), (2,), (3,)}),
+    ("ans(x) :- d(x), ~(1 + 1 > 1)", set()),
+    ("ans(PROB) :- ~pn(1) // (2 > 1 + 0)", {(0.5,)}),
+    ("ans(x) :- d(x), (x == 1 + 1)", {(2,)}),
+    ("ans(u) :- PROB[~pn(1) // (2 > 1)] = u", {(0.5,)}),
+    ("h(x, PROB) :- pn(x) // (2 > 1)\nans(x, p) :- h(x, p)",
+     {(1, 0.5), (2, 0.4)}),
+])
+def test_a_comparison_of_constants_is_a_condition(program, expected):
+    """In a query, as in a rule or in ``PROB[...]``: it was an error."""
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,), (3,)], name="d")
+    nl.add_probabilistic_facts_from_tuples([(0.5, 1), (0.4, 2)], name="pn")
+
+    assert set(nl.execute_datalog_program(program)) == expected
+
+
 @pytest.mark.parametrize("query", [
     "ans(v) :- p(v), contains(roi, v)",
     "ans(v) :- p(v), contains(roi, v), (v == w | v != w), p(w)",

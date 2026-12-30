@@ -1,6 +1,6 @@
 import multiprocessing
 from collections import namedtuple
-from operator import add, contains
+from operator import add, contains, gt, invert
 from typing import AbstractSet, Callable, Tuple
 from unittest.mock import patch
 
@@ -1771,6 +1771,17 @@ def test_neurosynth_region(mock_ns_regions):
 
     assert res.type == AbstractSet[Tuple[ExplicitVBR]]
     assert res.value == frozenset((t,) for t in mock_ns_regions.return_value)
+
+
+def test_a_comparison_of_constants_is_kept_as_an_expression():
+    """Python would compute ``2 > 1``, and ``~True`` is -2."""
+    tr = qre.TranslateExpressionToFrontEndExpression(frontend.NeurolangDL())
+    comparison = exp.Constant(gt)(exp.Constant(2), exp.Constant(1))
+
+    translated = tr.walk(comparison)
+
+    assert translated.expression == comparison
+    assert (~translated).expression == exp.Constant(invert)(comparison)
 
 
 def test_translate_expression_to_fronted_expression():
