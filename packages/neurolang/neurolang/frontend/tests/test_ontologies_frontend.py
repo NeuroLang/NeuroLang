@@ -2697,6 +2697,71 @@ def test_a_constraint_and_a_rule_of_one_predicate_with_probabilities():
     assert set(answer) == {(1, 0.5), (2, 0.4), (5, 1.0)}
 
 
+@pytest.mark.parametrize(
+    "program, expected",
+    [
+        ("(d(x)) -: c(x)\nans(sum(x)) :- c(x), lab(g, x)",
+         {(4,)}),
+        ("c(x) :- d(x)\nans(sum(x)) :- c(x), lab(g, x)",
+         {(4,)}),
+        ("(d(x)) -: c(x)\nans(x, count(g)) :- c(x), lab(g, x)",
+         {(1, 2), (2, 1)}),
+        ("(d(x)) -: c(x)\nans(sum(x)) :- c(x), exists(g; lab(g, x))",
+         {(3,)}),
+        ("(d(x)) -: c(x)\nans(max(x)) :- c(x), ~e(x)",
+         {(3,)}),
+        ("(d(x)) -: has(x, z)\nans(sum(x)) :- has(x, z)",
+         {(6,)}),
+        ("(d(x)) -: has(x, z)\nans(sum(x)) :- has(x, z), lab(g, x)",
+         {(4,)}),
+        ("(d(x)) -: has(x, z)\nans(count(x)) :- has(x, z), has(x, w)",
+         {(3,)}),
+        ("(d(x)) -: has(x, z)\n"
+         "(has(x, z)) -: has2(z, x)\n"
+         "ans(sum(x)) :- has2(z, x)",
+         {(6,)}),
+        ("(d(x)) -: has(x, z)\n"
+         "(has(x, z)) -: has2(z, x)\n"
+         "ans(sum(x)) :- has2(z, x), lab(g, x)",
+         {(4,)}),
+        ("(d2(x, y)) -: q(x, y)\nans(sum(x)) :- q(x, y)",
+         {(6,)}),
+        ("(d2(x, y)) -: q(x, y)\nans(sum(x)) :- d(x), q(x, y), lab(g, y)",
+         {(7,)}),
+        ("(d(x)) -: d2(x, z)\nans(sum(x)) :- d2(x, z)",
+         {(6,)}),
+        ("(d(x)) -: c(x)\n(c(x)) -: d2(x, 7)\nans(sum(x)) :- d2(x, y)",
+         {(12,)}),
+    ],
+)
+def test_an_aggregate_reads_a_row_of_a_constraint_once_per_binding(
+    program, expected
+):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,), (3,)], name="d")
+    nl.add_tuple_set([(5,)], name="e")
+    nl.add_tuple_set([(1, 1), (1, 2), (2, 1), (2, 3)], name="d2")
+    nl.add_tuple_set([("a", 1), ("b", 1), ("b", 2)], name="lab")
+    assert set(nl.execute_datalog_program(program)) == expected
+
+
+def test_an_aggregate_reads_a_named_value_found_through_an_unnamed_one():
+    """``grantedBy`` goes through the unnamed unit of a Dean to ``:lab``,
+    which only the rewriting finds."""
+    nl = _deans("""
+        :partOf a owl:ObjectProperty .
+        :Unit rdfs:subClassOf [
+            a owl:Restriction ; owl:onProperty :partOf ; owl:hasValue :lab ] .
+        :grantedBy a owl:ObjectProperty ;
+            owl:propertyChainAxiom ( :headOf :partOf ) .
+    """)
+    nl.add_tuple_set([("Physics",)], name="Dept")
+    nl.add_tuple_set([("Juan", 10), ("Ana", 10)], name="grant")
+    assert _answers(
+        nl, "ans(sum(n)) :- grantedBy(x, y), grant(x, n)"
+    ) == {(20,)}
+
+
 @pytest.mark.parametrize("with_facts", [True, False])
 def test_solve_all_has_what_is_chased_into_a_predicate(with_facts):
     nl = NeurolangPDL()

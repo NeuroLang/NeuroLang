@@ -36,6 +36,7 @@ from nl_core.datalog.aggregation import (
     BuiltinAggregationMixin,
     DatalogWithAggregationMixin,
     TranslateToLogicWithAggregation,
+    reads_repeated_values,
 )
 from nl_core.datalog.chase import Chase
 from nl_core.datalog.range_restriction import (
@@ -2091,14 +2092,16 @@ class NeurolangPDL(QueryBuilderDatalog):
         ``chase_rules``, the warning of the cut, if any, and the heads of the
         cut rewriting."""
         constraints = self._constraints_that_can_hold(holds)
+        carries = {}
         rewriter = OntologyRewriter(
             Union(sum((
                 _split_aggregation(
-                    self._unify_variable_equalities(rule), constraints
+                    self._unify_variable_equalities(rule), constraints,
+                    carries
                 )
                 for rule in deterministic_program.formulas
             ), ())),
-            constraints, chased=True, holds=holds,
+            constraints, chased=True, holds=holds, carries=carries,
         )
         rewrite = rewriter.Xrewrite()
         projecting, valued, projecting_cut = self._projecting_rewritings(holds)
@@ -2113,8 +2116,8 @@ class NeurolangPDL(QueryBuilderDatalog):
             constraints, valued, tuple(rewrite) + projecting, stored
         )
         return (
-            Union(rules), copies, rewriter.cut_warning or projecting_cut,
-            frozenset(cut_heads),
+            Union(_without_unbound(rules, carries)), copies,
+            rewriter.cut_warning or projecting_cut, frozenset(cut_heads),
         )
 
     def add_probabilistic_facts_from_tuples(
@@ -2748,11 +2751,14 @@ def _has_probability(head) -> bool:
     )
 
 
-def _split_aggregation(rule, constraints):
-    """``H(count(x)) :- B`` (or a within-language ``H(x, PROB(x)) :- B``)
-    as ``H(count(x)) :- b(x)`` and ``b(x) :- B`` when ``B`` has a predicate
-    the ``constraints`` derive: the aggregate is then over the union of the
-    rewritings of ``B``."""
+def _split_aggregation(rule, constraints, carries):
+    """``H(sum(x)) :- B`` (or a within-language ``H(x, PROB(x)) :- B``)
+    as ``H(sum(x)) :- b(x, y)`` and ``b(x, y) :- B`` when ``B`` has a
+    predicate the ``constraints`` derive: the aggregate is then over the
+    union of the rewritings of ``B``. It reads a value per binding of the
+    variables ``y`` that ``H`` lacks: ``carries`` gets the number of the
+    others, ``x``. A probability needs no ``y``, nor an aggregate that
+    ignores repeated values."""
     if not (
         is_aggregation_rule(rule) or is_within_language_prob_query(rule)
     ) or not any(
@@ -2760,13 +2766,40 @@ def _split_aggregation(rule, constraints):
         for atom in extract_logic_atoms(rule.antecedent)
     ):
         return (rule,)
+    variables = extract_logic_free_variables(rule.antecedent)
+    in_head = variables & rule.consequent._symbols
     body = ir.Symbol.fresh()(*sorted(
-        extract_logic_free_variables(rule.antecedent)
-        & rule.consequent._symbols, key=lambda symbol: symbol.name
+        variables if reads_repeated_values(rule) else in_head,
+        key=lambda symbol: (symbol not in in_head, symbol.name)
     ))
+    carries[body.functor] = len(in_head)
     return (
         Implication(rule.consequent, body),
         Implication(body, rule.antecedent),
+    )
+
+
+def _without_unbound(rules, carries):
+    """The ``rules`` without the arguments of the predicates of ``carries``
+    that a rule of theirs does not bind: an unnamed value there."""
+    unbound = {
+        (rule.consequent.functor, i) for rule in rules
+        if rule.consequent.functor in carries
+        for i, arg in enumerate(rule.consequent.args)
+        if not arg._symbols <= extract_logic_free_variables(rule.antecedent)
+    }
+
+    def bound(atom):
+        if getattr(atom, "functor", None) not in carries:
+            return atom
+        return atom.functor(*(
+            arg for i, arg in enumerate(atom.args)
+            if (atom.functor, i) not in unbound
+        ))
+
+    return tuple(
+        rule.apply(bound(rule.consequent), bound(rule.antecedent))
+        for rule in rules
     )
 
 
