@@ -330,6 +330,21 @@ def test_probabilistic_facts_of_a_predicate_with_a_relation(
     assert cpl.symbol_table[P] is relation
 
 
+@pytest.mark.parametrize("n_facts", [1, 2])
+def test_refused_probabilistic_facts_write_no_other_predicate(n_facts):
+    cpl = CPLogicProgram()
+    cpl.add_probabilistic_facts_from_tuples(P, [(0.5, "a")])
+    facts = _probabilistic_facts((0.4, "c"), (0.3, "d")).formulas[:n_facts]
+    others = tuple(
+        Implication(ProbabilisticFact(
+            f.consequent.probability, Q(*f.consequent.body.args)
+        ), TRUE) for f in facts
+    )
+    with pytest.raises(ForbiddenDisjunctionError):
+        cpl.walk(Union(others + facts))
+    assert Q not in cpl.symbol_table
+
+
 def test_probabilistic_facts_add_to_the_one_written_before():
     cpl = CPLogicProgram()
     cpl.walk(_probabilistic_facts((0.5, "a")))

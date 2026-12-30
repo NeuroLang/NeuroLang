@@ -267,7 +267,7 @@ def test_probabilistic_facts_of_a_later_program():
     """They add to the only one of an earlier program; those of a relation
     are refused, as a single one is, and leave it as it was."""
     nl = _engine()
-    with pytest.raises(NeuroLangException, match="from sets and from rules"):
+    with pytest.raises(NeuroLangException, match="with .drop q"):
         nl.execute_datalog_program("0.4::q('c')\n0.3::q('d')")
     nl.execute_datalog_program("0.5::k('a')")
     nl.execute_datalog_program("0.4::k('b')\n0.3::k('c')")
