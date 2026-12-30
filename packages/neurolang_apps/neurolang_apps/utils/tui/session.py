@@ -275,6 +275,7 @@ def drop(app, name: str, number=None) -> None:
         app.console.print(
             f"removed relation {name}", style="green", markup=False
         )
+    app._nl.program_ir.forget_removed_predicates()
 
 
 def _rule_number(text: str):

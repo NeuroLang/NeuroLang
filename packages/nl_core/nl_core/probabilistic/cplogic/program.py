@@ -105,6 +105,17 @@ class CPLogicMixin(PatternWalker):
         constant = self.symbol_table.get(set_symb)
         return set() if constant is None else constant.value
 
+    def forget_removed_predicates(self):
+        """Take the predicates that are no longer in the symbol table out of
+        those of probabilistic facts and choices."""
+        for names in (
+            self.pfact_pred_symb_set_symb, self.pchoice_pred_symb_set_symb
+        ):
+            known = self._get_pred_symbs(names)
+            kept = {symbol for symbol in known if symbol in self.symbol_table}
+            if kept != known:
+                self.symbol_table[names] = Constant[typing.AbstractSet](kept)
+
     def not_relations(self):
         return (
             super().not_relations()
