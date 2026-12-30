@@ -4,6 +4,7 @@ Query Builder Datalog
 Complements QueryBuilderBase with query capabilities,
 as well as Region and Neurosynth capabilities
 """
+import re
 import warnings
 from collections import defaultdict
 from nl_core.datalog.constant_restriction import restrict_to_constants_used
@@ -418,7 +419,19 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         # hold in all of it: they are defined before it is translated
         first = (ir.Statement, ir.Command)
         formulas = intermediate_representation.formulas
-        self._walk_program([f for f in formulas if isinstance(f, first)])
+        commands = [f for f in formulas if isinstance(f, first)]
+        if commands:
+            # a module may read what the program defines, not yet there
+            defined = NamesOfRules()
+            for rule in formulas:
+                if isinstance(rule, (logic.Implication, RightImplication)):
+                    defined.walk(rule.consequent)
+            names = "|".join(map(re.escape, defined.predicates))
+            with warnings.catch_warnings():
+                warnings.filterwarnings(
+                    "ignore", f"Symbol (?-i:{names}) used in rule body"
+                )
+                self._walk_program(commands)
         intermediate_representation = probabilities_as_rules(
             logic.Union(tuple(
                 f for f in formulas if not isinstance(f, first)
