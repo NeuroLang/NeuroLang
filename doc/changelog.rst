@@ -95,6 +95,9 @@ Unreleased
 - An aggregate over a predicate of a constraint reads a value once per
   binding of the body, as over one of a rule: ``sum(x)`` took equal values
   once.
+- An aggregate without a variable in a condition, ``x > count()``, or in
+  ``EXPECT[count(); ...]``, is refused with a message that names it; it
+  counted 0.
 - An aggregate of an expression, ``sum(x * two)``, ``max(inc(y))``, reads the
   constants of the session, the functions added from Python and the equalities
   of the body; it gave wrong sums or an error.

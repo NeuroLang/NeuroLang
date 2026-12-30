@@ -1356,6 +1356,10 @@ def test_query_with_aggregation_in_head(aggregate, expected):
     ("ans(count()) :- hits(s, t) | hits(s, t), (s > 1)", "count"),
     ("r(count()) :- hits(s, t)", "count"),
     ("ans(sum()) :- hits(s, t)", "sum"),
+    ("ans(percentile()) :- hits(s, t)", "percentile"),
+    ("ans(s) :- hits(s, t), (s > count())", "count"),
+    ("ans(s, n) :- hits(s, t), (n == count())", "count"),
+    ("ans(s) :- hits(s, t), ~(s > count())", "count"),
 ])
 def test_aggregation_without_argument_refused(
     frontend_class, program, aggregate
@@ -1367,6 +1371,28 @@ def test_aggregation_without_argument_refused(
         exceptions.ForbiddenExpressionError, match=rf"{aggregate}\(x\)"
     ):
         neurolang.execute_datalog_program(program)
+
+
+def test_aggregation_without_argument_in_an_expectation_refused():
+    """``count()`` was 0 for every row."""
+    neurolang = frontend.NeurolangPDL()
+    neurolang.add_probabilistic_facts_from_tuples([(0.5, 1)], name="p")
+    with pytest.raises(
+        exceptions.ForbiddenExpressionError, match=r"count\(x\)"
+    ):
+        neurolang.execute_datalog_program(
+            "ans(m) :- EXPECT[count(); p(x)] = m"
+        )
+
+
+def test_aggregation_of_a_tuple_in_a_condition():
+    """The function of a column, with the name of an aggregate, is applied."""
+    neurolang = frontend.NeurolangDL()
+    neurolang.add_tuple_set([((1, 5),)], name="tt")
+    sol = neurolang.execute_datalog_program(
+        "ans(m) :- tt(t), (m == count(t))"
+    )
+    assert sol.to_unnamed() == {(2,)}
 
 
 def test_function_without_argument_in_a_head():

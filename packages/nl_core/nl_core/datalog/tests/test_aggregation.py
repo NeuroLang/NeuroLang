@@ -1,9 +1,11 @@
+import operator
 from typing import AbstractSet
 
 import pytest
 import numpy as np
 
 from nl_expr.exceptions import (
+    ForbiddenExpressionError,
     ForbiddenUnstratifiedAggregation,
     UnboundVariablesError,
 )
@@ -466,3 +468,17 @@ def test_head_variable_missing_from_body_named():
         dl.walk(Imp_(P(z, Fa_(S_('count'), (y,))), Q(x, y)))
     assert exc_info.value.rule == 'P'
     assert exc_info.value.variables == ('z',)
+
+
+@pytest.mark.parametrize("name", ["count", "sum", "percentile"])
+@pytest.mark.parametrize("in_head", [True, False])
+def test_aggregation_without_argument_refused(name, in_head):
+    dl = Datalog()
+    x, P, Q = S_('x'), S_('P'), S_('Q')
+    nothing = S_(name)()
+    rule = (
+        Imp_(P(Fa_(S_(name), ())), Q(x)) if in_head
+        else Imp_(P(x), Q(x) & C_(operator.gt)(x, nothing))
+    )
+    with pytest.raises(ForbiddenExpressionError, match=rf"{name}\(x\)"):
+        dl.walk(rule)
