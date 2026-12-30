@@ -235,6 +235,8 @@ def test_the_facts_of_a_scope_go_with_it(engine, define):
         with nl.scope:
             nl.execute_datalog_program("em(3)")
             assert _em(nl) == {(9,), (1,), (2,), (3,)}
+            nl.execute_datalog_program("em(3)")
+            assert len(nl.symbol_table["em"].value) == 4
         assert _em(nl) == {(9,), (1,), (2,)}
     assert _em(nl) == {(9,)}
     with pytest.raises(NeuroLangException):

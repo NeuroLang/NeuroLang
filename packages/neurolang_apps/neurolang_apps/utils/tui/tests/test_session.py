@@ -650,6 +650,7 @@ def test_facts_added_to_a_relation(app):
     assert _messages(_submit(app, "foo(2)\nfoo(3)")) == [
         "defined foo/1 (now 3 facts)"
     ]
+    assert _messages(_submit(app, "foo(3)")) == ["foo/1 unchanged (3 facts)"]
 
 
 def test_definition_with_a_query_shows_both(app):
