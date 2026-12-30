@@ -95,9 +95,9 @@ Unreleased
   known, the ``x`` outside of the ``exists`` was taken for the one inside, so
   the probability was that of ``exists(x; a(x), b(x))``. They are two variables.
 - An event with the absence of another one, whose element a deterministic atom
-  or a constant restricts, as in ``PROB[a(s), ~b(s) // chosen(s), c(s)]`` with
-  an ``exists`` in each event, is lifted: the lifted solvers refused it with a
-  *NotUnateException*.
+  or a constant restricts, as in ``PROB[chosen(s), c(s), exists(r; a(s, r),
+  label(r, 'A')), ~exists(t; a(s, t), label(t, 'B'))]``, is lifted: the lifted
+  solvers refused it with a *NotUnateException*.
 - A probabilistic query over only deterministic atoms that hold, as
   ``PROB[d('a')] = p`` or a condition ``p(x) // exists(z; d(z))``, failed with
   *unhashable type*.

@@ -1795,28 +1795,35 @@ Clauses of the conjunctive normal form
    conjunction.
 
    A negation of a conjunction, quantified or not, that binds its variables
-   is replaced by an atom of a fresh relation on its free variables while
-   the normal form is computed, and put back afterwards
+   as written is replaced by an atom of a fresh relation on its free
+   variables while the normal form is computed, and put back afterwards
    (``OpaqueNegations``), the normal form thus taking it as an atom. A
    deterministic atom inside a negation, usually the magic sets guard of a
    ``PROB[...] = p`` query, would otherwise be split from it: in
    :math:`C(s) \land \exists r\, A(s, r) \land \lnot (C(s) \land \exists
    t\, B(s, t))`, the clause :math:`\lnot C(s) \lor \lnot \exists t\, B(s,
    t)`, judged as a disjunction, is not safe range, and the normal form was
-   not used. The rules of `Negations and comparisons sharing relations`_ do
-   the same before moving the negations to the atoms.
+   not used. A negation that does not bind them stays, and the negations
+   inside it are replaced by the same rule. When no negation shares a
+   relation with the rest of a conjunction, the rules of `Negations and
+   comparisons sharing relations`_ also keep these negations whole while
+   they move the other negations to the atoms.
 
    *Correctness.* The normal form and its minimisation by containment are
    equivalences for every interpretation of the relations, so for the fresh
-   one interpreted as the negation. No step renames a variable, so every
-   atom of a fresh relation is replaced by its negation, and the result is
-   equivalent to the query in every possible world. Independence is judged
+   one interpreted as the negation. Whether a negation binds its variables
+   is judged on it with the inner negations put back: the atom that replaced
+   one of them would seem to bind them. A negation that is replaced thus has
+   no fresh relation inside, and one replacement puts them all back. No step
+   renames a variable, so every atom of a fresh relation is replaced by its
+   negation, and the result is equivalent to the query in every possible world. Independence is judged
    afterwards, on the formula with the negations and their relations in it.
 
-   *Termination.* The replacement is one pass over the formula and adds no
-   recursive call: a negation comes out as it went in, and is lifted from
-   the formula it negates, which is smaller. This is an argument, not a
-   proof.
+   *Termination.* The replacement only goes into smaller formulas, and walks
+   a formula it has rebuilt once more, where it gives each negation the same
+   verdict and finds nothing left to replace. A negation comes out as it
+   went in, and is lifted from the formula it negates, which is smaller.
+   This is an argument, not a proof.
 
    *Limit.* Two negations that differ only in the names of their variables
    get two different relations, so the normal form does not see that they

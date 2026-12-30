@@ -38,9 +38,10 @@ from .helpers import MNTA, PQD, RUP
 class OpaqueNegations(LogicExpressionWalker):
     """
     Replace each negated conjunction, quantified or not, that binds its
-    variables by an atom of a fresh relation on its free variables, kept in
-    `negations`. The normal forms then hold for any relation, so for the
-    negation, and do not split it from the atom that restricts it.
+    variables as written by an atom of a fresh relation on its free
+    variables, kept in `negations`. The normal forms then hold for any
+    relation, so for the negation, and do not split it from the atom that
+    restricts it.
     """
 
     def __init__(self):
@@ -54,8 +55,16 @@ class OpaqueNegations(LogicExpressionWalker):
 
     @add_match(Negation, lambda negation: isinstance(
         negation.formula, (Conjunction, ExistentialPredicate)
-    ) and binds_its_variables(negation.formula))
-    def guarded_negation(self, negation):
+    ))
+    def negated_conjunction(self, negation):
+        # The guard is judged on the negation as written: this formula is
+        # walked again once an inner negation is an atom, which would seem
+        # to bind its variables, and `restore` replaces only once.
+        if not binds_its_variables(self.restore(negation.formula)):
+            formula = self.walk(negation.formula)
+            if formula == negation.formula:
+                return negation
+            return Negation(formula)
         if negation not in self.negations:
             self.negations[negation] = Symbol.fresh()(*sorted(
                 extract_logic_free_variables(negation), key=lambda v: v.name

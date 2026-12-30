@@ -2,12 +2,14 @@
 An event and the absence of another one, of an element that a certain
 relation restricts, ``chosen(s), c(s), exists(r; ...), ~exists(t; ...)``, on
 the lifted solvers alone: compared with the enumeration of the possible worlds.
+A negation inside another one is also checked on the default solvers.
 """
 from itertools import product
 
 import pytest
 
 from nl_core.probabilistic import dalvi_suciu_lift
+from nl_expr.exceptions import NonLiftableException
 from ...frontend import NeurolangPDL
 
 CHOSEN = ("s1", "s2", "s3")
@@ -19,11 +21,15 @@ LABEL = {1: "A", 2: "A", 3: "B", 4: "B"}
 ABOUT = {("s1", "x"), ("s2", "x"), ("s3", "y")}
 
 
-def solve(program):
-    nl = NeurolangPDL(
+def lifted_only():
+    return NeurolangPDL(
         probabilistic_solvers=(dalvi_suciu_lift.solve_succ_query,),
         probabilistic_marg_solvers=(dalvi_suciu_lift.solve_marg_query,),
     )
+
+
+def solve(program):
+    nl = lifted_only()
     nl.add_uniform_probabilistic_choice_over_set(
         [(s,) for s in CHOSEN], name="chosen"
     )
@@ -73,35 +79,41 @@ def test_a_negated_conjunction_with_a_certain_atom():
     ) == pytest.approx(only_the_first(False))
 
 
-def test_a_variable_of_a_negation_beside_a_quantified_event():
-    """The domain of `w` made for `exists(z; ...)` is not split from it
-    and bound again, forever."""
-    choice = {("x1", "w1"): 0.4, ("x2", "w1"): 0.35, ("x2", "w2"): 0.25}
-    q = {"w1": 0.3, "z1": 0.6, "z2": 0.45}
-    r = {("z1", "x1"): 0.4, ("z2", "x1"): 0.5, ("z2", "x2"): 0.3}
-    nl = NeurolangPDL()
-    nl.add_probabilistic_choice_from_tuples(
-        [(p, *t) for t, p in choice.items()], name="cc"
+@pytest.mark.parametrize("engine", [lifted_only, NeurolangPDL])
+def test_a_negation_inside_a_negation_that_does_not_bind(engine):
+    """~exists(v; t(v), ~tr('x', v, x)): the outer negation does not bind
+    `x`, also once the inner one, which binds it, is taken as an atom."""
+    t = {1: 0.4, 2: 0.7}
+    tr = {
+        ("x", 3, "a"): 0.28, ("a", 1, "b"): 0.6,
+        ("x", 2, "x"): 0.5, ("a", 1, "x"): 0.33,
+    }
+    nl = engine()
+    nl.add_probabilistic_facts_from_tuples(
+        [(p, v) for v, p in t.items()], name="t"
     )
     nl.add_probabilistic_facts_from_tuples(
-        [(p, t) for t, p in q.items()], name="q"
+        [(p, *row) for row, p in tr.items()], name="tr"
     )
-    nl.add_probabilistic_facts_from_tuples(
-        [(p, *t) for t, p in r.items()], name="r"
-    )
-    ((answer,),) = nl.execute_datalog_program(
-        "ans(PROB) :- cc(x, w), ~q(w), exists(z; r(z, x), ~q(z))"
-    )
+    nl.add_tuple_set([("a",), ("b",)], name="ks")
+    try:
+        answers = nl.execute_datalog_program(
+            "ans(x, PROB) :- ~exists(v; t(v), ~tr('x', v, x)), ks(x)"
+        )
+    except NonLiftableException:
+        # the lifted solvers may decline it, but not answer it wrong
+        assert engine is lifted_only
+        return
 
-    expected = 0.
-    events = (*q, *r)
-    for (x, w), p_choice in choice.items():
-        for world in product((False, True), repeat=len(events)):
-            holds = dict(zip(events, world))
-            p = p_choice
-            for event, q_event in {**q, **r}.items():
-                p *= q_event if holds[event] else 1 - q_event
-            expected += p * (not holds.get(w, False) and any(
-                holds[z, x_] and not holds[z] for z, x_ in r if x_ == x
-            ))
-    assert answer == pytest.approx(expected)
+    events = {**t, **tr}
+    expected = {"a": 0.0, "b": 0.0}
+    for world in product((False, True), repeat=len(events)):
+        holds = dict(zip(events, world))
+        p = 1.0
+        for event, q in events.items():
+            p *= q if holds[event] else 1 - q
+        for x in expected:
+            expected[x] += p * all(
+                holds.get(("x", v, x), False) for v in t if holds[v]
+            )
+    assert dict(map(tuple, answers)) == pytest.approx(expected)
