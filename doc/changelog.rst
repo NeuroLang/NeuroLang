@@ -143,6 +143,9 @@ Unreleased
   read; it failed with *Predicate not found*.
 - ``why`` explains a row built through a tuple; it failed with a
   ``RecursionError``.
+- The probability of the value of an aggregate over a probabilistic relation is
+  refused with a message that names ``PROB[COUNT(...) == k]`` and
+  ``EXPECT[...]``; it gave no row, or the probability 1 to its negation.
 - An answer of probability 0 has no row, whichever solver answers: weighted
   model counting gave a row of probability 0, as for ``ans(PROB) :- ~q('a')``
   where ``q('a')`` has probability 1 or in recursive programs, that rules,

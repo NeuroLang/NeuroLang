@@ -5130,6 +5130,54 @@ def test_probability_of_an_unsafe_negation_is_refused(program):
         nl.execute_datalog_program(program)
 
 
+def _aggregates_engine():
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,), (3,)], name="d")
+    nl.add_tuple_set([(1, 1), (1, 2), (2, 1), (2, 3)], name="d2")
+    nl.add_probabilistic_facts_from_tuples([(.5, 1), (.4, 2)], name="p")
+    nl.add_probabilistic_facts_from_tuples(
+        [(.5, 1, 1), (.4, 1, 2), (.3, 2, 2)], name="q2"
+    )
+    return nl
+
+
+@pytest.mark.parametrize("program", [
+    "rr(x, count(y)) :- q2(x, y)\nans(x, PROB) :- rr(x, 1)",
+    "rr(x, count(y)) :- q2(x, y)\nans(x, PROB) :- d(x), ~rr(x, 1)",
+    "ff(sum(x)) :- p(x)\nans(n, PROB) :- ff(n)",
+    "ans(m, n, PROB) :- AGGREGATE[m](p(m), d2(m, x) @ sum(x)) = n",
+])
+def test_probability_of_the_value_of_an_aggregate_is_refused(program):
+    with pytest.raises(UnsupportedProgramError, match=r"PROB\[COUNT"):
+        _aggregates_engine().execute_datalog_program(program)
+
+
+@pytest.mark.parametrize("program, expected", [
+    ("rr(x, count(y)) :- q2(x, y)\nans(x) :- d(x)", {(1,), (2,), (3,)}),
+    (
+        "rr(x, count(y)) :- d2(x, y)\nans(x, PROB) :- rr(x, n), p(x)",
+        {(1, .5), (2, .4)},
+    ),
+    ("m(x, w) :- PROB[p(x)] = w\nans(max(w)) :- m(x, w)", {(.5,)}),
+    ("h(x) :: max(w) :- d2(x, y), (w == 0.1 * y)\nans(x, PROB) :- h(x)",
+     {(1, .2), (2, .3)}),
+])
+def test_an_aggregate_beside_a_probabilistic_relation_is_solved(
+    program, expected
+):
+    """The aggregates that do not make the value of a probabilistic
+    relation, and those over a probability, are not refused."""
+    assert_almost_equal(
+        _aggregates_engine().execute_datalog_program(program), expected
+    )
+
+
+def test_solve_all_with_a_rule_of_an_aggregate_over_a_probabilistic_relation():
+    nl = _aggregates_engine()
+    nl.execute_datalog_program("rr(x, count(y)) :- q2(x, y)\nk(x) :- d(x)")
+    assert {tuple(row) for row in nl.solve_all()["k"]} == {(1,), (2,), (3,)}
+
+
 def test_head_variable_of_a_probability_bound_by_its_caller():
     nl = NeurolangPDL()
     nl.add_probabilistic_facts_from_tuples([(0.5, 0)], name="pi")
