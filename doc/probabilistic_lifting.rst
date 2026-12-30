@@ -319,7 +319,14 @@ program are taken to their fixpoint as in the Tp-compilation of
    probabilistic facts as certain, ignoring the negated literals of the
    predicates that depend on probabilistic facts or choices
    (``drop_negated_literals``): a tuple that holds in some world must be in
-   the support whatever the facts that are negated. The negation of a
+   the support whatever the facts that are negated. Each of these literals
+   becomes :math:`\top`, also when it is the whole body, as that of
+   ``f() :- ~p('a')``: for each world :math:`W`, :math:`W \models \neg p`
+   implies :math:`W \models \top`, and the rules without negation are
+   monotone, so a tuple that a rule derives in some world is derived in the
+   support; its formula, computed on the original rules, gives its
+   probability, and a tuple of the support that holds in no world has
+   probability 0. The negation of a
    deterministic predicate is the same in every world: the chase keeps it,
    which can bound a recursion, as a deterministic ``limit`` bounds
    ``cnt(n) :- cnt(m), (n == m + 1), ~limit(m)``, and a row of the step that
@@ -661,6 +668,16 @@ completeness is claimed for the solver: the hierarchical query
 facts, for instance, is declined, as :math:`y` occurs in no choice, and
 is lifted by the next solver. Queries with negations or disjunctions are
 declined too.
+
+The first two conditions are also checked on the quantifiers that are
+explicit in the query once its double negations are removed. A negated
+rule is unfolded, and :math:`\neg\neg\exists z\,\varphi(z)` is
+:math:`\exists z\,\varphi(z)`: the quantifier of the rule is projected by
+the same sum. By inclusion and exclusion, :math:`P[\exists z\,\varphi(z)] =
+\sum_z P[\varphi(z)]` if and only if :math:`P[\varphi(z) \land
+\varphi(z')] = 0` for :math:`z \neq z'`. This holds for the labels of one
+choice, and not for independent facts of positive probability, for which
+the sum is too high: such a query goes to the next solver.
 
 Once the join is ordered (``RAQueryGOOOptimiser``), the projection is
 pushed through it (``PushSumsThroughJoins``): at each join, each side is

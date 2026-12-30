@@ -474,6 +474,31 @@ def test_non_linear_rule_on_acyclic_data_beside_a_cyclic_component():
     assert result == pytest.approx(expected)
 
 
+@pytest.mark.parametrize("body, expected", [
+    (Negation(Symbol("p")(Constant("a"))), {()}),
+    (
+        Conjunction((Symbol("s")(x), Negation(Symbol("p")(x)))),
+        {("a",), ("b",)},
+    ),
+    (Negation(Symbol("nd")(Constant("b"))), set()),
+], ids=("lone_negation", "conjunction", "deterministic"))
+def test_support_of_a_rule_with_negated_atoms(body, expected):
+    """The negated probabilistic atoms are dropped, a lone one included;
+    a deterministic one is kept."""
+    head = Symbol("f")(*[x] * (len(next(iter(expected), ())) > 0))
+    program = CPLogicProgram()
+    program.add_probabilistic_facts_from_tuples(
+        Symbol("p"), [(.25, "a"), (.5, "b")]
+    )
+    program.add_extensional_predicate_from_tuples(
+        Symbol("s"), [("a",), ("b",)]
+    )
+    program.add_extensional_predicate_from_tuples(Symbol("nd"), [("b",)])
+    program.walk(Implication(head, body))
+    support = deterministic_support(program, [Symbol("f")])
+    assert set(support.elements[Symbol("f")].itervalues()) == expected
+
+
 # A random graph of 6 nodes and the probabilities that ProbLog gives to the
 # paths from n0.
 RANDOM_6 = {

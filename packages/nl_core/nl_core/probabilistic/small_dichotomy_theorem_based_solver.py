@@ -239,6 +239,12 @@ def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
                 "Query not hierarchical, algorithm can't be applied"
             )
 
+        # the projection on the head is that of the explicit quantifiers too,
+        # as those of ¬¬∃y q(x, y), a rule with a negation read negated
+        projected_query = MakeExistentialsImplicit().walk(unified_query)
+        _verify_fact_and_choice_e_quantification(symbol_table, projected_query)
+        _verify_deterministic_e_quantification(symbol_table, projected_query)
+
         ra_query = TranslateToNamedRA().walk(shattered_query.antecedent)
         replace_shattered_symbols = ReplaceExpressionWalker(
             {k: symbol_table[k] for k in shattered_symbols}

@@ -100,12 +100,6 @@ class ParsableDatalogPrinter(DatalogPrettyPrinter):
         # the predicates of ontologies are IRIs, or names in backticks
         return f"<{name}>" if ":" in name else f"`{name}`"
 
-    @ew.add_match(ir.Constant[str])
-    def format_string(self, expression):
-        # the strings of the syntax have no escapes
-        quote = '"' if "'" in expression.value else "'"
-        return f"{quote}{expression.value}{quote}"
-
     @ew.add_match(logic.ExistentialPredicate)
     def format_exists(self, expression):
         if expression.head.is_fresh:

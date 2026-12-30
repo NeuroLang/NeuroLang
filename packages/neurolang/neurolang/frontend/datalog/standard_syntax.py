@@ -9,6 +9,7 @@ from operator import add, eq, ge, gt, le, lt, mul, ne, pow, sub, truediv
 
 from nl_core.datalog import Conjunction, Fact, Implication, Negation, Union
 from nl_core.datalog.constraints_representation import RightImplication
+from nl_core.datalog.expression_processing import conjunct_if_needed
 from nl_core.datalog.expressions import AggregationApplication
 from nl_expr.expressions import (
     Command,
@@ -26,6 +27,7 @@ from nl_expr.expression_pattern_matching import add_match
 from nl_expr.expression_walker import PatternWalker
 from nl_expr.logic import TRUE, Disjunction, ExistentialPredicate
 from nl_expr.logic.expression_processing import (
+    extract_conjuncts,
     extract_logic_atoms,
     extract_logic_free_variables,
 )
@@ -758,7 +760,9 @@ class DatalogTransformer(Transformer):
         return Condition(conditioned, condition)
 
     def constraint(self, ast):
-        return warn_reused_quantified_names(RightImplication(ast[0], ast[2]))
+        return warn_reused_quantified_names(RightImplication(
+            conjunct_if_needed(extract_conjuncts(ast[0])), ast[2]
+        ))
 
     def conjunction(self, ast):
         conj = []

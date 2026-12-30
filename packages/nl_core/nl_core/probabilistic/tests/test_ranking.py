@@ -22,6 +22,7 @@ from ..transforms import add_existentials_except
 from ..ranking import (
     partially_rank_query,
     rank_query,
+    selected_relation,
     verify_that_the_query_is_ranked
 )
 
@@ -225,3 +226,16 @@ def test_rank_query_with_a_choice_not_to_rank():
     res = rank_query(query, symbol_table)
     assert verify_that_the_query_is_ranked(res)
     assert P in {atom.functor for atom in extract_logic_atoms(res)}
+
+
+def test_selected_relation_of_a_relation_without_rows():
+    symbol = Symbol("R")
+    symbol_table = {symbol: Constant[AbstractSet[Tuple]](
+        WrappedRelationalAlgebraSet([(1, 2)]).selection({0: 5}),
+        verify_type=False
+    )}
+    selected = selected_relation(
+        symbol, lambda value, offset: value, (1, 0), symbol_table
+    )
+    assert selected.value.is_empty()
+    assert selected.value.arity == 2

@@ -26,6 +26,7 @@ from nl_expr.expression_walker import (
     PatternWalker,
     ReplaceSymbolsByConstants,
     add_match,
+    expression_iterator,
 )
 from nl_expr.expressions import (
     Constant,
@@ -68,6 +69,7 @@ AGG_SUM = Symbol("sum")
 AGG_STD = Symbol("std")
 AGG_MIN = Symbol("min")
 AGG_AVG = Symbol("avg")
+AGG_PERCENTILE = Symbol("percentile")
 
 
 def aggregated_column(position):
@@ -79,7 +81,18 @@ def aggregated_column(position):
 
 def is_builtin_aggregation_functor(functor):
     return functor in (
-        AGG_MAX, AGG_MIN, AGG_MEAN, AGG_AVG, AGG_COUNT, AGG_SUM, AGG_STD
+        AGG_MAX, AGG_MIN, AGG_MEAN, AGG_AVG, AGG_COUNT, AGG_SUM, AGG_STD,
+        AGG_PERCENTILE
+    )
+
+
+def reads_repeated_values(rule):
+    """Whether an aggregation of *rule* depends on how often a value is
+    repeated, as ``sum`` does and ``max`` does not."""
+    return any(
+        isinstance(arg, AggregationApplication)
+        and arg.functor not in (AGG_MAX, AGG_MIN, AGG_COUNT)
+        for arg in rule.consequent.args
     )
 
 
@@ -121,7 +134,25 @@ ARITHMETIC_OPERATORS = {
 }
 
 
+def aggregations_of_nothing(rule):
+    """The built-in aggregations of *rule* that have no argument."""
+    return [
+        application for _, application in expression_iterator(rule)
+        if isinstance(application, FunctionApplication)
+        and is_builtin_aggregation_functor(application.functor)
+        and not application.args
+    ]
+
+
 class TranslateToLogicWithAggregation(TranslateToLogic):
+    @add_match(Implication, aggregations_of_nothing)
+    def refuse_aggregation_of_nothing(self, rule):
+        name = aggregations_of_nothing(rule)[0].functor.name
+        raise ForbiddenExpressionError(
+            f"{name}() has no argument: name the variable of the "
+            f"body it aggregates, as {name}(x)"
+        )
+
     @add_match(
         Implication(FunctionApplication(Symbol, ...), Expression),
         lambda rule: any(
@@ -196,14 +227,6 @@ class DatalogWithAggregationMixin(PatternWalker):
         seen_aggregations = 0
         for arg in consequent.args:
             if isinstance(arg, AggregationApplication):
-                if not arg.args and is_builtin_aggregation_functor(
-                    arg.functor
-                ):
-                    name = arg.functor.name
-                    raise ForbiddenExpressionError(
-                        f"{name}() has no argument: name the variable of the "
-                        f"body it aggregates, as {name}(x)"
-                    )
                 seen_aggregations += 1
                 aggregation_functor_symbols |= arg.functor._symbols
             elif not isinstance(arg, (Constant, Symbol)):
