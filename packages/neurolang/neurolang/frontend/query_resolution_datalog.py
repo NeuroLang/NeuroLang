@@ -4,6 +4,7 @@ Query Builder Datalog
 Complements QueryBuilderBase with query capabilities,
 as well as Region and Neurosynth capabilities
 """
+import contextlib
 import re
 import warnings
 from collections import defaultdict
@@ -279,7 +280,8 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         return cp
 
     def _declare_implication(
-        self, consequent: fe.Expression, antecedent: fe.Expression
+        self, consequent: fe.Expression, antecedent: fe.Expression,
+        resolve_types: bool = False,
     ) -> fe.Expression:
         """
         Creates an implication of the consequent by the antecedent
@@ -294,6 +296,10 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         antecedent : fe.Expression
             see description, will be processed to a logic form before
             creating the implication rule
+
+        resolve_types : bool
+            whether its ``rdf:type`` atoms are still to be read, see
+            :meth:`_typed_rules`; those of a query to solve are not
 
         Returns
         -------
@@ -323,7 +329,9 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         rule = DesugarTuples(self.symbol_table).walk(
             datalog.Implication(consequent, antecedent)
         )
-        self.program_ir.walk(rule)
+        rules = self._typed_rules((rule,)) if resolve_types else (rule,)
+        for rule in rules:  # its own, the last
+            self.program_ir.walk(rule)
         return rule
 
     def add_constraint(
@@ -366,7 +374,7 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         antecedent = self.translate_expression_to_datalog.walk(
             antecedent.expression
         )
-        rule = RightImplication(antecedent, consequent)
+        rule, = self._typed_rules((RightImplication(antecedent, consequent),))
         self.program_ir.walk(rule)
         return rule
 
@@ -467,11 +475,11 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             query = self.frontend_translator.walk(
                 self._expand_resamplings(query)
             )
-            return self.query(
+            return self._answer(
                 query.head.arguments, query.body,
                 show_rewritten=show_rewritten, dry_run=dry_run,
                 show_ra=show_ra,
-            )
+            )[0]
         else:
             return self._execute_named_queries(
                 intermediate_representation, queries, counts,
@@ -837,23 +845,35 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
                 head = (head,)
         else:
             raise ValueError("query takes 1 or 2 arguments")
+        with self._typed_body(predicate) as predicate:
+            answer, functor_orig = self._answer(
+                head, predicate, show_rewritten=show_rewritten,
+                dry_run=dry_run, show_ra=show_ra,
+            )
+        if isinstance(head, tuple):
+            return answer
+        out_symbol = ir.Symbol[answer.type](functor_orig.name)
+        self.add_tuple_set(answer.value, name=functor_orig.name)
+        return fe.Symbol(self, out_symbol.name)
+
+    def _answer(self, head, predicate, show_rewritten, dry_run, show_ra):
+        """The answer of :meth:`query`, a boolean for an empty *head*, and
+        the predicate that *head* names if it is no tuple."""
         if isinstance(head, tuple):
             head = self._head_terms(head)
         self._check_query_head(head, predicate)
-
-        solution_set, functor_orig = self._execute_query(
+        answer, functor_orig = self._execute_query(
             head, predicate, show_rewritten=show_rewritten, dry_run=dry_run,
             show_ra=show_ra,
         )
+        if isinstance(head, tuple) and len(head) == 0:
+            answer = not (dry_run or show_ra) and len(answer) > 0
+        return answer, functor_orig
 
-        if not isinstance(head, tuple):
-            out_symbol = ir.Symbol[solution_set.type](functor_orig.name)
-            self.add_tuple_set(solution_set.value, name=functor_orig.name)
-            return fe.Symbol(self, out_symbol.name)
-        elif len(head) == 0:
-            return not (dry_run or show_ra) and len(solution_set) > 0
-        else:
-            return solution_set
+    def _typed_body(self, body):
+        """The *body* of a query as :meth:`_typed_rules` gives it, within a
+        scope with the rules it needs."""
+        return contextlib.nullcontext(body)
 
     def _head_terms(self, head):
         """Return the terms of the *head* of a query, a tuple, as front-end
