@@ -1490,14 +1490,50 @@ def test_function_without_argument_in_a_head():
 @pytest.mark.parametrize("frontend_class", [
     frontend.NeurolangDL, frontend.NeurolangPDL
 ])
-def test_variable_named_as_a_later_session_constant(frontend_class):
+@pytest.mark.parametrize("program, expected", [
+    ("ans(one, count(y)) :- d2(one, y)", {(1, 2)}),
+    ("h(one, count(y)) :- d2(one, y)\nans(x, y) :- h(x, y)", {(1, 2)}),
+    ("ans(one, count(y)) :- d2(one, y) | d2(y, one)", {(1, 2)}),
+    ("ans(k, max(y)) :- d2(k, y)\nk := 2", {(2, 3)}),
+    ("ans(k, max(y)) :- d2(k, y)\nk := 5", set()),
+    ("ans(max(one)) :- d2(g, one)", {(3,)}),
+])
+def test_session_constant_beside_an_aggregate(
+    frontend_class, program, expected
+):
+    """It is its value, but for the variable that is aggregated."""
+    neurolang = frontend_class()
+    neurolang.add_tuple_set([(1, 1), (1, 2), (2, 1), (2, 3)], name="d2")
+    neurolang.add_symbol(1, name="one")
+    sol = neurolang.execute_datalog_program(program)
+    assert set(sol.to_unnamed()) == expected
+
+
+@pytest.mark.parametrize("frontend_class", [
+    frontend.NeurolangDL, frontend.NeurolangPDL
+])
+@pytest.mark.parametrize("rule, expected", [
+    ("h(w, count(y)) :- d2(w, y)", {(2,)}),
+    ("h(w, y) :- d2(w, y), d2(w, z)", {(1,), (2,)}),
+])
+def test_variable_named_as_a_later_session_constant(
+    frontend_class, rule, expected
+):
     """A rule keeps the names it was written with as variables."""
     neurolang = frontend_class()
     neurolang.add_tuple_set([(1, 1), (1, 2), (2, 1), (2, 3)], name="d2")
-    neurolang.execute_datalog_program("h(w, y) :- d2(w, y), d2(w, z)")
+    neurolang.execute_datalog_program(rule)
     neurolang.add_symbol(2, name="w")
     sol = neurolang.execute_datalog_program("ans(v) :- h(1, v)")
-    assert sol.to_unnamed() == {(1,), (2,)}
+    assert sol.to_unnamed() == expected
+
+
+def test_session_constant_beside_an_aggregate_names_its_column():
+    neurolang = frontend.NeurolangDL()
+    neurolang.add_tuple_set([(1, 1), (2, 3)], name="d2")
+    neurolang.add_symbol(1, name="one")
+    sol = neurolang.execute_datalog_program("ans(one, count(y)) :- d2(one, y)")
+    assert tuple(sol.columns) == ("one", "count")
 
 
 def test_query_head_with_repeated_variable():

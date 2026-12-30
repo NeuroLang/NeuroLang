@@ -4389,14 +4389,24 @@ def test_aggregation_variable_named_like_a_session_function():
 @pytest.mark.parametrize(
     "name, query, expected",
     [
-        ("x", "ans(x, PROB) :- pr(x)", {("a", 0.5), ("b", 0.3)}),
-        ("x", "ans(x, sum(y)) :- e(x, y)", {("a", 3), ("b", 5)}),
+        ("x", "ans(x, PROB) :- pr(x)", {("a", 0.5)}),
+        ("x", "ans(x, PROB) :- pr(x) // pr(x)", {("a", 1.0)}),
+        ("x", "ans(x, sum(y)) :- e(x, y)", {("a", 3)}),
         ("y", "ans(x, sum(y)) :- e(x, y)", {("a", 3), ("b", 5)}),
         ("y", "ans(x, total(y)) :- e(x, y)", {("a", 3), ("b", 5)}),
-        ("k", "ans(k, PROB) :- pr(x), (x == k)", {("a", 0.5), ("b", 0.3)}),
+        ("k", "ans(k, PROB) :- pr(x), (x == k)", {("a", 0.5)}),
+        ("k", "h(k, PROB) :- pr(k)\nans(x, y) :- h(x, y)", {("a", 0.5)}),
+        (
+            "k",
+            "h(k) :: max(y / 10) :- e(k, y)\nans(x, PROB) :- h(x)",
+            {("a", 0.2)},
+        ),
     ],
 )
-def test_head_variable_named_like_a_session_constant(name, query, expected):
+def test_session_constant_in_a_head_that_computes_a_term(
+    name, query, expected
+):
+    """It is its value, but for the variable that is aggregated."""
     nl = NeurolangPDL()
     nl.add_tuple_set([("a", 1), ("a", 2), ("b", 5)], name="e")
     nl.add_probabilistic_facts_from_tuples(
