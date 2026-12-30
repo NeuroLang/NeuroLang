@@ -754,6 +754,21 @@ def test_negation_and_solve_all_over_chased_constraints():
     assert set(solution['c']) == {(2,)}
 
 
+@pytest.mark.parametrize("program, solved", [
+    ("(d(x)) -: c(x)\nk(x) :- c(x)", {"c": {(1,), (2,)}, "k": {(1,), (2,)}}),
+    ("(d(x)) -: has(x, 'a')\nk(x) :- has(x, y)",
+     {"has": {(1, 'a'), (2, 'a')}, "k": {(1,), (2,)}}),
+])
+def test_solve_all_gives_the_predicates_of_the_constraints(program, solved):
+    """A predicate that only constraints define is solved when a rule
+    reads it."""
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,)], name="d")
+    nl.execute_datalog_program(program)
+    solution = nl.solve_all()
+    assert {k: set(solution[k]) for k in solved} == solved
+
+
 def test_intersection_class_holds_on_named_values():
     """``Chair ⊑ Person ⊓ ∃headOf.Department`` gives ``Chair ⊑ Person``,
     which the chase applies before ``Person ⊑ Agent``."""
