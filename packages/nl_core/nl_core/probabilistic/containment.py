@@ -129,22 +129,35 @@ def is_contained_rule(q1, q2):
     (Chandra & Merlin, 1977). A negated atom is matched by the same
     negated atom (see :func:`negations_as_atoms`).
     '''
-    q1, q2 = negations_as_atoms(q1), negations_as_atoms(q2)
-    # A negation of a formula other than an atom, as that of an
-    # existential, is not tested: no containment is found.
+    atoms = q1.computed_once(_body_atoms)
+    facts, frozen_head = q2.computed_once(_frozen)
+    if atoms is None or facts is None:
+        return False
+    head = most_general_unifier_arguments(q1.consequent.args, frozen_head)
+    return head is not None and _maps_into(atoms, facts, head[0])
+
+
+def _body_atoms(rule):
+    '''The atoms of the body of *rule*, the negated ones too (see
+    :func:`negations_as_atoms`). None if it has a negation of a formula
+    other than an atom, as that of an existential: it is not tested, and no
+    containment is found.'''
+    body = negations_as_atoms(rule).antecedent
     if any(
         isinstance(formula, Negation)
-        for q in (q1, q2)
-        for formula in extract_logic_predicates(q.antecedent)
+        for formula in extract_logic_predicates(body)
     ):
-        return False
-    head = most_general_unifier_arguments(
-        q1.consequent.args, freeze_atom(q2.consequent).args
-    )
-    return head is not None and _maps_into(
-        tuple(extract_logic_atoms(q1.antecedent)),
-        tuple(map(freeze_atom, extract_logic_atoms(q2.antecedent))),
-        head[0]
+        return None
+    return tuple(extract_logic_atoms(body))
+
+
+def _frozen(rule):
+    '''The atoms of the body of *rule* and the arguments of its head, frozen
+    as facts.'''
+    atoms = rule.computed_once(_body_atoms)
+    return (
+        atoms and tuple(map(freeze_atom, atoms)),
+        freeze_atom(rule.consequent).args
     )
 
 
@@ -156,7 +169,10 @@ def _maps_into(atoms, facts, substitution):
     return any(
         unifier is not None and
         _maps_into(atoms[1:], facts, {**substitution, **unifier[0]})
-        for unifier in (most_general_unifier(atom, fact) for fact in facts)
+        for unifier in (
+            most_general_unifier(atom, fact) for fact in facts
+            if fact.functor == atom.functor
+        )
     )
 
 
