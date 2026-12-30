@@ -1507,6 +1507,21 @@ def _contrast_measures():
          "(has(x, z), (x > 1)) -: g(x)\n"
          "ans(x, PROB) :- g(x)",
          {(2, 0.4)}),
+        ("(d(x)) -: t(x, z, z)\nans(x) :- t(x, y, y)",
+         {(1,), (2,), (3,)}),
+        ("(d(x)) -: t(z, x, z)\nans(x) :- t(y, x, y)",
+         {(1,), (2,), (3,)}),
+        ("(d(x)) -: t(x, z, z)\nans(x, v) :- t(x, y, y), t(v, y, y)",
+         {(1, 1), (2, 2), (3, 3)}),
+        ("(d(x)) -: t(x, z, z)\nans(x) :- t(x, y, u), t(x, u, y)",
+         {(1,), (2,), (3,)}),
+        ("(d(x)) -: t(x, z, z)\n(t(x, y, y)) -: c(x)\nans(x) :- c(x)",
+         {(1,), (2,), (3,)}),
+        ("(d(x)) -: t(x, z, z)\n"
+         "(t(x, y, w)) -: k(x, y)\n(t(x, y, w)) -: l(x, w)\n"
+         "ans(x) :- k(x, y), l(x, y)",
+         {(1,), (2,), (3,)}),
+        ("(d(x)) -: t(x, z, z)\nans(count(x)) :- t(x, y, y)", {(3,)}),
     ],
 )
 def test_a_constraint_after_a_constraint(program, expected):
@@ -1516,6 +1531,23 @@ def test_a_constraint_after_a_constraint(program, expected):
     nl.add_tuple_set([(1, 1), (1, 2), (2, 1), (2, 3)], name="d2")
     nl.add_probabilistic_facts_from_tuples([(0.5, 1), (0.4, 2)], name="pn")
     assert set(nl.execute_datalog_program(program)) == expected
+
+
+@pytest.mark.parametrize(
+    "program",
+    [
+        "(d(x)) -: t(x, y, z)\nans(x) :- t(x, y, y)",
+        "(d(x)) -: t(x, z, z)\nans(x) :- t(x, y, y), d(y)",
+        "(d(x)) -: t(x, z, z)\nans(x, y) :- t(x, y, y)",
+        "(d(x)) -: t(x, z, z)\nans(x) :- t(x, 1, 1)",
+        "(d(x)) -: t(x, z, z)\nans(x) :- t(x, y, w), (y != w)",
+        "(d(x)) -: t(x, z, 1)\nans(x) :- t(x, y, y)",
+    ],
+)
+def test_no_row_of_a_repeated_unnamed_value(program):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,), (3,)], name="d")
+    assert set(nl.execute_datalog_program(program)) == set()
 
 
 def test_constraints_apply_to_the_instances_a_rule_derives():
