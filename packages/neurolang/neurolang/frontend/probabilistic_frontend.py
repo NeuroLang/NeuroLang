@@ -36,6 +36,7 @@ from nl_core.datalog.aggregation import (
     BuiltinAggregationMixin,
     DatalogWithAggregationMixin,
     TranslateToLogicWithAggregation,
+    reads_repeated_values,
 )
 from nl_core.datalog.chase import Chase
 from nl_core.datalog.range_restriction import (
@@ -2756,7 +2757,8 @@ def _split_aggregation(rule, constraints, carries):
     predicate the ``constraints`` derive: the aggregate is then over the
     union of the rewritings of ``B``. It reads a value per binding of the
     variables ``y`` that ``H`` lacks: ``carries`` gets the number of the
-    others, ``x``. A probability needs no ``y``."""
+    others, ``x``. A probability needs no ``y``, nor an aggregate that
+    ignores repeated values."""
     if not (
         is_aggregation_rule(rule) or is_within_language_prob_query(rule)
     ) or not any(
@@ -2767,7 +2769,7 @@ def _split_aggregation(rule, constraints, carries):
     variables = extract_logic_free_variables(rule.antecedent)
     in_head = variables & rule.consequent._symbols
     body = ir.Symbol.fresh()(*sorted(
-        variables if is_aggregation_rule(rule) else in_head,
+        variables if reads_repeated_values(rule) else in_head,
         key=lambda symbol: (symbol not in in_head, symbol.name)
     ))
     carries[body.functor] = len(in_head)
