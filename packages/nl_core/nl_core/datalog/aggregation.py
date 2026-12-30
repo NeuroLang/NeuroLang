@@ -26,6 +26,7 @@ from nl_expr.expression_walker import (
     PatternWalker,
     ReplaceSymbolsByConstants,
     add_match,
+    expression_iterator,
 )
 from nl_expr.expressions import (
     Constant,
@@ -133,7 +134,25 @@ ARITHMETIC_OPERATORS = {
 }
 
 
+def aggregations_of_nothing(rule):
+    """The built-in aggregations of *rule* that have no argument."""
+    return [
+        application for _, application in expression_iterator(rule)
+        if isinstance(application, FunctionApplication)
+        and is_builtin_aggregation_functor(application.functor)
+        and not application.args
+    ]
+
+
 class TranslateToLogicWithAggregation(TranslateToLogic):
+    @add_match(Implication, aggregations_of_nothing)
+    def refuse_aggregation_of_nothing(self, rule):
+        name = aggregations_of_nothing(rule)[0].functor.name
+        raise ForbiddenExpressionError(
+            f"{name}() has no argument: name the variable of the "
+            f"body it aggregates, as {name}(x)"
+        )
+
     @add_match(
         Implication(FunctionApplication(Symbol, ...), Expression),
         lambda rule: any(
@@ -208,14 +227,6 @@ class DatalogWithAggregationMixin(PatternWalker):
         seen_aggregations = 0
         for arg in consequent.args:
             if isinstance(arg, AggregationApplication):
-                if not arg.args and is_builtin_aggregation_functor(
-                    arg.functor
-                ):
-                    name = arg.functor.name
-                    raise ForbiddenExpressionError(
-                        f"{name}() has no argument: name the variable of the "
-                        f"body it aggregates, as {name}(x)"
-                    )
                 seen_aggregations += 1
                 aggregation_functor_symbols |= arg.functor._symbols
             elif not isinstance(arg, (Constant, Symbol)):
