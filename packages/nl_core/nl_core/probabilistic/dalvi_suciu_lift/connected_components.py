@@ -17,6 +17,7 @@ from nl_expr.logic.transformations import (
 from ..transforms import (
     CNF_SIZE,
     DNF_SIZE,
+    MNA,
     convert_to_cnf_existential_ucq,
     convert_to_dnf_existential_ucq,
     minimize_ucq_in_cnf,
@@ -92,9 +93,11 @@ def convert_ucq_to_ccq(rule, transformation='CNF'):
 def _normal_form(convert, size, formula):
     """`convert(formula)`, declining a formula outside FO∃¬, which the
     conversions to normal forms do not support, and one whose normal form,
-    of `size` formulas, is too large (`verify_the_expansion_is_bounded`)."""
-    verify_the_expansion_is_bounded(formula, size)
+    of `size` formulas, is too large (`verify_the_expansion_is_bounded`):
+    counted once the negations are at the atoms, as `convert` moves them."""
     try:
+        formula = MNA.walk(formula)
+        verify_the_expansion_is_bounded(formula, size)
         return convert(formula)
     except NotInFONegE as error:
         raise NonLiftableException(str(error), formula) from error
