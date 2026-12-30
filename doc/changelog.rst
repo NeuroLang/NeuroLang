@@ -107,6 +107,14 @@ Unreleased
 - The probability of a negated predicate whose rule has a negation, ``~v(1)``
   with ``v(x) :- d(x), ~exists(z; p(z))``, is that of the union of the events,
   not their sum: it could be too high, above 1 too.
+- ``PROB`` of a conjunction of six negated conjunctions, as
+  ``~b('x', 'd1'), ..., ~b('y', 'd3')`` with ``b(g, d) :- te(d, g), rel(d)``,
+  raised a *RecursionError*: it is lifted, as 1 minus the probability of their
+  union. A lifted solver that recurses too deep on a query leaves it to the
+  next solver.
+- ``PROB[a(1), ~v()]`` with ``v() :- ~exists(x; q(x), c(x))`` and two rules of
+  ``c`` over two outcomes of a choice gave no row: the outcomes were taken as
+  true together.
 - A recursive predicate with a rule whose condition is only a negated
   probabilistic event, ``~exists(z; s(z), p('a'))``, has its rows; it gave
   none.
