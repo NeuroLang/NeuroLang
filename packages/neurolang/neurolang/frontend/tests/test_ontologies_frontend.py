@@ -2732,6 +2732,11 @@ def test_a_constraint_and_a_rule_of_one_predicate_with_probabilities():
          {(6,)}),
         ("(d(x)) -: c(x)\n(c(x)) -: d2(x, 7)\nans(sum(x)) :- d2(x, y)",
          {(12,)}),
+        ("(d(x)) -: has(x, z)\nans(sum(x * 2)) :- has(x, z), lab(g, x)",
+         {(8,)}),
+        ("(d(x)) -: r(x, w)\n(d2(x, y)) -: r(x, y)\n"
+         "ans(sum(y + u)) :- r(y, u)",
+         {(13,)}),
     ],
 )
 def test_an_aggregate_reads_a_row_of_a_constraint_once_per_binding(
