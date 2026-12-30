@@ -98,6 +98,9 @@ Unreleased
 - An aggregate of an expression, ``sum(x * two)``, ``max(inc(y))``, reads the
   constants of the session, the functions added from Python and the equalities
   of the body; it gave wrong sums or an error.
+- A computed value or comparison, ``(y + u > 2)``, over a predicate of a
+  constraint is read also when the constraint leaves one of its variables
+  without a value; it gave an ``UnboundVariablesError``.
 - The probability of a negated predicate whose rule has a negation, ``~v(1)``
   with ``v(x) :- d(x), ~exists(z; p(z))``, is that of the union of the events,
   not their sum: it could be too high, above 1 too.
