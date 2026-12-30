@@ -1788,10 +1788,10 @@ Exclusive disjuncts
    Two disjuncts are exclusive too when one has a conjunct
    :math:`\lnot N`, with no variable but answer ones, and the positive
    conjuncts of the other imply :math:`N` (``is_contained``), as in the
-   exclusive or :math:`(A \land \lnot B) \lor (B \land \lnot A)`. Such
-   a union is not unate, so it is split before the normal forms and the
-   checks (``_exclusive_groups``), each group being solved as a query of
-   its own and the answers added up as above.
+   exclusive or :math:`(A \land \lnot B) \lor (B \land \lnot A)`, which
+   is not unate. When the union is declined, each group is solved as a
+   query of its own and the answers are added up as above
+   (``_solve_flat_query``).
 
    *Bayesian networks.* Let the probability table of each node :math:`Y`
    of a network be given by one choice :math:`C_{Y, \bar c}` per value

@@ -198,6 +198,51 @@ def _solve_succ_query_on(
                 *conditioned, run_relational_algebra_solver
             )
 
+    return _solve_flat_query(
+        query, flat_query_body, cpl_program, run_relational_algebra_solver,
+        partly_merged
+    )
+
+
+def _solve_flat_query(
+    query, flat_query_body, cpl_program, run_relational_algebra_solver,
+    partly_merged
+):
+    """`_lift_flat_query`, and, for a union it declines whose disjuncts
+    fall into exclusive groups, the sum of the answers of the groups."""
+    try:
+        return _lift_flat_query(
+            query, flat_query_body, cpl_program,
+            run_relational_algebra_solver, partly_merged
+        )
+    except UnsupportedSolverError:
+        groups = _exclusive_groups(
+            RTO.walk(standardise_apart(flat_query_body)),
+            query.consequent.args
+        )
+        if groups is None:
+            raise
+    plan = _disjoint_union_plan(
+        [
+            _solve_flat_query(
+                query, group, cpl_program, False, partly_merged
+            )
+            for group in groups
+        ],
+        tuple(str2columnstr_constant(v.name) for v in query.consequent.args)
+    )
+    return generate_provenance_query_solver(
+        {}, run_relational_algebra_solver,
+        solver_class=ExtendedRAPToRAWalker
+    ).walk(plan)
+
+
+def _lift_flat_query(
+    query, flat_query_body, cpl_program, run_relational_algebra_solver,
+    partly_merged
+):
+    """Lift `query`, whose antecedent is flattened into `flat_query_body`,
+    on `cpl_program`."""
     if flat_query_body == TRUE:
         return certain_succ_answer()
     if FALSE in (
@@ -208,25 +253,6 @@ def _solve_succ_query_on(
         and any(conjunct == FALSE for conjunct in flat_query_body.formulas)
     ):
         return empty_succ_answer(query)
-
-    answer_variables = query.consequent.args
-    groups = _exclusive_groups(
-        RTO.walk(standardise_apart(flat_query_body)), answer_variables
-    )
-    if groups is not None:
-        plan = _disjoint_union_plan(
-            [
-                solve_succ_query(
-                    Implication(query.consequent, group), cpl_program,
-                    run_relational_algebra_solver=False
-                ).relation
-                for group in groups
-            ],
-            tuple(str2columnstr_constant(v.name) for v in answer_variables)
-        )
-        return generate_provenance_query_solver(
-            {}, run_relational_algebra_solver
-        ).walk(plan)
 
     with log_performance(LOG, "Translation to extensional plan"):
         # The lifting rules identify variables by their names, which
@@ -313,6 +339,7 @@ def _exclusive_groups(formula, answer_variables):
     if not (
         isinstance(formula, Disjunction) and
         all(isinstance(v, Symbol) for v in answer_variables) and
+        len(set(answer_variables)) == len(answer_variables) and
         all(
             set(answer_variables) <= extract_logic_free_variables(disjunct)
             for disjunct in formula.formulas
