@@ -172,6 +172,15 @@ def test_add_probfacts_from_tuple():
     ) in cpl.symbol_table[P].value
 
 
+@pytest.mark.parametrize("add", ["facts", "choice"])
+@pytest.mark.parametrize("tuples", [list, iter])
+def test_add_no_probabilistic_tuples(add, tuples):
+    cpl = CPLogicProgram()
+    getattr(cpl, f"add_probabilistic_{add}_from_tuples")(P, tuples([]))
+    assert cpl.symbol_table[P].value.is_empty()
+    assert cpl.predicate_terms(P) == ()
+
+
 def test_add_probfacts_from_tuple_no_probability():
     cpl = CPLogicProgram()
     cpl.walk(Union(tuple()))

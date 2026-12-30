@@ -325,7 +325,7 @@ def predicate_arity(program, symbol):
         getattr(program, "pfact_pred_symbs", set())
         | getattr(program, "pchoice_pred_symbs", set())
     )
-    if symbol in probabilistic and isinstance(
+    if arity and symbol in probabilistic and isinstance(
         program.symbol_table[symbol], Constant
     ):
         arity -= 1
