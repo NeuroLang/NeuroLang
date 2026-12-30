@@ -1792,12 +1792,17 @@ Exclusive disjuncts
    plans`_.
 
    Two disjuncts are exclusive too when one has a conjunct
-   :math:`\lnot N`, with no variable but answer ones, and the positive
-   conjuncts of the other imply :math:`N` (``is_contained``), as in the
-   exclusive or :math:`(A \land \lnot B) \lor (B \land \lnot A)`, which
-   is not unate. When the union is declined, each group is solved as a
-   query of its own and the answers are added up as above
-   (``_solve_flat_query``).
+   :math:`\lnot N`, with no variable but answer ones, and the conjuncts
+   of the other imply :math:`N` (``is_contained``), as in the exclusive
+   or :math:`(A \land \lnot B) \lor (B \land \lnot A)`, which is not
+   unate. :math:`N` and the conjuncts used as premises have no negation,
+   and the size of their normal form is bounded
+   (:ref:`bound-of-the-expansions`). The answer variables are distinct
+   symbols, free in every disjunct. Only a union that is the whole query,
+   after it has been declined, is split, not a union within a
+   conjunction or a condition: each group is solved as a query of its
+   own and the answers are added up as above (``_solve_flat_query``).
+   Each group has fewer disjuncts than the union, so the recursion ends.
 
    *Bayesian networks.* Let the probability table of each node :math:`Y`
    of a network be given by one choice :math:`C_{Y, \bar c}` per value
@@ -3070,9 +3075,12 @@ Exclusive disjuncts
    ``_existential_variables_and_body``): an atom within a negation, a
    quantifier or a disjunction is not implied by the disjunct.
 
-   For a negated conjunct, a world satisfying :math:`Q_j\theta` satisfies
-   the positive conjuncts of :math:`Q_j` under :math:`\theta`, so
-   :math:`N\theta`, and one satisfying :math:`Q_i\theta` satisfies
+   For a conjunct :math:`\lnot N` of :math:`Q_i`, a world satisfying
+   :math:`Q_j\theta` satisfies the conjuncts of :math:`Q_j` without
+   negation for :math:`\theta` and some values of its quantified
+   variables, so :math:`N\theta`, as they imply :math:`N`
+   (``is_contained``, sound on formulas without negation, the only ones
+   given to it). One satisfying :math:`Q_i\theta` satisfies
    :math:`\lnot N\theta`, as :math:`N` has no quantified variable of
    :math:`Q_i` free. No world satisfies both.
 

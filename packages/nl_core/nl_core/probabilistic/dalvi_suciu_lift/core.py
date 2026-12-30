@@ -2,8 +2,6 @@ import logging
 from contextlib import suppress
 from itertools import chain
 
-import numpy as np
-
 from ... import relational_algebra_provenance as rap
 from nl_expr.config import config
 from ...datalog.expression_processing import (
@@ -87,7 +85,11 @@ from ..transforms import (
 
 from .. import dalvi_suciu_lift as _package
 from .at_least import AtLeastOutsideAFilter
-from .choices import _disjoint_union_plan, _exclusive_disjuncts_plan
+from .choices import (
+    _exclusive_disjuncts_plan,
+    disjoint_union_plan,
+    exclusivity_components,
+)
 from .components import (
     components_plan,
     components_sharing_free_variables,
@@ -96,7 +98,6 @@ from .components import (
 )
 from .connected_components import (
     _normal_form,
-    connected_components,
     convert_ucq_to_ccq,
     symbol_connected_components,
 )
@@ -222,7 +223,7 @@ def _solve_flat_query(
         )
         if groups is None:
             raise
-    plan = _disjoint_union_plan(
+    plan = disjoint_union_plan(
         [
             _solve_flat_query(
                 query, group, cpl_program, False, partly_merged
@@ -334,8 +335,8 @@ def _exclusive_groups(formula, answer_variables):
     disjuncts" in ``doc/probabilistic_lifting.rst``.
 
     Two disjuncts are exclusive when one has a conjunct `¬N`, with no
-    variable but answer ones, and the positive conjuncts of the other
-    imply `N`."""
+    variable but answer ones, and the conjuncts of the other imply `N`.
+    Only an `N` and conjuncts without any negation are compared."""
     if not (
         isinstance(formula, Disjunction) and
         all(isinstance(v, Symbol) for v in answer_variables) and
@@ -351,22 +352,34 @@ def _exclusive_groups(formula, answer_variables):
         for disjunct in formula.formulas
     ]
 
+    def negation_free(formula):
+        return not any(
+            isinstance(e, Negation) for _, e in expression_iterator(formula)
+        )
+
+    def implies(premises, formula):
+        # The containment expands both into disjunctive normal form.
+        verify_the_expansion_is_bounded(
+            Conjunction((formula,) + premises), DNF_SIZE
+        )
+        return is_contained(formula, Conjunction(premises))
+
     def refutes(first, second):
-        positive = tuple(f for f in second if not isinstance(f, Negation))
-        return bool(positive) and any(
+        premises = tuple(filter(negation_free, second))
+        return bool(premises) and any(
             isinstance(f, Negation) and
+            negation_free(f.formula) and
             extract_logic_free_variables(f) <= set(answer_variables) and
-            is_contained(f.formula, Conjunction(positive))
+            implies(premises, f.formula)
             for f in first
         )
 
-    components = connected_components(np.array([
-        [
-            not (refutes(first, second) or refutes(second, first))
-            for second in conjuncts
-        ]
-        for first in conjuncts
-    ]))
+    components = exclusivity_components(
+        conjuncts,
+        lambda first, second: (
+            refutes(first, second) or refutes(second, first)
+        )
+    )
     if len(components) < 2:
         return None
     return [

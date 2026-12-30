@@ -87,17 +87,14 @@ def _exclusive_disjuncts_plan(disjunction, symbol_table):
         ]
         for disjunct in disjunction.formulas
     ]
-    groups = connected_components(np.array([
-        [not are_exclusive(first, second) for second in atoms]
-        for first in atoms
-    ]))
+    groups = exclusivity_components(atoms, are_exclusive)
     if len(groups) < 2 or not union_has_the_same_columns(disjunction):
         return None
     attributes = tuple(
         str2columnstr_constant(v.name)
         for v in extract_logic_free_variables(disjunction)
     )
-    return _disjoint_union_plan(
+    return disjoint_union_plan(
         [
             _package.dalvi_suciu_lift(
                 Disjunction(tuple(
@@ -111,7 +108,17 @@ def _exclusive_disjuncts_plan(disjunction, symbol_table):
     )
 
 
-def _disjoint_union_plan(plans, attributes):
+def exclusivity_components(items, exclusive):
+    """The groups of the indices of the `items`, any two items of
+    different groups being `exclusive`: the connected components of the
+    graph of the pairs of items that are not."""
+    return connected_components(np.array([
+        [not exclusive(first, second) for second in items]
+        for first in items
+    ]))
+
+
+def disjoint_union_plan(plans, attributes):
     """Plan of the union of mutually exclusive events, the sum of the
     probabilities of the `plans` for each value of the `attributes`: the
     disjoint projection of the union of the plans, each tagged by a column
