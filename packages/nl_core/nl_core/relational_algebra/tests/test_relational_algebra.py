@@ -994,6 +994,25 @@ def test_replace_null_in_an_empty_relation():
     assert result.value.columns == (a, b)
 
 
+def test_replace_null_in_an_empty_relation_without_columns():
+    relation = C_[AbstractSet[Tuple]](NamedRelationalAlgebraFrozenSet((), []))
+    result = RelationalAlgebraSolver().walk(
+        ReplaceNull(relation, C_[ColumnStr](ColumnStr("b")), C_[float](0.))
+    )
+    assert result.value.is_empty()
+    assert result.value.columns == ()
+
+
+def test_replace_null_of_a_column_that_a_relation_with_rows_lacks():
+    relation = C_[AbstractSet[Tuple[int]]](
+        NamedRelationalAlgebraFrozenSet(("a",), [(1,)])
+    )
+    with pytest.raises(ValueError):
+        RelationalAlgebraSolver().walk(
+            ReplaceNull(relation, C_[ColumnStr](ColumnStr("b")), C_[float](0.))
+        )
+
+
 @pytest.mark.parametrize("operation", ["Difference", "Union", "Intersection"])
 def test_the_type_of_a_set_operation_follows_the_columns_of_its_result(
     operation

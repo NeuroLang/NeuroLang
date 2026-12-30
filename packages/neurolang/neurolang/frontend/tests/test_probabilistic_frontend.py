@@ -5553,3 +5553,22 @@ def test_probability_computed_by_prob_as_that_of_a_rule_is_refused():
         nl.execute_datalog_program(
             "h(x) :: w :- PROB[pn(x)] = w\nans(x, PROB) :- h(x)"
         )
+
+
+@pytest.mark.parametrize("query, e, expected", [
+    # x has no value, whatever the condition: no row
+    ("ans(PROB) :- (d(x), (x != 'b'), ~exists(z; d(z), e(x, z))) // "
+     "(d(w), ~exists(y; d(y), p(y)))", [("a", "b"), ("b", "b")], set()),
+    # guards: solved already
+    ("ans(u) :- PROB[(d(x), (x != 'b'), ~exists(z; d(z), e(x, z))) // "
+     "(d(w), ~exists(y; d(y), p(y)))] = u", [("a", "b"), ("b", "b")], set()),
+    ("ans(PROB) :- (d(x), ~exists(z; d(z), e(x, z)), ~p(x)) // ~p('a')",
+     [("a", "b")], {(.75,)}),
+])
+def test_a_formula_that_cannot_hold_given_another(query, e, expected):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([("a",), ("b",)], name="d")
+    nl.add_tuple_set(e, name="e")
+    nl.add_probabilistic_facts_from_tuples([(.5, "a"), (.25, "b")], name="p")
+    res = nl.execute_datalog_program(query)
+    assert {tuple(round(v, 6) for v in row) for row in res} == expected
