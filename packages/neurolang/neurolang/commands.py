@@ -69,7 +69,8 @@ class CommandsMixin(PatternWalker):
     def union_with_statements(self, union):
         """Define the names ``w := 0.3`` of a program and run its commands,
         as a module they import may use and name values too, in their order,
-        before its facts and rules, wherever they are written."""
+        before its facts and rules, wherever they are written. A module also
+        has the values of the names defined after its import."""
         first = (Command, Statement)
         for name, times in Counter(
             f.lhs for f in union.formulas if isinstance(f, Statement)
@@ -79,13 +80,44 @@ class CommandsMixin(PatternWalker):
                     f"{name.name} := ... is given twice: a name has one "
                     "value in a program."
                 )
-        for formula in union.formulas:
-            if isinstance(formula, first):
+        for i, formula in enumerate(union.formulas):
+            if (
+                isinstance(formula, Command)
+                and formula.name == Symbol("import")
+            ):  # the other commands read no name
+                with self._values_ahead(union.formulas[i + 1:]):
+                    self.walk(formula)
+            elif isinstance(formula, first):
                 self.walk(formula)
         self.walk(Union(tuple(
             f for f in union.formulas if not isinstance(f, first)
         )))
         return union
+
+    @contextmanager
+    def _values_ahead(self, formulas):
+        """Run the block with the values ``w := 0.3`` of *formulas*, but
+        those that cannot be computed before it. The names it does not
+        define are then as they were, for their own turn."""
+        table = self.symbol_table
+        values = []
+        for formula in formulas:
+            if isinstance(formula, Statement):
+                name, before = formula.lhs, table.get(formula.lhs)
+                try:
+                    self.walk(formula)
+                except Exception:  # raised again in its turn, if it holds
+                    continue
+                values.append((name, before, table[name]))
+        try:
+            yield
+        finally:
+            for name, before, value in values:
+                if table.get(name) is value:
+                    if before is None:
+                        del table[name]
+                    else:
+                        table[name] = before
 
     @add_match(Statement(Symbol, ...))
     def statement(self, statement):

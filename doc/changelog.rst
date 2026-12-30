@@ -87,6 +87,11 @@ Unreleased
 
 **Bug fixes:**
 
+- A module sees the values that the program importing it names below the
+  import: with ``h(x) :- d(x), (x == w)`` in a module, ``.import("m.dl")``
+  followed by ``w := 2`` gave all of ``d``.  A variable of the module with
+  the name of such a value is now the value, as it was with the ``:=`` above
+  the import.
 - A constraint of a predicate that also has a rule is applied: with
   ``(d(x)) -: c(x)`` and ``c(x) :- e(x)``, a query of ``c`` gave the rows of
   the rule only.

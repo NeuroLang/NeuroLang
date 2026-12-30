@@ -265,9 +265,11 @@ both strings and numbers (see Part 8 for more comparisons).
     ans(x) :- size(x, a), (a > double(threshold)).
 
 The name holds in the whole program, wherever it is written, in the modules
-imported below it, and in the programs after it, until another ``:=`` changes
-it (in the REPL, a program with a query keeps its names, as its rules, to
-itself); a rule keeps the value it was written with.  It is then no longer a
+it imports, and in the programs after it, until another ``:=`` changes it (in
+the REPL, a program with a query keeps its names, as its rules, to itself); a
+rule keeps the value it was written with, and a module that has its own ``:=``
+of the name uses that one.  A module does not see a value computed from what
+it defines itself.  The name is then no longer a
 variable of the rules, except as an argument of a head that has ``PROB`` or an
 aggregate, where it stays one unless it is also inside a ``PROB``, ``EXPECT``
 or ``REL_RISK`` of the body of a query, and as the ``x`` of ``count(x)`` or of

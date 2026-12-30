@@ -2,6 +2,7 @@ import sys
 import warnings
 from collections import namedtuple
 from pathlib import Path
+from typing import Callable
 from unittest.mock import patch
 
 import numpy as np
@@ -434,6 +435,20 @@ def test_an_import_leaves_the_values_named_after_it(
     nl.add_symbol(0, name="z")
     nl.execute_datalog_program(f'.import("{module}")\n{program}')
     assert nl.symbol_table["w"].value == expected
+
+
+def test_the_values_are_computed_again_for_an_import_only():
+    calls = []
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,)], name="d")
+    nl.add_symbol(
+        lambda x: calls.append(x) or x, name="f",
+        type_=Callable[[int], int],
+    )
+    nl.execute_datalog_program(
+        '.document(d, "Rows")\n%% More rows\nh(x) :- d(x)\nw := f(1)'
+    )
+    assert calls == [1]
 
 
 @pytest.mark.parametrize("program", [
