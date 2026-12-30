@@ -27,7 +27,8 @@ from nl_core.probabilistic.expressions import (
 )
 
 from .sugar import (
-    AggregatesAsRules, TranslateProbability, TranslateProbabilityMixin,
+    AggregatesAsRules, TranslateExpectationMixin, TranslateProbability,
+    TranslateProbabilityMixin,
 )
 from .sugar.tuples import with_session_values
 
@@ -218,7 +219,8 @@ class ProbFol2DatalogMixin(PatternWalker):
 
 
 class TranslateRuleToDatalog(
-    TranslateProbabilityMixin, ProbFol2DatalogMixin, ExpressionWalker
+    TranslateExpectationMixin, TranslateProbabilityMixin,
+    ProbFol2DatalogMixin, ExpressionWalker
 ):
     """``ProbFol2DatalogMixin`` on its own, outside a program."""
 

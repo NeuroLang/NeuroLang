@@ -1720,6 +1720,21 @@ def test_an_aggregate_of_probabilities_beside_rdf_type():
     )) == {(.5,)}
 
 
+@pytest.mark.parametrize("program, expected", [
+    ("ans(sum(m)) :- EXPECT[1; fund(x)] = m, rdf:type(x, k), "
+     "rdfs:label(k, 'professor'), exists(n; staff(x, n))", {(.5,)}),
+    ("ans(x, m) :- EXPECT[1; fund(x)] = m, rdf:type(x, k), "
+     "rdfs:label(k, 'professor')",
+     {("http://ex.org/Juan", .4), ("Ana", .5)}),
+])
+def test_an_expectation_beside_rdf_type(program, expected):
+    nl = _labelled_deans()
+    nl.add_probabilistic_facts_from_tuples(
+        [(.5, "Ana"), (.4, "http://ex.org/Juan")], name="fund"
+    )
+    assert _rows(nl, TYPED_BY_LABEL + program) == expected
+
+
 def test_the_class_that_rdf_type_names_is_counted():
     """It is a value as another, not the text of its IRI."""
     assert _rows(
