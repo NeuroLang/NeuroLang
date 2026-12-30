@@ -685,6 +685,22 @@ def test_set_constant_contains():
     assert res == exp_result
 
 
+def test_contains_of_a_constant_set_selects():
+    """A set that is no column, as a region of the session, is a condition."""
+    r1 = S_("R1")
+    y = S_("y")
+    region = C_(frozenset({1, 2}))
+    exp = Conjunction((C_(contains)(region, y), r1(y)))
+
+    res = TranslateToNamedRA().walk(exp)
+
+    exp_result = Selection(
+        NameColumns(Projection(r1, (C_(0),)), (C_("y"),)),
+        C_(contains)(region, C_(ColumnStr("y"))),
+    )
+    assert res == exp_result
+
+
 def test_set_constant_tuple_contains():
     """A tuple of constants is an element of the set, not its columns."""
     r1 = S_("R1")

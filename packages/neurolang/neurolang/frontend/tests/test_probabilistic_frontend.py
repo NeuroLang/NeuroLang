@@ -4558,6 +4558,28 @@ def test_a_comparison_of_constants_is_a_condition(program, expected):
     assert set(nl.execute_datalog_program(program)) == expected
 
 
+@pytest.mark.parametrize("program, expected", [
+    ("ans(v, PROB) :- a(v), contains(roi, v)", {((0, 0, 1), 0.5)}),
+    ("ans(v, u) :- PROB[a(v), contains(roi, v)] = u", {((0, 0, 1), 0.5)}),
+    ("ans(count(v)) :- p(v), contains(roi, v)", {(1,)}),
+])
+def test_session_region_in_contains_with_a_probability_or_an_aggregate(
+    program, expected
+):
+    """The region holds the first of the two points."""
+    nl = NeurolangPDL()
+    points = [(0, 0, 1), (1, 1, 1)]
+    nl.add_tuple_set([(point,) for point in points], name="p")
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, points[0]), (0.4, points[1])], name="a"
+    )
+    nl.add_symbol(ExplicitVBR(np.array([points[0]]), np.eye(4)), name="roi")
+
+    assert {
+        tuple(row) for row in nl.execute_datalog_program(program)
+    } == expected
+
+
 @pytest.mark.parametrize("query", [
     "ans(v) :- p(v), contains(roi, v)",
     "ans(v) :- p(v), contains(roi, v), (v == w | v != w), p(w)",
