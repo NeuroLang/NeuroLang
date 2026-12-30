@@ -2737,6 +2737,16 @@ def test_a_constraint_and_a_rule_of_one_predicate_with_probabilities():
         ("(d(x)) -: r(x, w)\n(d2(x, y)) -: r(x, y)\n"
          "ans(sum(y + u)) :- r(y, u)",
          {(13,)}),
+        ("(d(x)) -: r(x, w)\n(d2(x, y)) -: r(x, y)\n"
+         "ans(x, max(y + u)) :- r(x, w), r(y, u)",
+         {(1, 5), (2, 5), (3, 5)}),
+        ("(d(x)) -: r(x, w)\n(d2(x, y)) -: r(x, y)\n"
+         "ans(x) :- r(x, w), r(y, u), (y + u > 2)",
+         {(1,), (2,), (3,)}),
+        ("(e(x)) -: has(x, 3)\nans(max(x + y)) :- has(x, y), (y + y > 1)",
+         {(8,)}),
+        ("(e(x)) -: has(x, 3)\nans(max(x + y)) :- has(x, y), (y + y > 6)",
+         set()),
     ],
 )
 def test_an_aggregate_reads_a_row_of_a_constraint_once_per_binding(
