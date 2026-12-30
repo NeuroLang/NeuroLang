@@ -15,6 +15,7 @@ pytest.importorskip("mcp")
 from neurolang.frontend import NeurolangPDL  # noqa: E402
 from neurolang_apps.utils.cli import main  # noqa: E402
 from neurolang_apps.utils.llm import AssistantConfig  # noqa: E402
+from neurolang_apps.utils.llm import validation  # noqa: E402
 from neurolang_apps.utils.mcp_server import McpSession, server  # noqa: E402
 from neurolang_apps.utils.tui import nifti  # noqa: E402
 
@@ -503,6 +504,44 @@ class TestWhy:
 
         session = McpSession("", pets, results_dir=tmp_path)
         assert _said(session.why(query, row)).splitlines() == said
+
+    @pytest.mark.parametrize("row, said", [
+        (["bob", 5], "person('bob', 5)"),
+        (["alice", 3], "person('alice', 3)"),
+        (["bob", 1], "count(k) = 1  aggregate"),
+        (["alice", 1], "count(k) = 1  aggregate"),
+    ])
+    def test_a_row_is_explained_by_the_rule_that_gives_it(
+        self, tmp_path, row, said
+    ):
+        def people():
+            nl = _engine()
+            nl.add_tuple_set([("alice", "cat"), ("bob", "dog")], name="pet")
+            return nl
+
+        session = McpSession("", people, results_dir=tmp_path)
+        result = session.why(
+            "c(n, count(k)) :- pet(n, k)\nc(n, a) :- person(n, a)\n"
+            "ans(n, a) :- c(n, a)", row,
+        )
+        assert said in _said(result)
+        assert ("aggregate" in said) == ("aggregate" in _said(result))
+
+    def test_a_single_aggregating_rule_costs_no_probe_more(
+        self, tmp_path, monkeypatch
+    ):
+        probes = []
+        in_child = validation.in_child
+        monkeypatch.setattr(
+            validation, "in_child",
+            lambda *args: probes.append(1) or in_child(*args),
+        )
+        session = McpSession("", _owners, results_dir=tmp_path)
+        session.why(
+            "c(n, count(k)) :- pet(n, k)\nans(n, a) :- c(n, a)",
+            ["alice", 1],
+        )
+        assert len(probes) == 2
 
     def test_an_aggregate_not_in_the_result_is_an_error(self, tmp_path):
         session = McpSession("", _owners, results_dir=tmp_path)

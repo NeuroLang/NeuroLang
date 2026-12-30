@@ -107,6 +107,8 @@ Unreleased
 - ``rdf:type(x, k)`` with a class named by its label has the instances of
   the subclasses also when another atom reads the class, as
   ``rdfs:label(k, l)``.
+- ``why`` explains a row of a predicate with an aggregate and other rules
+  by a rule that gives this row, not by the aggregate when it does not.
 - An answer of probability 0 has no row, whichever solver answers: weighted
   model counting gave a row of probability 0, as for ``ans(PROB) :- ~q('a')``
   where ``q('a')`` has probability 1 or in recursive programs, that rules,
