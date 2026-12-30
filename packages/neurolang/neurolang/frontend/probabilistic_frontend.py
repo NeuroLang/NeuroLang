@@ -161,7 +161,7 @@ from .datalog.sugar import (
     TranslateProbabilisticQueryMixin,
     TranslateQueryBasedProbabilisticFactMixin,
 )
-from .datalog.sugar.rdf_types import ResolveTypes, cases_as_rules
+from .datalog.sugar.rdf_types import ResolveTypes
 from .datalog.sugar.spatial import (
     TranslateEuclideanDistanceBoundMatrixMixin,
     TranslateRegionDestroy,
@@ -784,10 +784,15 @@ class NeurolangPDL(QueryBuilderDatalog):
             self._add_rules(rule for rule in rules if rule not in resolved)
             # the queries last: they read all the rules
             for rule in sorted(typed, key=lambda r: isinstance(r, ir.Query)):
-                resolved[rule] = cases_as_rules(ResolveTypes(
+                resolver = ResolveTypes(
                     type_predicate, self._classes_named_in(rule),
                     self.symbol_table, self._values_of,
-                ).walk(rule))
+                )
+                typed_rule = resolver.walk(rule)
+                resolved[rule] = (
+                    *(r for case in resolver.rules.values() for r in case),
+                    typed_rule,
+                )
                 if not isinstance(rule, ir.Query):
                     self._add_rules(resolved[rule])
         return [r for rule in rules for r in resolved.get(rule, (rule,))]
