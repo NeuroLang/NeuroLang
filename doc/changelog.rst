@@ -116,7 +116,7 @@ Unreleased
   ``c`` over two outcomes of a choice gave no row: the outcomes were taken as
   true together.
 - ``PROB`` of an exclusive or of two events on its own,
-  ``PROB[(a() & ~b()) | (~a() & b())]``, is lifted, as the sum of the
+  ``PROB[((a() & ~b()) | (~a() & b()))]``, is lifted, as the sum of the
   probabilities of the two sides: model counting solved it, in time and
   memory exponential in the facts.
 - A recursive predicate with a rule whose condition is only a negated
