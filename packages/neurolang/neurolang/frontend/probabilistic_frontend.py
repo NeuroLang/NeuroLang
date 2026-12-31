@@ -41,7 +41,6 @@ from nl_core.datalog.aggregation import (
 from nl_core.datalog.chase import Chase
 from nl_core.datalog.range_restriction import (
     CheckPredicateArities,
-    binds_its_variables,
     check_predicate_arity,
 )
 from nl_core.datalog.constraints_representation import (
@@ -104,6 +103,7 @@ from nl_expr.logic.expression_processing import (
     extract_logic_atoms,
     extract_logic_free_variables,
 )
+from nl_expr.logic.transformations import ReplaceFreeSymbolWalker
 from nl_core.probabilistic import (
     dalvi_suciu_lift,
     small_dichotomy_theorem_based_solver,
@@ -161,18 +161,18 @@ from .datalog.sugar import (
     TranslateProbabilisticQueryMixin,
     TranslateQueryBasedProbabilisticFactMixin,
 )
+from .datalog.sugar.rdf_types import ResolveTypes
 from .datalog.sugar.spatial import (
     TranslateEuclideanDistanceBoundMatrixMixin,
     TranslateRegionDestroy,
 )
 from .datalog.sugar.tuples import (
-    EQ,
     DesugarTuplesMixin,
     session_values,
 )
 from .datalog.syntax_preprocessing import (
     ProbFol2DatalogMixin,
-    rule_to_datalog,
+    probabilities_as_rules,
 )
 from .type_resolution import ProbabilisticTypeResolutionMixin
 from .frontend_extensions import NumpyFunctionsMixin
@@ -780,101 +780,66 @@ class NeurolangPDL(QueryBuilderDatalog):
         return tuple(bridges)
 
     def _typed_rules(self, rules):
-        """The ``rules`` of a program, those with an ``rdf:type`` atom in
-        their body translated to Datalog and with the classes they name
-        (:meth:`_resolve_types`), resolved with the program's other rules,
-        with the rules they need."""
-        rules = list(rules)
+        """The ``rules`` and queries of a program with the classes that
+        their ``rdf:type`` atoms name (:class:`ResolveTypes`), as its other
+        rules give them."""
         if self._type_predicate is None:
             return rules
+        type_predicate = Symbol(self._type_predicate)
         typed = [
-            isinstance(rule, Implication) and self._type_predicate in {
-                getattr(atom.functor, "name", None)
-                for atom in extract_logic_atoms(rule.antecedent)
-                if hasattr(atom, "functor")
-            }
-            for rule in rules
+            rule for rule in rules if type_predicate in getattr(
+                rule, "body", getattr(rule, "antecedent", None)
+            )._symbols
         ]
-        if not any(typed):
+        if not typed:
             return rules
-        resolved_rules = []
+        resolved = dict.fromkeys(typed)
         with self.scope:
-            self._walk_program(
-                [rule for rule, t in zip(rules, typed) if not t]
+            self._add_rules(
+                rule for rule in rules
+                if rule not in resolved and not isinstance(rule, ir.Query)
             )
-            for rule, t in zip(rules, typed):
-                if not t:
-                    resolved_rules.append(rule)
-                    continue
-                translated, needed = rule_to_datalog(rule, self.symbol_table)
-                resolved, more = self._resolve_types(translated)
-                resolved_rules += (
-                    [resolved] + self._typed_rules(needed) + more
+            # the queries last: they read all the rules
+            for rule in sorted(typed, key=lambda r: isinstance(r, ir.Query)):
+                resolver = ResolveTypes(
+                    type_predicate, self._classes_named_in(rule),
+                    self.symbol_table, self._values_of,
                 )
-        return resolved_rules
+                typed_rule = resolver.walk(rule)
+                resolved[rule] = (
+                    *(r for case in resolver.rules.values() for r in case),
+                    typed_rule,
+                )
+                if not isinstance(rule, ir.Query):
+                    self._add_rules(resolved[rule])
+        return [r for rule in rules for r in resolved.get(rule, (rule,))]
 
-    def _resolve_types(self, rule):
-        """
-        The rule ``rule`` of a query with ``rdf:type(v, k)``, ``k`` fixed
-        by atoms of the query with no other variable than ``k``, as
-        ``cogat_term(k, 'response inhibition')``, as the rule of the class
-        they name: ``C(v)``, which the ontology's constraints apply to,
-        an unnamed ``v`` included.  Rules defining the query's head, one
-        for each class when they name several, and the rules they need.
-        """
-        if self._type_predicate is None:
-            return rule, []
-        formulas = list(getattr(rule.antecedent, "formulas", (rule.antecedent,)))
-        for atom in formulas:
-            if (
-                getattr(getattr(atom, "functor", None), "name", None)
-                != self._type_predicate
-                or not all(isinstance(a, Symbol) for a in atom.args)
-            ):
-                continue
-            v, k = atom.args
-            # the other atoms with k, as its label l, are of each class too
-            lookups = [
-                f for f in formulas
-                if set(extract_logic_free_variables(f)) == {k}
-            ]
-            if not lookups or not binds_its_variables(
-                Conjunction(tuple(lookups))
-            ):
-                continue
-            body = lookups[0] if len(lookups) == 1 else Conjunction(
-                tuple(lookups)
-            )
-            rows = self._closed_world_rows(body, (k,))
-            if not rows or any(row[0] not in self._class_names for row in rows):
-                continue
-            types = [
-                a for a in extract_logic_atoms(rule.antecedent)
-                if a.functor == atom.functor and a.args[1] == k
-            ]
-            rules = [
-                Implication(
-                    rule.consequent,
-                    Conjunction((EQ(k, Constant[str](iri)), *map(
-                        ReplaceExpressionWalker({
-                            k: Constant[str](iri),
-                            **{a: Symbol(self._class_names[iri])(a.args[0])
-                               for a in types},
-                        }).walk, formulas
-                    ))),
-                )
-                for iri, in sorted(rows)
-            ]
-            if len(rules) == 1:
-                return rules[0], []
-            head = rule.consequent
-            if not all(isinstance(a, Symbol) for a in head.args):
-                continue
-            union = Symbol.fresh()
-            return Implication(head, union(*head.args)), [
-                Implication(union(*head.args), r.antecedent) for r in rules
-            ]
-        return rule, []
+    def _add_rules(self, rules):
+        self._walk_program(probabilities_as_rules(
+            Union(tuple(rules)), self.symbol_table
+        ).formulas)
+
+    def _classes_named_in(self, rule):
+        """The classes whose atoms the ``rdf:type`` atoms of ``rule`` are: in
+        a rule of ``rdf:type`` only those with instances that a constraint
+        gives, which it cannot read (:meth:`_type_bridges`)."""
+        head = getattr(getattr(rule, "consequent", None), "functor", None)
+        if head != Symbol(self._type_predicate):
+            return self._class_names
+        derived = self.program_ir.categorized_constraints
+        return {
+            iri: name for iri, name in self._class_names.items()
+            if name in derived
+        }
+
+    def _values_of(self, variable, body):
+        # it may have the name of a constant of the session
+        fresh = Symbol.fresh()
+        body = ReplaceFreeSymbolWalker({variable: fresh}).walk(body)
+        return {
+            value for value, in self._closed_world_rows(body, (fresh,))
+            or ()
+        }
 
     @property
     def current_program(self) -> List[fe.Expression]:
@@ -1639,9 +1604,13 @@ class NeurolangPDL(QueryBuilderDatalog):
         database with a constant binding variables if ``seed_from_edb``
         (see :class:`~neurolang.datalog.magic_sets.LeftToRightSIPS`).
         """
+        # the constants in the head of ``query``, the first rule of its
+        # predicate, do not bind the others
+        head = query.consequent
         with self.scope:
             goal, magic_rules = magic_rewrite(
-                query.consequent, self.program_ir, seed_from_edb
+                head.functor(*(Symbol.fresh() for _ in head.args)),
+                self.program_ir, seed_from_edb
             )
             self.program_ir.walk(magic_rules)
             magic_query = self.program_ir.symbol_table[goal].formulas[0]

@@ -133,6 +133,9 @@ Unreleased
 - An aggregate over a predicate of a constraint reads a value once per
   binding of the body, as over one of a rule: ``sum(x)`` took equal values
   once.
+- A predicate with a rule whose head has a constant, as ``r(x, k) :- d(x),
+  (k == 'a')``, and others is queried with all its rules; one with a negated
+  atom of ``k`` was refused.
 - An aggregate without a variable in a condition, ``x > count()``, or in
   ``EXPECT[count(); ...]``, is refused with a message that names it; it
   counted 0.
@@ -163,6 +166,10 @@ Unreleased
   read the instances that the files and ``rdf:type`` give a class, as a query
   does; they had none. A class without instances that is given in a query,
   ``p(x) // ex:Dean(x)``, has no row; it was an unknown symbol.
+- A class named in ``rdf:type(x, k)`` by its label, or by its IRI in the atom,
+  ``rdf:type(x, <http://ex.org/Dean>)``, has the instances of the subclasses
+  also with several such atoms, in ``PROB[...]`` and the other brackets, on
+  each side of ``//``, in ``|`` and in ``~``. It had only the types stated.
 - ``why`` explains a row of a predicate with an aggregate and other rules
   by a rule that gives this row, not by the aggregate when it does not.
 - ``exists`` in the body of a rule with a computed probability,
