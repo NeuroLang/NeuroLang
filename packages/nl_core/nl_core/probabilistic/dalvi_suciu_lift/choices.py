@@ -28,6 +28,7 @@ from nl_expr.logic.expression_processing import (
 from nl_expr.logic.transformations import (
     CollapseConjunctions,
     existential_variables_and_body,
+    is_contradiction,
 )
 from ...relational_algebra import (
     ExtendedProjection,
@@ -91,10 +92,10 @@ def _exclusive_disjuncts_plan(disjunction, symbol_table):
         return None
     possible = tuple(
         disjunct for disjunct, own in zip(disjunction.formulas, atoms)
-        if not are_exclusive(own, own)
+        if not (are_exclusive(own, own) or is_contradiction(disjunct))
     )
     if 0 < len(possible) < len(atoms):
-        # A disjunct with two tuples of a choice is false.
+        # A disjunct with two tuples of a choice, or A ∧ ¬A, is false.
         return _package.dalvi_suciu_lift(Disjunction(possible), symbol_table)
     groups = connected_components(np.array([
         [not are_exclusive(first, second) for second in atoms]
@@ -107,19 +108,21 @@ def _exclusive_disjuncts_plan(disjunction, symbol_table):
         for v in extract_logic_free_variables(disjunction)
     )
     tag = str2columnstr_constant(Symbol.fresh().name)
-    plans = [
-        ExtendedProjection(
-            _package.dalvi_suciu_lift(
-                Disjunction(tuple(
-                    disjunction.formulas[i] for i in sorted(group)
-                )),
-                symbol_table
-            ),
+    plans = []
+    for g, group in enumerate(groups):
+        plan = _package.dalvi_suciu_lift(
+            Disjunction(tuple(
+                disjunction.formulas[i] for i in sorted(group)
+            )),
+            symbol_table
+        )
+        if not _package.is_pure_lifted_plan(plan):
+            return plan
+        plans.append(ExtendedProjection(
+            plan,
             (FunctionApplicationListMember(Constant[int](g), tag),) +
             tuple(FunctionApplicationListMember(a, a) for a in attributes)
-        )
-        for g, group in enumerate(groups)
-    ]
+        ))
     return rap.DisjointProjection(
         join_in_chunks(plans, rap.Union), attributes
     )

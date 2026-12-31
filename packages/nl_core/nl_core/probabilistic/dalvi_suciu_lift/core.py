@@ -546,7 +546,7 @@ def dalvi_suciu_lift(rule, symbol_table):
         # Otherwise the rules below are tried on the query as it is.
         with suppress(NonLiftableException):
             # A universal of a negation is seen as a negation.
-            disjunction = PQD.walk(RUP.walk(PQD.walk(rule)))
+            disjunction = RUP.walk(PQD.walk(rule))
             # The normal form can be much larger than a union: it is only
             # for one in a conjunction, ∃x ((C(1) ∧ B ∨ C(2) ∧ D) ∧ E).
             if not isinstance(disjunction, Disjunction):

@@ -1661,6 +1661,28 @@ def test_a_rule_per_outcome_of_a_choice(
     assert set(clauses) <= {2}
 
 
+def test_a_deterministic_subquery_not_safe_range_is_declined():
+    """A part ¬(d(z) ∧ n(z)) of the plan, all certain, does not bind z: the
+    lifted solver declines the query and the next one answers it."""
+    from .. import NeurolangPDL
+
+    nl = NeurolangPDL()
+    nl.add_probabilistic_choice_from_tuples([(.4, 1), (.6, 2)], name="h")
+    nl.add_probabilistic_choice_from_tuples([(.5, 1), (.5, 2)], name="g")
+    nl.add_probabilistic_facts_from_tuples([(.55, 1)], name="q")
+    nl.add_probabilistic_facts_from_tuples([(.3, 1)], name="s")
+    nl.add_tuple_set([(1,), (2,)], name="d")
+    nl.add_tuple_set([(3,)], name="n")
+    [(found,)] = [tuple(row) for row in nl.execute_datalog_program(
+        "u() :- h(1), q(1)\n"
+        "u() :- h(2), s(1)\n"
+        "c(z) :- g(1), d(z), n(z)\n"
+        "c(z) :- g(2), n(z)\n"
+        "ans(p) :- PROB[u(), ~exists(z; c(z))] = p"
+    )]
+    assert found == pytest.approx((.4 * .55 + .6 * .3) * .5)
+
+
 @pytest.mark.parametrize("answer, expected", [
     ("ans(p) :- PROB[~w(), ~a(1)] = p", []),
     ("ans(p) :- PROB[~w(), ~a(2)] = p", [(.8 * .37 * .7,)]),

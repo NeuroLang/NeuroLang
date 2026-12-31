@@ -1849,10 +1849,10 @@ Exclusive disjuncts
    :math:`n` outcomes, and inclusion–exclusion the subsets of the clauses.
    Independent conjuncts, when none is a negation, are planned apart
    instead, as in *Independent components apart*, so that their outcomes
-   are not multiplied, and a disjunct with two different tuples of a
-   choice, which is false, is dropped. This is tried only when two atoms
-   of a relation differ by a constant. The proof is in `Correctness of the
-   plans`_.
+   are not multiplied, and a false disjunct, with two different tuples of
+   a choice or with a conjunct and its negation, is dropped. This is tried
+   only when two atoms of a relation differ by a constant. The proof is in
+   `Correctness of the plans`_.
 
    Two disjuncts are exclusive too when one has a conjunct
    :math:`\lnot N`, with no variable but answer ones, and conjuncts of the
@@ -3192,8 +3192,9 @@ Exclusive disjuncts
    atoms is enough. Only the positive conjuncts are looked at
    (``ExtractConjunctAtoms`` of ``existential_variables_and_body``): an
    atom within a negation, a quantifier or a disjunction is not implied by
-   the disjunct. In the same way, a disjunct with two such atoms holds in
-   no world: :math:`Q` is equivalent to the union of the others.
+   the disjunct. In the same way, a disjunct with two such atoms, or a
+   conjunct and its negation (``is_contradiction``), holds in no world:
+   :math:`Q` is equivalent to the union of the others.
 
    For a conjunct :math:`\lnot N` of :math:`Q_i`, :math:`N` has only
    answer variables, so :math:`N\theta` does not depend on the values of
@@ -3227,6 +3228,9 @@ Exclusive disjuncts
    has replaced it by a formula with fewer components or fewer quantified
    variables. Without the disjuncts that are false :math:`Q` has fewer
    disjuncts, and each of its independent conjuncts is smaller than it.
+   When all are false none is dropped: the other rules can then recurse
+   without end, as they do on :math:`A \land \neg A` alone, and the next
+   solver answers (``RecursionError`` in ``query_resolution``).
 
 Exclusive views
    Let :math:`V` be a view of the query :math:`Q`, :math:`\mathcal R_V`

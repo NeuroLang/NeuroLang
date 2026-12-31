@@ -376,6 +376,42 @@ def test_a_universal_of_a_negation_is_not_planned_apart():
     assert dalvi_suciu_lift.is_pure_lifted_plan(plan)
 
 
+def test_a_disjunct_with_a_conjunct_and_its_negation_is_dropped():
+    """((C(a) ∧ R(a) ∧ ¬R(a)) ∨ (C(b) ∧ S(a))) ∧ E(a): the first disjunct
+    is false."""
+    E = Symbol("E")
+    plan = dalvi_suciu_lift.dalvi_suciu_lift(
+        Conjunction((
+            Disjunction((
+                Conjunction((C(a), R(a), Negation(R(a)))),
+                Conjunction((C(b), S(a)))
+            )),
+            E(a)
+        )),
+        symbol_table_of([C], [R, S, E])
+    )
+    assert dalvi_suciu_lift.is_pure_lifted_plan(plan)
+
+
+def test_the_plan_ends_at_the_first_group_not_lifted(monkeypatch):
+    """(C(a) ∧ R(x)) ∨ (C(b) ∧ S(x)) with groups declined: one is asked."""
+    asked = []
+    lift = dalvi_suciu_lift.dalvi_suciu_lift
+
+    def declined(formula, symbol_table):
+        asked.append(formula)
+        return dalvi_suciu_lift.NonLiftable(formula)
+
+    monkeypatch.setattr(dalvi_suciu_lift, "dalvi_suciu_lift", declined)
+    lift(
+        Disjunction((
+            Conjunction((C(a), R(x))), Conjunction((C(b), S(x)))
+        )),
+        symbol_table_of([C], [R, S])
+    )
+    assert len(asked) == 1
+
+
 def test_disjuncts_with_the_same_tuple_are_one_group():
     """(C('a') ∧ R('a')) ∨ (C('a') ∧ S('a')) is a single group."""
     cpl = CPLogicProgram()
