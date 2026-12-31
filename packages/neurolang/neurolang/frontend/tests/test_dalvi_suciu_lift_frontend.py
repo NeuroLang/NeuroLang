@@ -1769,6 +1769,45 @@ def test_exclusive_disjuncts_against_enumeration(rules, head, event):
         assert [p for p, in found] == [pytest.approx(expected[1])]
 
 
+def test_an_exclusivity_over_the_bound_leaves_the_others_to_be_tried():
+    """The rules of `e` are exclusive through `~b(x)`: that `~n(x)`, too
+    large to be compared, does not show it too is no reason to decline."""
+    from .. import NeurolangPDL
+
+    k = 7
+    names = ["z", "w", "b"] + [f"{p}{i}" for p in "ad" for i in range(k)]
+    facts = {
+        name: {1: .3 + .01 * i, 2: .6 - .01 * i}
+        for i, name in enumerate(names)
+    }
+    nl = NeurolangPDL(**LIFTED_ONLY)
+    for name, probabilities in facts.items():
+        nl.add_probabilistic_facts_from_tuples(
+            [(p, x) for x, p in probabilities.items()], name=name
+        )
+    rules = [f"c{i}(x) :- {p}{i}(x)" for i in range(k) for p in "ad"]
+    rules += [
+        "n(x) :- " + ", ".join(f"c{i}(x)" for i in range(k)),
+        "e(x) :- z(x), ~b(x), ~n(x)",
+        "e(x) :- b(x), w(x)",
+        "ans(x, p) :- PROB[e(x)] = p",
+    ]
+    found = nl.execute_datalog_program("\n".join(rules))
+
+    def e(world):
+        n = all(world[f"a{i}"] or world[f"d{i}"] for i in range(k))
+        return (world["z"] and not world["b"] and not n) or (
+            world["b"] and world["w"]
+        )
+
+    assert dict(tuple(row) for row in found) == pytest.approx({
+        x: _by_enumeration(
+            {name: [(facts[name][x],)] for name in names}, e
+        )
+        for x in (1, 2)
+    })
+
+
 @pytest.mark.timeout(10)
 def test_nested_exclusive_or_is_declined_at_once():
     """The negated formulas and their premises have negations, whose
