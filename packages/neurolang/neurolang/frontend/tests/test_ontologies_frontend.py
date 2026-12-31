@@ -11,6 +11,7 @@ from nl_core.datalog.wrapped_collections import WrappedRelationalAlgebraSet
 from nl_expr.logic import Conjunction, Implication, Union
 
 from nl_expr.exceptions import (
+    UnsupportedProgramError,
     NegativeFormulaNotSafeRangeException,
     NeuroLangException,
 )
@@ -595,83 +596,99 @@ def test_probabilistic_query_on_the_value_an_existential_introduces():
     ) == {('Juan',): 0.2}
 
 
-def test_probabilistic_query_on_a_class_derived_from_probabilistic_facts():
-    nl = _dean_dept_unit()
-    nl.add_probabilistic_facts_from_tuples(
-        [(0.3, 'Physics'), (0.6, 'Maths')], name='Dept'
-    )
-    assert _probabilities(nl, "ans(y, PROB(y)) :- Unit(y)") == {
-        ('Maths',): 0.6, ('Physics',): 0.3
-    }
-
-
-def test_probabilistic_query_on_an_existential_of_probabilistic_facts():
-    nl = _dean_dept_unit()
-    nl.add_probabilistic_facts_from_tuples([(0.7, 'Juan')], name='Dean')
-    assert _probabilities(
-        nl, "ans(x, PROB(x)) :- headOf(x, y), Unit(y)"
-    ) == {('Juan',): 0.7}
-
-
 def test_probabilistic_query_disjunction_of_rewritings():
     """The rewritings ``Dean(x)`` and ``headOf(x, y), Dept(y)`` overlap:
-    their disjunction is 1 - 0.5 * 0.6, not a sum."""
+    the probability of Ana, in both, is that of ``sel``."""
     nl = _dean_dept_unit()
-    nl.add_probabilistic_facts_from_tuples([(0.5, 'Ana')], name='Dean')
+    nl.add_tuple_set([('Ana',)], name='Dean')
+    nl.add_tuple_set([('Ana', 'Physics'), ('Bob', 'Physics')], name='headOf')
+    nl.add_tuple_set([('Physics',)], name='Dept')
     nl.add_probabilistic_facts_from_tuples(
-        [(0.4, 'Ana', 'Physics')], name='headOf'
+        [(0.7, 'Ana'), (0.4, 'Bob')], name='sel'
     )
-    nl.add_tuple_set([('Physics',)], name='Dept')
     assert _probabilities(
-        nl, "ans(x, PROB(x)) :- headOf(x, y), Unit(y)"
-    ) == {('Ana',): 0.7}
+        nl, "ans(x, PROB(x)) :- headOf(x, y), Unit(y), sel(x)"
+    ) == {('Ana',): 0.7, ('Bob',): 0.4}
 
 
-def test_probabilistic_query_on_a_class_with_a_rule_and_probabilistic_facts():
-    """``Unit`` has a rule over certain facts and, through ``Dept ⊑ Unit``,
-    probabilistic ones: the rule's values keep probability 1."""
+@pytest.mark.parametrize("program", [
+    "0.5::p(1)\n(p(x)) -: c(x)",
+    "(p(x)) -: c(x)\n0.5::p(1)",
+    "0.5 ^ p(1)\n0.5 ^ p(2)\n(p(x)) -: c(x)",
+    "p(x) :: 0.5 :- d(x)\n(p(x)) -: has(x, z)",
+    "(h(x)) -: c(x)\nh(x) :- d(x), p(x)\n0.5::p(1)",
+    "0.5::p(1)\n(d(x)) -: p(x)",
+    "0.5::p(1)\n(d(x), ~p(x)) -: c(x)",
+    "0.5::p(1)\n(d2(x, y), exists(z; d2(y, z), p(z))) -: c(x)",
+    "0.5::p(1)\n(p(x)) -: c(x)\nans(x) :- d(x)",
+])
+def test_a_constraint_with_a_probabilistic_predicate(program):
+    """It is refused, and the program leaves nothing behind."""
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,)], name="d")
+    nl.add_tuple_set([(1, 2), (2, 1)], name="d2")
+    before = dict(nl.symbol_table)
+    name = "h" if "h(x) :-" in program else "p"
+    with pytest.raises(
+        UnsupportedProgramError, match=f"deterministic predicates: {name} is"
+    ):
+        nl.execute_datalog_program(program)
+    assert dict(nl.symbol_table) == before
+
+
+@pytest.mark.parametrize("program, expected", [
+    ("(d(x)) -: c(x)\nans(x, PROB) :- pn(x), c(x)", {(1, .5), (2, .4)}),
+    ("(d(x)) -: c(x)\nc(x) :- e(x)\nans(x, PROB) :- c(x), pn(x)",
+     {(1, .5), (2, .4)}),
+    # the result of a probabilistic query is certain
+    ("w(x, PROB) :- pn(x)\nr(x) :- w(x, v), (v > 0.45)\n(r(x)) -: c(x)\n"
+     "ans(x) :- c(x)", {(1,)}),
+    ("(d(x), PROB[pn(x)] = v, (v > 0.45)) -: c(x)\nans(x) :- c(x)", {(1,)}),
+    # a variable, not the predicate
+    ("(d(pn)) -: c(pn)\nans(x, PROB) :- pn(x), c(x)", {(1, .5), (2, .4)}),
+])
+def test_a_constraint_beside_probabilistic_predicates(program, expected):
+    answer = pdl_with_facts().execute_datalog_program(program)
+    assert set(answer) == expected
+
+
+def test_a_constraint_with_a_probabilistic_predicate_in_python():
+    match = "deterministic predicates: p is"
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,)], name="d")
+    with nl.environment as e:
+        nl.add_constraint(e.p[e.x], e.c[e.x])
+    with pytest.raises(UnsupportedProgramError, match=match):
+        nl.add_probabilistic_facts_from_tuples([(.5, 1)], name="p")
+    with pytest.raises(UnsupportedProgramError, match=match):
+        nl.add_uniform_probabilistic_choice_over_set([(1,), (2,)], name="p")
+    nl.add_probabilistic_facts_from_tuples([(.5, 1)], name="q")
+    with nl.environment as e:
+        with pytest.raises(UnsupportedProgramError, match="predicates: q is"):
+            nl.add_constraint(e.q[e.x], e.c[e.x])
+        assert nl.execute_datalog_program("ans(x) :- d(x)")
+        e.p[e.x] = e.q[e.x]
+        with pytest.raises(UnsupportedProgramError, match=match):
+            nl.query((e.x,), e.d[e.x])
+
+
+@pytest.mark.parametrize("name", ["Dean", "headOf", "Dept", "Unit"])
+def test_an_ontology_with_a_probabilistic_predicate(name):
+    facts = [(.5, "a", "b") if name == "headOf" else (.5, "a")]
+    match = f"deterministic predicates: {name} is"
     nl = _dean_dept_unit()
-    nl.add_tuple_set([('Lab',)], name='Lab')
-    nl.execute_datalog_program("Unit(x) :- Lab(x)")
-    nl.add_probabilistic_facts_from_tuples([(0.3, 'Physics')], name='Dept')
-    assert _probabilities(nl, "ans(y, PROB(y)) :- Unit(y)") == {
-        ('Lab',): 1.0, ('Physics',): 0.3
-    }
-    nl = _dean_dept_unit()
-    nl.add_tuple_set([('Physics',)], name='Dept')
-    nl.add_probabilistic_facts_from_tuples([(0.4, 'Lab')], name='Unit')
-    assert _probabilities(nl, "ans(y, PROB(y)) :- Unit(y)") == {
-        ('Lab',): 0.4, ('Physics',): 1.0
-    }
+    with pytest.raises(UnsupportedProgramError, match=match):
+        nl.add_probabilistic_facts_from_tuples(facts, name=name)
+    assert not nl.execute_datalog_program("ans(x) :- Unit(x)")
 
-
-def test_named_query_on_rewritings_over_probabilistic_facts_is_unsupported():
-    nl = _dean_dept_unit()
-    nl.add_tuple_set([('Ana', 'Physics')], name='headOf')
-    nl.add_tuple_set([('Physics',)], name='Dept')
-    nl.add_tuple_set([('z',)], name='X')
-    nl.add_probabilistic_facts_from_tuples([(0.7, 'Juan')], name='Dean')
-    nl.execute_datalog_program("q(x) :- headOf(x, y), Unit(y)")
-    with pytest.raises(UnsupportedQueryError):
-        nl.execute_datalog_program("ans[a](x) :- q(x)\nans[b](y) :- X(y)")
-
-
-def test_query_on_rewritings_over_probabilistic_facts_is_unsupported():
-    """A query without PROB whose rewriting reads probabilistic facts is
-    unsupported, with or without the ontology's constraints."""
-    nl = _dean_dept_unit()
-    nl.add_tuple_set([('Ana', 'Physics')], name='headOf')
-    nl.add_tuple_set([('Physics',)], name='Dept')
-    nl.add_probabilistic_facts_from_tuples([(0.7, 'Juan')], name='Dean')
-    with pytest.raises(UnsupportedQueryError, match="Dean"):
-        nl.execute_datalog_program("ans(x) :- headOf(x, y), Unit(y)")
-
-    nl = _dean_dept_unit()
-    nl.add_tuple_set([('Lab',)], name='Lab')
-    nl.execute_datalog_program("Unit(x) :- Lab(x)")
-    nl.add_probabilistic_facts_from_tuples([(0.3, 'Physics')], name='Dept')
-    with pytest.raises(UnsupportedQueryError, match="Dept"):
-        nl.execute_datalog_program("ans(y) :- Unit(y)")
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples(facts, name=name)
+    with pytest.raises(UnsupportedProgramError, match=match):
+        nl.load_ontology(io.StringIO(DEAN_DEPT_UNIT), format="turtle")
+    variables = "x, y" if name == "headOf" else "x"
+    assert len(nl.execute_datalog_program(
+        f"ans({variables}, PROB) :- {name}({variables})"
+    )) == 1
 
 
 def test_negated_class_without_values_in_probabilistic_query():
@@ -679,9 +696,9 @@ def test_negated_class_without_values_in_probabilistic_query():
     ontology."""
     nl = _dean_dept_unit()
     nl.add_tuple_set([('Ana',), ('Juan',), ('Zed',)], name='Person')
-    nl.add_probabilistic_facts_from_tuples([(0.7, 'Juan')], name='Dean')
+    nl.add_probabilistic_facts_from_tuples([(0.7, 'Juan')], name='sel')
     assert _probabilities(
-        nl, "ans(x, PROB(x)) :- Dean(x), ~Unit(x)"
+        nl, "ans(x, PROB(x)) :- sel(x), ~Unit(x)"
     ) == {('Juan',): 0.7}
     assert set(nl.execute_datalog_program(
         "ans(count(x)) :- Person(x), ~Unit(x)"
@@ -689,45 +706,45 @@ def test_negated_class_without_values_in_probabilistic_query():
 
 
 def test_probabilistic_query_through_a_rule_reading_an_ontology_class():
-    """A rule over ``Unit``, which the ontology derives from probabilistic
-    ``Dean`` facts, is typed probabilistic and solved by the PROB query."""
+    """A rule over probabilistic facts and ``Unit``, which the ontology
+    derives, is typed probabilistic and solved by the PROB query."""
     nl = _dean_dept_unit()
-    nl.add_probabilistic_facts_from_tuples([(0.7, 'Juan')], name='Dean')
-    nl.execute_datalog_program("q(x) :- headOf(x, y), Unit(y)")
+    nl.add_tuple_set([('Juan',)], name='Dean')
+    nl.add_probabilistic_facts_from_tuples([(0.7, 'Juan')], name='sel')
+    nl.execute_datalog_program("q(x) :- headOf(x, y), Unit(y), sel(x)")
     assert _probabilities(nl, "ans(x, PROB(x)) :- q(x)") == {('Juan',): 0.7}
+    with pytest.raises(UnsupportedQueryError, match="q is probabilistic"):
+        nl.execute_datalog_program("ans(x) :- q(x)")
 
 
 def test_conditional_probabilistic_query_on_an_ontology_class():
-    """The probability of ``Unit(y), Funded(y)`` given ``Funded(y)`` is that
-    of ``Unit(y)``, 0.3 and 0.6, not that of the conjunction."""
+    """The probability of ``Unit(y), Open(y)`` given ``Funded(y)`` is that
+    of ``Open(y)``, not that of the conjunction."""
     nl = _dean_dept_unit()
+    nl.add_tuple_set([('Physics',), ('Maths',)], name='Dept')
     nl.add_probabilistic_facts_from_tuples(
-        [(0.3, 'Physics'), (0.6, 'Maths')], name='Dept'
+        [(0.3, 'Physics'), (0.6, 'Maths'), (0.6, 'Lab')], name='Open'
     )
     nl.add_probabilistic_facts_from_tuples(
-        [(0.5, 'Physics'), (0.25, 'Maths')], name='Funded'
+        [(0.5, 'Physics'), (0.25, 'Maths'), (0.5, 'Lab')], name='Funded'
     )
     assert _probabilities(
-        nl, "ans(y, PROB(y)) :- (Unit(y) & Funded(y)) // Funded(y)"
+        nl, "ans(y, PROB(y)) :- (Unit(y) & Open(y)) // Funded(y)"
     ) == {('Maths',): 0.6, ('Physics',): 0.3}
 
 
-def test_probabilistic_query_on_a_transitive_property_of_probabilistic_facts():
-    """The rewriting defines the transitive property by a recursive rule
-    over probabilistic facts, which weighted model counting solves."""
+def test_probabilistic_query_on_a_transitive_property():
     nl = NeurolangPDL()
     nl.load_ontology(io.StringIO("""
     @prefix owl: <http://www.w3.org/2002/07/owl#> .
     @prefix : <http://ex.org/> .
     :partOf a owl:TransitiveProperty .
     """), format="turtle")
-    nl.add_probabilistic_facts_from_tuples(
-        [(0.5, 'a', 'b'), (0.5, 'b', 'c')], name='partOf'
-    )
-    res = nl.execute_datalog_program("ans(x, y, PROB(x, y)) :- partOf(x, y)")
-    assert {(x, y): p for x, y, p in res} == pytest.approx(
-        {('a', 'b'): 0.5, ('b', 'c'): 0.5, ('a', 'c'): 0.25}
-    )
+    nl.add_tuple_set([('a', 'b'), ('b', 'c')], name='partOf')
+    nl.add_probabilistic_facts_from_tuples([(0.5, 'c')], name='sel')
+    assert _probabilities(
+        nl, "ans(x, y, PROB(x, y)) :- partOf(x, y), sel(y)"
+    ) == {('b', 'c'): 0.5, ('a', 'c'): 0.5}
 
 
 def test_negation_and_solve_all_over_chased_constraints():
@@ -1503,9 +1520,9 @@ def _contrast_measures():
          "(has(x, y)) -: r(x, y)\n"
          "ans(y, z) :- r(z, y)",
          {(5, 5)}),
-        ("(pn(x)) -: has(x, z)\n"
+        ("(d(x)) -: has(x, z)\n"
          "(has(x, z), (x > 1)) -: g(x)\n"
-         "ans(x, PROB) :- g(x)",
+         "ans(x, PROB) :- g(x), pn(x)",
          {(2, 0.4)}),
         ("(d(x)) -: t(x, z, z)\nans(x) :- t(x, y, y)",
          {(1,), (2,), (3,)}),
@@ -2778,31 +2795,17 @@ def test_open_negation_in_a_probabilistic_rule(disjoint_nl):
         )) == expected[negation]
 
 
-def test_open_negation_of_a_probabilistic_partner():
-    """A disjoint predicate with probabilistic facts makes the negation
-    probabilistic, read in a probabilistic query, through a rule as well;
-    closed world, B does not bear on ~A."""
-    for negation, expected, through_rule in (
-        ("open", {("b", 0.5)}, {("b", 0.25)}),
-        ("closed", {("b", 1.0), ("c", 1.0)}, {("b", 0.5), ("c", 0.5)}),
+@pytest.mark.parametrize("negation", ["open", "closed"])
+def test_a_probabilistic_class_with_a_disjoint_one(negation):
+    """Disjointness is a constraint, ``A(x) ∧ B(x) → ⊥``."""
+    nl = NeurolangPDL()
+    nl.load_ontology(io.StringIO(
+        ANIMALS_ONTOLOGY.replace("Cat", "A").replace("Dog", "B")
+    ), format="turtle", negation=negation)
+    with pytest.raises(
+        UnsupportedProgramError, match="deterministic predicates: B is"
     ):
-        nl = NeurolangPDL()
-        nl.load_ontology(io.StringIO(
-            ANIMALS_ONTOLOGY.replace("Cat", "A").replace("Dog", "B")
-        ), format="turtle", negation=negation)
-        nl.add_tuple_set([("a",), ("b",), ("c",)], name="name")
-        nl.add_tuple_set([("a",)], name="A")
         nl.add_probabilistic_facts_from_tuples([(0.5, "b")], name="B")
-        nl.add_probabilistic_facts_from_tuples(
-            [(0.5, "b"), (0.5, "c")], name="funded"
-        )
-        nl.execute_datalog_program("nA(x) :- name(x), ~A(x)")
-        assert set(nl.execute_datalog_program(
-            "ans(x, PROB(x)) :- nA(x)"
-        )) == expected
-        assert set(nl.execute_datalog_program(
-            "ans(x, PROB(x)) :- funded(x), nA(x)"
-        )) == through_rule
 
 
 def test_open_negation_is_one_atom_of_an_aggregation(disjoint_nl):
@@ -2874,9 +2877,9 @@ def test_open_negation_only_of_the_rules_a_query_reaches(disjoint_nl):
         disjoint_nl.execute_datalog_program("ans(x) :- bad(x)")
 
 
-def test_open_negation_of_probabilistic_and_deterministic_partners():
-    """A is disjoint with B, probabilistic, and C: ~A(x) is their union, as
-    the rules of a predicate reading both."""
+def test_open_negation_of_two_partners_in_a_probabilistic_query():
+    """A is disjoint with B and C: ~A(x) is their union, as the rules of a
+    predicate reading both."""
     ontology = ANIMALS_ONTOLOGY.replace("Cat", "A").replace(
         ":Dog a owl:Class .", ":B a owl:Class . :A owl:disjointWith :C ."
     ).replace("Dog", "B")
@@ -2884,16 +2887,17 @@ def test_open_negation_of_probabilistic_and_deterministic_partners():
     nl.load_ontology(io.StringIO(ontology), format="turtle", negation="open")
     nl.add_tuple_set([("a",), ("b",), ("c",)], name="name")
     nl.add_tuple_set([("c",)], name="C")
+    nl.add_tuple_set([("b",), ("c",)], name="B")
     nl.add_probabilistic_facts_from_tuples(
-        [(0.5, "b"), (0.5, "c")], name="B"
+        [(0.5, "a"), (0.5, "b"), (0.25, "c")], name="funded"
     )
-    expected = {("b", 0.5), ("c", 1.0)}
+    expected = {("b", 0.5), ("c", 0.25)}
     assert set(nl.execute_datalog_program(
-        "ans(x, PROB(x)) :- name(x), ~A(x)"
+        "ans(x, PROB(x)) :- funded(x), ~A(x)"
     )) == expected
     assert set(nl.execute_datalog_program(
         "either(x) :- B(x)\neither(x) :- C(x)\n"
-        "ans(x, PROB(x)) :- name(x), either(x)"
+        "ans(x, PROB(x)) :- funded(x), either(x)"
     )) == expected
 
 
@@ -3001,14 +3005,13 @@ ex:a a obo:UBERON_2 .
 
 
 def test_probabilistic_query_on_a_union_nested_in_a_conjunction():
-    """The rewriting of ``S(x, y), U(x)`` with ``S(x, y) & T(y) -> U(x)``
-    is the #P-hard H1 query, solved exactly by the WMC fallback."""
+    """``S(x, y), U(x)`` with ``U(x) :- S(x, y), T(y)`` is the #P-hard H1
+    query, solved exactly by the WMC fallback."""
     nl = NeurolangPDL()
-    with nl.environment as e:
-        nl.add_constraint(e.S[e.x, e.y] & e.T[e.y], e.U[e.x])
+    nl.execute_datalog_program("U(x) :- V(x)\nU(x) :- S(x, y), T(y)")
     nl.add_probabilistic_facts_from_tuples([(0.31, 'a', 'b')], name='S')
     nl.add_probabilistic_facts_from_tuples([(0.42, 'b')], name='T')
-    nl.add_probabilistic_facts_from_tuples([(0.48, 'a'), (0.5, 'c')], name='U')
+    nl.add_probabilistic_facts_from_tuples([(0.48, 'a'), (0.5, 'c')], name='V')
     assert _probabilities(nl, "ans(PROB) :- S(x, y), U(x)") == {
         (): pytest.approx(0.216504)
     }
@@ -3148,14 +3151,6 @@ def test_a_constraint_and_a_rule_of_one_predicate(program, expected):
         "(d(x)) -: c(x)\nc(x) :- e(x)\n" + program
     )
     assert set(answer) == expected
-
-
-def test_a_constraint_and_a_rule_of_one_predicate_with_probabilities():
-    nl = pdl_with_facts()
-    answer = nl.execute_datalog_program(
-        "(pn(x)) -: c(x)\nc(x) :- e(x)\nans(x, PROB) :- c(x)"
-    )
-    assert set(answer) == {(1, 0.5), (2, 0.4), (5, 1.0)}
 
 
 @pytest.mark.parametrize(
