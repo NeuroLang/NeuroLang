@@ -46,6 +46,20 @@ def test_relational_algebra_set_semantics_empty(ra_module):
     assert ras.arity == 2
 
 
+@pytest.mark.parametrize("rows", [
+    [("a", 1), ("b", 2)], [((1, 2), 1)], [(float("nan"), 1)], [()],
+])
+def test_a_row_added_again_after_a_read_counts_once(ra_module, rows):
+    ras = ra_module.RelationalAlgebraSet(rows)
+    assert len(ras) == len(rows)
+    ras.add(rows[0])
+    assert len(list(ras)) == len(ras) == len(rows)
+    if ras.arity:
+        ras.add((rows[0][0], 3))
+        ras.add((rows[0][0], 3))
+        assert len(list(ras)) == len(rows) + 1
+
+
 def test_rows_of_an_empty_set(ra_module):
     frame = ra_module.RelationalAlgebraFrozenSet().as_pandas_dataframe()
     assert frame is None or len(frame) == 0

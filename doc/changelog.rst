@@ -97,6 +97,8 @@ Unreleased
   followed by ``w := 2`` gave all of ``d``.  A variable of the module with
   the name of such a value is now the value, as it was with the ``:=`` above
   the import.
+- A fact written again after a query counts once: with ``em(9)`` written
+  twice, a query between them, ``sum(x)`` gave 18.
 - A constraint of a predicate that also has a rule is applied: with
   ``(d(x)) -: c(x)`` and ``c(x) :- e(x)``, a query of ``c`` gave the rows of
   the rule only.
