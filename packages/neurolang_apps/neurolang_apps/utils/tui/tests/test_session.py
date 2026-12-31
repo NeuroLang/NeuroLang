@@ -682,6 +682,36 @@ def test_the_rules_of_a_query_are_local_to_it(app, program, again):
     assert "not an IDB predicate" in _command(app, ".idb bar")
 
 
+@pytest.mark.parametrize("program", [
+    "0.5::p(1)\n0.4::p(2)\nans(x, PROB) :- p(x)",
+    "0.6 ^ p(1)\n0.4 ^ p(2)\nans(x, PROB) :- p(x)",
+])
+def test_the_probabilistic_facts_of_a_query_are_local_to_it(app, program):
+    for _ in range(2):
+        _submit(app, program)
+        assert len(app.results[-1].frame) == 2 and not app.failed
+    assert "not defined" in _command(app, ".drop p")
+
+
+@pytest.mark.parametrize("facts", [
+    "0.5::p(1)", "0.5::p(1)\n0.4::p(2)", "0.6 ^ p(1)\n0.4 ^ p(2)",
+])
+def test_probabilistic_facts_are_forgotten(app, tmp_path, facts):
+    """By .drop, and after the query that has them, with an import too."""
+    module = _write(tmp_path / "module.dl", "0.3::q(1)\n")
+    _submit(app, facts)
+    _command(app, ".drop p")
+    assert _query(app, "ans(x) :- plays(x)") == {("alice",)}
+    # one submission: _submit would run the import on its own
+    app._execute_and_display(
+        f'.import("{module}")\n{facts}\nans(x, PROB) :- p(x)'
+    )
+    assert _query(app, "ans(x) :- plays(x)") == {("alice",)}
+    assert _query(app, "ans(x, PROB) :- q(x)") == {(1, 0.3)}
+    _submit(app, "p(1)")
+    assert _query(app, "ans(x) :- p(x)") == {(1,)}
+
+
 def test_rules_without_a_query_stay(app):
     out = _submit(app, "bar(x) :- plays(x)")
     assert "local" not in out

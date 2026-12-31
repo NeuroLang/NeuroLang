@@ -14,7 +14,7 @@ from nl_core.datalog.expression_processing import (
     with_values_in_head,
 )
 from nl_core.datalog.range_restriction import binds_its_variables
-from nl_core.probabilistic.expressions import EventStatistic
+from nl_core.probabilistic.expressions import Condition, EventStatistic
 from nl_expr.expression_walker import ExpressionWalker, add_match
 from nl_expr.expressions import (
     Constant,
@@ -45,13 +45,15 @@ class ResolveTypes(ExpressionWalker):
       than k and C the classes among the *values_of* k in l, the last
       disjunct only if there are other values.
 
-    A class that no l names stays a variable, of the types stated.
+    The disjuncts are *rules* of their own, by their disjunction. A class
+    that no l names stays a variable, of the types stated.
     """
 
     def __init__(self, type_predicate, class_names, symbol_table, values_of):
         self.type_predicate = type_predicate
         self.class_names = class_names
         self.symbol_table = symbol_table
+        self.rules = {}
         # the cases of a class ask again for those of the next one
         self.values_of = lru_cache(maxsize=None)(values_of)
 
@@ -70,7 +72,11 @@ class ResolveTypes(ExpressionWalker):
             in zip(head.args, valued.consequent.args)
             if isinstance(arg, Symbol) and isinstance(value, Constant)
         )
-        if named:
+        if named and isinstance(body, Condition):
+            body = body.apply(body.conditioned, Conjunction(
+                (*extract_conjuncts(body.conditioning), *named)
+            ))
+        elif named:
             body = Conjunction((*extract_conjuncts(body), *named))
         return rule.apply(head, body)
 
@@ -107,11 +113,9 @@ class ResolveTypes(ExpressionWalker):
     @add_match(Conjunction)
     def conjunction(self, conjunction):
         # a statistic is a conjunct of its rule, not one of a case
-        statistics = tuple(
-            f for f in conjunction.formulas if isinstance(f, EventStatistic)
-        )
         formulas = tuple(
-            f for f in conjunction.formulas if f not in statistics
+            f for f in conjunction.formulas
+            if not isinstance(f, EventStatistic)
         )
         for formula in formulas:
             # an exists binds another variable of the same name
@@ -122,9 +126,16 @@ class ResolveTypes(ExpressionWalker):
                     continue
                 naming = self.naming(k, formulas)
                 if atom not in naming:
-                    cases = naming and self.cases(k, formulas, naming)
+                    of_k = tuple(
+                        f for f in formulas
+                        if k in extract_logic_free_variables(f)
+                    )
+                    cases = naming and self.cases(k, of_k, naming)
                     if cases:
-                        return self.walk(Conjunction((*cases, *statistics)))
+                        others = (
+                            f for f in conjunction.formulas if f not in of_k
+                        )
+                        return self.walk(Conjunction((*cases, *others)))
         return self.process_expression(conjunction)
 
     def naming(self, k, formulas):
@@ -140,7 +151,7 @@ class ResolveTypes(ExpressionWalker):
 
     def cases(self, k, formulas, naming):
         """The conjuncts for the values of k in *naming* that are classes,
-        of one or the disjunction of several; none if no value is one."""
+        of one or those of several as rules; none if no value is one."""
         values = self.values_of(k, conjunct_if_needed(naming))
         classes = [Constant[str](iri) for iri in sorted(
             values & self.class_names.keys()
@@ -152,20 +163,26 @@ class ResolveTypes(ExpressionWalker):
         if 0 < len(classes) < len(values):
             cases.append((*formulas, *(NE(k, c) for c in classes)))
         if len(cases) > 1:
-            return Disjunction(tuple(map(Conjunction, cases))),
+            return self.as_rules(k, tuple(map(Conjunction, cases))),
         return cases[0] if cases else ()
 
-
-def cases_as_rules(rule):
-    """h(x) ← φ_1 ∨ ... ∨ φ_n ≡ c(x) ← φ_i, h(x) ← c(x): the n classes of a
-    label are not one formula to translate."""
-    head, body = rule.unapply()
-    disjunction, *others = extract_conjuncts(body)
-    if (
-        others or not isinstance(disjunction, Disjunction)
-        or not all(isinstance(term, Symbol) for term in head.args)
-    ):
-        return (rule,)
-    case = Symbol.fresh()(*head.args)
-    return (*(Implication(case, f) for f in disjunction.formulas),
-            rule.apply(head, case))
+    def as_rules(self, k, cases):
+        """φ_1 ∨ ... ∨ φ_n as c(x), for rules c(x) ← φ_i: the many classes
+        of a label are not one formula to translate. Not with a class other
+        than *k* in them, which a conjunct beside them may name."""
+        disjunction = self.walk(Disjunction(cases))
+        classes = {
+            atom.args[-1] for atom in extract_logic_atoms(disjunction)
+            if atom.functor == self.type_predicate
+        } & extract_logic_free_variables(disjunction)
+        if classes - {k} or not all(
+            map(binds_its_variables, disjunction.formulas)
+        ):
+            return disjunction
+        # the two counts of PROB[COUNT(...) // COUNT(...)] are of one event
+        if disjunction not in self.rules:
+            case = Symbol.fresh()(*extract_logic_free_variables(disjunction))
+            self.rules[disjunction] = tuple(
+                Implication(case, f) for f in disjunction.formulas
+            )
+        return self.rules[disjunction][0].consequent

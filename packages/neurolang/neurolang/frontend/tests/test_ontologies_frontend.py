@@ -1734,6 +1734,15 @@ def test_rdf_type_in_a_question_names_the_class_by_its_label():
     assert _rows(nl, heads + "rdfs:label(k, 'nothing'))") == set()
 
 
+def test_the_classes_of_two_labels_in_one_exists():
+    nl = _labelled_deans("""
+        :Dean rdfs:label "person" . :Professor rdfs:label "person" .""")
+    assert _rows(nl, TYPED_BY_LABEL + (
+        "ans(x) :- exists(n; staff(x, n), rdf:type(x, k), rdf:type(x, l)), "
+        "rdfs:label(k, 'person'), rdfs:label(l, 'professor')"
+    )) == {("Ana",), ("Luis",)}
+
+
 @pytest.mark.parametrize("body, head, expected", [
     ("rdfs:label(k, 'professor'), rdfs:label(k, l)", "x, l", "professor"),
     ("rdfs:label(k, l), rdfs:label(k, 'professor')", "x, l", "professor"),
@@ -1879,6 +1888,13 @@ def test_solve_all_has_the_instances_that_a_rule_reads(body, expected):
     assert set(nl.solve_all()["r"]) == expected
 
 
+def test_solve_all_has_no_class_that_no_rule_reads():
+    nl = _labelled_deans()
+    nl.execute_datalog_program(TYPED_BY_LABEL + "r(x) :- ex:Dean(x)")
+    solution = nl.solve_all()
+    assert "ex:Dean" in solution and "ex:Professor" not in solution
+
+
 @pytest.mark.parametrize("name, expected", [
     ("Course", set()), ("Dean", {("Ana", .5)}),
 ])
@@ -1969,6 +1985,11 @@ SURE = {(JUAN, 1.), ("Ana", 1.), ("Luis", 1.)}
     (f"ans(x, PROB) :- ({PROFESSOR}) // fund(x)", SURE),
     (f"f(x) :: 1. :- {PROFESSOR}\nans(x, PROB) :- f(x)", SURE),
     (f"f(x) :: w :- {PROFESSOR}, (w == 1.)\nans(x, PROB) :- f(x)", SURE),
+    ("c(<http://ex.org/Dean>)\nc(<http://ex.org/Professor>)\n"
+     "f(x) :: w :- rdf:type(x, k), c(k), (w == 1.)\nans(x, PROB) :- f(x)",
+     SURE),
+    ("k := <http://ex.org/Professor>\nans(x, k, PROB) :- fund(x) // "
+     "rdf:type(x, k)", {(x, "http://ex.org/Professor", w) for x, w in FUNDED}),
 ])
 def test_the_class_that_rdf_type_names_in_a_probability(program, expected):
     nl = _labelled_deans()
@@ -2003,6 +2024,7 @@ def test_a_class_named_by_its_label_in_python(label, expected):
     nl = _labelled_deans(COURSE + """
         :Dean rdfs:label "person" . :Professor rdfs:label "person" .""")
     nl.execute_datalog_program(TYPED_BY_LABEL)
+    nl.add_tuple_set([("Ana", 1)], name="funds")
     with nl.environment as e:
         body = e["rdf:type"](e.x, e.k) & e["rdfs:label"](e.k, label)
         rules = len(nl.current_program)
@@ -2012,6 +2034,9 @@ def test_a_class_named_by_its_label_in_python(label, expected):
         assert set(nl.query((e.x,), e.r(e.x))) == expected
         nl.add_constraint(body, e.leads(e.x))
         assert set(nl.query((e.x,), e.leads(e.x))) == expected
+        # the variables of a disjunct alone are not of the query
+        for body in (body | e.funds(e.x, e.y), e.funds(e.x, e.y) | body):
+            assert set(nl.query((e.x,), body)) == expected | {("Ana",)}
 
 
 def test_the_class_that_rdf_type_names_is_counted():
