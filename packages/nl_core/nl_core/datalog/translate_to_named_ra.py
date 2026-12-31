@@ -365,7 +365,8 @@ class TranslateToNamedRA(ExpressionBasicEvaluator):
     @add_match(ExistentialPredicate)
     def translate_existential_predicate(self, expression):
         free_variables = extract_logic_free_variables(expression)
-        body = self.walk(expression.body)
+        # as a conjunction: a lone comparison is not translated to a relation
+        body = self.walk(GuaranteeConjunction().walk(expression.body))
         return Projection(
             body,
             tuple(str2columnstr_constant(fv.name) for fv in free_variables)
