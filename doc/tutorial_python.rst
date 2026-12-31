@@ -265,7 +265,10 @@ Functions of your own
 .....................
 
 A Python function added with ``add_symbol`` is a function of the language,
-or an aggregation when it takes an iterable:
+or an aggregation when it takes an iterable. The annotations of its
+parameters say which: ``inc(x: int)`` gives a value for each row, also in the
+head of a rule, and cannot be in ``AGGREGATE``. In a head, a function without
+them is an aggregation:
 
     >>> from typing import Iterable
     >>> nl = NeurolangDL()

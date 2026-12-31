@@ -145,8 +145,13 @@ def test_a_module_with_such_a_variable_is_refused(
 
 def _constant_warnings(run, nl):
     """The warnings of *run* of names that are constants, not variables."""
+    def successor(x: int) -> int:
+        return x + 1
+
     nl.add_tuple_set([(1, 1), (1, 2), (2, 1)], name="d")
     nl.add_symbol(1, name="one")
+    nl.add_symbol(successor)
+    nl.add_symbol(len, name="total")
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         run(nl)
@@ -186,6 +191,7 @@ def _constant_warnings(run, nl):
     (NeurolangDL, "ans(x, sum(exp(one) + y)) :- d(x, y), d(one, y)", "one",
      1, "ans"),
     (NeurolangDL, "ans((x, exp(one))) :- d(x, one)", "one", 1, "ans"),
+    (NeurolangDL, "ans(successor(one), y) :- d(one, y)", "one", 1, "ans"),
     (NeurolangDL, "ans(k, max(y)) :- d(k, y)\nk := 2", "k", 2, "ans"),
     (NeurolangDL, "ans(k) :- d(k, y)\nk := 'a' * 99", "k",
      "'aaaaaaaaaaaa...aaaaaaaaaaaaa'", "ans"),
@@ -212,6 +218,7 @@ def test_constants_of_one_rule_give_one_warning():
 @pytest.mark.parametrize("program", [
     "ans(count(one)) :- d(x, one)",
     "ans(x, count(one)) :- d(x, one)",
+    "ans(x, total(one)) :- d(x, one)",
     "ans(one, count(one)) :- d(x, one)",
     "ans(one, y) :- d(x, y)",
     "h(x) :: one :- d(x, y)",

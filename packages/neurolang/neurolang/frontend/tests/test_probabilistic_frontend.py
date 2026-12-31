@@ -5697,3 +5697,19 @@ def test_a_choice_of_a_rule_without_rows(rule, query, expected):
     nl.add_tuple_set([(1,), (2,)], name="d")
     nl.add_probabilistic_facts_from_tuples([(.5, 1)], name="p")
     assert set(nl.execute_datalog_program(f"{rule}\n{query}")) == expected
+
+
+def test_function_of_single_values_in_the_head_of_a_probabilistic_rule():
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(0.5, 1), (0.4, 2)], name="p")
+
+    @nl.add_symbol
+    def inc(x: int) -> int:
+        return x + 1
+
+    res = nl.execute_datalog_program(
+        "h(x, inc(x)) :- p(x)\nans(x, y, PROB) :- h(x, y)"
+    )
+
+    assert_almost_equal(res, {(1, 2, 0.5), (2, 3, 0.4)})
+    assert len(res) == 2
