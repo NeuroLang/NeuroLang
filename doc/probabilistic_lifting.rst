@@ -1801,8 +1801,8 @@ Exclusive disjuncts
    symbols, free in every disjunct. Only a union that is the whole query,
    after it has been declined, is split, not a union within a
    conjunction or a condition: each group is solved as a query of its
-   own and the answers are added up as above (``_solve_flat_query``).
-   Each group has fewer disjuncts than the union, so the recursion ends.
+   own and the answers are added up as above. A group is not split
+   again, as it is a connected component.
 
    *Bayesian networks.* Let the probability table of each node :math:`Y`
    of a network be given by one choice :math:`C_{Y, \bar c}` per value

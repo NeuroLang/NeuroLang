@@ -199,24 +199,14 @@ def _solve_succ_query_on(
                 *conditioned, run_relational_algebra_solver
             )
 
-    return _solve_flat_query(
-        query, flat_query_body, cpl_program, run_relational_algebra_solver,
-        partly_merged
-    )
-
-
-def _solve_flat_query(
-    query, flat_query_body, cpl_program, run_relational_algebra_solver,
-    partly_merged
-):
-    """`_lift_flat_query`, and, for a union it declines whose disjuncts
-    fall into exclusive groups, the sum of the answers of the groups."""
     try:
         return _lift_flat_query(
             query, flat_query_body, cpl_program,
             run_relational_algebra_solver, partly_merged
         )
     except UnsupportedSolverError:
+        # A union declined whose disjuncts fall into exclusive groups has
+        # the sum of the answers of the groups.
         groups = _exclusive_groups(
             RTO.walk(standardise_apart(flat_query_body)),
             query.consequent.args
@@ -225,7 +215,7 @@ def _solve_flat_query(
             raise
     plan = disjoint_union_plan(
         [
-            _solve_flat_query(
+            _lift_flat_query(
                 query, group, cpl_program, False, partly_merged
             )
             for group in groups
