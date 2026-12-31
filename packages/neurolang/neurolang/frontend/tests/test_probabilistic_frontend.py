@@ -4428,6 +4428,7 @@ def test_session_constant_in_the_probability_of_a_body(
 
     with warnings.catch_warnings():
         warnings.simplefilter("error", UserWarning)
+        warnings.filterwarnings("ignore", "`one` is the constant 1")
         res = nl.execute_datalog_program(program)
 
     assert_almost_equal(res, expected)
@@ -4442,6 +4443,7 @@ def test_session_constant_in_two_probabilities_is_no_shared_variable():
 
     with warnings.catch_warnings():
         warnings.simplefilter("error", UserWarning)
+        warnings.filterwarnings("ignore", "`one` is the constant 1")
         res = nl.execute_datalog_program(
             "ans[both](u, v) :- PROB[pr(one)] = u, PROB[ps(one)] = v\n"
             "ans[first](u, one) :- PROB[pr(one)] = u"
