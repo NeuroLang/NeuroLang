@@ -310,6 +310,33 @@ the queries on the Bayesian networks of 2 to 10 binary variables of BLInD
 
 .. _recursive-predicates:
 
+Variables of model counting
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The third solver computes the probability of each answer as the weighted
+model count of the diagram of its lineage, the Boolean formula over the
+facts that derive it. For a query without recursion it first builds that
+formula as a circuit, without a diagram, and then gives an SDD variable to
+each fact of the circuit alone: a fact that no derivation joins or subtracts
+adds nothing to the formula, so it has no variable. A variable that a
+diagram does not depend on has the weights :math:`1 - p` and :math:`p`,
+which sum to 1, so leaving it out does not change the count. Neither does
+the order of the variables or the shape of the vtree: they change only the
+size of the diagrams [Darwiche2011]_.
+
+That size is what bounds the queries this solver answers. Numbered relation
+after relation, the facts that are joined are far apart, and the diagram of
+:math:`\bigvee_x R(x) \land S(x)` under a right-linear vtree is then
+exponential in the number of values of :math:`x`. The variables are instead
+numbered depth first along the links between facts that a conjunction
+joins, so that those of the same join values are next to each other, under
+a balanced vtree. This is a heuristic: a query that is not liftable can
+still have diagrams that are exponential in the size of the data.
+
+With ``[PROBABILISTIC_SOLVER] sdd_minimization``, the diagrams are built as
+they are computed, with a variable for every tuple of the relations of the
+query, for the SDD library to reorder.
+
 Recursive predicates
 ~~~~~~~~~~~~~~~~~~~~
 
@@ -550,7 +577,7 @@ rule evaluates ``left and not right`` and the ``Negation`` rule declines its
 second formula as if the semiring had no ``monus``. And an instance is not
 reused between queries.
 
-The default SDDs number the choice facts first, in the order of their first
+The default SDDs of recursive predicates number the choice facts first, in the order of their first
 evaluation, in a manager whose vtree is nearly balanced over them, and each
 other fact by ``add_var_after_last`` in the order of its first evaluation,
 a right-linear layout. This layout is NeuroLang's: ProbLog 2.3 creates the
