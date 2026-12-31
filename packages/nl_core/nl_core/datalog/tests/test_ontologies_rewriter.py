@@ -943,6 +943,18 @@ def test_each_atom_of_a_chain_is_rewritten_once():
     )
 
 
+def test_no_step_with_a_chased_constraint_on_named_values_only():
+    """``d(x) → r(x, 1)`` makes ``y`` of ``r(x, y) ∧ r(z, y)`` the named
+    value 1: the chase gives these rows."""
+    d, r, q = S_("d"), S_("r"), S_("q")
+    x, y, z = S_("x"), S_("y"), S_("z")
+    query = I_(q(x, z), Conjunction((r(x, y), r(z, y))))
+    constraints = _categorize_constraints([RI_(d(x), r(x, C_(1)))])
+    assert OntologyRewriter(
+        Union((query,)), constraints, chased=True
+    ).Xrewrite() == {query}
+
+
 def test_a_repeated_atom_a_rewriting_step_creates_is_rewritten():
     """``s ⊑ r`` rewrites ``r(x, y) ∧ s(x, y)`` into ``s(x, y) ∧ s(x, y)``,
     which ``C1 ⊑ ∃s.C2`` rewrites: the repeated atom does not make ``y``
