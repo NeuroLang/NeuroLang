@@ -216,3 +216,48 @@ def test_a_region_of_another_kind_written_after_a_query():
     with nl.scope:
         result = nl.execute_datalog_program("ans(count(x)) :- em(x)")
         assert [tuple(row) for row in result] == [(2,)]
+
+
+def _em(nl):
+    return {tuple(row) for row in nl.execute_datalog_program("ans(x) :- em(x)")}
+
+
+@pytest.mark.parametrize("engine", [NeurolangDL, NeurolangPDL])
+@pytest.mark.parametrize("define", [
+    lambda nl: nl.add_tuple_set([(9,)], name="em"),
+    lambda nl: nl.execute_datalog_program("em(9)"),
+])
+def test_the_facts_of_a_scope_go_with_it(engine, define):
+    nl = engine()
+    define(nl)
+    with nl.scope:
+        nl.execute_datalog_program("em(1)\nem(2)")
+        with nl.scope:
+            nl.execute_datalog_program("em(3)")
+            assert _em(nl) == {(9,), (1,), (2,), (3,)}
+            nl.execute_datalog_program("em(3)")
+            assert len(nl.symbol_table["em"].value) == 4
+        assert _em(nl) == {(9,), (1,), (2,)}
+    assert _em(nl) == {(9,)}
+    with pytest.raises(NeuroLangException):
+        with nl.scope:
+            nl.execute_datalog_program("em(1)")
+            nl.execute_datalog_program("em(x) :- em(x)")
+    assert _em(nl) == {(9,)}
+    nl.execute_datalog_program("em(4)")
+    assert _em(nl) == {(9,), (4,)}
+
+
+def test_facts_of_a_scope_share_the_relation_of_the_enclosing_one():
+    """It is copied once, the first fact, and its rows never."""
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(9,)], name="em")
+    outer = nl.symbol_table["em"]
+    with nl.scope:
+        nl.execute_datalog_program("em(1)")
+        inner = nl.symbol_table["em"]
+        nl.execute_datalog_program("em(2)")
+        assert nl.symbol_table["em"] is inner
+        assert inner.type == outer.type
+        assert inner.value.row_type == outer.value.row_type
+    assert nl.symbol_table["em"] is outer

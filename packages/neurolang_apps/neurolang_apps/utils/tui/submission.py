@@ -147,7 +147,6 @@ class Submission:
         self._documented = _documentation(self.session)
         self._program_ir.push_scope()
         self.scope = self._program_ir.symbol_table
-        self._copy_relations()
         return self
 
     def __exit__(self, exc_type, exc, traceback_) -> bool:
@@ -199,21 +198,6 @@ class Submission:
             symbol: value for symbol, value in self.scope._symbols.items()
             if symbol in symbols or symbol == IMPORTED_MODULES
         }
-
-    def _copy_relations(self) -> None:
-        """
-        Copy into the scope the relations the submission adds facts to.
-
-        NeuroLang adds a fact to its relation in place: it is added to
-        the copy instead, which is discarded with the scope.
-        """
-        for symbol in self._facts:
-            value = self.session.get(symbol)
-            rows = relation_rows(value)
-            if rows is not None:
-                self.scope[symbol] = Constant[value.type](
-                    rows.copy(), auto_infer_type=False, verify_type=False
-                )
 
     @property
     def committed(self) -> bool:

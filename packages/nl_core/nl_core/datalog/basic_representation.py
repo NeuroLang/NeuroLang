@@ -7,6 +7,7 @@ sets.
 """
 
 import operator as op
+from copy import copy
 from itertools import tee
 from types import MappingProxyType
 from typing import AbstractSet, Any, Callable, Tuple
@@ -251,6 +252,11 @@ class DatalogProgramMixin(TypedSymbolTableMixin, PatternWalker):
                 "the rules, or give them another name."
             )
 
+        if not self.symbol_table.is_own(fact.functor):
+            # the relation of an enclosing scope stays as it is
+            fact_set = self.symbol_table[fact.functor] = Constant[
+                fact_set.type
+            ](copy(fact_set.value), auto_infer_type=False, verify_type=False)
         fact_set.value.add(fact.args)
 
         return expression
