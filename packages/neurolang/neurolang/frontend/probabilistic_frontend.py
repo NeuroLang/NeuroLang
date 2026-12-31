@@ -1483,7 +1483,9 @@ class NeurolangPDL(QueryBuilderDatalog):
         ] or [atom]
         names = list(dict.fromkeys(a.functor.name for a in atoms))
         one = len(names) == 1
-        queries = list(filter(None, (_prob_query((a,)) for a in atoms)))
+        queries = list(dict.fromkeys(
+            filter(None, (_prob_query((a,)) for a in atoms))
+        ))
         message = (
             "Queries on probabilistic predicates are not supported: "
             f"{', '.join(names)} {'is' if one else 'are'} probabilistic. "

@@ -722,7 +722,7 @@ def _asserted_conjuncts(formulas):
     )
 
 
-def _rewrite_given_asserted(conjunction, operator, rewrite):
+def rewrite_given_asserted(conjunction, operator, rewrite):
     """The conjuncts of *conjunction*, those of type *operator* being
     rewritten by *rewrite* given the conjuncts asserted by
     *conjunction*."""
@@ -761,7 +761,7 @@ def _absorbed_negation(negation, asserted):
 def _absorbed_negations(conjunction):
     """The conjuncts of *conjunction*, with the conjuncts asserted by
     *conjunction* removed from its negated conjunctions."""
-    return _rewrite_given_asserted(
+    return rewrite_given_asserted(
         conjunction, Negation, _absorbed_negation
     )
 
@@ -826,7 +826,7 @@ def _without_contradictions(disjunction, asserted):
 
 
 def _without_contradicting_disjuncts(conjunction):
-    return _rewrite_given_asserted(
+    return rewrite_given_asserted(
         conjunction, Disjunction, _without_contradictions
     )
 

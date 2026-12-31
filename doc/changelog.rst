@@ -36,6 +36,11 @@ Unreleased
 
 **Breaking changes:**
 
+- A variable cannot be named like a function, of the engine or registered
+  with ``add_symbol``, as ``count``, ``sum`` or ``exp``: a Datalog program,
+  or an imported module, with such a rule, query or constraint is refused,
+  naming the variable to rename. A deterministic rule with such a variable
+  failed with a *TypeError*; some probabilistic rules read it as a variable.
 - A rule or query cannot use one name for both a predicate and a variable, as
   ``b`` in ``exists(b; b(b))`` or ``study`` in ``ans(study) :- study(study)``:
   a Datalog program with such a rule is refused, naming the variable to rename.
@@ -114,6 +119,14 @@ Unreleased
 - The probability of a negated predicate whose rule has a negation, ``~v(1)``
   with ``v(x) :- d(x), ~exists(z; p(z))``, is that of the union of the events,
   not their sum: it could be too high, above 1 too.
+- ``PROB`` of a conjunction of six negated conjunctions, as
+  ``~b('x', 'd1'), ..., ~b('y', 'd3')`` with ``b(g, d) :- te(d, g), rel(d)``,
+  raised a *RecursionError*: it is lifted, as 1 minus the probability of their
+  union. A lifted solver that recurses too deep on a query leaves it to the
+  next solver.
+- ``PROB[a(1), ~v()]`` with ``v() :- ~exists(x; q(x), c(x))`` and two rules of
+  ``c`` over two outcomes of a choice gave no row: the outcomes were taken as
+  true together.
 - A recursive predicate with a rule whose condition is only a negated
   probabilistic event, ``~exists(z; s(z), p('a'))``, has its rows; it gave
   none.
@@ -157,9 +170,15 @@ Unreleased
   model counting gave a row of probability 0, as for ``ans(PROB) :- ~q('a')``
   where ``q('a')`` has probability 1 or in recursive programs, that rules,
   counts and means over the answer then used.
+- The rules of a program can be in any order. A rule over a predicate defined
+  on a later line, as ``ans(n) :- AGGREGATE[](q(x) @ count(x)) = n`` before the
+  rule of ``q``, warned that ``q`` is not defined, and the assistant refused
+  the program.
 - In ``PROB[exists(x; a(x)) // b(x)]``, and with the ``exists`` as what is
   known, the ``x`` outside of the ``exists`` was taken for the one inside, so
   the probability was that of ``exists(x; a(x), b(x))``. They are two variables.
+- The error for a probabilistic atom outside ``PROB[...]`` writes each query to
+  use instead once, also when the atom is inside ``PROB[...]`` too.
 - A probabilistic query over only deterministic atoms that hold, as
   ``PROB[d('a')] = p`` or a condition ``p(x) // exists(z; d(z))``, failed with
   *unhashable type*.
@@ -489,6 +508,12 @@ Unreleased
   alone, the same for every dataset: its examples have no neuroscience, and
   what is particular to a dataset is in the ``assistant_guidance`` of its
   engine.
+- A condition after ``//`` without any probabilistic atom, which changes no
+  probability, is warned of, and so is a variable that ``EXPECT`` sums and that
+  its condition has too, which conditions each term on its own value.
+- ``PROB[COUNT(x; a(s, x)) >= 2 // chosen(s), c(s)]`` and the ``EXPECT`` of
+  a count accept a projected variable that the event shares with what is
+  known: it is the same ``s`` in both, as in ``PROB``.  It was refused.
 - Query assistant: corrected maps of a term.  The ``neurosynth`` bank has two
   examples, a map controlling the false discovery rate (the default) and one
   corrected for the family-wise error (Bonferroni, when asked), by the exact

@@ -24,11 +24,15 @@ from nl_expr.logic import (
     Negation,
 )
 from nl_expr.logic.expression_processing import (
+    extract_conjuncts,
     extract_logic_atoms,
+    extract_logic_free_variables,
+    extract_logic_predicates,
     have_the_same_free_variables,
     union_has_the_same_columns,
 )
 from nl_expr.logic.transformations import (
+    existential_variables_and_body,
     is_negation,
     standardise_apart,
 )
@@ -151,7 +155,7 @@ def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
         program, whole = merged
         programs = (program, cpl_program) if whole else (cpl_program, program)
     for program in programs[:-1]:
-        with suppress(UnsupportedSolverError):
+        with suppress(UnsupportedSolverError, RecursionError):
             return _solve_succ_query_on(
                 query, program, run_relational_algebra_solver
             )
@@ -218,12 +222,18 @@ def _solve_succ_query_on(
         if non_repeating is not None:
             ra_query, symbol_table, shattered_query = non_repeating
         else:
+            union = _negated_union(flat_query_body)
+            if union is not None:
+                flat_query = Implication(query.consequent, union)
             shattered_query, symbol_table = _prepare_and_optimise_query(
                 flat_query, cpl_program, deterministic_relations,
                 bounded=partly_merged
             )
             if shattered_query.antecedent == FALSE:
-                return empty_succ_answer(query)
+                return (
+                    empty_succ_answer(query) if union is None
+                    else certain_succ_answer()
+                )
             # The checks that a projection skipped are applied to each
             # query lifted.
             ra_query = lift_with_dependent_negations(
@@ -234,6 +244,8 @@ def _solve_succ_query_on(
                     flat_query, shattered_query, symbol_table
                 )
             )
+            if union is not None:
+                ra_query = rap.Difference(certain_succ_answer(), ra_query)
         if not _package.is_pure_lifted_plan(ra_query):
             LOG.info(
                 "Query not liftable %s",
@@ -262,6 +274,32 @@ def _solve_succ_query_on(
         prob_set_result = query_solver.walk(ra_query)
 
     return prob_set_result
+
+
+def _negated_union(formula):
+    """`A ∨ B` for a `formula` `¬A ∧ ¬B` without free variables, whose
+    probability is 1 - P[A ∨ B], otherwise None. It is (1 - P[A]) (1 - P[B])
+    only if `A` and `B` are independent, which the plan of the union finds
+    out, and not if they share a relation. The disjunctive normal form
+    of the union is that of its disjuncts, while that of the conjunction
+    multiplies them. The variables, standardised apart, are left free as in
+    the body of a query. None too if the union has a negation, which the
+    normal form of the conjunction can make positive."""
+    conjuncts = extract_conjuncts(formula)
+    if extract_logic_free_variables(formula) or not all(
+        isinstance(conjunct, Negation) for conjunct in conjuncts
+    ):
+        return None
+    union = Disjunction(tuple(
+        existential_variables_and_body(conjunct.formula)[1]
+        for conjunct in conjuncts
+    ))
+    if any(
+        isinstance(predicate, Negation)
+        for predicate in extract_logic_predicates(union)
+    ):
+        return None
+    return union
 
 
 def _non_repeating_query_plan(

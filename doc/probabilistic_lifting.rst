@@ -122,6 +122,12 @@ plans`_, its proof.
    world, so :math:`q(0) = 1`, the constant of the complements, is a rule of
    its own (:math:`P[c \mid c]` when :math:`c` is known) rather than read
    from the rows of :math:`Q_1`.
+   When :math:`c` has a projected variable that :math:`a` has too, the event
+   counted is :math:`a, c` and what is known is :math:`c` with its projected
+   variables renamed. This is an equivalence, since :math:`\exists \bar y\,
+   (a \wedge c)` is the event whose probability :math:`P[a \mid c]` divides
+   by that of :math:`c`, and :math:`\exists \bar y\, c` does not depend on
+   the names of :math:`\bar y`.
    A node that is not a conjunct of a rule body (under a
    negation, a disjunction or an ``exists``), ``REL_RISK`` included, is
    refused, since its value
@@ -285,13 +291,16 @@ whose expansion exceeds ``max_expansion_terms`` of the configuration
   has occurrences of atoms.
 
 The bound changes no answer. A query declined is solved exactly by the
-next solver, weighted model counting. A query planned is planned by rules
+next solver, weighted model counting; so is one below the bound but too deep
+for the walkers, on which a lifted solver raises a ``RecursionError``, as each
+solver starts from the same program. A query planned is planned by rules
 whose plans are exact whatever the bound, which only removes some of them:
 the rules after a skipped inclusion–exclusion, or, when a conversion is
 declined inside the planning of the Dalvi–Suciu solver, the planning of
-the query by projections (``projection_plan``), which plans a union of
-7 conjunctions of two atoms on different relations, whose conjunctive
-normal form has 128 clauses. The bound restricts the queries the lifted
+the query by projections (``projection_plan``). A union of 7 conjunctions
+of two atoms on different relations, whose conjunctive normal form has 128
+clauses, is planned before the conversion, its independent parts apart
+(``_independent_disjunction_plan``). The bound restricts the queries the lifted
 solvers plan, as the restrictions of the rules listed in `The Dalvi–Suciu
 algorithm`_ do; no query of the earlier tests reaches it, the largest
 inclusion–exclusion of which has 3 clauses. With the bound,
@@ -1637,6 +1646,24 @@ Independent negation
    Olteanu study the converse, for queries with negation without repeated
    relations [Fink2014]_ [Fink2016]_.
 
+Conjunction of negations
+   A query without free variables whose conjuncts are all negations is the
+   negation of their union,
+
+   .. math::
+
+      P[\lnot Q_1 \land \dots \land \lnot Q_k] =
+      1 - P[Q_1 \lor \dots \lor Q_k],
+
+   and the union is lifted (``_negated_union``), its independent parts
+   apart first: only for these is the probability the product of the :math:`1 -
+   P[Q_i]` [Dalvi2012]_. For conjunctions :math:`Q_i` of two atoms, the
+   disjunctive normal form of the conjunction has :math:`2^k` disjuncts, and
+   that of the union :math:`k`. A conjunction with another conjunct, such as an
+   atom, is not rewritten and its normal form multiplies the negations; it is
+   declined over the bound. Nor is one whose union has a negation, which its
+   own normal form can make positive.
+
 Independent components apart
    The conjunctive normal form of a query is split into components that
    have no probabilistic relation in common, and the plans of the
@@ -2266,12 +2293,12 @@ Projection on a variable
    ``_at_least_plan`` on :math:`R'`, the shape it lifts, its constants
    being in :math:`R'`. The independent disjunction of
    ``dalvi_suciu_lift`` lifts its components with ``dalvi_suciu_lift``,
-   which does not try ``_at_least_plan``; when no other rule lifts a
-   disjunction, ``_independent_disjunction_plan``, tried after the
-   projections, lifts each component with every rule, a component that
-   is a negation being declined as there; the comparisons of a disjunct
-   within its existentials pass the check of the builtins, as those of
-   an existential conjunct do. The rewrite applies
+   which does not try ``_at_least_plan``;
+   ``_independent_disjunction_plan``, tried before the conjunctive normal
+   form and after the projections, lifts each component with every rule, a
+   component that is a negation being declined as there; the comparisons
+   of a disjunct within its existentials pass the check of the builtins,
+   as those of an existential conjunct do. The rewrite applies
    when :math:`R` is a tuple-independent relation known as a set, the
    atom of :math:`A` is that of :math:`Q_k` with :math:`x` renamed, and
    :math:`R` is in no other atom of the query, which :math:`R'` would make
