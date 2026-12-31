@@ -120,7 +120,7 @@ clauses with the disjunctive normal form of :math:`f(S)`, which
 It builds the relation :math:`T \preceq S` when :math:`T \subseteq S`, or
 when ``is_contained(f(S), f({i}))`` holds for each clause :math:`i` of
 :math:`T` not in :math:`S`: a disjunction implies a formula when each of its
-clauses does, both directions being recorded when both hold. It closes the
+clauses does. Both directions are recorded when both hold. It closes the
 relation transitively (Warshall's algorithm on the :math:`2^n - 1` sets), and
 merges the sets contained in each other into classes, each represented by one
 of its sets with the most clauses. The order between the representatives is

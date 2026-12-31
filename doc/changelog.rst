@@ -192,9 +192,9 @@ Unreleased
   the query only, facts conjoined in it next to each other: a query over two
   events sharing facts, as their exclusive or, took time and memory
   exponential in the facts.
-- An event that holds with its own negation, ``PROB[v(), ~s(1)]`` with
-  ``v() :- s(1), ...``, has no row at once; a lifted solver could take long,
-  or decline it. A query that cannot be lifted is declined sooner.
+- An event that asserts an atom and its negation, ``PROB[v(), ~s(1)]`` with
+  ``v() :- s(1), ...``, has no row at once; a lifted solver could take long, or
+  decline it. A query that cannot be lifted is declined sooner.
 - A recursive predicate with a rule whose condition is only a negated
   probabilistic event, ``~exists(z; s(z), p('a'))``, has its rows; it gave
   none.

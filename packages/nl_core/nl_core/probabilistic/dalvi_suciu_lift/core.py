@@ -575,6 +575,7 @@ def dalvi_suciu_lift(rule, symbol_table):
         # but apart on the components that do not depend on each other.
         groups = components_sharing_free_variables(connected_components)
         if len(groups) == len(connected_components):
+            # Each was already planned apart.
             return plan
         if len(groups) > 1:
             return components_plan(

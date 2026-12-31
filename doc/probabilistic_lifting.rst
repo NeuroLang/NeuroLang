@@ -1222,10 +1222,8 @@ Contradicting disjuncts
 
    also through the existentials of the disjunct which do not quantify a
    variable of :math:`A`. A disjunction all of whose disjuncts are
-   contradictions is left unchanged. A query which is itself such a
-   conjunction, once its existentials are moved to the front, is false in
-   every world: its answer is empty, without a plan (``is_contradiction``).
-   The translation of a negated existential to rules gives such disjuncts:
+   contradictions is left unchanged. The translation of a negated
+   existential to rules gives such disjuncts:
    :math:`\lnot\exists y\,(B \land A)`, with :math:`y` not free in
    :math:`A`, is :math:`\lnot\exists y\, B \lor \lnot A`, so that
 
@@ -1242,6 +1240,10 @@ Contradicting disjuncts
    choice in the negation, and is lifted by the projection on the choice
    (:class:`~neurolang.logic.transformations.RemoveContradictingDisjunctsMixin`,
    in :class:`~neurolang.logic.transformations.AbsorbAssertedConjuncts`).
+
+   A query that has a formula and its negation as conjuncts, once its
+   existentials are moved to the front, is false in every world: its answer
+   is empty, without a plan (``is_contradiction``).
 
 Deterministic negations
    A negated conjunct :math:`\lnot N(\bar x)` whose atoms are all
