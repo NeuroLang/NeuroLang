@@ -161,7 +161,7 @@ from .datalog.sugar import (
     TranslateProbabilisticQueryMixin,
     TranslateQueryBasedProbabilisticFactMixin,
 )
-from .datalog.sugar.rdf_types import ResolveTypes, cases_as_rules
+from .datalog.sugar.rdf_types import ResolveTypes
 from .datalog.sugar.spatial import (
     TranslateEuclideanDistanceBoundMatrixMixin,
     TranslateRegionDestroy,
@@ -701,10 +701,11 @@ class NeurolangPDL(QueryBuilderDatalog):
         rule ``rdf:type(x, t) :- body`` of the program, ``C(x) :- body``
         with ``t`` the IRI of ``C``.  Only for the classes of which they
         give an instance, as the rewriting drops the rewritings over the
-        others, and for those that nothing defines and the rules or the
-        ``bodies`` of the query read: they have no row.  None if they read
-        nothing of the ontologies.  Each class takes its instances from the
-        data that type them, of whatever type their values are.
+        others, and for those that nothing defines: they have no row.  Only
+        for the classes that the rules or the ``bodies`` of the query read,
+        themselves or through the constraints.  Each class takes its
+        instances from the data that type them, of whatever type their
+        values are.
         """
         if (
             self._type_predicate is None
@@ -713,25 +714,38 @@ class NeurolangPDL(QueryBuilderDatalog):
             return ()
         x = Symbol.fresh()
         stated = Symbol(f"{self._type_predicate}@files")
-        constrained = self.program_ir.constraints()._symbols
         read = set().union(*(e._symbols for e in (*bodies, *(
             rules for rules in self.program_ir.intensional_database().values()
             if not only_constraints(rules)
         ))))
-        if read.isdisjoint((*self._class_names.values(), *constrained)):
+        if self.program_ir.open_world_predicates:
+            # a negation of a class reads those disjoint with it
+            read.update(*(names for _, names in self.program_ir.disjointness))
+        pending = list(read)
+        while pending:
+            added = set().union(*(
+                sigma.antecedent._symbols for sigma in
+                self.program_ir.categorized_constraints.get(pending.pop(), ())
+            )) - read
+            read |= added
+            pending += added
+        classes = {
+            iri: name for iri, name in self._class_names.items()
+            if name in read
+        }
+        if not classes:
             return ()
-        undefined = {s.name for s in read.difference(
-            self.program_ir.symbol_table, constrained
-        )}
+        defined = {
+            *self.program_ir.symbol_table,
+            *self.program_ir.constraints()._symbols,
+        }
+        stated_classes = {iri for _, iri in self._stated_types}
         bridges = [
             Implication(
-                Symbol(self._class_names[iri])(x),
-                stated(x, Constant[str](iri)),
+                Symbol(classes[iri])(x), stated(x, Constant[str](iri)),
             )
-            for iri in sorted({c for _, c in self._stated_types} | {
-                iri for iri, name in self._class_names.items()
-                if name in undefined
-            })
+            for iri in sorted(classes)
+            if iri in stated_classes or classes[iri] not in defined
         ]
         rules = self.program_ir.symbol_table.get(
             Symbol(self._type_predicate)
@@ -755,9 +769,9 @@ class NeurolangPDL(QueryBuilderDatalog):
                 iris = {row[-1] for row in rows}
             else:
                 iris = {iri_term.value} if rows else set()
-            for iri in sorted(i for i in iris if i in self._class_names):
+            for iri in sorted(classes.keys() & iris):
                 bridges.append(Implication(
-                    Symbol(self._class_names[iri])(instance),
+                    Symbol(classes[iri])(instance),
                     ReplaceExpressionWalker(
                         {iri_term: Constant[str](iri)}
                     ).walk(rule.antecedent) if isinstance(iri_term, Symbol)
@@ -784,25 +798,35 @@ class NeurolangPDL(QueryBuilderDatalog):
             self._add_rules(rule for rule in rules if rule not in resolved)
             # the queries last: they read all the rules
             for rule in sorted(typed, key=lambda r: isinstance(r, ir.Query)):
-                resolved[rule] = cases_as_rules(ResolveTypes(
+                resolver = ResolveTypes(
                     type_predicate, self._classes_named_in(rule),
                     self.symbol_table, self._values_of,
-                ).walk(rule))
+                )
+                typed_rule = resolver.walk(rule)
+                resolved[rule] = (
+                    *(r for case in resolver.rules.values() for r in case),
+                    typed_rule,
+                )
                 if not isinstance(rule, ir.Query):
                     self._add_rules(resolved[rule])
         return [r for rule in rules for r in resolved.get(rule, (rule,))]
 
     @contextlib.contextmanager
-    def _typed_body(self, body):
+    def _typed_body(self, head, body):
         if (
             self._type_predicate is None or not isinstance(body, fe.Expression)
             or self._type_predicate not in body.expression._symbols
         ):
             yield body
             return
-        formula = self.translate_expression_to_datalog.walk(body.expression)
+        if isinstance(head, tuple):
+            head = self._head_terms(head)
+        self._check_query_head(head, body)
+        terms, _ = self._query_head_symbols(head)
         *cases, query = self._typed_rules((ir.Query(
-            Symbol.fresh()(*extract_logic_free_variables(formula)), formula
+            *self.translate_expression_to_datalog.walk(
+                (Symbol.fresh()(*terms), body.expression)
+            )
         ),))
         with self.scope:
             self._walk_program(cases)
@@ -1598,9 +1622,13 @@ class NeurolangPDL(QueryBuilderDatalog):
         database with a constant binding variables if ``seed_from_edb``
         (see :class:`~neurolang.datalog.magic_sets.LeftToRightSIPS`).
         """
+        # the constants in the head of ``query``, the first rule of its
+        # predicate, do not bind the others
+        head = query.consequent
         with self.scope:
             goal, magic_rules = magic_rewrite(
-                query.consequent, self.program_ir, seed_from_edb
+                head.functor(*(Symbol.fresh() for _ in head.args)),
+                self.program_ir, seed_from_edb
             )
             self.program_ir.walk(magic_rules)
             magic_query = self.program_ir.symbol_table[goal].formulas[0]
