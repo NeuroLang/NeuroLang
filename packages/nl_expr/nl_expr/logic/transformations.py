@@ -786,14 +786,14 @@ class AbsorbAssertedConjunctsInNegations(LogicExpressionWalker):
         return self.walk(Conjunction(_absorbed_negations(conjunction)))
 
 
-def _is_contradiction(formula, asserted, bound=frozenset()):
+def is_contradiction(formula, asserted=frozenset(), bound=frozenset()):
     """
     Whether *formula*, a conjunction possibly within existentials, has a
     negated conjunct ¬A with A one of its conjuncts, or one of the
     *asserted* formulas not using the *bound* variables.
     """
     if isinstance(formula, ExistentialPredicate):
-        return _is_contradiction(
+        return is_contradiction(
             formula.body, asserted, bound | {formula.head}
         )
     if isinstance(formula, Conjunction):
@@ -815,7 +815,7 @@ def _without_contradictions(disjunction, asserted):
     """
     return _with_kept_formulas(disjunction, tuple(
         disjunct for disjunct in disjunction.formulas
-        if not _is_contradiction(disjunct, asserted)
+        if not is_contradiction(disjunct, asserted)
     ))
 
 

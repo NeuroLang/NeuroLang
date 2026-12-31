@@ -126,8 +126,9 @@ classes, each represented by one of its sets with the most clauses. The
 order between the representatives is passed to ``mobius_weights``, whose
 ``mobius_function`` computes :math:`\mu(S) = 1 - \sum_{T \prec S} \mu(T)`.
 ``inclusion_exclusion_conjunction`` lifts the formula of each
-representative whose weight is not 0, and ``WeightedNaturalJoin`` adds the
-probabilities of the answers, multiplied by the weights.
+representative whose weight is not 0, the smallest first, up to one that is
+not lifted, and ``WeightedNaturalJoin`` adds the probabilities of the
+answers, multiplied by the weights.
 
 * (H2) holds: a subset gives a disjunction of fewer clauses, which implies
   the other; ``is_contained`` is sound; and implication is transitive.

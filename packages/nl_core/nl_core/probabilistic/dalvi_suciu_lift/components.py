@@ -248,6 +248,8 @@ def components_plan(
 
             formula = _package.dalvi_suciu_lift(component, symbol_table)
             positive_formulas.append(formula)
+        if not _package.is_pure_lifted_plan(formula):
+            return formula
 
     if len(positive_formulas) > 0:
         output = join_in_chunks(positive_formulas, operation)

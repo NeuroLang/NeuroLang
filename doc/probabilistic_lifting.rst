@@ -1222,8 +1222,10 @@ Contradicting disjuncts
 
    also through the existentials of the disjunct which do not quantify a
    variable of :math:`A`. A disjunction all of whose disjuncts are
-   contradictions is left unchanged. The translation of a negated
-   existential to rules gives such disjuncts:
+   contradictions is left unchanged. A query which is itself such a
+   conjunction, once its existentials are moved to the front, is false in
+   every world: its answer is empty, without a plan (``is_contradiction``).
+   The translation of a negated existential to rules gives such disjuncts:
    :math:`\lnot\exists y\,(B \land A)`, with :math:`y` not free in
    :math:`A`, is :math:`\lnot\exists y\, B \lor \lnot A`, so that
 
@@ -2670,7 +2672,7 @@ Contradicting disjuncts
    every world and for every :math:`\theta` where :math:`A\theta` holds,
    provided no variable of :math:`\bar y` is free in :math:`A`, so that
    :math:`A` has the same variables inside the disjunct and outside it
-   (``_is_contradiction``). If :math:`A` is a conjunct of the disjunct,
+   (``is_contradiction``). If :math:`A` is a conjunct of the disjunct,
    the disjunct is false in every world. If :math:`A` is asserted by the
    conjunction :math:`A \land (B \lor D)`, then where :math:`A\theta`
    holds :math:`(B \lor D)\theta \equiv B\theta`, and where it does not

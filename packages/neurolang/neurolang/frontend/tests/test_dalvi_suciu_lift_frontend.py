@@ -1608,6 +1608,37 @@ def test_a_choice_behind_two_negations(rules, event, expected):
     assert found == pytest.approx(expected)
 
 
+@pytest.mark.parametrize("answer, expected", [
+    ("ans(p) :- PROB[~w(), ~a(1)] = p", []),
+    ("ans(p) :- PROB[~w(), ~a(2)] = p", [(.8 * .37 * .7,)]),
+    # the x of a(x) is not that of ~a(x)
+    (
+        "ans(x, p) :- PROB[q(x), exists(x; a(x)), ~a(x)] = p",
+        [(1, .5 * .3 * .2)]
+    ),
+])
+def test_an_event_and_its_negation(monkeypatch, answer, expected):
+    """The first is false in every world, and is not lifted."""
+    from .. import NeurolangPDL
+
+    nl = NeurolangPDL(**LIFTED_ONLY)
+    nl.add_probabilistic_choice_from_tuples(
+        [(.4, "a"), (.6, "b")], name="h"
+    )
+    for name, p in (("q", .5), ("r", .5), ("s", .9)):
+        nl.add_probabilistic_facts_from_tuples([(p, 1)], name=name)
+    nl.add_probabilistic_facts_from_tuples([(.8, 1), (.3, 2)], name="a")
+    if not expected:
+        monkeypatch.setattr(dalvi_suciu_lift, "dalvi_suciu_lift", None)
+    found = nl.execute_datalog_program(
+        "c(x) :- h('a'), r(x)\n"
+        "c(x) :- h('b'), s(x)\n"
+        "v() :- a(1), exists(x; q(x), c(x))\n"
+        "w() :- ~v()\n" + answer
+    )
+    assert list(map(tuple, found)) == [pytest.approx(r) for r in expected]
+
+
 def test_negated_conjunctions_beside_an_atom_are_declined_at_once():
     """The size of the normal form, 2 ** 8 conjunctions, is counted with
     the negations at the atoms; model counting then solves the query."""

@@ -10,6 +10,7 @@ from nl_expr.config import config
 from nl_expr.exceptions import NonLiftableException
 from nl_expr.expressions import Symbol
 from nl_expr.logic import Conjunction, Disjunction, Implication, Negation
+from nl_expr.logic.expression_processing import extract_logic_atoms
 
 from .. import dalvi_suciu_lift
 from .test_lifted_negation import Q1, S2, T1, check, exists
@@ -65,6 +66,31 @@ def test_weights_of_equivalent_disjunctions():
         frozenset({1, 2}): -1,
         frozenset({0, 1, 2}): 0,
     }
+
+
+@pytest.mark.parametrize("liftable, calls", [(True, 5), (False, 1)])
+def test_only_terms_of_the_plan_are_lifted(monkeypatch, liftable, calls):
+    """Of the three clauses of the query, A(x) ∨ B(x), of coefficient 0, is
+    not lifted; the smallest term is lifted first, and no term after one
+    that cannot be."""
+    lifted = []
+
+    def lift(formula, _):
+        lifted.append(formula)
+        return formula if liftable else dalvi_suciu_lift.NonLiftable(formula)
+
+    monkeypatch.setattr(dalvi_suciu_lift, "dalvi_suciu_lift", lift)
+    plan = dalvi_suciu_lift.inclusion_exclusion_conjunction(
+        Conjunction((
+            Conjunction((D(x), Disjunction((A(x), B(x))))),
+            A(x),
+            B(x),
+        )), {}
+    )
+    assert dalvi_suciu_lift.is_pure_lifted_plan(plan) == liftable
+    assert len(lifted) == calls
+    assert len(extract_logic_atoms(lifted[0])) == 1
+    assert {A(x), B(x)} not in map(extract_logic_atoms, lifted)
 
 
 def test_containments_found_later_are_closed_transitively(monkeypatch):

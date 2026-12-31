@@ -3,6 +3,7 @@ from itertools import chain, combinations, product
 from ... import relational_algebra_provenance as rap
 from nl_expr.expressions import Constant
 from nl_expr.logic import Disjunction
+from nl_expr.logic.expression_processing import extract_logic_atoms
 
 from .. import dalvi_suciu_lift as _package
 from .connected_components import convert_ucq_to_ccq
@@ -40,16 +41,24 @@ def inclusion_exclusion_conjunction(expression, symbol_table):
         formula_powerset.append((frozenset(subset), formula))
     formulas = dict(formula_powerset)
     formulas_weights, _ = _formulas_weights(formula_powerset)
-    new_formulas, weights = zip(
-        *(
-            (_package.dalvi_suciu_lift(formulas[subset], symbol_table), weight)
+    # The smallest first: one that is not lifted ends the plan.
+    terms = sorted(
+        (
+            (formulas[subset], weight)
             for subset, weight in formulas_weights.items()
             if weight != 0
-        )
+        ),
+        key=lambda term: len(extract_logic_atoms(term[0])),
     )
+    plans = []
+    for formula, _ in terms:
+        plan = _package.dalvi_suciu_lift(formula, symbol_table)
+        if not _package.is_pure_lifted_plan(plan):
+            return plan
+        plans.append(plan)
 
     return rap.WeightedNaturalJoin(
-        tuple(new_formulas), tuple(Constant[int](w) for w in weights)
+        tuple(plans), tuple(Constant[int](w) for _, w in terms)
     )
 
 
