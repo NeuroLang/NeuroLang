@@ -261,3 +261,19 @@ def test_facts_of_a_scope_share_the_relation_of_the_enclosing_one():
         assert inner.type == outer.type
         assert inner.value.row_type == outer.value.row_type
     assert nl.symbol_table["em"] is outer
+
+
+def test_probabilistic_facts_of_a_later_program():
+    """They add to the only one of an earlier program; those of a relation
+    are refused, as a single one is, and leave it as it was."""
+    nl = _engine()
+    with pytest.raises(NeuroLangException, match="with .drop q"):
+        nl.execute_datalog_program("0.4::q('c')\n0.3::q('d')")
+    nl.execute_datalog_program("0.5::k('a')")
+    nl.execute_datalog_program("0.4::k('b')\n0.3::k('c')")
+    for name, expected in (
+        ("q", Q), ("k", {("a",): 0.5, ("b",): 0.4, ("c",): 0.3}),
+    ):
+        with nl.scope:
+            result = nl.execute_datalog_program(f"ans(x, PROB) :- {name}(x)")
+        assert {r[:-1]: r[-1] for r in result} == pytest.approx(expected)

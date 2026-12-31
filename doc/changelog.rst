@@ -125,6 +125,13 @@ Unreleased
   gives the rows of ``t(x, y, y)``; it gave none.
 - A rule with a tuple in its head, ``q((1, x)) :- r(z, y), d(x)``, reads
   the predicates of constraints; it gave no row.
+- Several probabilistic facts of a predicate that has a relation are refused,
+  as a single one is: ``0.4::p(2)`` and ``0.3::p(3)`` replaced the facts ``p``
+  had from an earlier program. They add to a single fact written before.
+- In the REPL, the probabilistic facts given with a query are local to it, as
+  its rules are: ``0.5::p(1)`` and ``0.4::p(2)`` with a query left a relation
+  ``p`` of two columns.  After ``.drop p``, for a ``p`` with probabilistic
+  facts, every query failed.
 - A constraint of a predicate that also has a rule is applied: with
   ``(d(x)) -: c(x)`` and ``c(x) :- e(x)``, a query of ``c`` gave the rows of
   the rule only.
