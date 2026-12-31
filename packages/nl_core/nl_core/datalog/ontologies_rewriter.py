@@ -802,7 +802,7 @@ class OntologyRewriter:
         on one of them binds a variable of the others."""
         groups = self._get_factorizable(sigma, q0)
         if not self._sigma(sigma)[2]:
-            atoms = self._get_term(q0.antecedent, sigma.consequent)
+            atoms = self._not_chased(sigma, q0)
             args = sigma.consequent.args
             binding = [
                 i for i, arg in enumerate(args)
@@ -887,18 +887,27 @@ class OntologyRewriter:
         )
 
     def _get_applicable(self, sigma, q):
+        return [
+            s for s in self._not_chased(sigma, q)
+            if self._is_applicable(sigma, q, [s])
+        ]
+
+    def _not_chased(self, sigma, q):
+        """The atoms of ``q`` over the predicate of the head of ``sigma``,
+        without those that ``sigma`` makes atoms of named values only, whose
+        rows the chase gives: a constant of its head is a named value."""
         S = self._get_term(q.antecedent, sigma.consequent)
-        if self.chased and not self._sigma(sigma)[0]:
-            if _chased_only(sigma):
-                return []
-            S = [
-                s for s in S if any(
-                    isinstance(arg, Symbol)
-                    and not self._is_distinguished(arg, q)
-                    for arg in s.args
-                )
-            ]
-        return [s for s in S if self._is_applicable(sigma, q, [s])]
+        if not self.chased or self._sigma(sigma)[0]:
+            return S
+        if _chased_only(sigma):
+            return []
+        return [
+            s for s in S if any(
+                isinstance(arg, Symbol) and isinstance(value, Symbol)
+                and not self._is_distinguished(arg, q)
+                for arg, value in zip(s.args, sigma.consequent.args)
+            )
+        ]
 
     def _get_term(self, q, sigma_con):
         q_args = []
