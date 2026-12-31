@@ -107,7 +107,8 @@ Unreleased
   ``AGGREGATE`` form to write.
 - A constant of the session in the head of a rule is its value also beside an
   aggregate or ``PROB``: with ``one`` = 1, ``ans(one, PROB) :- p(one)`` listed
-  every row of ``p``.
+  every row of ``p``. A rule or query of a program with such a name in its
+  head and in its body gives a warning: it is no variable.
 - A stored rule keeps its variables when the session gives a value to the name
   of one later: with ``h(w, y) :- d2(w, y), d2(w, z)`` and then ``w := 2``,
   ``ans(v) :- h(1, v)`` had no row.

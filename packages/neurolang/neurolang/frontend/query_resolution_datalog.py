@@ -36,12 +36,17 @@ from typing import (
     Type,
     Union,
 )
+from reprlib import repr as short_repr
 from uuid import uuid1
 
 import pandas as pd
 
 from nl_expr import expression_walker as ew
-from nl_expr.logic.expression_processing import extract_logic_atoms
+from nl_expr.logic.expression_processing import (
+    extract_conjuncts,
+    extract_logic_atoms,
+    extract_logic_free_variables,
+)
 
 from nl_core import datalog
 from nl_expr import expressions as ir
@@ -55,6 +60,7 @@ from nl_core.datalog.exceptions import (
 )
 from nl_core.datalog.expression_processing import (
     remove_conjunction_duplicates,
+    session_values,
     stratify,
     TranslateToDatalogSemantics,
     reachable_code,
@@ -67,6 +73,7 @@ from nl_core.utils.relational_algebra_set import (
     RelationalAlgebraFrozenSet,
 )
 from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
+from nl_core.probabilistic.expressions import PROB
 from .resampling import uses_resampling
 from .datalog.standard_syntax import (
     documentation_command,
@@ -79,6 +86,7 @@ from nl_core.datalog.wrapped_collections import (
     WrappedRelationalAlgebraFrozenSet,
 )
 from . import query_resolution_expressions as fe
+from .datalog.sugar import Aggregate
 from .datalog.sugar.tuples import DesugarTuples
 from .datalog.syntax_preprocessing import (
     probabilities_as_rules, rule_to_datalog,
@@ -150,6 +158,45 @@ def check_variable_names(formulas, program):
             raise ForbiddenExpressionError(
                 "A variable cannot be named like a function: rename the "
                 f"variable {', '.join(clashes)}."
+            )
+
+
+def warn_session_constants(rules, symbol_table):
+    """
+    Warn of each rule or query of *rules*, as they are written, with a name
+    in its head and in its body that is a constant of *symbol_table*: it is
+    no variable, but for the ``y`` of the ``count(y)`` of a head.
+    """
+    for rule in rules:
+        if (
+            not isinstance(rule, (logic.Implication, ir.Query))
+            or isinstance(rule, datalog.Fact)
+        ):
+            continue
+        head, body = rule.unapply()
+        head = getattr(head, "body", head)  # that of a probabilistic rule
+        if head.functor.is_fresh:
+            continue  # the rule of an EXPECT, not written
+        aggregated = {
+            name for arg in head.args for _, term in ew.expression_iterator(arg)
+            if isinstance(term, ir.FunctionApplication)
+            and not isinstance(term.functor, ir.Constant)
+            and term.functor != PROB
+            for name in term.args[:1]
+        }
+        named = extract_logic_free_variables(head) - aggregated
+        values = session_values(logic.Conjunction(tuple(
+            f.atom if isinstance(f, Aggregate) else f
+            for f in extract_conjuncts(body)
+        )), symbol_table)
+        constants = ", ".join(sorted(
+            f"`{name.name}` is the constant {short_repr(value.value)}"
+            for name, value in values.items() if name in named
+        ))
+        if constants:
+            warnings.warn(
+                f"{constants} in the rule for {head.functor.name}, not a "
+                "variable: use another name for a variable.", stacklevel=3
             )
 
 
@@ -468,6 +515,7 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
                     "ignore", f"Symbol (?-i:{names}) used in rule body"
                 )
                 self._walk_program(commands)
+        warn_session_constants(formulas, self.symbol_table)
         intermediate_representation = probabilities_as_rules(
             logic.Union(tuple(
                 f for f in formulas if not isinstance(f, first)
