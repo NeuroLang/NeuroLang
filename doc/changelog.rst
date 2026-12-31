@@ -48,6 +48,11 @@ Unreleased
   ones.
   The WMQL translator names a query ``x``, ``h``, ``o`` or ``e``, variables of
   its rules, ``wmql_x``...
+- A constraint, ``(p(x)) -: c(x)`` or an axiom of an ontology, only has
+  deterministic predicates: with probabilistic facts, a choice, or a rule that
+  depends on them for one of its predicates, the program is refused. The result
+  of ``PROB`` is deterministic. Write the rule ``c(x) :- p(x)`` instead, or give
+  the probabilistic facts another name than that of the class.
 - The result of ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM`` or
   ``REL_RISK`` in the body of a rule or query is no longer added to the
   head: the answer has exactly the variables of the head, and equal rows
@@ -198,8 +203,8 @@ Unreleased
   disjunction, as ``(d(x) | e(x)), ~(f(x) & g('a'))``, is computed; it was
   refused with *the variable x of the head does not occur in the body*.
 - The probability of a rule where only an equality is left under an ``exists``,
-  as a constraint ``(b(z)) -: s(2, z)`` leaves in ``s(x, y), s(y, z)``, is
-  computed; it was an *AttributeError*.
+  as a rule ``s(z, 1) :- b(z)`` leaves in ``s(x, y), s(1, w)``, is computed; it
+  was an *AttributeError*.
 - ``EXPECT[...]`` can stand beside ``rdf:type(x, k)`` in a body, as
   ``PROB[...]`` does; it was refused with *No match for EXPECT*.
 - ``contains(roi, v)`` with a region of the session can be used in a rule with

@@ -1397,20 +1397,6 @@ def test_constraints_chained_through_an_existential_head():
     assert set(res) == {(1,), (2,)}
 
 
-def test_probabilistic_constraint_with_a_comparison():
-    nl = NeurolangPDL()
-    nl.add_probabilistic_facts_from_tuples([(0.5, 1), (0.4, 2)], name="p")
-    with nl.environment as e:
-        nl.add_constraint(e.p(e.x) & (e.x > 1), e.c(e.x))
-
-    res = nl.execute_datalog_program("ans(x, PROB) :- c(x)")
-
-    assert_almost_equal(res, {(2, 0.4)})
-    assert len(res) == 1
-    with pytest.raises(UnsupportedQueryError, match="p is probabilistic"):
-        nl.execute_datalog_program("ans(x) :- c(x)")
-
-
 def test_solve_marg_query():
     nl = NeurolangPDL()
     nl.add_tuple_set(
@@ -5406,20 +5392,23 @@ def test_closed_negations(solver, body, expected):
     _assert_same_rows(result, set() if expected is None else {(expected,)})
 
 
-@pytest.mark.parametrize("body", [
-    "s(x, y), s(y, z)", "s(x, y), s(y, z), s(y, w)",
+@pytest.mark.parametrize("head, expected", [
+    ("s(z, 1)", {(1, 1.), (2, .58)}), ("s(z, z)", {(1, 1.), (2, 1.)}),
 ])
-def test_prob_over_an_equality_under_an_exists(body):
-    """The constraint gives ``exists(v; v == 2)``, which has no atom."""
+def test_prob_over_an_equality_under_an_exists(head, expected):
+    """The first rule gives ``exists(w; w == 1)``, which has no atom."""
     nl = NeurolangPDL()
     nl.add_tuple_set([(1,), (2,)], name="b")
-    nl.add_probabilistic_facts_from_tuples([(.3, 1, 2), (.3, 3, 3)], name="s")
-
-    res = nl.execute_datalog_program(
-        f"(b(z)) -: s(2, z)\nans(y, PROB) :- {body}"
+    nl.add_probabilistic_facts_from_tuples(
+        [(.3, 1, 2), (.4, 2, 2), (.5, 3, 1)], name="q"
     )
 
-    assert_almost_equal(res, {(1, .3), (2, 1.), (3, .3)})
+    res = nl.execute_datalog_program(
+        f"{head} :- b(z)\ns(x, y) :- q(x, y)\n"
+        "ans(y, PROB) :- s(x, y), s(1, w)"
+    )
+
+    assert_almost_equal(res, expected)
 
 
 def test_count_over_a_disjunction_guarded_by_another_variable():
