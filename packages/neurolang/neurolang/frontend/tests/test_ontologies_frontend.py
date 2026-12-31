@@ -1356,6 +1356,20 @@ def test_domain_fact_through_an_unnamed_value_is_chased():
     assert _answers(nl, "ans(x) :- Lead(x)") == named
 
 
+def test_named_fact_through_an_unnamed_value_of_a_recursive_body():
+    """``r(5, 1)`` holds through the unnamed ``z`` of ``s(5, z)``, which the
+    chase does not have: the step into the constant 1 is needed."""
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(5,)], name='d')
+    nl.add_tuple_set([(5, 5)], name='r')
+    nl.add_tuple_set([(1,)], name='q')
+    assert _answers(nl, """
+        (d(x)) -: s(x, z)
+        (r(x, x), s(x, z)) -: r(x, 1)
+        ans(x) :- r(x, y), q(y)
+    """) == {(5,)}
+
+
 def test_all_values_through_an_inverse_is_not_found():
     """``Dept ⊑ ∀headedBy.Boss`` with ``headedBy`` the inverse of
     ``headOf`` makes Juan a Boss through his unnamed department: a rule of
