@@ -374,8 +374,10 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         antecedent = self.translate_expression_to_datalog.walk(
             antecedent.expression
         )
-        rule, = self._typed_rules((RightImplication(antecedent, consequent),))
-        self.program_ir.walk(rule)
+        for rule in self._typed_rules(
+            (RightImplication(antecedent, consequent),)
+        ):  # its own, the last
+            self.program_ir.walk(rule)
         return rule
 
     def execute_datalog_program(
@@ -845,7 +847,7 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
                 head = (head,)
         else:
             raise ValueError("query takes 1 or 2 arguments")
-        with self._typed_body(predicate) as predicate:
+        with self._typed_body(head, predicate) as predicate:
             answer, functor_orig = self._answer(
                 head, predicate, show_rewritten=show_rewritten,
                 dry_run=dry_run, show_ra=show_ra,
@@ -870,9 +872,9 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             answer = not (dry_run or show_ra) and len(answer) > 0
         return answer, functor_orig
 
-    def _typed_body(self, body):
-        """The *body* of a query as :meth:`_typed_rules` gives it, within a
-        scope with the rules it needs."""
+    def _typed_body(self, head, body):
+        """The *body* of a query of *head* as :meth:`_typed_rules` gives
+        it, within a scope with the rules it needs."""
         return contextlib.nullcontext(body)
 
     def _head_terms(self, head):

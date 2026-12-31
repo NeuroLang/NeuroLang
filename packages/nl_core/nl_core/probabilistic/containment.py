@@ -139,7 +139,8 @@ def is_contained_rule(q1, q2):
 
 def _body_atoms(rule):
     '''The atoms of the body of *rule*, the negated ones too (see
-    :func:`negations_as_atoms`). None if it has a negation of a formula
+    :func:`negations_as_atoms`), those with the fewest variables, which map
+    to the fewest atoms, first. None if it has a negation of a formula
     other than an atom, as that of an existential: it is not tested, and no
     containment is found.'''
     body = negations_as_atoms(rule).antecedent
@@ -148,7 +149,9 @@ def _body_atoms(rule):
         for formula in extract_logic_predicates(body)
     ):
         return None
-    return tuple(extract_logic_atoms(body))
+    return tuple(sorted(
+        extract_logic_atoms(body), key=lambda atom: len(atom._symbols)
+    ))
 
 
 def _frozen(rule):

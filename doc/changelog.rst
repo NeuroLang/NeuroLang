@@ -126,6 +126,10 @@ Unreleased
   the rewriting makes, as the ``x2`` of ``r(u, y), r(v, w), e(x2)`` with
   ``(d(x)) -: r(x, z)``, and so does one with such a pair of variables, as
   ``(t(x, x1)) -: g(x, x1, z)``, which gave none.
+- In the REPL, the probabilistic facts given with a query are local to it, as
+  its rules are: ``0.5::p(1)`` and ``0.4::p(2)`` with a query left a relation
+  ``p`` of two columns.  After ``.drop p``, for a ``p`` with probabilistic
+  facts, every query failed.
 - A constraint of a predicate that also has a rule is applied: with
   ``(d(x)) -: c(x)`` and ``c(x) :- e(x)``, a query of ``c`` gave the rows of
   the rule only.
@@ -134,6 +138,9 @@ Unreleased
 - An aggregate over a predicate of a constraint reads a value once per
   binding of the body, as over one of a rule: ``sum(x)`` took equal values
   once.
+- A predicate with a rule whose head has a constant, as ``r(x, k) :- d(x),
+  (k == 'a')``, and others is queried with all its rules; one with a negated
+  atom of ``k`` was refused.
 - An aggregate without a variable in a condition, ``x > count()``, or in
   ``EXPECT[count(); ...]``, is refused with a message that names it; it
   counted 0.
@@ -548,6 +555,12 @@ Unreleased
   alone, the same for every dataset: its examples have no neuroscience, and
   what is particular to a dataset is in the ``assistant_guidance`` of its
   engine.
+- A condition after ``//`` without any probabilistic atom, which changes no
+  probability, is warned of, and so is a variable that ``EXPECT`` sums and that
+  its condition has too, which conditions each term on its own value.
+- ``PROB[COUNT(x; a(s, x)) >= 2 // chosen(s), c(s)]`` and the ``EXPECT`` of
+  a count accept a projected variable that the event shares with what is
+  known: it is the same ``s`` in both, as in ``PROB``.  It was refused.
 - Query assistant: corrected maps of a term.  The ``neurosynth`` bank has two
   examples, a map controlling the false discovery rate (the default) and one
   corrected for the family-wise error (Bonferroni, when asked), by the exact

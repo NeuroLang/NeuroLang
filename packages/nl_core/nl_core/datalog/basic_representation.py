@@ -443,6 +443,10 @@ class DatalogProgramMixin(TypedSymbolTableMixin, PatternWalker):
             )
         return cached[1]
 
+    def forget_removed_predicates(self):
+        """Forget what the program keeps of the predicates that are no longer
+        in the symbol table: here, nothing."""
+
     def not_relations(self):
         """The symbols of sets of the symbol table not relations."""
         return self.protected_keywords
