@@ -466,13 +466,13 @@ class FreshenVariablesWhenQuantified(LogicExpressionWalker):
             head = new_head
             body = new_body
 
-        new_expression = expression.apply(
-            head,
-            FreshenVariablesWhenQuantified(
-                set(self.free_variables) | {head}
-            ).walk(body)
-        )
-        return new_expression
+        body = FreshenVariablesWhenQuantified(
+            set(self.free_variables) | {head}
+        ).walk(body)
+        if head == expression.head and body is expression.body:
+            # an ExpressionWalker walks again what was rebuilt
+            return expression
+        return expression.apply(head, body)
 
     @add_match(Implication)
     def walk_through_implication(self, expression):

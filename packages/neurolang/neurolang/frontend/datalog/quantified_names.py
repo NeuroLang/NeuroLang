@@ -21,7 +21,10 @@ from nl_expr import expression_walker as ew
 from nl_expr import expressions as ir
 from nl_expr import logic
 from nl_expr.logic.expression_processing import extract_logic_free_variables
-from nl_expr.logic.transformations import ExtractBoundVariables
+from nl_expr.logic.transformations import (
+    ExtractBoundVariables,
+    FreshenVariablesWhenQuantified,
+)
 
 from ..resampling import RESAMPLE_MARKER
 from .sugar import Aggregate
@@ -48,30 +51,19 @@ class NestedQuantifiers(ExtractBoundVariables):
         return inner | {expression.head}
 
 
-class RenameQuantified(ew.ExpressionWalker):
+class RenameQuantified(FreshenVariablesWhenQuantified, ew.ExpressionWalker):
     """
-    Give each quantifier of one of ``variables`` a fresh variable, and keep
-    in ``renamed`` the variable that each of these replaces.
+    `FreshenVariablesWhenQuantified` reaching also the quantifiers of the
+    conditions and of the statistics of a rule.
     """
 
-    def __init__(self, variables):
-        self.variables = variables
-        self.renamed = {}
 
-    @ew.add_match(logic.Quantifier)
-    def quantifier(self, expression):
-        head = new = expression.head
-        if head in self.variables:
-            # before the body is walked: in the order of the rule
-            new = head.fresh()
-            self.renamed[new] = head
-        body = self.walk(expression.body)
-        if new != head:
-            body = ew.ReplaceVariables({head: new}).walk(body)
-        elif body is expression.body:
-            # an ExpressionWalker walks again what was rebuilt
-            return expression
-        return expression.apply(new, body)
+def quantifier_heads(expression):
+    """The variable of each quantifier of *expression*, in its order."""
+    return (
+        node.head for _, node in ew.expression_iterator(expression)
+        if isinstance(node, logic.Quantifier)
+    )
 
 
 class ParsableDatalogPrinter(DatalogPrettyPrinter):
@@ -180,9 +172,14 @@ def warn_reused_quantified_names(rule):
     )
     if not reused:
         return rule
-    renaming = RenameQuantified(reused)
-    antecedent = renaming.walk(antecedent)
-    prefixes = {new: old.name for new, old in renaming.renamed.items()}
+    renamed = RenameQuantified(reused).walk(antecedent)
+    # the walker keeps the shape of the formula: the quantifiers match
+    prefixes = {
+        new: old.name for old, new in
+        zip(quantifier_heads(antecedent), quantifier_heads(renamed))
+        if new != old
+    }
+    antecedent = renamed
     # PROB[a(x)] > 0.3 is read with a result, which is shown too
     prefixes.update(
         (f.result, "p") for f in statistics
