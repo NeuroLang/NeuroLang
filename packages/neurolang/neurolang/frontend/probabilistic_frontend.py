@@ -795,7 +795,10 @@ class NeurolangPDL(QueryBuilderDatalog):
             return rules
         resolved = dict.fromkeys(typed)
         with self.scope:
-            self._add_rules(rule for rule in rules if rule not in resolved)
+            self._add_rules(
+                rule for rule in rules
+                if rule not in resolved and not isinstance(rule, ir.Query)
+            )
             # the queries last: they read all the rules
             for rule in sorted(typed, key=lambda r: isinstance(r, ir.Query)):
                 resolver = ResolveTypes(
