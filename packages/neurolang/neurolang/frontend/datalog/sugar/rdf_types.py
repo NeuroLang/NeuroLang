@@ -6,16 +6,21 @@ ontologies apply to.
 from functools import lru_cache
 from operator import ne
 
+from nl_core.datalog.aggregation import computes_a_value
 from nl_core.datalog.constraints_representation import RightImplication
 from nl_core.datalog.expression_processing import (
     EQ,
     conjunct_if_needed,
     session_values,
-    with_values_in_head,
 )
+from nl_core.datalog.horn_clauses import convert_to_srnf, is_safe_range
 from nl_core.datalog.range_restriction import binds_its_variables
 from nl_core.probabilistic.expressions import Condition, EventStatistic
-from nl_expr.expression_walker import ExpressionWalker, add_match
+from nl_expr.expression_walker import (
+    ExpressionWalker,
+    add_match,
+    expression_iterator,
+)
 from nl_expr.expressions import (
     Constant,
     FunctionApplication,
@@ -60,17 +65,27 @@ class ResolveTypes(ExpressionWalker):
     @add_match(Implication(FunctionApplication, ...))
     def rule(self, rule):
         """A head states a type, it does not read it; a constant of the
-        session in it is there by ``c == value``."""
-        head, valued = rule.consequent, with_values_in_head(
-            rule, self.symbol_table
-        )
-        body = self.walk(valued.antecedent)
-        if body is valued.antecedent:
+        session in it is there by ``c == value``, but the ``y`` of
+        ``count(y)`` is a variable."""
+        head = rule.consequent
+        aggregated = {
+            name for arg in head.args for _, term in expression_iterator(arg)
+            if isinstance(term, FunctionApplication)
+            and isinstance(term.functor, Symbol)
+            and not computes_a_value(term.functor, self.symbol_table)
+            for name in term.args[:1]
+        }
+        values = {
+            name: value for name, value in session_values(
+                Conjunction((head, rule.antecedent)), self.symbol_table
+            ).items() if name not in aggregated
+        }
+        valued = ReplaceFreeSymbolWalker(values).walk(rule.antecedent)
+        body = self.walk(valued)
+        if body is valued:
             return rule
         named = tuple(
-            EQ(arg, value) for arg, value
-            in zip(head.args, valued.consequent.args)
-            if isinstance(arg, Symbol) and isinstance(value, Constant)
+            EQ(c, value) for c, value in values.items() if c in head._symbols
         )
         if named and isinstance(body, Condition):
             body = body.apply(body.conditioned, Conjunction(
@@ -176,7 +191,8 @@ class ResolveTypes(ExpressionWalker):
             if atom.functor == self.type_predicate
         } & extract_logic_free_variables(disjunction)
         if classes - {k} or not all(
-            map(binds_its_variables, disjunction.formulas)
+            binds_its_variables(f) and is_safe_range(convert_to_srnf(f))
+            for f in disjunction.formulas
         ):
             return disjunction
         # the two counts of PROB[COUNT(...) // COUNT(...)] are of one event
