@@ -112,6 +112,8 @@ Unreleased
 - A stored rule keeps its variables when the session gives a value to the name
   of one later: with ``h(w, y) :- d2(w, y), d2(w, z)`` and then ``w := 2``,
   ``ans(v) :- h(1, v)`` had no row.
+- The functions of the engines, as ``ucase`` and ``strlen``, are applied to
+  each value in the head of a rule, not to the column of a group.
 - A Python function annotated with single values, as ``inc(x: int) -> int``, is
   applied to each value in the head of a rule: ``ans(g, inc(x)) :- d2(g, x)``
   had an array in a cell. In ``AGGREGATE`` it is refused, and so is a function

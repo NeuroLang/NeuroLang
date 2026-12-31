@@ -611,6 +611,29 @@ def test_pvalue_zscore_builtin(tmp_path):
     assert np.allclose(function(np.array(ps)), stats.norm.isf(ps))
 
 
+@pytest.mark.parametrize("program, expected", [
+    ("ans(ucase(n)) :- pet(n, x)", {"ALICE", "BOB"}),
+    ("ans(strlen(n)) :- pet(n, x)", {5, 3}),
+    ("ans(str(x)) :- pet(n, x)", {"1.5", "2.0"}),
+    ("ans(floor(x)) :- pet(n, x)", {1.0, 2.0}),
+    ("ans(ceil(x)) :- pet(n, x)", {2.0}),
+    ("ans(abs(y)) :- pet(n, x), (y == 0 - x)", {1.5, 2.0}),
+    ("ans(exp(x)) :- pet(n, x)", {np.exp(1.5), np.exp(2.0)}),
+])
+def test_builtin_functions_in_a_head(program, expected):
+    """They give a value for each row, not that of the whole column."""
+    from neurolang.frontend import NeurolangPDL
+
+    from neurolang_apps.utils import engine_registry
+
+    nl = NeurolangPDL()
+    for name, function in engine_registry.BUILTIN_SYMBOLS.items():
+        nl.add_symbol(function, name=name)
+    nl.add_tuple_set([("alice", 1.5), ("bob", 2.0)], name="pet")
+    res = nl.execute_datalog_program(program)
+    assert {value for value, in res.to_unnamed()} == expected
+
+
 def neurosynth_toy_engine(term):
     """Return an engine that has exactly the builtins of neurosynth and
     the facts of a small meta-analysis (60 studies, 12 voxels, the first 9
