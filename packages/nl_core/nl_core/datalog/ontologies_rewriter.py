@@ -725,15 +725,15 @@ class OntologyRewriter:
             return []
         S_applicable = self._get_applicable(sigma, q0)
         list_q0 = []
-        # The renamed variables of sigma must not be those of q0.
-        names = {symbol.name for symbol in q0._symbols}
-        while any(
-            f"{symbol.name}{rename_count + 1}" in names
-            for symbol in sigma._symbols
-        ):
-            rename_count += 1
+        # The renamed variables of sigma must not be those of q0, nor its own.
+        names = {symbol.name for symbol in q0._symbols | sigma._symbols}
         for S in S_applicable:
             rename_count += 1
+            while any(
+                f"{symbol.name}{rename_count}" in names
+                for symbol in sigma._symbols
+            ):
+                rename_count += 1
             if self._builds_dead(q0, S, sigma):
                 continue
             sigma_i = self._rename(sigma, rename_count)

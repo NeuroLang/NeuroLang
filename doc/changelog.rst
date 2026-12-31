@@ -128,6 +128,10 @@ Unreleased
 - Several probabilistic facts of a predicate that has a relation are refused,
   as a single one is: ``0.4::p(2)`` and ``0.3::p(3)`` replaced the facts ``p``
   had from an earlier program. They add to a single fact written before.
+- A constraint gives all its rows to a query with a variable named as one that
+  the rewriting makes, as the ``x2`` of ``r(u, y), r(v, w), e(x2)`` with
+  ``(d(x)) -: r(x, z)``, and so does one with such a pair of variables, as
+  ``(t(x, x1)) -: g(x, x1, z)``, which gave none.
 - In the REPL, the probabilistic facts given with a query are local to it, as
   its rules are: ``0.5::p(1)`` and ``0.4::p(2)`` with a query left a relation
   ``p`` of two columns.  After ``.drop p``, for a ``p`` with probabilistic
