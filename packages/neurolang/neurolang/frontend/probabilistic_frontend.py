@@ -1919,13 +1919,13 @@ class NeurolangPDL(QueryBuilderDatalog):
         ):
             return
         probabilistic = random_predicate_symbols(program)
-        found = probabilistic & {
+        found = {
+            atom.functor
+            for atom in constraints.computed_once(extract_logic_atoms)
+            if atom.functor in probabilistic
+        } | probabilistic & {
             Symbol(name) for _, names in program.disjointness for name in names
         }
-        if not constraints._symbols.isdisjoint(probabilistic):
-            found |= probabilistic & {
-                atom.functor for atom in extract_logic_atoms(constraints)
-            }
         if self._type_predicate is not None:  # it gives those of the classes
             found |= probabilistic & {Symbol(self._type_predicate)}
         # a part of a body can be a fresh predicate, with rules of its own
@@ -1947,17 +1947,18 @@ class NeurolangPDL(QueryBuilderDatalog):
 
     @contextlib.contextmanager
     def _with_checked_constraints(self):
-        """Take back what is added to the program within if a constraint
-        then has a probabilistic predicate."""
+        """Take back the rules and relations added to the program within if
+        a constraint then has a probabilistic predicate."""
         table = self.symbol_table
-        before = dict(table._symbols)
+        before = {s: table[s] for s in table if table.is_own(s)}
         try:
             yield
         finally:  # another error leaves what comes before it
             try:
                 self._check_constraints()
             except UnsupportedProgramError:
-                for symbol in table._symbols.keys() - before.keys():
+                own = {s for s in table if table.is_own(s)}
+                for symbol in own - set(before):
                     del table[symbol]
                 table.update(before)
                 raise
