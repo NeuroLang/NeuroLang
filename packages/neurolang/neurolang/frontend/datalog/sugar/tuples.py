@@ -152,7 +152,7 @@ def with_session_values(rule, symbol_table):
     terms = [
         arg for arg in head.args if isinstance(arg, FunctionApplication)
         and isinstance(arg.functor, Symbol)  # not an operation, a tuple
-    ]
+    ] + aggregates_in_tuples(head, symbol_table)
     if terms:
         variables = named.union(*(term.args[:1] for term in terms))
         values = {c: v for c, v in values.items() if c not in variables}
