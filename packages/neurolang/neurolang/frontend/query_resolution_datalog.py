@@ -74,7 +74,7 @@ from nl_core.utils.relational_algebra_set import (
     RelationalAlgebraFrozenSet,
 )
 from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
-from nl_core.probabilistic.expressions import PROB
+from nl_core.probabilistic.expressions import PROB, ProbabilisticPredicate
 from .resampling import uses_resampling
 from .datalog.standard_syntax import (
     documentation_command,
@@ -176,7 +176,8 @@ def warn_session_constants(rules, symbol_table):
         ):
             continue
         head, body = rule.unapply()
-        head = getattr(head, "body", head)  # that of a probabilistic rule
+        if isinstance(head, ProbabilisticPredicate):  # h(x) :: p as h(x, p)
+            head = head.body.functor(*head.body.args, head.probability)
         if head.functor.is_fresh:  # of the query after it, with an EXPECT
             written[head.functor] = head, body
             continue
