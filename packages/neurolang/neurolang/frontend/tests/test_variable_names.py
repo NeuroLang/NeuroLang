@@ -182,6 +182,7 @@ def _constant_warnings(run, nl):
     (NeurolangPDL, "ans[a](one, e) :- d(one, y), EXPECT[z; d(y, z)] = e\n"
      "ans[b](x) :- d(x, y)", "one", 1, "ans[a]"),
     (NeurolangPDL, "h(one) :: .5 :- d(one, y)", "one", 1, "h"),
+    (NeurolangPDL, "h(x) :: one / 2 :- d(x, one)", "one", 1, "h"),
     (NeurolangDL, "ans(x, sum(exp(one) + y)) :- d(x, y), d(one, y)", "one",
      1, "ans"),
     (NeurolangDL, "ans((x, exp(one))) :- d(x, one)", "one", 1, "ans"),
@@ -213,6 +214,8 @@ def test_constants_of_one_rule_give_one_warning():
     "ans(x, count(one)) :- d(x, one)",
     "ans(one, count(one)) :- d(x, one)",
     "ans(one, y) :- d(x, y)",
+    "h(x) :: one :- d(x, y)",
+    "h(x) :: max(one) :- d(x, one)",
     "ans(x) :- d(x, one)",
     "ans(one, x) :- d(x, y), exists(one; d(one, y))",
     "ans(n) :- AGGREGATE[](d(x, one) @ count(one)) = n",
