@@ -1947,8 +1947,8 @@ class NeurolangPDL(QueryBuilderDatalog):
 
     @contextlib.contextmanager
     def _with_checked_constraints(self):
-        """Take back what is added to the program within if a constraint
-        then has a probabilistic predicate."""
+        """Take back the rules and relations added to the program within if
+        a constraint then has a probabilistic predicate."""
         table = self.symbol_table
         before = {s: table[s] for s in table if table.is_own(s)}
         try:
