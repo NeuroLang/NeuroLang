@@ -78,19 +78,25 @@ def _formulas_weights(formula_powerset):
         the weight of the representative set `S` of each class of
         mutually contained disjunctions, and the representatives
         strictly below it. `T ≼ S` when `T ⊆ S`, or when `is_contained`
-        finds that the disjunction of `T` implies that of `S`, closed
+        finds that each clause of `T` implies the disjunction of `S`, closed
         transitively: the order contains the inclusion of the subsets,
         and is contained in the implication of the disjunctions.
     """
     subsets = [subset for subset, _ in formula_powerset]
-    formulas = [formula for _, formula in formula_powerset]
-    below = [
-        [
-            subsets[j] <= subsets[i] or _package.is_contained(formulas[i], formulas[j])
-            for j in range(len(subsets))
-        ]
-        for i in range(len(subsets))
+    clauses = [
+        (subset, formula) for subset, formula in formula_powerset
+        if len(subset) == 1
     ]
+    # A disjunction implies a formula when each of its clauses does.
+    implied = [
+        subset.union(*(
+            clause for clause, clause_formula in clauses
+            if not clause <= subset and
+            _package.is_contained(formula, clause_formula)
+        ))
+        for subset, formula in formula_powerset
+    ]
+    below = [[subset <= union for subset in subsets] for union in implied]
     for k, i, j in product(range(len(subsets)), repeat=3):
         below[i][j] = below[i][j] or (below[i][k] and below[k][j])
 

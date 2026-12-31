@@ -115,6 +115,26 @@ def test_containments_found_later_are_closed_transitively(monkeypatch):
     assert weights == {sets[Z]: 1, sets[Y]: 0, sets[X]: 0}
 
 
+def test_containment_is_tested_on_single_clauses(monkeypatch):
+    """The containment test is only asked about single clauses:
+    n (2^(n-1) - 1) times for n clauses."""
+    clauses = (A(x), B(x), D(x))
+    tested = []
+
+    def is_contained(_, clause):
+        tested.append(extract_logic_atoms(clause))
+        return False
+
+    monkeypatch.setattr(dalvi_suciu_lift, "is_contained", is_contained)
+    monkeypatch.setattr(
+        dalvi_suciu_lift, "dalvi_suciu_lift", lambda formula, _: formula
+    )
+    dalvi_suciu_lift.inclusion_exclusion_conjunction(Conjunction(clauses), {})
+
+    assert len(tested) == 9
+    assert all(tested.count({clause}) == 3 for clause in clauses)
+
+
 @pytest.mark.parametrize("clauses", (2, 3, 4))
 def test_weights_with_any_sound_containment_test(monkeypatch, clauses):
     """For clauses that are random events, sets of worlds, and a sound
