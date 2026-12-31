@@ -543,13 +543,10 @@ One more limit concerns rules.  XRewrite rewrites each rule of the program
 on its own, so an unnamed value does not pass from one rule to another:
 with ``heads(x, y) :- headOf(x, y)``, ``ans(x) :- heads(x, y)`` returns Ana
 and not Juan, as ``y`` is in the head of ``heads``.  ``heads(x) :- headOf(x,
-y)`` returns both.  A class defined by a rule over a probabilistic
-predicate, as ``Dean(x) :- p(x)`` with ``p`` a probabilistic fact, gives no
-instance to the constraints of a deterministic query.  These assumptions
-delimit the guarantee: complete answers for Horn ontologies in which
-``allValuesFrom`` reaches no named value from an unnamed one and no
-existential value meets a transitive property, for queries whose rewriting
-ends.
+y)`` returns both.  These assumptions delimit the guarantee: complete answers
+for Horn ontologies in which ``allValuesFrom`` reaches no named value from an
+unnamed one and no existential value meets a transitive property, for queries
+whose rewriting ends.
 
 Negation and aggregation
 ------------------------
@@ -649,8 +646,7 @@ In ``open`` mode ``~C(x)`` of a rule, or of the body of a constraint, is
 answered by this :math:`\neg C(x)`.
 
 The rewriting is done before the program is stratified: a rule with
-``~C(x)`` reads the disjoint atoms as any rule, probabilistic ones among
-them, which makes the negation probabilistic.  With one disjoint atom the
+``~C(x)`` reads the disjoint atoms as any rule.  With one disjoint atom the
 rule reads it in place of the negation; with several, its head reads an
 auxiliary predicate with a rule for each, so that an aggregation, or a
 probability, of the head is over their union.  With ``staff.ttl`` stating
@@ -685,22 +681,25 @@ that list every member of a class, a closed world, keep ``closed``.
 Ontologies and probabilities
 ----------------------------
 
-The constraints apply to the deterministic rules of a program, solved
-before its probabilistic ones.  A probabilistic rule reads an ontology
-predicate through a deterministic rule that queries it.  On (I), with the
+The ontology acts as certain knowledge: it defines deterministic relations,
+and the probabilistic layer of [Zanitti2023]_ reasons on top of them.  A
+probabilistic rule reads an ontology predicate as any other.  On (I), with the
 probabilistic fact ``funded`` holding Juan with probability 0.5 and Ana with
 0.2,
 
 .. code-block:: neurolang
 
-   leads(x) :- headOf(x, y), Unit(y)
-   ans(x, PROB(x)) :- funded(x), leads(x)
+   ans(x, PROB(x)) :- funded(x), headOf(x, y), Unit(y)
 
-gives Juan 0.5 and Ana 0.2.  Written directly, ``ans(x, PROB(x)) :-
-funded(x), headOf(x, y)`` gives only Ana, because the body of a
-probabilistic rule is not rewritten.  The ontology thus acts as certain
-knowledge: it defines deterministic relations, and the probabilistic layer
-of [Zanitti2023]_ reasons on top of them.
+gives Juan 0.5 and Ana 0.2.
+
+A constraint, of an ontology or written with ``-:``, thus has only
+deterministic predicates: one with probabilistic facts or a choice, or with a
+rule that depends on them, is refused, as is the program, the ontology or the
+facts that would give it one.  The result of ``PROB`` is deterministic.  Write
+a rule instead, ``c(x) :- p(x)`` for ``(p(x)) -: c(x)``, or give the
+probabilistic facts another name than that of the class and join both in the
+query, as above.
 
 .. _ontologies-open-closed:
 

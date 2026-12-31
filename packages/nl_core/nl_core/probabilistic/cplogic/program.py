@@ -80,11 +80,18 @@ class CPLogicMixin(PatternWalker):
         return self._get_pred_symbs(self.pchoice_pred_symb_set_symb)
 
     def within_language_prob_queries(self):
-        return {
-            pred_symb: union.formulas[0]
+        return self.symbol_table.computed("wlqs", self._find_wlqs)
+
+    def _find_wlqs(self):
+        rules = {  # without the constraints read from an ontology
+            pred_symb: [f for f in union.formulas if isinstance(f, Implication)]
             for pred_symb, union in self.intensional_database().items()
-            if not isinstance(union, Constant) and len(union.formulas) == 1
-            and is_within_language_prob_query(union.formulas[0])
+            if not isinstance(union, Constant)
+        }
+        return {
+            pred_symb: formulas[0] for pred_symb, formulas in rules.items()
+            if len(formulas) == 1
+            and is_within_language_prob_query(formulas[0])
         }
 
     def probabilistic_facts(self):
