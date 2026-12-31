@@ -20,6 +20,7 @@ from nl_core.datalog.expression_processing import (
     extract_logic_free_variables,
     is_finite_set,
     order_conjunction_by_shared_variables,
+    session_values,
 )
 from nl_core.datalog.expressions import (
     AdornedSymbol,
@@ -57,7 +58,7 @@ from nl_expr.logic.transformations import (
     standardise_apart,
 )
 from ..keywords import COUNT
-from .tuples import session_values, with_session_values
+from .tuples import with_session_values
 from nl_core.probabilistic.containment import is_contained
 from nl_core.probabilistic.expressions import (
     CONDITION_ADORNMENT,

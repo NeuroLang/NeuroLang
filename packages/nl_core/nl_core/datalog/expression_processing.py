@@ -8,6 +8,7 @@ import collections
 import functools
 import operator
 import typing
+from collections.abc import Set
 from typing import Iterable
 
 import numpy as np
@@ -1170,6 +1171,23 @@ def is_aggregation_predicate(predicate):
     return any(
         isinstance(arg, AggregationApplication) for arg in predicate.args
     )
+
+
+def is_value(value):
+    """Whether *value*, of a symbol, is a constant other than a relation."""
+    return isinstance(value, Constant) and not isinstance(value.value, Set)
+
+
+def session_values(expression, symbol_table):
+    """The values of the free symbols of *expression* that are neither a
+    relation nor a function: they are not variables."""
+    values = {
+        symbol: value for symbol in expression._symbols
+        if is_value(value := symbol_table.get(symbol))
+        and not callable(value.value)
+    }
+    free = extract_logic_free_variables(expression) if values else ()
+    return {symbol: values[symbol] for symbol in free if symbol in values}
 
 
 def is_equality_to_unify(functor):

@@ -11,13 +11,14 @@ an atom or in a head is first named by a variable: ``t((y, 'b'))`` is
 ``t(w), w == (y, 'b')``. So is any expression in an atom of a relation:
 ``n(x, x + 1)`` is ``n(x, w), w == x + 1``.
 """
-from collections.abc import Hashable, Set
+from collections.abc import Hashable
 from functools import wraps
 from operator import contains, eq, floordiv
 from typing import Any
 
 from nl_core.datalog.aggregation import is_builtin_aggregation_functor
 from nl_core.datalog.constraints_representation import RightImplication
+from nl_core.datalog.expression_processing import is_value, session_values
 from nl_core.datalog.expressions import AggregationApplication, is_literal
 from nl_core.datalog.range_restriction import bound_variables
 from nl_expr.exceptions import (
@@ -136,22 +137,6 @@ def aggregates_in_tuples(head, symbol_table):
         if is_builtin_aggregation_functor(getattr(e, "functor", None))
         and isinstance(symbol_table.get(e.functor), Keyword)
     ]
-
-
-def is_value(value):
-    """Whether *value*, of a symbol, is a constant other than a relation."""
-    return isinstance(value, Constant) and not isinstance(value.value, Set)
-
-
-def session_values(expression, symbol_table):
-    """The values of the free symbols of *expression* that are neither a
-    relation nor a function: they are not variables."""
-    values = {}
-    for symbol in extract_logic_free_variables(expression):
-        value = symbol_table.get(symbol)
-        if is_value(value) and not callable(value.value):
-            values[symbol] = value
-    return values
 
 
 def with_session_values(rule, symbol_table):
