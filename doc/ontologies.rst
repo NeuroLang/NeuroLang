@@ -696,9 +696,10 @@ gives Juan 0.5 and Ana 0.2.
 A constraint, of an ontology or written with ``-:``, thus has only
 deterministic predicates: one with probabilistic facts or a choice, or with a
 rule that depends on them, is refused, as is the program, the ontology or the
-facts that would give it one.  Write a rule instead, ``c(x) :- p(x)`` for
-``(p(x)) -: c(x)``, or give the probabilistic facts another name than that of
-the class and join both in the query, as above.
+facts that would give it one.  The result of ``PROB`` is deterministic.  Write
+a rule instead, ``c(x) :- p(x)`` for ``(p(x)) -: c(x)``, or give the
+probabilistic facts another name than that of the class and join both in the
+query, as above.
 
 .. _ontologies-open-closed:
 

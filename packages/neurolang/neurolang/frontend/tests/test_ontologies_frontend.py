@@ -700,6 +700,15 @@ def test_a_refused_constraint_in_an_enclosed_scope():
     assert nl.execute_datalog_program("ans(x) :- c(x)")
 
 
+def test_a_refused_constraint_in_a_program_with_another_error():
+    nl = pdl_with_facts()
+    with pytest.raises(UnsupportedProgramError, match="deterministic"):
+        nl.execute_datalog_program(
+            "p(x) :: 0.5 :- d(x)\n(p(x)) -: c(x)\n(d(x)) -: c(x + 1)"
+        )
+    assert nl.execute_datalog_program("ans(x) :- d(x)")
+
+
 @pytest.mark.parametrize("body, names", [
     ("d(x), PROB[pn(x)] = v, qn(x)", "qn is"),
     ("d(x), exists(z; pn(z))", "pn is"),
@@ -727,20 +736,31 @@ def test_an_ontology_after_a_probabilistic_query_on_its_predicate():
     assert set(answer) == {(1, .5), (2, .4)}
 
 
-def test_a_probabilistic_rule_for_the_types_of_an_ontology():
+@pytest.mark.parametrize("rule_first", [True, False])
+def test_a_probabilistic_rule_for_the_types_of_an_ontology(rule_first):
     """The instances of its classes are read from ``rdf:type``."""
-    nl = NeurolangPDL()
-    nl.load_ontology(io.StringIO("""
+    ontology = io.StringIO("""
     @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
     @prefix owl: <http://www.w3.org/2002/07/owl#> .
     @prefix : <http://ex.org/> .
     :B a owl:Class ; rdfs:subClassOf :C .
     :b a :B .
-    """), format="turtle", individuals=True, names="prefixed")
-    with pytest.raises(UnsupportedProgramError, match="rdf:type is"):
-        nl.execute_datalog_program(
+    """)
+    nl = pdl_with_facts()
+    steps = [
+        lambda: nl.load_ontology(
+            ontology, format="turtle", individuals=True, names="prefixed"
+        ),
+        lambda: nl.execute_datalog_program(
             "0.5::p('u')\nrdf:type(x, <http://ex.org/B>) :- p(x)"
-        )
+        ),
+    ]
+    if rule_first:
+        steps.reverse()
+    steps[0]()
+    with pytest.raises(UnsupportedProgramError, match="rdf:type is"):
+        steps[1]()
+    assert nl.execute_datalog_program("ans(x) :- d(x)")
 
 
 @pytest.mark.parametrize("name", ["Dean", "headOf", "Dept", "Unit"])

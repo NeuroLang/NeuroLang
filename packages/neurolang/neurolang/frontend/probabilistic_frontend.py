@@ -472,6 +472,8 @@ class NeurolangPDL(QueryBuilderDatalog):
         with self.scope:
             self.program_ir.add_constraints(constraints)
             self.program_ir.add_disjointness(onto.disjointness)
+            if individuals:
+                self._set_loaded_ontologies(type_predicate=onto.type_name())
             self._check_constraints()
         if individuals:
             # parsed first: a failure leaves nothing half loaded
@@ -1911,7 +1913,8 @@ class NeurolangPDL(QueryBuilderDatalog):
         """Refuse a constraint of the program, written or read from an
         ontology, with a probabilistic predicate."""
         program = self.program_ir
-        if _constraints_of(self) is None or not (
+        constraints = _constraints_of(self)
+        if constraints is None or not (
             program.pfact_pred_symbs or program.pchoice_pred_symbs
         ):
             return
@@ -1919,7 +1922,6 @@ class NeurolangPDL(QueryBuilderDatalog):
         found = probabilistic & {
             Symbol(name) for _, names in program.disjointness for name in names
         }
-        constraints = program.constraints()
         if not constraints._symbols.isdisjoint(probabilistic):
             found |= probabilistic & {
                 atom.functor for atom in extract_logic_atoms(constraints)
@@ -1948,15 +1950,17 @@ class NeurolangPDL(QueryBuilderDatalog):
         """Take back what is added to the program within if a constraint
         then has a probabilistic predicate."""
         table = self.symbol_table
-        before = {s: table[s] for s in table if table.is_own(s)}
-        yield
+        before = dict(table._symbols)
         try:
-            self._check_constraints()
-        except UnsupportedProgramError:
-            for symbol in {s for s in table if table.is_own(s)} - set(before):
-                del table[symbol]
-            table.update(before)
-            raise
+            yield
+        finally:  # another error leaves what comes before it
+            try:
+                self._check_constraints()
+            except UnsupportedProgramError:
+                for symbol in table._symbols.keys() - before.keys():
+                    del table[symbol]
+                table.update(before)
+                raise
 
     def _walk_program(self, rules):
         with self._with_checked_constraints():
