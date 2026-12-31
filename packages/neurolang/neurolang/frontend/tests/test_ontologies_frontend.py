@@ -1356,6 +1356,18 @@ def test_domain_fact_through_an_unnamed_value_is_chased():
     assert _answers(nl, "ans(x) :- Lead(x)") == named
 
 
+def test_a_rewriting_into_its_own_head_is_left_out():
+    """``∃y a(y)``, as ``r(w, w)`` needs, is rewritten into itself: without
+    facts, it was a recursion without a first case."""
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,)], name='s')
+    assert _answers(nl, """
+        (r(x, y)) -: a(y)
+        (a(y), a(x)) -: r(w, w)
+        ans(x) :- a(x)
+    """) == set()
+
+
 def test_named_fact_through_an_unnamed_value_of_a_recursive_body():
     """``r(5, 1)`` holds through the unnamed ``z`` of ``s(5, z)``, which the
     chase does not have: the step into the constant 1 is needed."""
