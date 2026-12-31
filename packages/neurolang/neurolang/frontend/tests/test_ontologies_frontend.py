@@ -1938,6 +1938,9 @@ PEOPLE = {(JUAN,), ("Ana",), ("Luis",)}
      {("Ana",), ("Luis",)}),
     (f"(staff(x, 'dean') | staff(x, 'professor')), ~exists(k; {DEAN})",
      {("Luis",)}),
+    # only staff(x, n), beside the cases of k, binds x in each of them
+    ("staff(x, n), (~rdf:type(x, k) | staff(x, 'unit')), "
+     "(rdfs:label(k, 'dean') | rdfs:label(k, 'professor'))", {("Luis",)}),
     ("staff(x, n), rdf:type(x, k), rdf:type(x, (k, 1))", set()),
     ("AGGREGATE[](rdf:type(y, k), rdfs:label(k, 'professor') @ count(y)) = x",
      {(3,)}),
@@ -1960,11 +1963,24 @@ def test_the_class_that_rdf_type_names_in_a_body(body, expected):
     ("ans(count(k)) :- rdf:type(x, k), staff(x, n)", {(2,)}),
     ("ans(k, count(x)) :- rdf:type(x, k)", {("http://ex.org/Professor", 3)}),
     ("(rdf:type(x, k)) -: leads(x, k)\nans(x) :- leads(x, y)", PEOPLE),
+    ("r(x) :- rdf:type(x, k)\nans(count(x)) :- r(x)", {(3,)}),
+    ("ans((x, count(k))) :- rdf:type(x, k), staff(x, n)",
+     {(("Ana", 1),), (("Luis", 1),)}),
+    ("ans(x, total(k)) :- rdf:type(x, k), staff(x, n)",
+     {("Ana", 1), ("Luis", 1)}),
+    ("ans(shout(k), count(x)) :- rdf:type(x, k)",
+     {("http://ex.org/Professor!", 3)}),
 ])
 def test_the_class_that_rdf_type_names_by_a_constant(program, expected):
     """It is no constant in an exists nor in a count of its name."""
+    def shout(text: str) -> str:
+        return f"{text}!"
+
+    nl = _labelled_deans()
+    nl.add_symbol(len, name="total")
+    nl.add_symbol(shout, name="shout")
     assert _rows(
-        _labelled_deans(),
+        nl,
         f"k := <http://ex.org/Professor>\n{TYPED_BY_LABEL}{program}"
     ) == expected
 
