@@ -1888,6 +1888,13 @@ def test_solve_all_has_the_instances_that_a_rule_reads(body, expected):
     assert set(nl.solve_all()["r"]) == expected
 
 
+def test_solve_all_has_no_class_that_no_rule_reads():
+    nl = _labelled_deans()
+    nl.execute_datalog_program(TYPED_BY_LABEL + "r(x) :- ex:Dean(x)")
+    solution = nl.solve_all()
+    assert "ex:Dean" in solution and "ex:Professor" not in solution
+
+
 @pytest.mark.parametrize("name, expected", [
     ("Course", set()), ("Dean", {("Ana", .5)}),
 ])
