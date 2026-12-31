@@ -163,14 +163,21 @@ class ResolveTypes(ExpressionWalker):
         if 0 < len(classes) < len(values):
             cases.append((*formulas, *(NE(k, c) for c in classes)))
         if len(cases) > 1:
-            return self.as_rules(tuple(map(Conjunction, cases))),
+            return self.as_rules(k, tuple(map(Conjunction, cases))),
         return cases[0] if cases else ()
 
-    def as_rules(self, cases):
+    def as_rules(self, k, cases):
         """φ_1 ∨ ... ∨ φ_n as c(x), for rules c(x) ← φ_i: the many classes
-        of a label are not one formula to translate."""
+        of a label are not one formula to translate. Not with a class other
+        than *k* in them, which a conjunct beside them may name."""
         disjunction = self.walk(Disjunction(cases))
-        if not all(map(binds_its_variables, disjunction.formulas)):
+        classes = {
+            atom.args[-1] for atom in extract_logic_atoms(disjunction)
+            if atom.functor == self.type_predicate
+        } & extract_logic_free_variables(disjunction)
+        if classes - {k} or not all(
+            map(binds_its_variables, disjunction.formulas)
+        ):
             return disjunction
         # the two counts of PROB[COUNT(...) // COUNT(...)] are of one event
         if disjunction not in self.rules:

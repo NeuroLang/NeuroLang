@@ -1608,9 +1608,13 @@ class NeurolangPDL(QueryBuilderDatalog):
         database with a constant binding variables if ``seed_from_edb``
         (see :class:`~neurolang.datalog.magic_sets.LeftToRightSIPS`).
         """
+        # the constants in the head of ``query``, the first rule of its
+        # predicate, do not bind the others
+        head = query.consequent
         with self.scope:
             goal, magic_rules = magic_rewrite(
-                query.consequent, self.program_ir, seed_from_edb
+                head.functor(*(Symbol.fresh() for _ in head.args)),
+                self.program_ir, seed_from_edb
             )
             self.program_ir.walk(magic_rules)
             magic_query = self.program_ir.symbol_table[goal].formulas[0]
