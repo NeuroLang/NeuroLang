@@ -474,13 +474,6 @@ class FreshenVariablesWhenQuantified(LogicExpressionWalker):
             return expression
         return expression.apply(head, body)
 
-    @add_match(Implication)
-    def walk_through_implication(self, expression):
-        return Implication(
-            self.walk(expression.consequent),
-            self.walk(expression.antecedent)
-        )
-
 
 class ExtractBoundVariables(WalkLogicProgramAggregatingSets):
     @add_match(Quantifier)
