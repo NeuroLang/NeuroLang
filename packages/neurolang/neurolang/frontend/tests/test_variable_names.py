@@ -167,6 +167,8 @@ def _constant_warnings(run, nl):
             ("ans(one) :- d(x, y), (x == one)", "ans"),
             ("ans(one, n) :- AGGREGATE[one](d(one, y) @ count(y)) = n",
              "ans"),
+            ("ans(one, n) :- d(z, n), AGGREGATE[](d(one, y) @ count(y)) = n",
+             "ans"),
             ("ans[a](one) :- d(one, y)\nans[b](x) :- d(x, y)", "ans[a]"),
             ("e(3)\nh(one, y) :- d(one, y)", "h"),
             ("h(one, y) :- d(one, y)\nans(x) :- h(x, y)", "h"),
@@ -177,7 +179,12 @@ def _constant_warnings(run, nl):
      "ans"),
     (NeurolangPDL, "ans(one, e) :- EXPECT[y; d(one, y)] = e", "one", 1,
      "ans"),
+    (NeurolangPDL, "ans[a](one, e) :- d(one, y), EXPECT[z; d(y, z)] = e\n"
+     "ans[b](x) :- d(x, y)", "one", 1, "ans[a]"),
     (NeurolangPDL, "h(one) :: .5 :- d(one, y)", "one", 1, "h"),
+    (NeurolangDL, "ans(x, sum(exp(one) + y)) :- d(x, y), d(one, y)", "one",
+     1, "ans"),
+    (NeurolangDL, "ans((x, exp(one))) :- d(x, one)", "one", 1, "ans"),
     (NeurolangDL, "ans(k, max(y)) :- d(k, y)\nk := 2", "k", 2, "ans"),
     (NeurolangDL, "ans(k) :- d(k, y)\nk := 'a' * 99", "k",
      "'aaaaaaaaaaaa...aaaaaaaaaaaaa'", "ans"),
@@ -209,8 +216,10 @@ def test_constants_of_one_rule_give_one_warning():
     "ans(x) :- d(x, one)",
     "ans(one, x) :- d(x, y), exists(one; d(one, y))",
     "ans(n) :- AGGREGATE[](d(x, one) @ count(one)) = n",
-    "ans(one, n) :- d(z, n), AGGREGATE[](d(one, y) @ count(y)) = n",
     "ans(x) :- stored(x, y)",
+    "ans(one, x, e) :- d(x, z), EXPECT[y; d(x, y)] = e",
+    "ans(max(one)) :- d(one, z), EXPECT[y; d(z, y)] = e",
+    "ans((x, count(one))) :- d(x, one)",
 ])
 def test_no_warning_of_a_constant_that_is_not_in_both(program):
     nl = NeurolangPDL()
