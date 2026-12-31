@@ -127,6 +127,9 @@ Unreleased
 - An aggregate over a predicate of a constraint reads a value once per
   binding of the body, as over one of a rule: ``sum(x)`` took equal values
   once.
+- A predicate with a rule whose head has a constant, as ``r(x, k) :- d(x),
+  (k == 'a')``, and others is queried with all its rules; one with a negated
+  atom of ``k`` was refused.
 - An aggregate without a variable in a condition, ``x > count()``, or in
   ``EXPECT[count(); ...]``, is refused with a message that names it; it
   counted 0.
