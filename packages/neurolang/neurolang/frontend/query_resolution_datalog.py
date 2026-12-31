@@ -460,11 +460,9 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         antecedent = self.translate_expression_to_datalog.walk(
             antecedent.expression
         )
-        for rule in self._typed_rules(
-            (RightImplication(antecedent, consequent),)
-        ):  # its own, the last
-            self.program_ir.walk(rule)
-        return rule
+        rules = self._typed_rules((RightImplication(antecedent, consequent),))
+        self._walk_program(rules)
+        return rules[-1]  # its own
 
     def execute_datalog_program(
         self, code: Union[str, ir.Expression], show_rewritten: bool = False,
