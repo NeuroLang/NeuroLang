@@ -1588,6 +1588,15 @@ def test_a_variable_of_the_query_named_as_a_renamed_one():
     )) == {(u, v, 5) for u in (1, 2, 5) for v in (1, 2, 5)}
 
 
+def test_a_variable_of_a_constraint_named_as_a_renamed_one():
+    """The first step renames ``x`` to ``x1``, a variable of the constraint."""
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1, 2), (3, 4)], name="t")
+    assert set(nl.execute_datalog_program(
+        "(t(x, x1)) -: g(x, x1, z)\nans(u, v) :- g(u, v, y)"
+    )) == {(1, 2), (3, 4)}
+
+
 def test_constraints_apply_to_the_instances_a_rule_derives():
     """``c:K(s) :- two_back(s)`` makes ``s1`` a ``c:K``, which measures
     some ``c:WM``, a ``c:CC``: the rule is solved with the query, in the
