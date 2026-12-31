@@ -50,6 +50,7 @@ from nl_expr.logic.expression_processing import (
 )
 
 from nl_core import datalog
+from nl_core.datalog.aggregation import computes_a_value
 from nl_expr import expressions as ir
 from nl_expr import logic
 from nl_core.datalog.chase import Chase
@@ -193,6 +194,7 @@ def warn_session_constants(rules, symbol_table):
         named = extract_logic_free_variables(head) - set().union(*(
             term.args[:1] for term in computed_terms(head, symbol_table)
             if term.functor != PROB
+            and not computes_a_value(term.functor, symbol_table)
         ))
         constants = ", ".join(sorted(
             f"`{constant.name}` is the constant {short_repr(value.value)}"
