@@ -66,8 +66,9 @@ def about_c(s, true):
     "ans(p) :- PROB[COUNT(x; a(s, x)) == 1 // c(t)] = p",
 ])
 def test_a_certain_condition_is_warned_of(program):
-    # COUNT == 1 is two queries, with the same message
-    (message,) = set(solve(program)[1])
+    # COUNT == 1 is two queries, with the same message; the s of the exists
+    # is also warned of, as a variable of its own
+    (message,) = {m for m in solve(program)[1] if "two variables" not in m}
     assert "holds in every possible world" in message
     assert "PROB[a(x) // chosen(x)]" in message
 
