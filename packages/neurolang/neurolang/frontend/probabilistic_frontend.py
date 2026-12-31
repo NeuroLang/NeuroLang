@@ -798,16 +798,21 @@ class NeurolangPDL(QueryBuilderDatalog):
         return [r for rule in rules for r in resolved.get(rule, (rule,))]
 
     @contextlib.contextmanager
-    def _typed_body(self, body):
+    def _typed_body(self, head, body):
         if (
             self._type_predicate is None or not isinstance(body, fe.Expression)
             or self._type_predicate not in body.expression._symbols
         ):
             yield body
             return
-        formula = self.translate_expression_to_datalog.walk(body.expression)
+        if isinstance(head, tuple):
+            head = self._head_terms(head)
+        self._check_query_head(head, body)
+        terms, _ = self._query_head_symbols(head)
         *cases, query = self._typed_rules((ir.Query(
-            Symbol.fresh()(*extract_logic_free_variables(formula)), formula
+            *self.translate_expression_to_datalog.walk(
+                (Symbol.fresh()(*terms), body.expression)
+            )
         ),))
         with self.scope:
             self._walk_program(cases)
