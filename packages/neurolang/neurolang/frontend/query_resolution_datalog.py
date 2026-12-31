@@ -87,7 +87,7 @@ from nl_core.datalog.wrapped_collections import (
 )
 from . import query_resolution_expressions as fe
 from .datalog.sugar import Aggregate
-from .datalog.sugar.tuples import DesugarTuples
+from .datalog.sugar.tuples import DesugarTuples, computed_terms
 from .datalog.syntax_preprocessing import (
     probabilities_as_rules, rule_to_datalog,
 )
@@ -167,6 +167,7 @@ def warn_session_constants(rules, symbol_table):
     in its head and in its body that is a constant of *symbol_table*: it is
     no variable, but for the ``y`` of the ``count(y)`` of a head.
     """
+    written = {}
     for rule in rules:
         if (
             not isinstance(rule, (logic.Implication, ir.Query))
@@ -175,27 +176,29 @@ def warn_session_constants(rules, symbol_table):
             continue
         head, body = rule.unapply()
         head = getattr(head, "body", head)  # that of a probabilistic rule
-        if head.functor.is_fresh:
-            continue  # the rule of an EXPECT, not written
-        aggregated = {
-            name for arg in head.args for _, term in ew.expression_iterator(arg)
-            if isinstance(term, ir.FunctionApplication)
-            and not isinstance(term.functor, ir.Constant)
-            and term.functor != PROB
-            for name in term.args[:1]
-        }
-        named = extract_logic_free_variables(head) - aggregated
+        if head.functor.is_fresh:  # of the query after it, with an EXPECT
+            written[head.functor] = head, body
+            continue
+        name = head.functor.name
+        for functor in body._symbols & written.keys():
+            head, body = written[functor]
         values = session_values(logic.Conjunction(tuple(
-            f.atom if isinstance(f, Aggregate) else f
-            for f in extract_conjuncts(body)
+            logic.Conjunction((f.atom, f.rule.antecedent))
+            if isinstance(f, Aggregate) else f for f in extract_conjuncts(body)
         )), symbol_table)
+        if not values:
+            continue
+        named = extract_logic_free_variables(head) - set().union(*(
+            term.args[:1] for term in computed_terms(head, symbol_table)
+            if term.functor != PROB
+        ))
         constants = ", ".join(sorted(
-            f"`{name.name}` is the constant {short_repr(value.value)}"
-            for name, value in values.items() if name in named
+            f"`{constant.name}` is the constant {short_repr(value.value)}"
+            for constant, value in values.items() if constant in named
         ))
         if constants:
             warnings.warn(
-                f"{constants} in the rule for {head.functor.name}, not a "
+                f"{constants} in the rule for {name}, not a "
                 "variable: use another name for a variable.", stacklevel=3
             )
 
