@@ -170,6 +170,8 @@ Unreleased
   ``rdf:type(x, <http://ex.org/Dean>)``, has the instances of the subclasses
   also with several such atoms, in ``PROB[...]`` and the other brackets, on
   each side of ``//``, in ``|`` and in ``~``. It had only the types stated.
+- A class that a query, a rule or a constraint written in Python names by its
+  label has the instances of its subclasses, as in the text of a program.
 - ``why`` explains a row of a predicate with an aggregate and other rules
   by a rule that gives this row, not by the aggregate when it does not.
 - ``exists`` in the body of a rule with a computed probability,
