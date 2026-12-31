@@ -701,9 +701,10 @@ class NeurolangPDL(QueryBuilderDatalog):
         rule ``rdf:type(x, t) :- body`` of the program, ``C(x) :- body``
         with ``t`` the IRI of ``C``.  Only for the classes of which they
         give an instance, as the rewriting drops the rewritings over the
-        others, and for those that nothing defines and the rules or the
-        ``bodies`` of the query read: they have no row.  Each class takes
-        its instances from the data that type them, of whatever type their
+        others, and for those that nothing defines: they have no row.  Only
+        for the classes that the rules or the ``bodies`` of the query read,
+        themselves or through the constraints.  Each class takes its
+        instances from the data that type them, of whatever type their
         values are.
         """
         if (
@@ -713,22 +714,38 @@ class NeurolangPDL(QueryBuilderDatalog):
             return ()
         x = Symbol.fresh()
         stated = Symbol(f"{self._type_predicate}@files")
-        undefined = {s.name for s in set().union(*(
-            e._symbols for e in
-            (*bodies, *self.program_ir.intensional_database().values())
-        )).difference(
-            self.program_ir.symbol_table,
-            self.program_ir.constraints()._symbols,
-        )}
+        read = set().union(*(e._symbols for e in (*bodies, *(
+            rules for rules in self.program_ir.intensional_database().values()
+            if not only_constraints(rules)
+        ))))
+        if self.program_ir.open_world_predicates:
+            # a negation of a class reads those disjoint with it
+            read.update(*(names for _, names in self.program_ir.disjointness))
+        pending = list(read)
+        while pending:
+            added = set().union(*(
+                sigma.antecedent._symbols for sigma in
+                self.program_ir.categorized_constraints.get(pending.pop(), ())
+            )) - read
+            read |= added
+            pending += added
+        classes = {
+            iri: name for iri, name in self._class_names.items()
+            if name in read
+        }
+        if not classes:
+            return ()
+        defined = {
+            *self.program_ir.symbol_table,
+            *self.program_ir.constraints()._symbols,
+        }
+        stated_classes = {iri for _, iri in self._stated_types}
         bridges = [
             Implication(
-                Symbol(self._class_names[iri])(x),
-                stated(x, Constant[str](iri)),
+                Symbol(classes[iri])(x), stated(x, Constant[str](iri)),
             )
-            for iri in sorted({c for _, c in self._stated_types} | {
-                iri for iri, name in self._class_names.items()
-                if name in undefined
-            })
+            for iri in sorted(classes)
+            if iri in stated_classes or classes[iri] not in defined
         ]
         rules = self.program_ir.symbol_table.get(
             Symbol(self._type_predicate)
@@ -752,9 +769,9 @@ class NeurolangPDL(QueryBuilderDatalog):
                 iris = {row[-1] for row in rows}
             else:
                 iris = {iri_term.value} if rows else set()
-            for iri in sorted(i for i in iris if i in self._class_names):
+            for iri in sorted(classes.keys() & iris):
                 bridges.append(Implication(
-                    Symbol(self._class_names[iri])(instance),
+                    Symbol(classes[iri])(instance),
                     ReplaceExpressionWalker(
                         {iri_term: Constant[str](iri)}
                     ).walk(rule.antecedent) if isinstance(iri_term, Symbol)
@@ -985,21 +1002,10 @@ class NeurolangPDL(QueryBuilderDatalog):
             S{Z: Unknown}
         )
         """
-        if not self._bridging:
-            bridges = self._type_bridges(self._query_bodies(predicate))
-            if bridges:
-                self._bridging = True
-                try:
-                    with self.scope:
-                        self.program_ir.walk(Union(bridges))
-                        return self._execute_query(
-                            head, predicate, show_rewritten=show_rewritten,
-                            dry_run=dry_run, show_ra=show_ra,
-                        )
-                finally:
-                    self._bridging = False
         # a conditional body is solved through a rule, rewritten then
-        with self._open_world_scope(
+        with self._bridged(
+            self._query_bodies(predicate)
+        ), self._open_world_scope(
             () if isinstance(predicate, Condition) else tuple(
                 Implication(atom, TRUE)
                 for atom in extract_logic_atoms(predicate.expression)
@@ -1094,6 +1100,22 @@ class NeurolangPDL(QueryBuilderDatalog):
             return self._solve_query_rule(
                 head, query, query_pred_args, show_rewritten, dry_run, show_ra
             )
+
+    @contextlib.contextmanager
+    def _bridged(self, bodies=()):
+        """Within a scope with the instances of the classes for the queries
+        of the *bodies*, or for the solution (see :meth:`_type_bridges`)."""
+        bridges = () if self._bridging else self._type_bridges(bodies)
+        if not bridges:
+            yield
+            return
+        self._bridging = True
+        try:
+            with self.scope:
+                self.program_ir.walk(Union(bridges))
+                yield
+        finally:
+            self._bridging = False
 
     @contextlib.contextmanager
     def _open_world_scope(self, query=None, bodies=(), close=True):
@@ -1364,7 +1386,10 @@ class NeurolangPDL(QueryBuilderDatalog):
         heads computing terms and probabilities are solved as any other.
         See :meth:`QueryBuilderDatalog._solve_queries`.
         """
-        with self.scope:
+        with self._bridged([
+            body for _, predicate in queries
+            for body in self._query_bodies(predicate)
+        ]), self.scope:
             prepared = []
             for head, body in queries:
                 self._check_not_probabilistic(body.expression)
@@ -1708,7 +1733,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         ...     e.Z[e.PROB[e.x], e.x] = P[e.x] & Q[e.x]
         ...     solution = nl.solve_all()
         """
-        with self._open_world_scope(close=False):
+        with self._bridged(), self._open_world_scope(close=False):
             solution_ir = self._solve(show_ra=show_ra)
             return self._solution_to_named_sets(solution_ir)
 

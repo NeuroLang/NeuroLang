@@ -159,6 +159,10 @@ Unreleased
 - ``rdf:type(x, k)`` with a class named by its label has the instances of
   the subclasses also when another atom reads the class, as
   ``rdfs:label(k, l)``.
+- Several named queries, ``ans[a](x)`` and ``ans[b](x)``, and ``solve_all``
+  read the instances that the files and ``rdf:type`` give a class, as a query
+  does; they had none. A class without instances that is given in a query,
+  ``p(x) // ex:Dean(x)``, has no row; it was an unknown symbol.
 - ``why`` explains a row of a predicate with an aggregate and other rules
   by a rule that gives this row, not by the aggregate when it does not.
 - ``exists`` in the body of a rule with a computed probability,

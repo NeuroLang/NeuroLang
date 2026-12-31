@@ -1691,11 +1691,11 @@ DEANS_WITH_LABELS = """
 TYPED_BY_LABEL = "rdf:type(p, c) :- staff(p, n), rdfs:label(c, n)\n"
 
 
-def _labelled_deans():
+def _labelled_deans(more=""):
     nl = NeurolangPDL()
     nl.load_ontology(
-        io.StringIO(DEANS_WITH_LABELS), format="turtle", individuals=True,
-        names="prefixed", prefixes={"ex": "http://ex.org/"},
+        io.StringIO(DEANS_WITH_LABELS + more), format="turtle",
+        individuals=True, names="prefixed", prefixes={"ex": "http://ex.org/"},
     )
     nl.add_tuple_set([("Ana", "dean"), ("Luis", "professor")], name="staff")
     return nl
@@ -1846,6 +1846,57 @@ def test_an_expectation_beside_rdf_type(program, expected):
         [(.5, "Ana"), (.4, "http://ex.org/Juan")], name="fund"
     )
     assert _rows(nl, TYPED_BY_LABEL + program) == expected
+
+
+COURSE = ':Course a owl:Class ; rdfs:label "course" .'
+JUAN = "http://ex.org/Juan"
+
+
+@pytest.mark.parametrize("name, body, expected", [
+    ("Course", "ex:Course(x)", set()),
+    ("Dean", "rdf:type(x, k), rdfs:label(k, 'dean')", {(JUAN,), ("Ana",)}),
+])
+def test_named_queries_read_the_instances_of_the_classes(
+    name, body, expected
+):
+    answers = _labelled_deans(COURSE).execute_datalog_program(
+        TYPED_BY_LABEL + f"ans[Professor](x) :- ex:Professor(x)\n"
+        f"ans[{name}](x) :- {body}"
+    )
+    assert {k: set(v) for k, v in answers.items()} == {
+        "Professor": {(JUAN,), ("Ana",), ("Luis",)}, name: expected
+    }
+
+
+@pytest.mark.parametrize("body, expected", [
+    ("ex:Professor(x)", {(JUAN,), ("Ana",), ("Luis",)}),
+    ("staff(x, n), ~ex:Dean(x)", {("Luis",)}),
+    ("staff(x, n), ~ex:Course(x)", {("Ana",), ("Luis",)}),
+])
+def test_solve_all_has_the_instances_that_a_rule_reads(body, expected):
+    nl = _labelled_deans(COURSE)
+    nl.execute_datalog_program(TYPED_BY_LABEL + f"r(x) :- {body}")
+    assert set(nl.solve_all()["r"]) == expected
+
+
+def test_solve_all_has_no_class_that_no_rule_reads():
+    nl = _labelled_deans()
+    nl.execute_datalog_program(TYPED_BY_LABEL + "r(x) :- ex:Dean(x)")
+    solution = nl.solve_all()
+    assert "ex:Dean" in solution and "ex:Professor" not in solution
+
+
+@pytest.mark.parametrize("name, expected", [
+    ("Course", set()), ("Dean", {("Ana", .5)}),
+])
+def test_a_class_is_given(name, expected):
+    nl = _labelled_deans(COURSE)
+    nl.add_probabilistic_facts_from_tuples(
+        [(.5, "Ana"), (.4, "Luis")], name="fund"
+    )
+    assert _rows(
+        nl, TYPED_BY_LABEL + f"ans(x, PROB) :- fund(x) // ex:{name}(x)"
+    ) == expected
 
 
 def test_the_class_that_rdf_type_names_is_counted():
