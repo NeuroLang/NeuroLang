@@ -2026,6 +2026,9 @@ SURE = {(JUAN, 1.), ("Ana", 1.), ("Luis", 1.)}
      SURE),
     ("k := <http://ex.org/Professor>\nans(x, k, PROB) :- fund(x) // "
      "rdf:type(x, k)", {(x, "http://ex.org/Professor", w) for x, w in FUNDED}),
+    # PROB(k, x) is no aggregate of k
+    ("k := <http://ex.org/Professor>\nans(k, x, PROB) :- fund(x), "
+     "rdf:type(x, k)", {("http://ex.org/Professor", x, w) for x, w in FUNDED}),
 ])
 def test_the_class_that_rdf_type_names_in_a_probability(program, expected):
     nl = _labelled_deans()

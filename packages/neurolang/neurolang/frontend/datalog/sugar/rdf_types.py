@@ -15,7 +15,7 @@ from nl_core.datalog.expression_processing import (
 )
 from nl_core.datalog.horn_clauses import convert_to_srnf, is_safe_range
 from nl_core.datalog.range_restriction import binds_its_variables
-from nl_core.probabilistic.expressions import Condition, EventStatistic
+from nl_core.probabilistic.expressions import PROB, Condition, EventStatistic
 from nl_expr.expression_walker import (
     ExpressionWalker,
     add_match,
@@ -66,12 +66,12 @@ class ResolveTypes(ExpressionWalker):
     def rule(self, rule):
         """A head states a type, it does not read it; a constant of the
         session in it is there by ``c == value``, but the ``y`` of
-        ``count(y)`` is a variable."""
+        ``count(y)``, but not that of ``PROB(y)``, is a variable."""
         head = rule.consequent
         aggregated = {
             name for arg in head.args for _, term in expression_iterator(arg)
             if isinstance(term, FunctionApplication)
-            and isinstance(term.functor, Symbol)
+            and isinstance(term.functor, Symbol) and term.functor != PROB
             and not computes_a_value(term.functor, self.symbol_table)
             for name in term.args[:1]
         }
