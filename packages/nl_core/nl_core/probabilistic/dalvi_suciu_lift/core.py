@@ -3,6 +3,8 @@ from contextlib import suppress
 from functools import reduce
 from itertools import chain
 
+import numpy as np
+
 from ... import relational_algebra_provenance as rap
 from nl_expr.config import config
 from ...datalog.expression_processing import (
@@ -94,6 +96,7 @@ from .components import (
 )
 from .connected_components import (
     _normal_form,
+    connected_components,
     convert_ucq_to_ccq,
     symbol_connected_components,
 )
