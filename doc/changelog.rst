@@ -124,7 +124,8 @@ Unreleased
   had from an earlier program. They add to a single fact written before.
 - A constraint gives all its rows to a query with a variable named as one that
   the rewriting makes, as the ``x2`` of ``r(u, y), r(v, w), e(x2)`` with
-  ``(d(x)) -: r(x, z)``.
+  ``(d(x)) -: r(x, z)``, and so does one with such a pair of variables, as
+  ``(t(x, x1)) -: g(x, x1, z)``, which gave none.
 - A constraint of a predicate that also has a rule is applied: with
   ``(d(x)) -: c(x)`` and ``c(x) :- e(x)``, a query of ``c`` gave the rows of
   the rule only.
