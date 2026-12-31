@@ -1734,6 +1734,15 @@ def test_rdf_type_in_a_question_names_the_class_by_its_label():
     assert _rows(nl, heads + "rdfs:label(k, 'nothing'))") == set()
 
 
+def test_the_classes_of_two_labels_in_one_exists():
+    nl = _labelled_deans("""
+        :Dean rdfs:label "person" . :Professor rdfs:label "person" .""")
+    assert _rows(nl, TYPED_BY_LABEL + (
+        "ans(x) :- exists(n; staff(x, n), rdf:type(x, k), rdf:type(x, l)), "
+        "rdfs:label(k, 'person'), rdfs:label(l, 'professor')"
+    )) == {("Ana",), ("Luis",)}
+
+
 @pytest.mark.parametrize("body, head, expected", [
     ("rdfs:label(k, 'professor'), rdfs:label(k, l)", "x, l", "professor"),
     ("rdfs:label(k, l), rdfs:label(k, 'professor')", "x, l", "professor"),
