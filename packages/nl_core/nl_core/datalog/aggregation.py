@@ -96,6 +96,19 @@ def reads_repeated_values(rule):
     )
 
 
+def percentile(values: typing.Iterable, q: float) -> float:
+    """
+    Return the ``q``-th percentile of ``values``, ignoring NaNs.
+
+    ``q`` is in ``[0, 100]`` and the percentile is linearly
+    interpolated, as in :func:`numpy.nanpercentile`.  The rows in the
+    top ``p``% of a column ``v`` are those with
+    ``v >= percentile(v, 100 - p)``; with ties or interpolation, they
+    can be slightly more than ``p``%.
+    """
+    return float(numpy.nanpercentile(numpy.asarray(values, dtype=float), q))
+
+
 class BuiltinAggregationMixin:
     """The aggregations of the engine, registered as keywords."""
 
@@ -107,22 +120,7 @@ class BuiltinAggregationMixin:
     constant_std = Keyword("std", numpy.std)
 
     constant_count = Keyword("count", count_distinct)
-
-    def function_percentile(
-        self, values: typing.Iterable, q: float
-    ) -> float:
-        """
-        Return the ``q``-th percentile of ``values``, ignoring NaNs.
-
-        ``q`` is in ``[0, 100]`` and the percentile is linearly
-        interpolated, as in :func:`numpy.nanpercentile`.  The rows in the
-        top ``p``% of a column ``v`` are those with
-        ``v >= percentile(v, 100 - p)``; with ties or interpolation, they
-        can be slightly more than ``p``%.
-        """
-        return float(
-            numpy.nanpercentile(numpy.asarray(values, dtype=float), q)
-        )
+    constant_percentile = Keyword("percentile", percentile)
 
 
 # The operators of arithmetic, which compute a value of each row, not of
@@ -191,6 +189,21 @@ class TranslateToLogicWithAggregation(TranslateToLogic):
 
 
 class DatalogWithAggregationMixin(PatternWalker):
+    # in the body of a rule: the aggregates of its head are not walked
+    @add_match(
+        FunctionApplication(Keyword, ...),
+        lambda application: is_builtin_aggregation_functor(
+            Symbol(application.functor.word)
+        )
+    )
+    def refuse_aggregation_in_a_body(self, application):
+        raise ForbiddenExpressionError(
+            f"{application.functor.word} is an aggregate, computed from the "
+            "values of a group: a rule applies it in its head, or in its "
+            "body with AGGREGATE, as "
+            "AGGREGATE[g](r(g, x) @ count(x)) = n, (n > 2)"
+        )
+
     @add_match(
         Implication(FunctionApplication(Symbol, ...), Expression),
         is_aggregation_rule

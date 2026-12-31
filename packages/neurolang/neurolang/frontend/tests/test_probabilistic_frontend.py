@@ -4372,6 +4372,20 @@ def test_head_variable_named_like_a_session_constant(name, query, expected):
     assert len(res) == len(expected)
 
 
+@pytest.mark.parametrize("program", [
+    "ans(x, u) :- PROB[p(x), (max(x) > 1)] = u",
+    "ans(e) :- EXPECT[max(x); p(x)] = e",
+    "ans(x, PROB) :- p(x) // (d(x), (max(x) > 1))",
+    "(d(x), (max(x) > 1)) -: c(x)\nans(x) :- c(x)",
+])
+def test_aggregate_inside_an_event_refused(program):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,)], name="d")
+    nl.add_probabilistic_facts_from_tuples([(0.5, 1), (0.4, 2)], name="p")
+    with pytest.raises(ForbiddenExpressionError, match="max is an aggregate"):
+        nl.execute_datalog_program(program)
+
+
 @pytest.mark.parametrize("as_rule", [False, True])
 @pytest.mark.parametrize(
     "head, body, expected",

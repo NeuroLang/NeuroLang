@@ -1386,13 +1386,96 @@ def test_aggregation_without_argument_in_an_expectation_refused():
 
 
 def test_aggregation_of_a_tuple_in_a_condition():
-    """The function of a column, with the name of an aggregate, is applied."""
+    """``count`` is an aggregate, not the length of a tuple."""
     neurolang = frontend.NeurolangDL()
     neurolang.add_tuple_set([((1, 5),)], name="tt")
-    sol = neurolang.execute_datalog_program(
-        "ans(m) :- tt(t), (m == count(t))"
+    with pytest.raises(exceptions.ForbiddenExpressionError, match="AGGREGATE"):
+        neurolang.execute_datalog_program("ans(m) :- tt(t), (m == count(t))")
+
+
+def engine_with_pets(frontend_class):
+    """alice has a cat and a dog, bob a dog; d is 1, 2 and 3."""
+    neurolang = frontend_class()
+    neurolang.add_tuple_set(
+        [("alice", "cat"), ("alice", "dog"), ("bob", "dog")], name="pet"
     )
+    neurolang.add_tuple_set([(1,), (2,), (3,)], name="d")
+    return neurolang
+
+
+@pytest.mark.parametrize("frontend_class", [
+    frontend.NeurolangDL, frontend.NeurolangPDL
+])
+@pytest.mark.parametrize("program, expected", [
+    (
+        "ans((n, count(k))) :- pet(n, k)",
+        {(("alice", 2),), (("bob", 1),)},
+    ),
+    (
+        "ans(n, (n, count(k))) :- pet(n, k)",
+        {("alice", ("alice", 2)), ("bob", ("bob", 1))},
+    ),
+    ("ans((count(k), 1)) :- pet(n, k)", {((2, 1),)}),
+    ("ans((x * 0, count(x))) :- d(x)", {((0, 3),)}),
+    (
+        "ans((n, (count(k), sum(m)))) :- pet(n, k), d(m)",
+        {(("alice", (2, 12)),), (("bob", (1, 6)),)},
+    ),
+    (
+        "ans((n, count(k))) :- pet(n, k), exists(x; d(x))",
+        {(("alice", 2),), (("bob", 1),)},
+    ),
+    (
+        "h((n, count(k))) :- pet(n, k)\nans(t) :- h(t)",
+        {(("alice", 2),), (("bob", 1),)},
+    ),
+])
+def test_aggregate_in_a_tuple_of_the_head(frontend_class, program, expected):
+    """It is that of a group: ``count(k)`` was the length of each ``k``."""
+    neurolang = engine_with_pets(frontend_class)
+    sol = neurolang.execute_datalog_program(program)
+    assert sol.to_unnamed() == expected
+
+
+@pytest.mark.parametrize("frontend_class", [
+    frontend.NeurolangDL, frontend.NeurolangPDL
+])
+@pytest.mark.parametrize("body, aggregate", [
+    ("(c == count(k))", "count"),
+    ("(c == n), (count(k) > 2)", "count"),
+    ("(c == n), ~(count(k) > 2)", "count"),
+    ("(c == n), (n == 'bob' | count(k) > 3)", "count"),
+    ("(c == n), exists(m; pet(n, m), (count(m) > 2))", "count"),
+    ("(c == max(k))", "max"),
+    ("(c == percentile(k, 50))", "percentile"),
+    ("(c == n), d(count(k))", "count"),
+])
+def test_aggregate_in_a_body_refused(frontend_class, body, aggregate):
+    neurolang = engine_with_pets(frontend_class)
+    with pytest.raises(
+        exceptions.ForbiddenExpressionError,
+        match=f"^{aggregate} is an aggregate.*AGGREGATE",
+    ):
+        neurolang.execute_datalog_program(
+            f"ans(n, c) :- pet(n, k), {body}"
+        )
+
+
+@pytest.mark.parametrize("frontend_class", [
+    frontend.NeurolangDL, frontend.NeurolangPDL
+])
+def test_symbol_named_as_an_aggregate_in_a_body(frontend_class):
+    neurolang = engine_with_pets(frontend_class)
+    neurolang.add_symbol(2, name="count")
+    neurolang.add_symbol(lambda x: x + 1, name="max")
+    sol = neurolang.execute_datalog_program("ans(x) :- d(x), (x == count)")
     assert sol.to_unnamed() == {(2,)}
+    sol = neurolang.execute_datalog_program(
+        "ans(x, v) :- d(x), (v == max(x))"
+    )
+    assert sol.to_unnamed() == {(1, 2), (2, 3), (3, 4)}
+    sol = neurolang.execute_datalog_program("ans((1, max(x))) :- d(x)")
+    assert sol.to_unnamed() == {((1, 2),), ((1, 3),), ((1, 4),)}
 
 
 def test_function_without_argument_in_a_head():
