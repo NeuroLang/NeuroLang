@@ -520,14 +520,29 @@ def count_groups(x, event, known, outside):
     group = tuple(sorted(
         (free | (known_free & outside)) & outside, key=lambda v: v.name
     ))
-    projected = free - set(group) - {x}
-    if known_free & ({x} | projected):
+    return group, free - set(group) - {x}
+
+
+def join_known_to_counted(x, event, known, outside):
+    """
+    The event of ``COUNT(x)`` and what is known, sharing no projected variable.
+
+    ``PROB`` reads a variable that both project as one, ``exists(s; a(s, x),
+    c(s))`` knowing ``exists(s; c(s))``. ``COUNT(x)`` of ``a(s, x) // c(s)``
+    is thus that of ``a(s, x), c(s) // c(t)``, with t a new name of s.
+    """
+    projected = extract_logic_free_variables(known) - outside
+    if x in projected:
         raise NeuroLangFrontendException(
-            "the variables of what is known are those of the groups: "
-            f"{sorted(v.name for v in known_free & ({x} | projected))}"
-            " are projected or counted by the event"
+            f"{x.name} is counted by the event, so it cannot be in what is "
+            "known: give it another name there"
         )
-    return group, projected
+    if not projected & extract_logic_free_variables(event):
+        return event, known
+    apart = ReplaceExpressionWalker({v: Symbol.fresh() for v in projected})
+    return Conjunction(
+        extract_conjuncts(event) + extract_conjuncts(known)
+    ), apart.walk(known)
 
 
 def probability_rule(group, body, known=TRUE):
@@ -988,6 +1003,8 @@ def count_probability_rules(probability, outside):
             )
         known, known_terms = None, count_terms(known_count)
         terms = both_counts_terms(terms, known_terms)
+    elif known is not None:
+        event, known = join_known_to_counted(x, event, known, outside)
     rules, atom = count_rules(
         x, terms, known_terms, event, known, probability.result, outside
     )
@@ -1162,6 +1179,9 @@ class TranslateExpectationMixin(ew.PatternWalker):
                     "EXPECT[COUNT(x; event)] for the expected number of "
                     "values of x."
                 )
+            event, known = join_known_to_counted(
+                *f.args, event, known, outside
+            )
             _, projected = count_groups(*f.args, event, known, outside)
             for y in sorted(projected, key=lambda v: v.name, reverse=True):
                 event = ExistentialPredicate(y, event)
@@ -1194,6 +1214,18 @@ class TranslateExpectationMixin(ew.PatternWalker):
             )
         variables = tuple(sorted(variables, key=lambda v: v.name))
         group = tuple(v for v in variables if v in outside)
+        tied = ", ".join(sorted(v.name for v in (
+            extract_logic_free_variables(event)
+            & extract_logic_free_variables(known)
+        ) - outside))
+        if tied:
+            warnings.warn(
+                f"{tied} is summed by EXPECT and is also in what is known: "
+                "each term is conditioned on its own value, and their sum is "
+                "not the expected value knowing that one of them holds. For "
+                "that, give the variables of what is known other names, and "
+                "write its probabilistic choice in the event too."
+            )
         pa, rule = probability_rule(variables, event, known)
         ex, p, v = (Symbol.fresh() for _ in range(3))
         rules = [rule]
