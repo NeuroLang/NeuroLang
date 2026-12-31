@@ -895,17 +895,24 @@ class OntologyRewriter:
     def _not_chased(self, sigma, q):
         """The atoms of ``q`` over the predicate of the head of ``sigma``,
         without those that ``sigma`` makes atoms of named values only, whose
-        rows the chase gives: a constant of its head is a named value."""
+        rows the chase gives: a constant of its head is a named value.  The
+        chase misses rows of a body of two atoms or more with a variable out
+        of the head, which can be an unnamed value."""
         S = self._get_term(q.antecedent, sigma.consequent)
         if not self.chased or self._sigma(sigma)[0]:
             return S
         if _chased_only(sigma):
             return []
+        body, head = sigma.antecedent, sigma.consequent
+        chased = isinstance(body, FunctionApplication) or (
+            extract_logic_free_variables(body) <= head._symbols
+        )
         return [
             s for s in S if any(
-                isinstance(arg, Symbol) and isinstance(value, Symbol)
+                isinstance(arg, Symbol)
+                and (isinstance(value, Symbol) or not chased)
                 and not self._is_distinguished(arg, q)
-                for arg, value in zip(s.args, sigma.consequent.args)
+                for arg, value in zip(s.args, head.args)
             )
         ]
 
