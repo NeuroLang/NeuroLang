@@ -477,7 +477,10 @@ class CommandsMixin(PatternWalker):
             return
         # imported here: the frontend imports this module
         from .frontend.datalog.sugar import AggregatesAsRules
-        from .frontend.query_resolution_datalog import check_variable_names
+        from .frontend.query_resolution_datalog import (
+            check_variable_names,
+            warn_session_constants,
+        )
 
         program = _parse_module(path)
         before = dict(self.symbol_table._symbols)
@@ -492,6 +495,7 @@ class CommandsMixin(PatternWalker):
                 )
                 self.walk(names)
                 check_variable_names(rules.formulas, self)
+                warn_session_constants(rules.formulas, self.symbol_table)
                 self.walk(AggregatesAsRules(self.symbol_table).walk(rules))
             except DatalogModuleError:
                 raise

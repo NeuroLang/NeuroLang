@@ -2,8 +2,10 @@
 A rule cannot use one name for both a predicate and a variable, as ``b`` in
 ``exists(b; b(b))``: it is confusing. A variable of a rule can be named like a
 relation that the rule does not use. It cannot be named like a function, as
-``count``.
+``count``. A constant of the session is no variable: a rule with its name in
+the head and in the body gives a warning.
 """
+import warnings
 from collections import defaultdict
 from itertools import product
 
@@ -139,6 +141,106 @@ def test_a_module_with_such_a_variable_is_refused(
         match=f"In the Datalog module .*rename the variable {name}",
     ):
         nl.execute_datalog_program(f'.import("{module}")')
+
+
+def _constant_warnings(run, nl):
+    """The warnings of *run* of names that are constants, not variables."""
+    nl.add_tuple_set([(1, 1), (1, 2), (2, 1)], name="d")
+    nl.add_symbol(1, name="one")
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        run(nl)
+    return [
+        str(w.message) for w in caught if "not a variable" in str(w.message)
+    ]
+
+
+@pytest.mark.parametrize("engine, program, name, value, head", [
+    *(
+        (engine, program, "one", 1, head)
+        for engine in (NeurolangDL, NeurolangPDL)
+        for program, head in [
+            ("ans(one, y) :- d(one, y)", "ans"),
+            ("ans(one, count(y)) :- d(one, y)", "ans"),
+            ("ans((one, y)) :- d(one, y)", "ans"),
+            ("ans(one, y) :- d(one, y) | d(y, one)", "ans"),
+            ("ans(one) :- d(x, y), (x == one)", "ans"),
+            ("ans(one, n) :- AGGREGATE[one](d(one, y) @ count(y)) = n",
+             "ans"),
+            ("ans(one, n) :- d(z, n), AGGREGATE[](d(one, y) @ count(y)) = n",
+             "ans"),
+            ("ans[a](one) :- d(one, y)\nans[b](x) :- d(x, y)", "ans[a]"),
+            ("e(3)\nh(one, y) :- d(one, y)", "h"),
+            ("h(one, y) :- d(one, y)\nans(x) :- h(x, y)", "h"),
+        ]
+    ),
+    (NeurolangPDL, "ans(one, PROB) :- d(one, y)", "one", 1, "ans"),
+    (NeurolangPDL, "ans(one, PROB) :- d(one, y) // d(y, one)", "one", 1,
+     "ans"),
+    (NeurolangPDL, "ans(one, e) :- EXPECT[y; d(one, y)] = e", "one", 1,
+     "ans"),
+    (NeurolangPDL, "ans[a](one, e) :- d(one, y), EXPECT[z; d(y, z)] = e\n"
+     "ans[b](x) :- d(x, y)", "one", 1, "ans[a]"),
+    (NeurolangPDL, "h(one) :: .5 :- d(one, y)", "one", 1, "h"),
+    (NeurolangDL, "ans(x, sum(exp(one) + y)) :- d(x, y), d(one, y)", "one",
+     1, "ans"),
+    (NeurolangDL, "ans((x, exp(one))) :- d(x, one)", "one", 1, "ans"),
+    (NeurolangDL, "ans(k, max(y)) :- d(k, y)\nk := 2", "k", 2, "ans"),
+    (NeurolangDL, "ans(k) :- d(k, y)\nk := 'a' * 99", "k",
+     "'aaaaaaaaaaaa...aaaaaaaaaaaaa'", "ans"),
+])
+def test_a_constant_in_a_head_and_its_body_gives_one_warning(
+    engine, program, name, value, head
+):
+    assert _constant_warnings(
+        lambda nl: nl.execute_datalog_program(program), engine()
+    ) == [
+        f"`{name}` is the constant {value} in the rule for {head}, not a "
+        "variable: use another name for a variable."
+    ]
+
+
+def test_constants_of_one_rule_give_one_warning():
+    def run(nl):
+        nl.execute_datalog_program("k := 2\nans(one, k) :- d(one, k)")
+
+    message, = _constant_warnings(run, NeurolangDL())
+    assert message.startswith("`k` is the constant 2, `one` is the constant 1")
+
+
+@pytest.mark.parametrize("program", [
+    "ans(count(one)) :- d(x, one)",
+    "ans(x, count(one)) :- d(x, one)",
+    "ans(one, count(one)) :- d(x, one)",
+    "ans(one, y) :- d(x, y)",
+    "ans(x) :- d(x, one)",
+    "ans(one, x) :- d(x, y), exists(one; d(one, y))",
+    "ans(n) :- AGGREGATE[](d(x, one) @ count(one)) = n",
+    "ans(x) :- stored(x, y)",
+    "ans(one, x, e) :- d(x, z), EXPECT[y; d(x, y)] = e",
+    "ans(max(one)) :- d(one, z), EXPECT[y; d(z, y)] = e",
+    "ans((x, count(one))) :- d(x, one)",
+])
+def test_no_warning_of_a_constant_that_is_not_in_both(program):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1, 1)], name="d")
+    nl.execute_datalog_program("stored(one, y) :- d(one, y)")
+
+    assert not _constant_warnings(
+        lambda nl: nl.execute_datalog_program(program), nl
+    )
+
+
+def test_a_constant_in_a_rule_of_a_module_gives_one_warning(tmp_path):
+    module = tmp_path / "module.dl"
+    module.write_text("h(one, y) :- d(one, y)")
+
+    def run(nl):
+        for _ in range(2):
+            nl.execute_datalog_program(f'.import("{module}")')
+
+    message, = _constant_warnings(run, NeurolangDL())
+    assert "in the rule for h," in message
 
 
 UNCERTAIN = {
