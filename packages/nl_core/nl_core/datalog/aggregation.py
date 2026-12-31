@@ -52,6 +52,7 @@ from .basic_representation import UnionOfConjunctiveQueries
 from .expression_processing import (
     extract_logic_atoms,
     is_aggregation_rule,
+    with_values_in_head,
 )
 from .expressions import AggregationApplication, TranslateToLogic
 from .range_restriction import (
@@ -209,6 +210,7 @@ class DatalogWithAggregationMixin(PatternWalker):
         is_aggregation_rule
     )
     def statement_intensional_aggregation(self, expression):
+        expression = with_values_in_head(expression, self.symbol_table)
         consequent = expression.consequent
         # the session symbols holding constants, as in statement_intensional
         antecedent = self.resolve_session_symbols(

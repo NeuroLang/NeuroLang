@@ -139,6 +139,15 @@ def aggregates_in_tuples(head, symbol_table):
     ]
 
 
+def computed_terms(head, symbol_table):
+    """The terms that *head* computes, as ``count(y)``: the first argument
+    of one is a variable, but for that of a ``PROB(y)``."""
+    return [
+        arg for arg in head.args if isinstance(arg, FunctionApplication)
+        and isinstance(arg.functor, Symbol)  # not an operation, a tuple
+    ] + aggregates_in_tuples(head, symbol_table)
+
+
 def with_session_values(rule, symbol_table):
     """*rule* with the values of the session's constants in its body, where
     they are no variables, and in the terms its head computes; one that
@@ -149,10 +158,7 @@ def with_session_values(rule, symbol_table):
     values = session_values(
         Conjunction((head, rule.antecedent)), symbol_table
     )
-    terms = [
-        arg for arg in head.args if isinstance(arg, FunctionApplication)
-        and isinstance(arg.functor, Symbol)  # not an operation, a tuple
-    ]
+    terms = computed_terms(head, symbol_table)
     if terms:
         variables = named.union(*(term.args[:1] for term in terms))
         values = {c: v for c, v in values.items() if c not in variables}
