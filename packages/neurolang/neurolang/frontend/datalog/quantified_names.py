@@ -48,31 +48,23 @@ class NestedQuantifiers(ExtractBoundVariables):
         return inner | {expression.head}
 
 
-def new_name(prefix, taken):
-    """*prefix* numbered so that it is not in *taken*, and add it there."""
-    name = next(
-        name for i in count(1) if (name := f"{prefix}{i}") not in taken
-    )
-    taken.add(name)
-    return name
-
-
 class RenameQuantified(ew.ExpressionWalker):
     """
-    Give each quantifier of one of ``variables`` a variable of its own,
-    with a name that is not in ``taken``.
+    Give each quantifier of one of ``variables`` a fresh variable, and keep
+    in ``renamed`` the variable that each of these replaces.
     """
 
-    def __init__(self, variables, taken):
+    def __init__(self, variables):
         self.variables = variables
-        self.taken = taken
+        self.renamed = {}
 
     @ew.add_match(logic.Quantifier)
     def quantifier(self, expression):
         head = new = expression.head
         if head in self.variables:
-            # named before the body is walked: in the order of the rule
-            new = ir.Symbol[head.type](new_name(head.name, self.taken))
+            # before the body is walked: in the order of the rule
+            new = head.fresh()
+            self.renamed[new] = head
         body = self.walk(expression.body)
         if new != head:
             body = ew.ReplaceVariables({head: new}).walk(body)
@@ -89,11 +81,15 @@ class ParsableDatalogPrinter(DatalogPrettyPrinter):
 
     infix_symbols = OPERATOR_STRING
 
+    def __init__(self, names):
+        super().__init__()
+        # how the fresh variables are shown, but for the "_" of the rule
+        self.names = names
+
     @ew.add_match(ir.Symbol)
     def format_symbol(self, expression):
         if expression.is_fresh:
-            # the fresh variables of a source rule are its "_"
-            return "_"
+            return self.names.get(expression, "_")
         name = expression.name
         if name.isidentifier():
             return name
@@ -102,7 +98,7 @@ class ParsableDatalogPrinter(DatalogPrettyPrinter):
 
     @ew.add_match(logic.ExistentialPredicate)
     def format_exists(self, expression):
-        if expression.head.is_fresh:
+        if expression.head.is_fresh and expression.head not in self.names:
             # the "_" of a negation or of a disjunct
             return self.walk(expression.body)
         body = expression.body
@@ -140,6 +136,21 @@ class ParsableDatalogPrinter(DatalogPrettyPrinter):
         )
 
 
+def readable_names(prefixes, taken):
+    """
+    A name for each variable of *prefixes*: its prefix, numbered so that no
+    two are the same nor in *taken*.
+    """
+    names, taken = {}, set(taken)
+    for variable, prefix in prefixes.items():
+        name = next(
+            name for i in count(1) if (name := f"{prefix}{i}") not in taken
+        )
+        taken.add(name)
+        names[variable] = name
+    return names
+
+
 def warn_reused_quantified_names(rule):
     """
     Warn if *rule*, an ``Implication`` or a ``RightImplication``, uses the
@@ -169,22 +180,23 @@ def warn_reused_quantified_names(rule):
     )
     if not reused:
         return rule
-    taken = {
+    renaming = RenameQuantified(reused)
+    antecedent = renaming.walk(antecedent)
+    prefixes = {new: old.name for new, old in renaming.renamed.items()}
+    # PROB[a(x)] > 0.3 is read with a result, which is shown too
+    prefixes.update(
+        (f.result, "p") for f in statistics
+        if isinstance(f.result, ir.Symbol) and f.result.is_fresh
+    )
+    names = readable_names(prefixes, (
         node.name for _, node in ew.expression_iterator(rule)
         if isinstance(node, ir.Symbol)
-    }
-    antecedent = RenameQuantified(reused, taken).walk(antecedent)
-    # PROB[a(x)] > 0.3 is read with a result, which needs a name to be shown
-    antecedent = ew.ReplaceVariables({
-        f.result: ir.Symbol[f.result.type](new_name("p", taken))
-        for f in statistics
-        if isinstance(f.result, ir.Symbol) and f.result.is_fresh
-    }).walk(antecedent)
+    ))
     warnings.warn(
         "The variable of an exists(...), or of a forall, and one of the "
         "same name outside of it are two variables, here "
         f"{', '.join(sorted(variable.name for variable in reused))}. "
         "The body of the rule is read as:\n    "
-        f"{ParsableDatalogPrinter().walk(antecedent)}"
+        f"{ParsableDatalogPrinter(names).walk(antecedent)}"
     )
     return rule
