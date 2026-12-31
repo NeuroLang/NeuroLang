@@ -4350,14 +4350,24 @@ def test_session_symbol_in_aggregation_and_probabilistic_queries():
 @pytest.mark.parametrize(
     "name, query, expected",
     [
-        ("x", "ans(x, PROB) :- pr(x)", {("a", 0.5), ("b", 0.3)}),
-        ("x", "ans(x, sum(y)) :- e(x, y)", {("a", 3), ("b", 5)}),
+        ("x", "ans(x, PROB) :- pr(x)", {("a", 0.5)}),
+        ("x", "ans(x, PROB) :- pr(x) // pr(x)", {("a", 1.0)}),
+        ("x", "ans(x, sum(y)) :- e(x, y)", {("a", 3)}),
         ("y", "ans(x, sum(y)) :- e(x, y)", {("a", 3), ("b", 5)}),
         ("y", "ans(x, total(y)) :- e(x, y)", {("a", 3), ("b", 5)}),
-        ("k", "ans(k, PROB) :- pr(x), (x == k)", {("a", 0.5), ("b", 0.3)}),
+        ("k", "ans(k, PROB) :- pr(x), (x == k)", {("a", 0.5)}),
+        ("k", "h(k, PROB) :- pr(k)\nans(x, y) :- h(x, y)", {("a", 0.5)}),
+        (
+            "k",
+            "h(k) :: max(y / 10) :- e(k, y)\nans(x, PROB) :- h(x)",
+            {("a", 0.2)},
+        ),
     ],
 )
-def test_head_variable_named_like_a_session_constant(name, query, expected):
+def test_session_constant_in_a_head_that_computes_a_term(
+    name, query, expected
+):
+    """It is its value, but for the variable that is aggregated."""
     nl = NeurolangPDL()
     nl.add_tuple_set([("a", 1), ("a", 2), ("b", 5)], name="e")
     nl.add_probabilistic_facts_from_tuples(
@@ -4370,6 +4380,20 @@ def test_head_variable_named_like_a_session_constant(name, query, expected):
 
     assert_almost_equal(res, expected)
     assert len(res) == len(expected)
+
+
+@pytest.mark.parametrize("program", [
+    "ans(x, u) :- PROB[p(x), (max(x) > 1)] = u",
+    "ans(e) :- EXPECT[max(x); p(x)] = e",
+    "ans(x, PROB) :- p(x) // (d(x), (max(x) > 1))",
+    "(d(x), (max(x) > 1)) -: c(x)\nans(x) :- c(x)",
+])
+def test_aggregate_inside_an_event_refused(program):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,)], name="d")
+    nl.add_probabilistic_facts_from_tuples([(0.5, 1), (0.4, 2)], name="p")
+    with pytest.raises(ForbiddenExpressionError, match="max is an aggregate"):
+        nl.execute_datalog_program(program)
 
 
 @pytest.mark.parametrize("as_rule", [False, True])
@@ -4404,6 +4428,7 @@ def test_session_constant_in_the_probability_of_a_body(
 
     with warnings.catch_warnings():
         warnings.simplefilter("error", UserWarning)
+        warnings.filterwarnings("ignore", "`one` is the constant 1")
         res = nl.execute_datalog_program(program)
 
     assert_almost_equal(res, expected)
@@ -4418,6 +4443,7 @@ def test_session_constant_in_two_probabilities_is_no_shared_variable():
 
     with warnings.catch_warnings():
         warnings.simplefilter("error", UserWarning)
+        warnings.filterwarnings("ignore", "`one` is the constant 1")
         res = nl.execute_datalog_program(
             "ans[both](u, v) :- PROB[pr(one)] = u, PROB[ps(one)] = v\n"
             "ans[first](u, one) :- PROB[pr(one)] = u"
@@ -5671,3 +5697,19 @@ def test_a_choice_of_a_rule_without_rows(rule, query, expected):
     nl.add_tuple_set([(1,), (2,)], name="d")
     nl.add_probabilistic_facts_from_tuples([(.5, 1)], name="p")
     assert set(nl.execute_datalog_program(f"{rule}\n{query}")) == expected
+
+
+def test_function_of_single_values_in_the_head_of_a_probabilistic_rule():
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(0.5, 1), (0.4, 2)], name="p")
+
+    @nl.add_symbol
+    def inc(x: int) -> int:
+        return x + 1
+
+    res = nl.execute_datalog_program(
+        "h(x, inc(x)) :- p(x)\nans(x, y, PROB) :- h(x, y)"
+    )
+
+    assert_almost_equal(res, {(1, 2, 0.5), (2, 3, 0.4)})
+    assert len(res) == 2

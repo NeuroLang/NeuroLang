@@ -8,6 +8,7 @@ import collections
 import functools
 import operator
 import typing
+from collections.abc import Set
 from typing import Iterable
 
 import numpy as np
@@ -54,6 +55,7 @@ from nl_expr.logic.transformations import (
     GuaranteeConjunction,
     LogicExpressionWalker,
     RemoveTrivialOperations,
+    ReplaceFreeSymbolWalker,
     SimplifyTruthValuesMixin,
 )
 from nl_expr.logic.unification import most_general_unifier
@@ -1170,6 +1172,39 @@ def is_aggregation_predicate(predicate):
     return any(
         isinstance(arg, AggregationApplication) for arg in predicate.args
     )
+
+
+def is_value(value):
+    """Whether *value*, of a symbol, is a constant other than a relation."""
+    return isinstance(value, Constant) and not isinstance(value.value, Set)
+
+
+def session_values(expression, symbol_table):
+    """The values of the free symbols of *expression* that are neither a
+    relation nor a function: they are not variables."""
+    values = {
+        symbol: value for symbol in expression._symbols
+        if is_value(value := symbol_table.get(symbol))
+        and not callable(value.value)
+    }
+    free = extract_logic_free_variables(expression) if values else ()
+    return {symbol: values[symbol] for symbol in free if symbol in values}
+
+
+def with_values_in_head(rule, symbol_table):
+    """*rule*, whose head computes a term, with the values of the session's
+    constants: P(c, count(y)) ← φ(c, y) ≡ P(1, count(y)) ← φ(1, y). The
+    name that is aggregated, the ``y`` of ``count(y)``, is a variable."""
+    head = rule.consequent
+    aggregated = set().union(*(
+        arg.args[:1] for arg in head.args
+        if isinstance(arg, AggregationApplication)
+    ))
+    return ReplaceFreeSymbolWalker({
+        name: value for name, value in session_values(
+            Conjunction((head, rule.antecedent)), symbol_table
+        ).items() if name not in aggregated
+    }).walk(rule)
 
 
 def is_equality_to_unify(functor):

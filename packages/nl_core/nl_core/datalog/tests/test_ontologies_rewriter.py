@@ -899,6 +899,27 @@ def test_a_repeated_atom_is_rewritten_by_an_existential_constraint():
     )
 
 
+@pytest.mark.parametrize("pruned", [False, True])
+@pytest.mark.parametrize(
+    "unnamed, expected", [(("z", "z"), [["d"], ["t"]]), (("z", "w"), [["t"]])]
+)
+def test_rewriting_of_a_repeated_existential(unnamed, expected, pruned):
+    """``d(x) → ∃z t(x, z, z)`` rewrites ``t(x, y, y)``, as ``y`` stands
+    for the one unnamed value; ``d(x) → ∃z,w t(x, z, w)`` does not."""
+    d, t, q = S_("d"), S_("t"), S_("q")
+    x, y = S_("x"), S_("y")
+    constraints = _categorize_constraints([RI_(d(x), t(x, *map(S_, unnamed)))])
+    query = Union((I_(q(x), Conjunction((t(x, y, y),))),))
+    options = {}
+    if pruned:
+        options = dict(chased=True, holds=frozenset({d}))
+        constraints = constraints_that_can_hold(constraints, {d})
+    rewritings = OntologyRewriter(query, constraints, **options).Xrewrite()
+    assert sorted(sorted(
+        a.functor.name for a in extract_logic_atoms(r.antecedent)
+    ) for r in rewritings) == expected
+
+
 def test_a_repeated_atom_a_rewriting_step_creates_is_rewritten():
     """``s ⊑ r`` rewrites ``r(x, y) ∧ s(x, y)`` into ``s(x, y) ∧ s(x, y)``,
     which ``C1 ⊑ ∃s.C2`` rewrites: the repeated atom does not make ``y``

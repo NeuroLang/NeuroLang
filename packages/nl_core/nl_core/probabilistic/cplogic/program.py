@@ -105,6 +105,17 @@ class CPLogicMixin(PatternWalker):
         constant = self.symbol_table.get(set_symb)
         return set() if constant is None else constant.value
 
+    def forget_removed_predicates(self):
+        """Take the predicates that are no longer in the symbol table out of
+        those of probabilistic facts and choices."""
+        for names in (
+            self.pfact_pred_symb_set_symb, self.pchoice_pred_symb_set_symb
+        ):
+            known = self._get_pred_symbs(names)
+            kept = {symbol for symbol in known if symbol in self.symbol_table}
+            if kept != known:
+                self.symbol_table[names] = Constant[typing.AbstractSet](kept)
+
     def not_relations(self):
         return (
             super().not_relations()
@@ -245,10 +256,16 @@ class CPLogicMixin(PatternWalker):
         pfacts, other_expressions = group_probabilistic_facts_by_pred_symb(
             code
         )
+        # all are checked before the first is written
+        written = {
+            pred_symb: self._facts_written(pred_symb) for pred_symb in pfacts
+        }
         for pred_symb, pfacts in pfacts.items():
             pfacts = self._with_probability_values(pfacts)
             if len(pfacts) > 1:
-                constant = self._checked_fact_set(pred_symb, pfacts)
+                constant = self._checked_fact_set(
+                    pred_symb, written[pred_symb] + pfacts
+                )
                 self._register_prob_pred_symb_set_symb(
                     pred_symb, self.pfact_pred_symb_set_symb
                 )
@@ -297,20 +314,32 @@ class CPLogicMixin(PatternWalker):
             self.symbol_table[set_symb].value | {pred_symb}
         )
 
+    def _facts_written(self, pred_symb):
+        """The probabilistic facts that programs gave *pred_symb*, one each;
+        refuses a predicate that has a relation."""
+        defined = self.symbol_table.get(pred_symb)
+        if isinstance(defined, Constant[typing.AbstractSet]):
+            raise ForbiddenDisjunctionError(
+                "Probabilistic facts cannot be defined both from sets and "
+                f"from rules: {pred_symb.name} has a relation already. To "
+                "give its facts again, forget it first, with .drop "
+                f"{pred_symb.name} in the REPL, or use another name; in "
+                "Python, facts given within `with nl.scope:` are forgotten "
+                "at its end"
+            )
+        return [
+            fact for fact in getattr(defined, "formulas", ())
+            if is_probabilistic_fact(fact)
+        ]
+
     @add_match(Implication(ProbabilisticFact, TRUE))
     def probabilistic_fact(self, expression):
         head = expression.consequent.body
         check_head_is_a_predicate(head, head, self.symbol_table)
         pred_symb = head.functor
-        defined = self.symbol_table.get(pred_symb)
-        if isinstance(defined, Constant[typing.AbstractSet]):
-            raise ForbiddenDisjunctionError(
-                "Probabilistic facts cannot be defined both from sets and "
-                "from rules"
-            )
         facts = [
-            fact for fact in getattr(defined, "formulas", ())
-            if is_probabilistic_fact(fact) and fact.consequent.body == head
+            fact for fact in self._facts_written(pred_symb)
+            if fact.consequent.body == head
         ]
         self._checked_fact_set(pred_symb, facts + [expression])
         self._register_prob_pred_symb_set_symb(

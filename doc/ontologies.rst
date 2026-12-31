@@ -260,9 +260,10 @@ does not let a rule derive into a relation of facts.
 **The rewriting of existential constraints.**  XRewrite [Gottlob2011]_
 [Gottlob2014]_ replaces a query atom by the body of a constraint whose head
 unifies with it.  An existential constraint applies only if the variable in
-its ``∃`` position is a variable of the query that occurs nowhere else and is
-not in the head.  A *factorisation* step first unifies atoms that share that
-variable.  On (I), the rewriting of the query is the union of eight
+its ``∃`` position is a variable of the query that occurs nowhere else than
+in the positions of the same existential, as ``y`` of ``t(x, y, y)`` for
+``d(x) → t(x, z, z)``, and is not in the head.  A *factorisation* step first
+unifies atoms that share that variable.  On (I), the rewriting of the query is the union of eight
 rules, among which
 
 .. code-block:: neurolang
@@ -293,7 +294,8 @@ existential one applies to ``t`` in its existential position only if ``t``
 occurs once.  Hence ``t`` leaves the other atoms only by becoming the term
 in position ``i`` of an atom over ``P`` that is factorised with this one.
 NeuroLang follows, for each occurrence of ``t``, the predicates and
-positions the rewriting steps that keep it can move it to; if one
+positions the rewriting steps that keep it can move it to, a position of the
+same existential in a constraint counting as position ``i``; if one
 occurrence cannot reach position ``i`` of ``P``, every rewriting of the
 query has an atom over ``P``, which has no values, and none is evaluated.
 On (III) these are the rewritings ``aux_i(s, c), aux_j(z, c)`` of
@@ -643,7 +645,8 @@ atoms, :math:`\mathrm{UCQ}^{\neg}`, rewritten under existential rules in
 default ``closed`` mode, where :math:`\mathord{\sim}C(x)` holds when
 :math:`C(x)` is not derived: for a consistent ontology and facts,
 :math:`\neg C(x)` implies :math:`\mathord{\sim}C(x)`, not the converse.
-In ``open`` mode ``~C(x)`` of a rule is answered by this :math:`\neg C(x)`.
+In ``open`` mode ``~C(x)`` of a rule, or of the body of a constraint, is
+answered by this :math:`\neg C(x)`.
 
 The rewriting is done before the program is stratified: a rule with
 ``~C(x)`` reads the disjoint atoms as any rule, probabilistic ones among
@@ -1051,10 +1054,12 @@ the instances they make.
 In a question, ``rdf:type(c, k)``, with ``k`` fixed by atoms without ``c``
 and with no other variable, as ``cogat_term(k, 'response inhibition')``,
 is the atom of the class they name, ``cogat:CAO_00487(c)``, which the
-constraints apply to an unnamed ``c`` too.  NeuroLang finds the class
-before rewriting, in the query's rule and in the rules of the program; a
-label of several classes gives a rule for each, and a label of none gives
-no answer.  ``rdf:type(e, t)`` with ``t`` free reads the types stated,
+constraints apply to an unnamed ``c`` too, and so is ``rdf:type(c, C)``
+with the IRI of the class.  NeuroLang finds the class before rewriting, in
+the queries and the rules of the program, wherever the atom and those that
+fix ``k`` stand side by side: within ``exists``, ``|``, ``~`` and brackets
+too.  A label of several classes gives a case for each, and a label of none
+gives no answer.  ``rdf:type(e, t)`` with ``t`` free reads the types stated,
 those of the files and of the rules; with ``k`` fixed, the instances of
 the class include those of its subclasses.
 

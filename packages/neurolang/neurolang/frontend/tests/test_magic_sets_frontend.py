@@ -199,6 +199,21 @@ def _similarity(text: str, study: int) -> float:
     return float(len(text) % study == 0)
 
 
+def test_frontend_constant_in_the_head_of_one_of_the_rules_of_the_query():
+    nl = NeurolangPDL()
+    assert set(nl.execute_datalog_program("""
+        d(1)
+        d(2)
+        v(1, 'b')
+        w('c')
+        r(x, k) :- d(x), (k == 'a')
+        r(x, k) :- u(x), z(x, k), ~w(k)
+        u(x) :- d(x)
+        z(x, k) :- v(x, k)
+        ans(x, k) :- r(x, k)
+    """)) == {(1, "a"), (2, "a"), (1, "b")}
+
+
 @pytest.mark.parametrize("frontend", [NeurolangDL, NeurolangPDL])
 @pytest.mark.parametrize("query, expected", [
     ('ans(s) :- task(_, "motor task", d) & close(d, s, v)', {1, 2}),

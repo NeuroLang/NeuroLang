@@ -143,37 +143,37 @@ def _builtin_startswith(prefix: str, s: str) -> bool:
     return s.startswith(prefix)
 
 
-def _builtin_lcase(s) -> str:
+def _builtin_lcase(s: Any) -> str:
     """Return *s* in lower case, as SPARQL's ``LCASE``."""
     return str(s).lower()
 
 
-def _builtin_ucase(s) -> str:
+def _builtin_ucase(s: Any) -> str:
     """Return *s* in upper case, as SPARQL's ``UCASE``."""
     return str(s).upper()
 
 
-def _builtin_strlen(s) -> int:
+def _builtin_strlen(s: Any) -> int:
     """Return the number of characters of *s*, as SPARQL's ``STRLEN``."""
     return len(str(s))
 
 
-def _builtin_strstarts(s, prefix) -> bool:
+def _builtin_strstarts(s: Any, prefix: Any) -> bool:
     """Return True if *s* starts with *prefix*, as SPARQL's ``STRSTARTS``."""
     return str(s).startswith(str(prefix))
 
 
-def _builtin_strends(s, suffix) -> bool:
+def _builtin_strends(s: Any, suffix: Any) -> bool:
     """Return True if *s* ends with *suffix*, as SPARQL's ``STRENDS``."""
     return str(s).endswith(str(suffix))
 
 
-def _builtin_str_contains(s, part) -> bool:
+def _builtin_str_contains(s: Any, part: Any) -> bool:
     """Return True if *part* is in *s*, as SPARQL's ``CONTAINS``."""
     return str(part) in str(s)
 
 
-def _builtin_regex(s, pattern) -> bool:
+def _builtin_regex(s: Any, pattern: Any) -> bool:
     """
     Return True if *pattern* matches in *s*, as SPARQL's ``REGEX``.
 
@@ -182,28 +182,38 @@ def _builtin_regex(s, pattern) -> bool:
     return re.search(str(pattern), str(s)) is not None
 
 
-def _builtin_round(x) -> float:
+def _builtin_round(x: Any) -> float:
     """Return *x* rounded to an integer, halves away from 0, as ``ROUND``."""
     x = float(x)
     return float(np.sign(x) * np.floor(abs(x) + 0.5))
 
 
-def _builtin_int(x) -> int:
+def _builtin_floor(x: Any) -> float:
+    """Return the largest integer not above *x*, as SPARQL's ``FLOOR``."""
+    return float(np.floor(float(x)))
+
+
+def _builtin_ceil(x: Any) -> float:
+    """Return the smallest integer not below *x*, as SPARQL's ``CEIL``."""
+    return float(np.ceil(float(x)))
+
+
+def _builtin_int(x: Any) -> int:
     """Return *x* as an integer, as SPARQL's ``xsd:integer`` cast."""
     return int(float(x))
 
 
-def _builtin_float(x) -> float:
+def _builtin_float(x: Any) -> float:
     """Return *x* as a float, as SPARQL's ``xsd:double`` cast."""
     return float(x)
 
 
-def _builtin_str(x) -> str:
+def _builtin_str(x: Any) -> str:
     """Return *x* as a string, as SPARQL's ``STR``."""
     return str(x)
 
 
-def _builtin_t_pvalue(t, df) -> float:
+def _builtin_t_pvalue(t: Any, df: Any) -> float:
     """Return the two-sided p-value of the statistic *t* of Student's t
     distribution with *df* degrees of freedom (a t-test's, e.g. Student's,
     of n1 + n2 - 2)."""
@@ -251,7 +261,7 @@ def _builtin_fdr_adjust(p_values: Iterable):
     return _AdjustedTable(distinct, adjusted)
 
 
-def _builtin_fdr_adjusted(table, p):
+def _builtin_fdr_adjusted(table: Any, p: Any):
     """Return the adjusted p-value of *p*, a number or a column
     (``columnwise``), in *table*, the table of ``fdr_adjust`` of the group
     that contains it: on a column, each row is looked up in its own
@@ -279,7 +289,9 @@ def _builtin_fdr_adjusted(table, p):
 _builtin_fdr_adjusted.columnwise = True
 
 
-def _builtin_hypergeometric_pvalue(x, total, successes, draws):
+def _builtin_hypergeometric_pvalue(
+    x: Any, total: Any, successes: Any, draws: Any
+):
     """Return the one-sided p-value P(X >= *x*) of the hypergeometric
     distribution of the number X of the *draws* studies, drawn without
     replacement out of *total*, that are among the *successes*: the
@@ -312,7 +324,7 @@ def _builtin_hypergeometric_pvalue(x, total, successes, draws):
 _builtin_hypergeometric_pvalue.columnwise = True
 
 
-def _builtin_pvalue_zscore(p):
+def _builtin_pvalue_zscore(p: Any):
     """Return the z-score of the one-sided p-value *p*, a number or a
     column (``columnwise``): the normal quantile of 1 - p, exact in the
     far tail (infinite for a p-value that underflowed to 0, -inf for
@@ -330,7 +342,7 @@ def _columnwise_ufunc(ufunc):
     """Return *ufunc* as a plain function that takes a number or a column
     (NeuroLang does not call a ufunc such as ``np.log`` in a rule)."""
 
-    def call(x):
+    def call(x: Any):
         return ufunc(x)
 
     call.columnwise = True
@@ -393,7 +405,7 @@ def _builtin_gpd_fit(maxima: Iterable, fraction: float, largest: float,
     return u, float(sigma), float(xi), rate
 
 
-def _builtin_gpd_pvalue(fit, statistic, p_emp) -> float:
+def _builtin_gpd_pvalue(fit: Any, statistic: Any, p_emp: Any) -> float:
     """Return the p-value of *statistic* by the hybrid of Winkler et al.
     (2016): the generalized Pareto tail *fit*, the (u, sigma, xi, rate) of
     ``gpd_fit``, gives rate times the survival of the excess
@@ -433,9 +445,9 @@ BUILTIN_SYMBOLS: Dict[str, object] = {
     "str_contains": _builtin_str_contains,
     "regex": _builtin_regex,
     "round": _builtin_round,
-    "abs": abs,
-    "floor": lambda x: float(np.floor(float(x))),
-    "ceil": lambda x: float(np.ceil(float(x))),
+    "abs": _columnwise_ufunc(np.abs),
+    "floor": _builtin_floor,
+    "ceil": _builtin_ceil,
     "int": _builtin_int,
     "float": _builtin_float,
     "str": _builtin_str,

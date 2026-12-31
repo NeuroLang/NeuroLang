@@ -14,6 +14,9 @@ it imported defined (``.import``).
 
 from nl_core.datalog import Fact, Union as DatalogUnion
 from nl_core.datalog.wrapped_collections import WrappedRelationalAlgebraSet
+from nl_core.probabilistic.expression_processing import (
+    is_probabilistic_choice_fact, is_probabilistic_fact,
+)
 from nl_expr.expressions import Constant, Lambda, Query
 from neurolang.commands import IMPORTED_MODULES, PREDICATE_DOCUMENTATION
 
@@ -70,7 +73,12 @@ def _datalog_outline(nl, program: str) -> tuple:
     parsed = parse_to_look(nl.datalog_parser, program)
     formulas = getattr(parsed, "formulas", (parsed,))
     has_query = any(isinstance(f, Query) for f in formulas)
-    facts = {f.fact.functor for f in formulas if isinstance(f, Fact)}
+    facts = {
+        f.fact.functor if isinstance(f, Fact) else f.consequent.body.functor
+        for f in formulas
+        if isinstance(f, Fact) or is_probabilistic_fact(f)
+        or is_probabilistic_choice_fact(f)
+    }
     return has_query, facts
 
 
@@ -147,7 +155,6 @@ class Submission:
         self._documented = _documentation(self.session)
         self._program_ir.push_scope()
         self.scope = self._program_ir.symbol_table
-        self._copy_relations()
         return self
 
     def __exit__(self, exc_type, exc, traceback_) -> bool:
@@ -162,6 +169,7 @@ class Submission:
             }
             _commit(self._loaded(), self.session)
             _commit(self._imported(), self.session)
+            self._program_ir.forget_removed_predicates()
         return False
 
     def _loaded(self) -> dict:
@@ -199,21 +207,6 @@ class Submission:
             symbol: value for symbol, value in self.scope._symbols.items()
             if symbol in symbols or symbol == IMPORTED_MODULES
         }
-
-    def _copy_relations(self) -> None:
-        """
-        Copy into the scope the relations the submission adds facts to.
-
-        NeuroLang adds a fact to its relation in place: it is added to
-        the copy instead, which is discarded with the scope.
-        """
-        for symbol in self._facts:
-            value = self.session.get(symbol)
-            rows = relation_rows(value)
-            if rows is not None:
-                self.scope[symbol] = Constant[value.type](
-                    rows.copy(), auto_infer_type=False, verify_type=False
-                )
 
     @property
     def committed(self) -> bool:

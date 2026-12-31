@@ -170,7 +170,9 @@ class Expression(object):
                 key = (key,)
             head = self(*key)
             self.query_builder.warn_reused_names(head, value)
-            self.query_builder._declare_implication(head, value)
+            self.query_builder._declare_implication(
+                head, value, resolve_types=True
+            )
         else:
             super().__setitem__(key, value)
 

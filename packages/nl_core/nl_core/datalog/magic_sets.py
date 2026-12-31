@@ -23,6 +23,7 @@ from nl_expr.expression_pattern_matching import (
 )
 from nl_expr.logic import FALSE, Negation
 from nl_expr.logic.expression_processing import extract_conjuncts
+from nl_expr.logic.transformations import ReplaceFreeSymbolWalker
 from ..probabilistic.expressions import ProbabilisticQuery
 from . import extract_logic_predicates, DatalogProgram
 from .exceptions import (
@@ -56,6 +57,7 @@ from .expression_processing import (
     extract_logic_free_variables,
     order_conjunction_by_shared_variables,
     recursive_components,
+    session_values,
     strongly_connected_components,
 )
 
@@ -899,7 +901,18 @@ def _magic_rewrite(
             unadorned_code, _origins(adorned_code), recursive
         )
     # 6. Restrictions of stored relations are left to the rules using them
-    return goal, Union(unfold_restrictions(unadorned_code, datalog, goal))
+    rules = tuple(unfold_restrictions(unadorned_code, datalog, goal))
+    # 7. A name the session has given a value since is still a variable
+    renamed = {
+        variable: variable.fresh() for rule in rules
+        for variable in session_values(
+            Conjunction((rule.consequent, rule.antecedent)),
+            datalog.symbol_table,
+        )
+    }
+    if renamed:
+        rules = map(ReplaceFreeSymbolWalker(renamed).walk, rules)
+    return goal, Union(tuple(rules))
 
 
 def _body_functors(rule):

@@ -2,6 +2,7 @@ import sys
 import warnings
 from collections import namedtuple
 from pathlib import Path
+from typing import Callable
 from unittest.mock import patch
 
 import numpy as np
@@ -387,6 +388,67 @@ def test_a_module_uses_the_values_named_before_its_import(
         f'w := 3\n.import("{module}")\n{query}'
     )
     assert _rows(result) == {(3,)}
+
+
+@pytest.mark.parametrize("module, program", [
+    ("h(x) :- d(x), (x == w)\n", "w := 2\nans(x) :- h(x)"),
+    ("h(x) :- d(x), (x == w)\n", "ans(x) :- h(x)\nw := 2"),
+    ("h(x) :- d(x), (x == w)\n", "v := 1\nw := v + 1\nans(x) :- h(x)"),
+    ("h(x) :- d(x), (x == f(1))\n", "f(x) := x + 1\nans(x) :- h(x)"),
+    ("h(count(x)) :- d(x), (x >= w)\n", "w := 2\nans(x) :- h(x)"),
+    ("(d(x), (x == w)) -: h(x)\n", "w := 2\nans(x) :- h(x)"),
+    ("v := w + 1\nh(x) :- d(x), (x == v)\n", "w := 1\nans(x) :- h(x)"),
+    ('.import("base.dl")\n', "w := 2\nans(x) :- b(x)"),
+    # the nearest importer, and the module itself, come first
+    ('.import("base.dl")\nw := 2\n', "w := 3\nans(x) :- b(x), (w == 3)"),
+    ("w := 2\nh(x) :- d(x), (x == w)\n",
+     "w := 3\nans(x) :- h(x), (w == 3)"),
+])
+def test_a_module_uses_the_values_named_after_its_import(
+    tmp_path, module, program
+):
+    _write(tmp_path / "base.dl", "b(x) :- d(x), (x == w)\n")
+    module = _write(tmp_path / "module.dl", module)
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,), (3,)], name="d")
+    result = nl.execute_datalog_program(f'.import("{module}")\n{program}')
+    assert _rows(result) == {(2,)}
+
+
+@pytest.mark.parametrize("module, program, expected", [
+    # needs a value or a function of the module
+    ("v := 1\n", "w := v + 1", 2),
+    ("f(x) := x + 1\n", "w := f(1)", 2),
+    # the session has a value of the names: that of the module comes first
+    ("s := 1\n", "w := s + 1", 2),
+    ("z := 5\n", "w := 10 / z", 2),
+    # the session's value, as without an import
+    ("k(1)\n", "s := s + 1\nw := s", 6),
+    ("k(1)\n", "w := s\ns := 1", 5),
+])
+def test_an_import_leaves_the_values_named_after_it(
+    tmp_path, module, program, expected
+):
+    module = _write(tmp_path / "module.dl", module)
+    nl = NeurolangPDL()
+    nl.add_symbol(5, name="s")
+    nl.add_symbol(0, name="z")
+    nl.execute_datalog_program(f'.import("{module}")\n{program}')
+    assert nl.symbol_table["w"].value == expected
+
+
+def test_the_values_are_computed_again_for_an_import_only():
+    calls = []
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,)], name="d")
+    nl.add_symbol(
+        lambda x: calls.append(x) or x, name="f",
+        type_=Callable[[int], int],
+    )
+    nl.execute_datalog_program(
+        '.document(d, "Rows")\n%% More rows\nh(x) :- d(x)\nw := f(1)'
+    )
+    assert calls == [1]
 
 
 @pytest.mark.parametrize("program", [

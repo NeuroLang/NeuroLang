@@ -1924,6 +1924,7 @@ class RelationalAlgebraSet(
 ):
     def add(self, value):
         value = self._normalise_element(value)
+        self._might_have_duplicates = True
         if self.is_empty() or self._container is None:
             self._container = _make_unnamed([value])
         else:

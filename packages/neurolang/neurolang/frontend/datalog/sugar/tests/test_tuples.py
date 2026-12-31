@@ -6,7 +6,7 @@ import pytest
 
 from nl_expr.expression_walker import ExpressionWalker
 from nl_expr.expressions import Symbol
-from nl_expr.logic import Implication
+from nl_expr.logic import Conjunction, Implication
 from nl_expr.logic.expression_processing import extract_conjuncts
 from nl_expr.exceptions import (
     ForbiddenExpressionError,
@@ -775,6 +775,18 @@ def test_an_expression_in_an_aggregate_is_named_by_an_equality():
     assert extract_conjuncts(walked.antecedent)[1:] == (
         EQ(name, rule.consequent.args[1].args[0]),
     )
+
+
+def test_a_tuple_in_the_head_is_named_beside_the_atoms():
+    """The body of ``h((1, x)) <- d(x), d2(x, y)`` has no conjunction in
+    its conjuncts."""
+    walked = Desugar().walk(
+        parser("h((1, x)) :- d(x), d2(x, y)").formulas[0]
+    )
+
+    conjuncts = extract_conjuncts(walked.antecedent)
+    assert len(conjuncts) == 3
+    assert not any(isinstance(c, Conjunction) for c in conjuncts)
 
 
 @pytest.mark.parametrize("aggregate", ["sum(y)", "sum(y - mean(y))"])
