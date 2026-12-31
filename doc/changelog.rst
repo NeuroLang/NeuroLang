@@ -36,6 +36,11 @@ Unreleased
 
 **Breaking changes:**
 
+- A variable cannot be named like a function, of the engine or registered
+  with ``add_symbol``, as ``count``, ``sum`` or ``exp``: a Datalog program,
+  or an imported module, with such a rule, query or constraint is refused,
+  naming the variable to rename. A deterministic rule with such a variable
+  failed with a *TypeError*; some probabilistic rules read it as a variable.
 - A rule or query cannot use one name for both a predicate and a variable, as
   ``b`` in ``exists(b; b(b))`` or ``study`` in ``ans(study) :- study(study)``:
   a Datalog program with such a rule is refused, naming the variable to rename.
