@@ -202,13 +202,13 @@ def test_aggregate_ranges_over_the_other_variables(engine, program):
 
 
 @pytest.mark.parametrize("program, expected", [
-    ("ans(one, sum(x)) :- d2(one, x), exists(g; k(g)).", {(1, 3), (2, 4)}),
+    ("ans(one, sum(x)) :- d2(one, x), exists(g; k(g)).", {(1, 3)}),
     ("ans(sum(one)) :- exists(g; d2(g, one)).", {(6,)}),
 ])
 def test_aggregate_of_a_variable_named_as_a_session_constant(
     program, expected
 ):
-    """It is a variable, as in a body without an ``exists``."""
+    """It is a variable only where it is aggregated."""
     nl = NeurolangPDL()
     nl.add_tuple_set([(1, 1), (1, 2), (2, 1), (2, 3)], name="d2")
     nl.add_tuple_set([(1,), (2,)], name="k")

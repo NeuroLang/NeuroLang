@@ -10,6 +10,7 @@ import pytest
 
 from nl_expr.exceptions import NeuroLangException
 from ...frontend import NeurolangDL, NeurolangPDL
+from ...regions import Region, SphericalVolume
 
 Q = {("a",): 0.5, ("b",): 0.4}
 LINKS = {("a", "b"): 0.5, ("b", "c"): 0.3, ("z", "c"): 0.2, ("c", "a"): 0.6}
@@ -184,3 +185,95 @@ def test_facts_and_rules_of_separate_programs_are_refused(
 
     with pytest.raises(NeuroLangException, match=message):
         nl.execute_datalog_program(second)
+
+
+@pytest.mark.parametrize("engine", [NeurolangDL, NeurolangPDL])
+def test_a_fact_written_again_after_a_query_counts_once(engine):
+    nl = engine()
+    nl.add_tuple_set([(9,), (1,)], name="em")
+
+    def solve(query):
+        with nl.scope:
+            return [tuple(row) for row in nl.execute_datalog_program(query)]
+
+    assert solve("ans(sum(x)) :- em(x)") == [(10,)]
+    nl.execute_datalog_program("em(9)")
+    assert sorted(solve("ans(x) :- em(x)")) == [(1,), (9,)]
+    assert solve("ans(sum(x)) :- em(x)") == [(10,)]
+    nl.execute_datalog_program("em(2)\nem(2)")
+    assert solve("ans(sum(x)) :- em(x)") == [(12,)]
+
+
+def test_a_region_of_another_kind_written_after_a_query():
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(SphericalVolume((0, 0, 0), 2),)], name="em")
+    box = Region((0, 0, 0), (1, 1, 1))
+    for _ in range(2):
+        with nl.scope:
+            nl.execute_datalog_program("ans(count(x)) :- em(x)")
+        with nl.environment as e:
+            e.em[box] = True
+    with nl.scope:
+        result = nl.execute_datalog_program("ans(count(x)) :- em(x)")
+        assert [tuple(row) for row in result] == [(2,)]
+
+
+def _em(nl):
+    return {tuple(row) for row in nl.execute_datalog_program("ans(x) :- em(x)")}
+
+
+@pytest.mark.parametrize("engine", [NeurolangDL, NeurolangPDL])
+@pytest.mark.parametrize("define", [
+    lambda nl: nl.add_tuple_set([(9,)], name="em"),
+    lambda nl: nl.execute_datalog_program("em(9)"),
+])
+def test_the_facts_of_a_scope_go_with_it(engine, define):
+    nl = engine()
+    define(nl)
+    with nl.scope:
+        nl.execute_datalog_program("em(1)\nem(2)")
+        with nl.scope:
+            nl.execute_datalog_program("em(3)")
+            assert _em(nl) == {(9,), (1,), (2,), (3,)}
+            nl.execute_datalog_program("em(3)")
+            assert len(nl.symbol_table["em"].value) == 4
+        assert _em(nl) == {(9,), (1,), (2,)}
+    assert _em(nl) == {(9,)}
+    with pytest.raises(NeuroLangException):
+        with nl.scope:
+            nl.execute_datalog_program("em(1)")
+            nl.execute_datalog_program("em(x) :- em(x)")
+    assert _em(nl) == {(9,)}
+    nl.execute_datalog_program("em(4)")
+    assert _em(nl) == {(9,), (4,)}
+
+
+def test_facts_of_a_scope_share_the_relation_of_the_enclosing_one():
+    """It is copied once, the first fact, and its rows never."""
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(9,)], name="em")
+    outer = nl.symbol_table["em"]
+    with nl.scope:
+        nl.execute_datalog_program("em(1)")
+        inner = nl.symbol_table["em"]
+        nl.execute_datalog_program("em(2)")
+        assert nl.symbol_table["em"] is inner
+        assert inner.type == outer.type
+        assert inner.value.row_type == outer.value.row_type
+    assert nl.symbol_table["em"] is outer
+
+
+def test_probabilistic_facts_of_a_later_program():
+    """They add to the only one of an earlier program; those of a relation
+    are refused, as a single one is, and leave it as it was."""
+    nl = _engine()
+    with pytest.raises(NeuroLangException, match="with .drop q"):
+        nl.execute_datalog_program("0.4::q('c')\n0.3::q('d')")
+    nl.execute_datalog_program("0.5::k('a')")
+    nl.execute_datalog_program("0.4::k('b')\n0.3::k('c')")
+    for name, expected in (
+        ("q", Q), ("k", {("a",): 0.5, ("b",): 0.4, ("c",): 0.3}),
+    ):
+        with nl.scope:
+            result = nl.execute_datalog_program(f"ans(x, PROB) :- {name}(x)")
+        assert {r[:-1]: r[-1] for r in result} == pytest.approx(expected)

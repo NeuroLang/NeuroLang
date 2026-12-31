@@ -92,6 +92,50 @@ Unreleased
 
 **Bug fixes:**
 
+- A module sees the values that the program importing it names below the
+  import: with ``h(x) :- d(x), (x == w)`` in a module, ``.import("m.dl")``
+  followed by ``w := 2`` gave all of ``d``.  A variable of the module with
+  the name of such a value is now the value, as it was with the ``:=`` above
+  the import.
+- A fact written again after a query counts once: with ``em(9)`` written
+  twice, a query between them, ``sum(x)`` gave 18.
+- A fact written in ``with nl.scope:`` goes with the scope: added to a
+  relation that existed before the block, it stayed after it.
+- An aggregate inside a tuple of a head is that of a group:
+  ``ans((n, count(k))) :- pet(n, k)`` counted the letters of each ``k``. In
+  the body of a rule, as ``(count(k) > 2)``, it is refused, with the
+  ``AGGREGATE`` form to write.
+- A constant of the session in the head of a rule is its value also beside an
+  aggregate or ``PROB``: with ``one`` = 1, ``ans(one, PROB) :- p(one)`` listed
+  every row of ``p``. A rule or query of a program with such a name in its
+  head and in its body gives a warning: it is no variable.
+- A stored rule keeps its variables when the session gives a value to the name
+  of one later: with ``h(w, y) :- d2(w, y), d2(w, z)`` and then ``w := 2``,
+  ``ans(v) :- h(1, v)`` had no row.
+- The functions of the engines, as ``ucase`` and ``strlen``, are applied to
+  each value in the head of a rule, not to the column of a group.
+- A Python function annotated with single values, as ``inc(x: int) -> int``, is
+  applied to each value in the head of a rule: ``ans(g, inc(x)) :- d2(g, x)``
+  had an array in a cell. In ``AGGREGATE`` it is refused, and so is a function
+  without annotations that gives several values for a group.
+- The negation of a class or property in the body of a constraint
+  follows the option ``negation="open"`` of its ontology, as in a rule; it
+  was read as ``closed``.
+- A constraint with a repeated unnamed value, ``(d(x)) -: t(x, z, z)``,
+  gives the rows of ``t(x, y, y)``; it gave none.
+- A rule with a tuple in its head, ``q((1, x)) :- r(z, y), d(x)``, reads
+  the predicates of constraints; it gave no row.
+- Several probabilistic facts of a predicate that has a relation are refused,
+  as a single one is: ``0.4::p(2)`` and ``0.3::p(3)`` replaced the facts ``p``
+  had from an earlier program. They add to a single fact written before.
+- A constraint gives all its rows to a query with a variable named as one that
+  the rewriting makes, as the ``x2`` of ``r(u, y), r(v, w), e(x2)`` with
+  ``(d(x)) -: r(x, z)``, and so does one with such a pair of variables, as
+  ``(t(x, x1)) -: g(x, x1, z)``, which gave none.
+- In the REPL, the probabilistic facts given with a query are local to it, as
+  its rules are: ``0.5::p(1)`` and ``0.4::p(2)`` with a query left a relation
+  ``p`` of two columns.  After ``.drop p``, for a ``p`` with probabilistic
+  facts, every query failed.
 - A constraint of a predicate that also has a rule is applied: with
   ``(d(x)) -: c(x)`` and ``c(x) :- e(x)``, a query of ``c`` gave the rows of
   the rule only.
@@ -100,6 +144,9 @@ Unreleased
 - An aggregate over a predicate of a constraint reads a value once per
   binding of the body, as over one of a rule: ``sum(x)`` took equal values
   once.
+- A predicate with a rule whose head has a constant, as ``r(x, k) :- d(x),
+  (k == 'a')``, and others is queried with all its rules; one with a negated
+  atom of ``k`` was refused.
 - An aggregate without a variable in a condition, ``x > count()``, or in
   ``EXPECT[count(); ...]``, is refused with a message that names it; it
   counted 0.
@@ -130,6 +177,16 @@ Unreleased
 - ``rdf:type(x, k)`` with a class named by its label has the instances of
   the subclasses also when another atom reads the class, as
   ``rdfs:label(k, l)``.
+- Several named queries, ``ans[a](x)`` and ``ans[b](x)``, and ``solve_all``
+  read the instances that the files and ``rdf:type`` give a class, as a query
+  does; they had none. A class without instances that is given in a query,
+  ``p(x) // ex:Dean(x)``, has no row; it was an unknown symbol.
+- A class named in ``rdf:type(x, k)`` by its label, or by its IRI in the atom,
+  ``rdf:type(x, <http://ex.org/Dean>)``, has the instances of the subclasses
+  also with several such atoms, in ``PROB[...]`` and the other brackets, on
+  each side of ``//``, in ``|`` and in ``~``. It had only the types stated.
+- A class that a query, a rule or a constraint written in Python names by its
+  label has the instances of its subclasses, as in the text of a program.
 - ``why`` explains a row of a predicate with an aggregate and other rules
   by a rule that gives this row, not by the aggregate when it does not.
 - ``exists`` in the body of a rule with a computed probability,
@@ -138,6 +195,9 @@ Unreleased
   message.
 - A comparison of two constants in a query, ``~p(1) // (2 > 1)``, is a
   condition; it was an internal error.
+- A negation of several atoms of which one has no variable, beside a
+  disjunction, as ``(d(x) | e(x)), ~(f(x) & g('a'))``, is computed; it was
+  refused with *the variable x of the head does not occur in the body*.
 - ``EXPECT[...]`` can stand beside ``rdf:type(x, k)`` in a body, as
   ``PROB[...]`` does; it was refused with *No match for EXPECT*.
 - ``contains(roi, v)`` with a region of the session can be used in a rule with
