@@ -148,6 +148,8 @@ def find_separator_variables(query, symbol_table):
     This algorithm assumes that Q1 can't be split into independent
     formulas.
 
+    The query is returned in that form only if it has such a variable.
+
     .. [1] Dalvi, N. & Suciu, D. The dichotomy of probabilistic inference
     for unions of conjunctive queries. J. ACM 59, 1–87 (2012).
     .. [2] Suciu, D. Probabilistic Databases for All. in Proceedings of the
@@ -183,9 +185,10 @@ def find_separator_variables(query, symbol_table):
         else:
             separator_variables.add(var)
 
-    query = convert_to_pnf_with_dnf_matrix(query)
-    query = PQD.walk(query)
-    return separator_variables - exclude_variables, query
+    separator_variables -= exclude_variables
+    if separator_variables:
+        query = PQD.walk(convert_to_pnf_with_dnf_matrix(query))
+    return separator_variables, query
 
 
 def extract_probabilistic_root_variables(formulas, symbol_table):

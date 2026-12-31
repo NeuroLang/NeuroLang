@@ -35,7 +35,6 @@ from nl_expr.logic.transformations import (
     PushExistentialsDown,
     RemoveDuplicatedConjunctsDisjuncts,
     RemoveTrivialOperations,
-    RemoveUniversalPredicates,
     convert_to_pnf,
     convert_to_pnf_with_dnf_matrix,
 )
@@ -472,7 +471,7 @@ def unify_existential_variables(query):
     """
     original_query = query
     query = convert_to_pnf_with_dnf_matrix(query)
-    query = RTO.walk(RemoveUniversalPredicates().walk(query))
+    query = RTO.walk(query)
     variables_to_project = extract_logic_free_variables(query)
     while isinstance(query, ExistentialPredicate):
         query = query.body

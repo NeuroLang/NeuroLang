@@ -17,6 +17,7 @@ from nl_expr.logic import (
     ExistentialPredicate,
     Implication,
     Union,
+    UniversalPredicate,
 )
 from nl_expr.logic.expression_processing import (
     extract_logic_atoms,
@@ -26,8 +27,9 @@ from nl_expr.logic.transformations import (
     MakeExistentialsImplicit,
     convert_to_pnf_with_dnf_matrix,
 )
-from .. import dalvi_suciu_lift
+from .. import dalvi_suciu_lift, transforms
 from ..cplogic.program import CPLogicProgram
+from ..dalvi_suciu_lift import separators
 from ..transforms import unify_existential_variables
 
 ans = Symbol("ans")
@@ -108,3 +110,38 @@ def test_union_with_shared_relations_is_not_lifted_wrongly():
         dalvi_suciu_lift.solve_succ_query(
             Implication(ans(), Z()), cpl_program
         )
+
+
+def test_the_steps_are_not_exponential_in_the_quantifiers(monkeypatch):
+    """∀x0 ∃x1 ∀x2 ... ((R ∨ S) ∧ (R ∨ Z)) is not a union below
+    existentials: it is returned as it is, and twice the quantifiers take
+    at most four times the steps."""
+    steps = []
+    walk = transforms.RTO.walk
+    monkeypatch.setattr(
+        transforms.RTO, "walk", lambda e: steps.append(e) or walk(e)
+    )
+
+    def steps_of(n_quantifiers):
+        steps.clear()
+        variables = [Symbol(f"x{i}") for i in range(n_quantifiers)]
+        query = Conjunction((
+            Disjunction((R(*variables), S(*variables))),
+            Disjunction((R(*variables), Z(*variables))),
+        ))
+        for i, variable in reversed(list(enumerate(variables))):
+            quantifier = ExistentialPredicate if i % 2 else UniversalPredicate
+            query = quantifier(variable, query)
+        assert unify_existential_variables(query) is query
+        return len(steps)
+
+    assert 0 < steps_of(8) <= 4 * steps_of(4)
+
+
+def test_a_query_without_separator_is_not_rewritten(monkeypatch):
+    """∃x, y R(x, y) ∧ R(y, x) has no separator variable."""
+    monkeypatch.setattr(separators, "PQD", None)
+    variables, _ = dalvi_suciu_lift.find_separator_variables(
+        _closed(Conjunction((R(x, y), R(y, x)))), {}
+    )
+    assert variables == set()
