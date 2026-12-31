@@ -1,5 +1,6 @@
 import logging
 from contextlib import suppress
+from functools import reduce
 from itertools import chain
 
 from ... import relational_algebra_provenance as rap
@@ -23,7 +24,6 @@ from nl_expr.logic import (
     Implication,
     Negation,
 )
-from ...relational_algebra import str2columnstr_constant
 from nl_expr.logic.expression_processing import (
     extract_conjuncts,
     extract_logic_atoms,
@@ -85,11 +85,7 @@ from ..transforms import (
 
 from .. import dalvi_suciu_lift as _package
 from .at_least import AtLeastOutsideAFilter
-from .choices import (
-    _exclusive_disjuncts_plan,
-    disjoint_union_plan,
-    exclusivity_components,
-)
+from .choices import _exclusive_disjuncts_plan
 from .components import (
     components_plan,
     components_sharing_free_variables,
@@ -209,23 +205,17 @@ def _solve_succ_query_on(
         # the sum of the answers of the groups.
         groups = _exclusive_groups(
             RTO.walk(standardise_apart(flat_query_body)),
-            query.consequent.args
+            set(query.consequent.args)
         )
         if groups is None:
             raise
-    plan = disjoint_union_plan(
-        [
-            _lift_flat_query(
-                query, group, cpl_program, False, partly_merged
-            )
-            for group in groups
-        ],
-        tuple(str2columnstr_constant(v.name) for v in query.consequent.args)
-    )
+    # The union of provenance sets adds the probabilities of equal rows.
     return generate_provenance_query_solver(
-        {}, run_relational_algebra_solver,
-        solver_class=ExtendedRAPToRAWalker
-    ).walk(plan)
+        {}, run_relational_algebra_solver
+    ).walk(reduce(rap.Union, [
+        _lift_flat_query(query, group, cpl_program, False, partly_merged)
+        for group in groups
+    ]))
 
 
 def _lift_flat_query(
@@ -318,24 +308,13 @@ def _lift_flat_query(
 
 
 def _exclusive_groups(formula, answer_variables):
-    """The disjunctions of the disjuncts of `formula` that fall into two or
-    more groups, any two disjuncts of different groups being exclusive for
-    each value of the `answer_variables`, otherwise None. Then
-    P[Q] is the sum of the probabilities of the groups, see "Exclusive
-    disjuncts" in ``doc/probabilistic_lifting.rst``.
+    """The disjunctions of the groups of disjuncts of `formula`, two or
+    more, such that disjuncts of different groups are exclusive, or None,
+    see "Exclusive disjuncts" in ``doc/probabilistic_lifting.rst``.
 
     Two disjuncts are exclusive when one has a conjunct `¬N`, with no
-    variable but answer ones, and the conjuncts of the other imply `N`.
-    Only an `N` and conjuncts without any negation are compared."""
-    if not (
-        isinstance(formula, Disjunction) and
-        all(isinstance(v, Symbol) for v in answer_variables) and
-        len(set(answer_variables)) == len(answer_variables) and
-        all(
-            set(answer_variables) <= extract_logic_free_variables(disjunct)
-            for disjunct in formula.formulas
-        )
-    ):
+    variable but answer ones, and the conjuncts of the other imply `N`."""
+    if not isinstance(formula, Disjunction):
         return None
     conjuncts = [
         extract_conjuncts(existential_variables_and_body(disjunct)[1])
@@ -348,8 +327,8 @@ def _exclusive_groups(formula, answer_variables):
         )
 
     def implies(premises, formula):
-        # The containment expands both into disjunctive normal form.
-        # A pair over the bound is not proved, another one may be.
+        # The containment expands both into disjunctive normal form, a
+        # pair too large for it is not proved.
         try:
             verify_the_expansion_is_bounded(
                 Conjunction((formula,) + premises), DNF_SIZE
@@ -363,17 +342,15 @@ def _exclusive_groups(formula, answer_variables):
         return bool(premises) and any(
             isinstance(f, Negation) and
             negation_free(f.formula) and
-            extract_logic_free_variables(f) <= set(answer_variables) and
+            extract_logic_free_variables(f) <= answer_variables and
             implies(premises, f.formula)
             for f in first
         )
 
-    components = exclusivity_components(
-        conjuncts,
-        lambda first, second: (
-            refutes(first, second) or refutes(second, first)
-        )
-    )
+    components = connected_components(np.array([
+        [not (refutes(i, j) or refutes(j, i)) for j in conjuncts]
+        for i in conjuncts
+    ]))
     if len(components) < 2:
         return None
     return [

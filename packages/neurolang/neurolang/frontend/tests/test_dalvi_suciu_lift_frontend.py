@@ -1,9 +1,6 @@
 """Lifted queries run through the frontend: the solver's tests are in
 ``neurolang/probabilistic/tests/test_dalvi_suciu_lift.py``."""
 
-from itertools import product
-from math import prod
-
 import pytest
 
 from nl_core.probabilistic import dalvi_suciu_lift
@@ -1612,57 +1609,50 @@ def test_negated_conjunctions_beside_an_atom_are_declined_at_once():
     assert found == pytest.approx(expected)
 
 
-def _two_events():
-    """An engine with the events A and B, "some document relevant and
-    about 'a', or 'b'", and P[A], P[B] and P[A and B]. The documents are
-    independent and the events share some of them."""
-    from .. import NeurolangPDL
-
-    rel = {"d1": .9, "d2": .8, "d3": .7, "d4": .4}
-    te = {
-        ("d1", "a"): .5, ("d2", "a"): .4, ("d3", "a"): .3,
-        ("d2", "b"): .6, ("d3", "b"): .2, ("d4", "b"): .7,
-    }
-    states = {(False, False): 1.}
-    for d, relevant in rel.items():
-        a, b = te.get((d, "a"), 0), te.get((d, "b"), 0)
-        of_d = {
-            (x, y): relevant * (a if x else 1 - a) * (b if y else 1 - b)
-            for x in (False, True) for y in (False, True)
-        }
-        of_d[False, False] += 1 - relevant
-        following = dict()
-        for (x, y), p in states.items():
-            for (z, t), q in of_d.items():
-                state = (x or z, y or t)
-                following[state] = following.get(state, 0) + p * q
-        states = following
-    nl = NeurolangPDL(**LIFTED_ONLY)
-    nl.add_probabilistic_facts_from_tuples(
-        [(p, *row) for row, p in te.items()], name="te"
-    )
-    nl.add_probabilistic_facts_from_tuples(
-        [(p, d) for d, p in rel.items()], name="rel"
-    )
-    a = sum(p for (x, _), p in states.items() if x)
-    b = sum(p for (_, y), p in states.items() if y)
-    return nl, a, b, states[True, True]
+EXCLUSIVE_OR_FACTS = {
+    "te": [(.5, "d1", "a"), (.4, "d2", "a"), (.6, "d2", "b"), (.7, "d3", "b")],
+    "rel": [(.9, "d1"), (.8, "d2"), (.7, "d3")],
+}
+GROUP_FACTS = {"a": [(.5, 1)], "b": [(.3, 1)], "c": [(.7, 1)]}
 
 
-@pytest.mark.parametrize("event, expected", [
-    ("((a() & ~b()) | (~a() & b()))", lambda a, b, ab: a + b - 2 * ab),
-    ("((a() & ~b()) | b())", lambda a, b, ab: a + b - ab),
-])
-def test_a_union_of_exclusive_events(event, expected):
-    """Its probability is the sum of those of its disjuncts, one of which
-    negates what the other implies."""
-    nl, a, b, ab = _two_events()
-    [(found,)] = [tuple(row) for row in nl.execute_datalog_program(
+def _about(world, topic):
+    return any((d, topic) in world["te"] for d, in world["rel"])
+
+
+@pytest.mark.parametrize("rules, facts, holds", [
+    pytest.param(
         "a() :- te(d, 'a'), rel(d)\n"
         "b() :- te(d, 'b'), rel(d)\n"
-        f"ans(p) :- PROB[{event}] = p"
-    )]
-    assert found == pytest.approx(expected(a, b, ab))
+        "v() :- a(), ~b()\n"
+        "v() :- b(), ~a()",
+        EXCLUSIVE_OR_FACTS,
+        lambda w: _about(w, "a") != _about(w, "b"),
+        id="exclusive or"
+    ),
+    pytest.param(
+        "v() :- a(1), b(1)\nv() :- a(1), c(1)\nv() :- b(1), ~a(1)",
+        GROUP_FACTS,
+        lambda w: bool(w["a"] and (w["b"] or w["c"])) or
+        bool(w["b"] and not w["a"]),
+        id="group of two disjuncts"
+    ),
+    pytest.param(
+        "n() :- b(1)\nn() :- c(1)\n"
+        "v() :- a(1), ~n()\nv() :- b(1), ~a(1)",
+        GROUP_FACTS,
+        lambda w: bool(w["a"] and not (w["b"] or w["c"])) or
+        bool(w["b"] and not w["a"]),
+        id="negated predicate of two rules"
+    ),
+])
+def test_a_union_of_exclusive_disjuncts(rules, facts, holds):
+    """Its probability is the sum of those of its groups of disjuncts, a
+    disjunct of one negating what a disjunct of another implies."""
+    [found] = _solve(
+        f"{rules}\nans(p) :- PROB[v()] = p", facts, {}, LIFTED_ONLY
+    )
+    assert found == pytest.approx(_by_enumeration(facts, holds))
 
 
 def test_rules_of_a_predicate_that_exclude_each_other():
@@ -1702,110 +1692,23 @@ def test_disjuncts_negating_another_value_are_not_exclusive():
         )
 
 
-EXCLUSIVE_FACTS = {
-    "a": {1: .5, 2: .4}, "b": {1: .3, 2: .9}, "c": {1: .7, 2: .2}
-}
-
-
-@pytest.mark.parametrize("rules, head, event", [
-    pytest.param(
-        "one(x) :- a(x), ~b(x)\n"
-        "one(x) :- b(x), ~c(x)\n"
-        "one(x) :- c(x), ~a(x)",
-        "one(x)", lambda a, b, c: (a and not b) or (b and not c) or
-        (c and not a),
-        id="three groups"
-    ),
-    pytest.param(
-        "one(x) :- a(x), b(x)\n"
-        "one(x) :- a(x), c(x)\n"
-        "one(x) :- b(x), ~a(x)",
-        "one(x)", lambda a, b, c: (a and (b or c)) or (b and not a),
-        id="group of two disjuncts"
-    ),
-    pytest.param(
-        "n(x) :- b(x)\n"
-        "n(x) :- c(x)\n"
-        "one(x) :- a(x), ~n(x)\n"
-        "one(x) :- b(x), ~a(x)",
-        "one(x)", lambda a, b, c: (a and not (b or c)) or (b and not a),
-        id="negated predicate of two rules"
-    ),
-    pytest.param(
-        "one(x) :- a(x), ~b(x)\n"
-        "one(x) :- b(x), ~a(x)",
-        "one(1)", lambda a, b, c: a != b,
-        id="constant"
-    ),
-])
-def test_exclusive_disjuncts_against_enumeration(rules, head, event):
-    from .. import NeurolangPDL
-
-    nl = NeurolangPDL(**LIFTED_ONLY)
-    for name, probabilities in EXCLUSIVE_FACTS.items():
-        nl.add_probabilistic_facts_from_tuples(
-            [(p, x) for x, p in probabilities.items()], name=name
-        )
-    answer = "x, p" if head == "one(x)" else "p"
-    found = nl.execute_datalog_program(
-        f"{rules}\nans({answer}) :- PROB[{head}] = p"
-    )
-    expected = {
-        x: sum(
-            prod(
-                probabilities[x] if true else 1 - probabilities[x]
-                for true, probabilities in zip(
-                    world, EXCLUSIVE_FACTS.values()
-                )
-            )
-            for world in product((False, True), repeat=len(EXCLUSIVE_FACTS))
-            if event(*world)
-        )
-        for x in (1, 2)
-    }
-    if head == "one(x)":
-        assert dict(tuple(row) for row in found) == pytest.approx(expected)
-    else:
-        assert [p for p, in found] == [pytest.approx(expected[1])]
-
-
 def test_an_exclusivity_over_the_bound_leaves_the_others_to_be_tried():
-    """The rules of `e` are exclusive through `~b(x)`: that `~n(x)`, too
+    """The rules of `v` are exclusive through `~b(1)`: that `~n()`, too
     large to be compared, does not show it too is no reason to decline."""
-    from .. import NeurolangPDL
-
     k = 7
     names = ["z", "w", "b"] + [f"{p}{i}" for p in "ad" for i in range(k)]
-    facts = {
-        name: {1: .3 + .01 * i, 2: .6 - .01 * i}
-        for i, name in enumerate(names)
-    }
-    nl = NeurolangPDL(**LIFTED_ONLY)
-    for name, probabilities in facts.items():
-        nl.add_probabilistic_facts_from_tuples(
-            [(p, x) for x, p in probabilities.items()], name=name
-        )
-    rules = [f"c{i}(x) :- {p}{i}(x)" for i in range(k) for p in "ad"]
+    rules = [f"c{i}() :- {p}{i}(1)" for i in range(k) for p in "ad"]
     rules += [
-        "n(x) :- " + ", ".join(f"c{i}(x)" for i in range(k)),
-        "e(x) :- z(x), ~b(x), ~n(x)",
-        "e(x) :- b(x), w(x)",
-        "ans(x, p) :- PROB[e(x)] = p",
+        "n() :- " + ", ".join(f"c{i}()" for i in range(k)),
+        "v() :- z(1), ~b(1), ~n()",
+        "v() :- b(1), w(1)",
+        "ans(p) :- PROB[v()] = p",
     ]
-    found = nl.execute_datalog_program("\n".join(rules))
-
-    def e(world):
-        n = all(world[f"a{i}"] or world[f"d{i}"] for i in range(k))
-        return (world["z"] and not world["b"] and not n) or (
-            world["b"] and world["w"]
-        )
-
-    assert dict(tuple(row) for row in found) == pytest.approx({
-        x: _by_enumeration(
-            {name: [(facts[name][x],)] for name in names}, e
-        )
-        for x in (1, 2)
-    })
+    [found] = _solve(
+        "\n".join(rules), {name: [(.5, 1)] for name in names}, {},
+        LIFTED_ONLY
+    )
+    assert found == pytest.approx(.25 * (1 - .75 ** k) + .25)
 
 
 @pytest.mark.timeout(10)

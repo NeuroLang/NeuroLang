@@ -1793,16 +1793,9 @@ Exclusive disjuncts
 
    Two disjuncts are exclusive too when one has a conjunct
    :math:`\lnot N`, with no variable but answer ones, and the conjuncts
-   of the other imply :math:`N` (``is_contained``), as in the exclusive
-   or :math:`(A \land \lnot B) \lor (B \land \lnot A)`, which is not
-   unate. :math:`N` and the conjuncts used as premises have no negation,
-   and the size of their normal form is bounded
-   (:ref:`bound-of-the-expansions`). The answer variables are distinct
-   symbols, free in every disjunct. Only a union that is the whole query,
-   after it has been declined, is split, not a union within a
-   conjunction or a condition: each group is solved as a query of its
-   own and the answers are added up as above. A group is not split
-   again, as it is a connected component.
+   of the other imply :math:`N`, neither having a negation, as in
+   :math:`(A \land \lnot B) \lor (B \land \lnot A)`. Such a union, if it
+   is the whole query and is declined, is solved group by group.
 
    *Bayesian networks.* Let the probability table of each node :math:`Y`
    of a network be given by one choice :math:`C_{Y, \bar c}` per value
@@ -3076,13 +3069,10 @@ Exclusive disjuncts
    quantifier or a disjunction is not implied by the disjunct.
 
    For a conjunct :math:`\lnot N` of :math:`Q_i`, a world satisfying
-   :math:`Q_j\theta` satisfies the conjuncts of :math:`Q_j` without
-   negation for :math:`\theta` and some values of its quantified
-   variables, so :math:`N\theta`, as they imply :math:`N`
-   (``is_contained``, sound on formulas without negation, the only ones
-   given to it). One satisfying :math:`Q_i\theta` satisfies
-   :math:`\lnot N\theta`, as :math:`N` has no quantified variable of
-   :math:`Q_i` free. No world satisfies both.
+   :math:`Q_j\theta` satisfies conjuncts of :math:`Q_j` which imply
+   :math:`N\theta` (``is_contained``), and one satisfying
+   :math:`Q_i\theta` satisfies :math:`\lnot N\theta`. No world satisfies
+   both.
 
    *Groups.* Two disjuncts of different groups are exclusive, otherwise
    an edge of the graph would join them. For groups :math:`g \neq h`,
