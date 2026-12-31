@@ -207,8 +207,8 @@ def is_safe_range(expression):
         return False
 
 
-def range_restricted_variables(e):
-    return RangeRestrictedVariables().walk(e)
+def range_restricted_variables(e, symbol_table=None):
+    return RangeRestrictedVariables(symbol_table).walk(e)
 
 
 class RangeRestrictedVariables(WalkLogicProgramAggregatingSets):
@@ -228,10 +228,17 @@ class RangeRestrictedVariables(WalkLogicProgramAggregatingSets):
     Also, if an existentially quantified variable is not restricted in the body
     of its predicate then the expression does not have a restricted range. This
     also counts for existentials inside negations.
+
+    With a *symbol_table*, its functions, and comparisons, restrict none.
     """
+
+    def __init__(self, symbol_table=None):
+        self.symbol_table = symbol_table
 
     @add_match(FunctionApplication)
     def function(self, exp):
+        if self.symbol_table is not None:
+            return set(_restricted_variables((exp,), self.symbol_table))
         return set([a for a in extract_logic_free_variables(exp) if isinstance(a, Symbol)])
 
     @add_match(Negation)
@@ -250,7 +257,7 @@ class RangeRestrictedVariables(WalkLogicProgramAggregatingSets):
     @add_match(ExistentialPredicate)
     def existential(self, exp):
         r = self.walk(exp.body)
-        if exp.head in r:
+        if exp.head in r or self.symbol_table is not None:
             return r - {exp.head}
         # This better could be a return value
         raise NeuroLangException(
@@ -305,7 +312,7 @@ def convert_srnf_to_horn_clauses(head, expression, symbol_table=None):
             )
         )
 
-    stack = [(head, expression, set())]
+    stack = [(head, expression, set(), ())]
     processed = []
     # The heads of the auxiliary queries do not restrict the variables of
     # their subqueries: an auxiliary query would then depend on itself,
@@ -314,17 +321,34 @@ def convert_srnf_to_horn_clauses(head, expression, symbol_table=None):
     converter = ConvertSRNFToHornClause()
 
     while stack:
-        head, exp, restrictive_atoms = stack.pop()
+        head, exp, restrictive_atoms, bound = stack.pop()
         body, remainder = converter.walk(exp)
         body = _restrict_variables(
             head, body, restrictive_atoms, symbol_table
         )
+        # a disjunction beside this one that restricts all its variables
+        # reads no other: it can restrict those that no atom does
+        missing = extract_logic_free_variables(
+            head
+        ) - _restricted_variables(body, symbol_table)
+        body = tuple(
+            atom for atom in bound
+            if not missing.isdisjoint(extract_logic_free_variables(atom))
+        ) + body
         auxiliary_heads |= {r[0].functor for r in remainder}
         restrictive_atoms = restrictive_atoms | {
             atom for atom in _restrictive_atoms(body, symbol_table)
             if atom.functor not in auxiliary_heads
         }
-        remainder = [r + (restrictive_atoms,) for r in remainder]
+        bound = tuple(
+            atom for atom in body if atom in dict(remainder) and all(
+                range_restricted_variables(
+                    exp, symbol_table
+                ).issuperset(atom.args)
+                for new_head, exp in remainder if new_head == atom
+            )
+        )
+        remainder = [r + (restrictive_atoms, bound) for r in remainder]
         processed.append(_to_horn_clause(head, body))
         stack += remainder
 

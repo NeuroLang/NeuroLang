@@ -171,6 +171,9 @@ Unreleased
   message.
 - A comparison of two constants in a query, ``~p(1) // (2 > 1)``, is a
   condition; it was an internal error.
+- A negation of several atoms of which one has no variable, beside a
+  disjunction, as ``(d(x) | e(x)), ~(f(x) & g('a'))``, is computed; it was
+  refused with *the variable x of the head does not occur in the body*.
 - ``EXPECT[...]`` can stand beside ``rdf:type(x, k)`` in a body, as
   ``PROB[...]`` does; it was refused with *No match for EXPECT*.
 - ``contains(roi, v)`` with a region of the session can be used in a rule with
