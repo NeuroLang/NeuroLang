@@ -87,11 +87,20 @@ def _exclusive_disjuncts_plan(disjunction, symbol_table):
         ]
         for disjunct in disjunction.formulas
     ]
+    if not union_has_the_same_columns(disjunction):
+        return None
+    possible = tuple(
+        disjunct for disjunct, own in zip(disjunction.formulas, atoms)
+        if not are_exclusive(own, own)
+    )
+    if 0 < len(possible) < len(atoms):
+        # A disjunct with two tuples of a choice is false.
+        return _package.dalvi_suciu_lift(Disjunction(possible), symbol_table)
     groups = connected_components(np.array([
         [not are_exclusive(first, second) for second in atoms]
         for first in atoms
     ]))
-    if len(groups) < 2 or not union_has_the_same_columns(disjunction):
+    if len(groups) < 2:
         return None
     attributes = tuple(
         str2columnstr_constant(v.name)

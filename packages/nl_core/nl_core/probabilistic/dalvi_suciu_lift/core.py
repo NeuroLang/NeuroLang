@@ -51,6 +51,7 @@ from ..expression_processing import (
     ChoicesGivenAsserted,
     NegatedChoicesAsOtherTuples,
     UnifyChoicesInNegations,
+    are_exclusive,
     lift_optimization_for_choice_predicates,
 )
 from ..probabilistic_ra_utils import (
@@ -109,7 +110,7 @@ from .dependent_negations import (
     lift_with_dependent_negations,
 )
 from .disjoint_separator import disjoint_separator
-from .helpers import AACN, PQD, RTO
+from .helpers import AACN, GC, PQD, RTO, RUP
 from .query_checks import (
     _clauses_are_range_restricted,
     _fails_the_checks,
@@ -539,15 +540,36 @@ def dalvi_suciu_lift(rule, symbol_table):
     if has_safe_plan:
         return res
 
-    # Before the normal forms, which can be much larger than a union.
-    disjunction = PQD.walk(rule)
-    if isinstance(disjunction, Disjunction):
-        plan = _exclusive_disjuncts_plan(disjunction, symbol_table)
-        # Otherwise the rules below are tried on the query as it is.
-        if plan is not None and _package.is_pure_lifted_plan(plan):
-            return plan
-
     deterministic_symbols = extract_deterministic_symbols(rule, symbol_table)
+    atoms = extract_logic_atoms(rule)
+    if are_exclusive(atoms, atoms):
+        # Otherwise the rules below are tried on the query as it is.
+        with suppress(NonLiftableException):
+            # A universal of a negation is seen as a negation.
+            disjunction = PQD.walk(RUP.walk(PQD.walk(rule)))
+            # The normal form can be much larger than a union: it is only
+            # for one in a conjunction, ∃x ((C(1) ∧ B ∨ C(2) ∧ D) ∧ E).
+            if not isinstance(disjunction, Disjunction):
+                # Its independent conjuncts apart: the normal form would
+                # multiply their outcomes.
+                parts = symbol_connected_components(
+                    GC.walk(disjunction), ignore_symbols=deterministic_symbols
+                )
+                if (
+                    _clauses_are_range_restricted(disjunction)
+                    and len(parts) > 1
+                    and not any(map(is_negation, parts))
+                ):
+                    plan = components_plan(
+                        parts, rap.NaturalJoin, symbol_table
+                    )
+                    if _package.is_pure_lifted_plan(plan):
+                        return plan
+                disjunction = convert_ucq_to_ccq(rule, transformation='DNF')
+            plan = _exclusive_disjuncts_plan(disjunction, symbol_table)
+            if plan is not None and _package.is_pure_lifted_plan(plan):
+                return plan
+
     rule_cnf = convert_ucq_to_ccq(rule, transformation='CNF')
     # The clauses of the conjunctive normal form are lifted apart.
     cnf_is_usable = _clauses_are_range_restricted(rule_cnf)
