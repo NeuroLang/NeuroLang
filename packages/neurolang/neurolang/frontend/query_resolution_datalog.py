@@ -416,9 +416,8 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             datalog.Implication(consequent, antecedent)
         )
         rules = self._typed_rules((rule,)) if resolve_types else (rule,)
-        for rule in rules:  # its own, the last
-            self.program_ir.walk(rule)
-        return rule
+        self._walk_program(rules)
+        return rules[-1]  # its own
 
     def add_constraint(
         self, antecedent: fe.Expression, consequent: fe.Expression
@@ -712,9 +711,9 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         program, once. ``"package:path/module.dl"`` is a module shipped
         in the Python package ``package``.
         """
-        self.program_ir.walk(
+        self._walk_program([
             ir.Command(ir.Symbol("import"), (ir.Constant(str(path)),), ())
-        )
+        ])
 
     def _rule_counts(self):
         """Return the number of rules of each predicate of the IDB."""

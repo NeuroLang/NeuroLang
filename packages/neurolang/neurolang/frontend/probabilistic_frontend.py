@@ -1116,7 +1116,6 @@ class NeurolangPDL(QueryBuilderDatalog):
         the transitive closures of on-demand relations are those relations
         (see ``_close_on_demand_paths``) unless *close* is false, as for a
         solution, which has them: *bodies* are those of the queries."""
-        self._check_constraints()
         open_world = self._open_world_rules(query)
         closures = on_demand_closures(self.program_ir, bodies) if close else {}
         if not open_world and not closures:
@@ -1178,7 +1177,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         with the rules of the auxiliary predicates they read, and an empty
         relation for each one without rules. Done before the program is
         stratified and rewritten with magic sets, these see the predicates
-        the negations read, probabilistic ones among them.
+        the negations read.
         """
         open_world = self.program_ir.open_world_predicates
         symbol_table = self.program_ir.symbol_table
@@ -1457,10 +1456,20 @@ class NeurolangPDL(QueryBuilderDatalog):
         return bool(idbs.get("probabilistic", Union(tuple())).formulas)
 
     def _check_not_probabilistic(self, atom):
-        """Raise the error of a query on a probabilistic predicate."""
+        """Raise the error of a query on a probabilistic predicate, as
+        rewritten with the ontology when there are probabilistic facts."""
         functor = getattr(atom, "functor", None)
-        if is_probabilistic_predicate_symbol(functor, self.program_ir):
-            raise self._probabilistic_query_error(atom)
+        program = self.program_ir
+        rules = tuple(iter_implications(program.symbol_table.get(functor)))
+        with (
+            self._rewritten_with_ontology(rules)
+            if rules and (
+                program.pfact_pred_symbs or program.pchoice_pred_symbs
+            )
+            else contextlib.nullcontext()
+        ):
+            if is_probabilistic_predicate_symbol(functor, program):
+                raise self._probabilistic_query_error(atom)
 
     def _probabilistic_query_error(self, atom):
         """
@@ -1915,22 +1924,23 @@ class NeurolangPDL(QueryBuilderDatalog):
             found |= probabilistic & {
                 atom.functor for atom in extract_logic_atoms(constraints)
             }
+        if self._type_predicate is not None:  # it gives those of the classes
+            found |= probabilistic & {Symbol(self._type_predicate)}
+        # a part of a body can be a fresh predicate, with rules of its own
+        while fresh := {s for s in found if s.is_fresh}:
+            found = (found - fresh) | probabilistic & {
+                atom.functor for symbol in fresh
+                for rule in program.symbol_table[symbol].formulas
+                for atom in extract_logic_atoms(rule.antecedent)
+            }
         if not found:
             return
-        # a part of a body can be a fresh predicate, with rules of its own
-        found |= probabilistic & {
-            atom.functor for rule in reachable_code_from_query([
-                rule for functor in found if functor.is_fresh
-                for rule in program.symbol_table[functor].formulas
-            ], program).formulas
-            for atom in extract_logic_atoms(rule.antecedent)
-        }
-        names = sorted(s.name for s in found if not s.is_fresh)
+        names = sorted(symbol.name for symbol in found)
         raise UnsupportedProgramError(
             "Constraints only have deterministic predicates: "
             f"{', '.join(names)} {'is' if len(names) == 1 else 'are'} "
-            "probabilistic. Write a rule instead of the constraint, as "
-            "`c(x) :- p(x)`, or give the probabilistic facts another name."
+            "probabilistic. Give the probabilistic facts another name, or "
+            "write a rule instead of the constraint, as `c(x) :- p(x)`."
         )
 
     @contextlib.contextmanager
@@ -1943,11 +1953,9 @@ class NeurolangPDL(QueryBuilderDatalog):
         try:
             self._check_constraints()
         except UnsupportedProgramError:
-            for symbol in [s for s in table if table.is_own(s)]:
-                if symbol in before:
-                    table[symbol] = before[symbol]
-                else:
-                    del table[symbol]
+            for symbol in {s for s in table if table.is_own(s)} - set(before):
+                del table[symbol]
+            table.update(before)
             raise
 
     def _walk_program(self, rules):

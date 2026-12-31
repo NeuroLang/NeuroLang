@@ -543,11 +543,10 @@ One more limit concerns rules.  XRewrite rewrites each rule of the program
 on its own, so an unnamed value does not pass from one rule to another:
 with ``heads(x, y) :- headOf(x, y)``, ``ans(x) :- heads(x, y)`` returns Ana
 and not Juan, as ``y`` is in the head of ``heads``.  ``heads(x) :- headOf(x,
-y)`` returns both.  These assumptions
-delimit the guarantee: complete answers for Horn ontologies in which
-``allValuesFrom`` reaches no named value from an unnamed one and no
-existential value meets a transitive property, for queries whose rewriting
-ends.
+y)`` returns both.  These assumptions delimit the guarantee: complete answers
+for Horn ontologies in which ``allValuesFrom`` reaches no named value from an
+unnamed one and no existential value meets a transitive property, for queries
+whose rewriting ends.
 
 Negation and aggregation
 ------------------------
