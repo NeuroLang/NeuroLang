@@ -359,9 +359,13 @@ def _exclusive_groups(formula, answer_variables):
 
     def implies(premises, formula):
         # The containment expands both into disjunctive normal form.
-        verify_the_expansion_is_bounded(
-            Conjunction((formula,) + premises), DNF_SIZE
-        )
+        # A pair over the bound is not proved, another one may be.
+        try:
+            verify_the_expansion_is_bounded(
+                Conjunction((formula,) + premises), DNF_SIZE
+            )
+        except NonLiftableException:
+            return False
         return is_contained(formula, Conjunction(premises))
 
     def refutes(first, second):
