@@ -153,6 +153,9 @@ Unreleased
   its rules are: ``0.5::p(1)`` and ``0.4::p(2)`` with a query left a relation
   ``p`` of two columns.  After ``.drop p``, for a ``p`` with probabilistic
   facts, every query failed.
+- With ``(r(x, y)) -: a(y)`` and ``(a(y), s(x)) -: r(w, v)``, and no facts of
+  ``r`` or ``a``, a query of ``a`` has no row; it raised a
+  *ForbiddenRecursivityError*.
 - A constraint of a predicate that also has a rule is applied: with
   ``(d(x)) -: c(x)`` and ``c(x) :- e(x)``, a query of ``c`` gave the rows of
   the rule only.
