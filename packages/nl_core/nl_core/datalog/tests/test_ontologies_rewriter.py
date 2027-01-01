@@ -250,7 +250,9 @@ def test_example_4_3():
     orw = OntologyRewriter(qB, sigmaB)
     rewrite = orw.Xrewrite()
 
-    assert len(rewrite) == 4
+    # without hasCollaborator(a, b, c) & hasCollaborator(a, e, f), as the
+    # query needs the first atom only
+    assert len(rewrite) == 3
 
 
 def test_infinite_walker():

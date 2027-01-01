@@ -136,6 +136,9 @@ Unreleased
 - A constraint rewrites an atom of a query also when another atom of the same
   predicate cannot be: with ``(d(x)) -: r(x, z)``, the query
   ``ans(x) :- r(x, y), r(v, 8)`` lacked the rows of ``d``.
+- A query with an atom that it does not need, as the ``m(x)`` of
+  ``ans(y) :- c(y), m(x), m(u)``, or that a constraint makes so, has all its
+  rows: with ``(d(x)) -: k(x, v)`` and ``(k(x, y)) -: m(y)`` it lacked them.
 - A constraint with a repeated unnamed value, ``(d(x)) -: t(x, z, z)``,
   gives the rows of ``t(x, y, y)``; it gave none.
 - A rule with a tuple in its head, ``q((1, x)) :- r(z, y), d(x)``, reads

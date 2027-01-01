@@ -265,7 +265,9 @@ in the positions of the same existential, as ``y`` of ``t(x, y, y)`` for
 ``d(x) → t(x, z, z)``, and is not in the head.  Each atom is tested alone:
 ``r(v, 8)`` in ``r(x, y), r(v, 8)`` does not prevent the step on the other
 one, except with a constraint whose rewritings never end.  A *factorisation*
-step first unifies atoms that share that variable.  On (I), the rewriting of the query is the union of eight
+step first unifies atoms that share that variable.  An atom that the
+constraints derive is left out of a query or a rewriting that has the same
+answers without it.  On (I), the rewriting of the query is the union of seven
 rules, among which
 
 .. code-block:: neurolang
@@ -273,14 +275,13 @@ rules, among which
    ans(x) :- headOf(x, y), Unit(y)
    ans(x) :- headOf(x, y), Dept(y)
    ans(x) :- aux(x, y), Dept(y)
-   ans(x) :- aux(x, y), aux(z, y)
    ans(x) :- aux(x, y)
    ans(x) :- Dean(x)
 
-``Unit(y)`` becomes ``Dept(y)``, then ``aux(z, y)`` by the
-full constraint ``aux(z, y) → Dept(y)``; the two ``aux`` atoms are factorised
-into ``aux(x, y)``, where ``y`` occurs once; finally, the existential
-constraint rewrites ``aux(x, y)`` into ``Dean(x)``.  The rules over
+``Unit(y)`` becomes ``Dept(y)``, then ``aux(z, y)`` by the full constraint
+``aux(z, y) → Dept(y)``; this atom is not needed beside ``aux(x, y)``, so
+``y`` occurs once, and the existential constraint rewrites ``aux(x, y)`` into
+``Dean(x)``.  The rules over
 ``aux``, which has no values, are dropped before evaluation.
 
 **Dead rewritings.**  Some rewritings are dropped as soon as they appear,
@@ -294,7 +295,8 @@ keeps ``t``, at the positions of the constraint's variable it unifies with,
 since a full constraint has all its head's variables in its body and an
 existential one applies to ``t`` in its existential position only if ``t``
 occurs once.  Hence ``t`` leaves the other atoms only by becoming the term
-in position ``i`` of an atom over ``P`` that is factorised with this one.
+in position ``i`` of an atom over ``P`` that is factorised with this one, or
+not needed beside it.
 NeuroLang follows, for each occurrence of ``t``, the predicates and
 positions the rewriting steps that keep it can move it to, a position of the
 same existential in a constraint counting as position ``i``; if one

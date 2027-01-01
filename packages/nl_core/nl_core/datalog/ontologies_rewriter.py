@@ -457,7 +457,7 @@ class OntologyRewriter:
         rename_count = 0
         Q_rew = set({})
         found = {}
-        for t in self.query.formulas:
+        for t in map(self._without_unneeded, self.query.formulas):
             Q_rew.add((t, "r", "u"))
             self._register(found, t)
 
@@ -483,6 +483,7 @@ class OntologyRewriter:
                             )
                             and not self._dead(new_q0)
                         ):
+                            new_q0 = self._without_unneeded(new_q0)
                             Q_rew.add((new_q0, "r", "u"))
                             self._register(found, new_q0)
                     if sigma.consequent.functor not in repeated:
@@ -496,6 +497,7 @@ class OntologyRewriter:
                             )
                             and not self._dead(new_q0)
                         ):
+                            new_q0 = self._without_unneeded(new_q0)
                             Q_rew.add((new_q0, "f", "u"))
                             self._register(found, new_q0)
 
@@ -507,6 +509,23 @@ class OntologyRewriter:
                     return Q_explored | {q[0] for q in Q_rew}
 
         return Q_explored
+
+    def _without_unneeded(self, q):
+        """
+        ``q``, a query or a rewriting, without the atoms to rewrite that it
+        does not need, as the ``m(x)`` of ``ans(y) :- c(y), m(x), m(u)``: a
+        rewriting of one of the two is contained in ``q``, and so left out
+        (:meth:`_subsumed`), and with it those of both.
+        """
+        repeated = _repeated_functors(q) & self.union_of_constraints.keys()
+        for atom in q.antecedent.formulas if repeated else ():
+            if getattr(atom, "functor", None) in repeated:
+                needed = Implication(q.consequent, q.antecedent.apply(tuple(
+                    f for f in q.antecedent.formulas if f is not atom
+                )))
+                if is_contained_rule(q, needed):
+                    return self._without_unneeded(needed)
+        return q
 
     def _dead(self, q):
         """
