@@ -181,6 +181,10 @@ Unreleased
   ``PROB[((a() & ~b()) | (~a() & b()))]``, is lifted, as the sum of the
   probabilities of the two sides: model counting solved it, in time and
   memory exponential in the facts.
+- Model counting builds its decision diagram over the facts of the lineage of
+  the query only, facts conjoined in it next to each other: a query over two
+  events sharing facts, as their exclusive or, took time and memory
+  exponential in the facts.
 - A recursive predicate with a rule whose condition is only a negated
   probabilistic event, ``~exists(z; s(z), p('a'))``, has its rows; it gave
   none.
