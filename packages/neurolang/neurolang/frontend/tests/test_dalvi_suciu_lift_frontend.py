@@ -1962,3 +1962,73 @@ def test_a_count_with_a_condition_on_the_counted_relation_is_declined():
                 tuple(row) for row in nl.execute_datalog_program(program)
             ]
             assert found == pytest.approx(expected)
+
+
+# The probability of the fact ``test(gene, variant)`` of each pair.
+TESTS = {
+    (g, v): p for (g, v), p in zip(
+        itertools.product(("g1", "g2", "g3", "g4", "g5", "g6"), "ab"),
+        (.1, .2, .3, .4, .5, .6, .7, .8, .9, .15, .25, .35),
+    )
+}
+
+
+@pytest.mark.parametrize("rules, k", [
+    ("q(g) :- gene(g), (test(g, 'a') | test(g, 'b'))", 5),
+    ("q(g) :- gene(g), test(g, 'a')\nq(g) :- gene(g), test(g, 'b')", 5),
+    ("q(g) :- gene(g), (test(g, 'a') | test(g, 'b'))", 6),
+])
+def test_a_count_of_an_event_with_a_disjunction(rules, k):
+    """The copies of the event that a count makes are lifted as one, as
+    the disjunctive normal form of all of them has 2 ** k conjunctions."""
+    from .. import NeurolangPDL
+
+    genes = sorted({g for g, _ in TESTS})
+    nl = NeurolangPDL(**LIFTED_ONLY)
+    nl.add_tuple_set([(g,) for g in genes], name="gene")
+    nl.add_probabilistic_facts_from_tuples(
+        [(p, g, v) for (g, v), p in TESTS.items()], name="test"
+    )
+    expected = 0.
+    for present in itertools.product((False, True), repeat=len(TESTS)):
+        world = {fact for fact, here in zip(TESTS, present) if here}
+        if len({g for g, _ in world}) >= k:
+            expected += math.prod(
+                p if fact in world else 1 - p for fact, p in TESTS.items()
+            )
+    [(found,)] = [tuple(row) for row in nl.execute_datalog_program(
+        f"{rules}\nans(p) :- PROB[COUNT(g; q(g)) >= {k}] = p"
+    )]
+    assert found == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("k", [2, 5])
+def test_counts_of_an_event_with_a_disjunction_by_group(k):
+    from .. import NeurolangPDL
+
+    nl = NeurolangPDL(**LIFTED_ONLY)
+    groups = {("t", f"g{i}") for i in range(1, 7)} | {
+        ("w", f"g{i}") for i in range(2, 7)
+    }
+    nl.add_tuple_set(sorted(groups), name="member")
+    nl.add_probabilistic_facts_from_tuples(
+        [(p, g, v) for (g, v), p in TESTS.items()], name="test"
+    )
+    expected = {}
+    for group in ("t", "w"):
+        # The events of the genes of the group are independent.
+        counts = [1.] + [0.] * 6
+        for gene in sorted(g for t, g in groups if t == group):
+            p = 1 - (1 - TESTS[gene, "a"]) * (1 - TESTS[gene, "b"])
+            counts = [
+                (1 - p) * c + (p * counts[i - 1] if i else 0)
+                for i, c in enumerate(counts)
+            ]
+        expected[group] = sum(counts[k:])
+    found = dict(
+        tuple(row) for row in nl.execute_datalog_program(
+            "q(t, g) :- member(t, g), (test(g, 'a') | test(g, 'b'))\n"
+            f"ans(t, p) :- PROB[COUNT(g; q(t, g)) >= {k} // (t)] = p"
+        )
+    )
+    assert found == pytest.approx(expected)
