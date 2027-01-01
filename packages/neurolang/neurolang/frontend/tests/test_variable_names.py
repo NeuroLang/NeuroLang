@@ -561,7 +561,7 @@ def test_a_name_of_an_exists_used_outside_of_it_warns(program, read_as):
     answers, messages = _execute(program)
 
     [message] = messages
-    shown = message.split("\n")[-1].strip()
+    shown = message.partition(" is read as: ")[2]
     assert shown == read_as
     # the rule with the body shown is the program it is read as, and clear
     rule, *others = program.split("\n")

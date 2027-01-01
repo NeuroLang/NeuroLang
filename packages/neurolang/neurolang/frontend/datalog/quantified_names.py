@@ -193,7 +193,7 @@ def warn_reused_quantified_names(rule):
         "The variable of an exists(...), or of a forall, and one of the "
         "same name outside of it are two variables, here "
         f"{', '.join(sorted(variable.name for variable in reused))}. "
-        "The body of the rule is read as:\n    "
+        "The body of the rule is read as: "
         f"{ParsableDatalogPrinter(names).walk(antecedent)}"
     )
     return rule
