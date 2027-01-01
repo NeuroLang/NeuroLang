@@ -141,8 +141,8 @@ def test_a_variable_projected_in_several_brackets_is_noted_once(engine):
 
 def test_the_reading_of_a_reused_name_of_an_exists_is_noted(engine):
     app = _app(engine)
-    app._execute_and_display("ans(y) :- Q(y), Q(x), exists(x; Q(x))")
-    assert "exists(x1; Q(x1))" in " ".join(_output(app).split())
+    app._execute_and_display("ans(y) :- P(y), P(x), exists(x; P(x))")
+    assert "exists(x1; P(x1))" in " ".join(_output(app).split())
 
 
 def test_each_rule_with_a_variable_projected_in_several_brackets_is_noted(
