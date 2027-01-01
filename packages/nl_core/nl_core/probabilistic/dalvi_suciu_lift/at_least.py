@@ -9,6 +9,7 @@ from nl_expr.expression_walker import (
     ExpressionWalker,
     ReplaceExpressionWalker,
     add_match,
+    expression_iterator,
 )
 from nl_expr.expressions import Constant, FunctionApplication, Symbol
 from nl_expr.logic import Conjunction, Disjunction, Negation
@@ -82,7 +83,8 @@ def _copies_by_quantified_variable(atoms, variables, xs):
     `variables` connected to it by the atoms and the atoms, sorted by
     `x`; and the atoms without `variables`; or None if the atoms are not
     one copy for each `x`, the same up to the renaming of `x` and its
-    variables (compared by the permutations of the at most
+    variables (those that occur once being told apart by their place, and
+    the others compared by the permutations of the at most
     ``[PROBABILISTIC_SOLVER] max_copy_variables`` of them)."""
     root = {v: v for v in variables}
 
@@ -114,7 +116,11 @@ def _copies_by_quantified_variable(atoms, variables, xs):
         copies.append((x, ys, tuple(groups.pop(find(x)))))
     if groups:
         return None, None
-    x0, ys0, atoms0 = copies[0]
+    x0 = copies[0][0]
+    place = Symbol.fresh()
+    (_, ys0, atoms0), *others = (
+        _name_by_place(copy, place) for copy in copies
+    )
     ys0 = sorted(ys0, key=lambda v: v.name)
     if len(ys0) > config.getint(
         "PROBABILISTIC_SOLVER", "max_copy_variables"
@@ -127,10 +133,25 @@ def _copies_by_quantified_variable(atoms, variables, xs):
             ) == Counter(atoms0)
             for p in permutations(ys0)
         )
-        for x, ys, fs in copies[1:]
+        for x, ys, fs in others
     ):
         return None, None
     return copies, tuple(outside)
+
+
+def _name_by_place(copy, place):
+    """The `copy` `(x, Y, atoms)` with each variable of `Y` that occurs
+    once replaced by `place`, and removed from `Y`: two copies are the
+    same up to the renaming of such variables when they are then equal."""
+    x, ys, atoms = copy
+    occurrences = Counter(
+        expression for atom in atoms
+        for _, expression in expression_iterator(atom)
+        if expression in ys
+    )
+    once = {y: place for y, times in occurrences.items() if times == 1}
+    walker = ReplaceExpressionWalker(once)
+    return x, ys - set(once), tuple(walker.walk(atom) for atom in atoms)
 
 
 def _comparisons_have_an_order(comparisons):

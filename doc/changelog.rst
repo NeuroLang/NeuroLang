@@ -193,6 +193,8 @@ Unreleased
 - ``rdf:type(x, k)`` with a class named by its label has the instances of
   the subclasses also when another atom reads the class, as
   ``rdfs:label(k, l)``.
+- A count in ``PROB[...]`` over a relation with more than
+  ``max_copy_variables`` other columns is lifted; it was declined.
 - Several named queries, ``ans[a](x)`` and ``ans[b](x)``, and ``solve_all``
   read the instances that the files and ``rdf:type`` give a class, as a query
   does; they had none. A class without instances that is given in a query,

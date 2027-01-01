@@ -2264,7 +2264,9 @@ Projection on a variable
    same conjuncts up to the renaming of :math:`x` and :math:`Y`
    (``_copies_by_quantified_variable``: the copies are the components of
    the quantified variables connected by the conjuncts, matched by the
-   permutations of at most four variables :math:`Y`), :math:`A`, and one
+   permutations of at most ``max_copy_variables`` variables
+   :math:`Y`, see below),
+   :math:`A`, and one
    strict comparison of each pair :math:`x_i, x_j`, :math:`\neq`,
    :math:`<` or :math:`>`, satisfied by some order of :math:`x_1, \dots,
    x_k`, holds when :math:`\exists Y\, \psi(a, Y)` holds for at least
@@ -2312,6 +2314,15 @@ Projection on a variable
    and the other comparisons of the count as the complements :math:`1 -
    P[Q_k]`, :math:`P[Q_k] - P[Q_{k+1}]`, of at least :math:`k` and
    :math:`k + 1`.
+
+   Copies are compared as follows. A variable of :math:`Y` that occurs
+   once in a copy is told apart by its place: it is replaced by the same
+   placeholder in every copy, and copies which are then equal are equal up
+   to the renaming of those variables, which are distinct. The other
+   variables of :math:`Y` are matched by their permutations, at most
+   ``max_copy_variables`` of them. So a relation with many columns, of
+   which each copy only names the one counted, as ``w(x, _, _, _, _, _)``,
+   is counted whatever its number of columns.
 
    *At least k or a filtered value.* In a disjunction, the query
    :math:`Q_k` above with a disjunct
