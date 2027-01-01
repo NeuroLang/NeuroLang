@@ -16,7 +16,7 @@ from ..datalog.expression_processing import (
 from ..datalog.instance import MapInstance, WrappedRelationalAlgebraFrozenSet
 from ..datalog.range_restriction import check_range_restriction
 from nl_expr.config import config
-from nl_expr.exceptions import UnsupportedSolverError
+from nl_expr.exceptions import NeuroLangWarning, UnsupportedSolverError
 from nl_expr.expression_pattern_matching import add_match
 from nl_expr.expression_walker import (
     ChainedWalker,
@@ -407,7 +407,7 @@ def warn_of_certain_condition(rule, cpl):
             "it is not probabilistic, so it changes no probability and is "
             "read as part of the event, over all its values at once. For a "
             "randomly chosen element, add its probabilistic choice after //, "
-            "as chosen in PROB[a(x) // chosen(x)]."
+            "as chosen in PROB[a(x) // chosen(x)].", NeuroLangWarning
         )
 
 

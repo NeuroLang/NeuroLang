@@ -19,7 +19,8 @@ FACTS = {
 
 
 def solve(program):
-    """The answers of *program* and the messages of its warnings."""
+    """The answers of *program* and the messages of its warnings on what
+    it means, but for those that show how a rule is read."""
     nl = NeurolangPDL()
     nl.add_uniform_probabilistic_choice_over_set(
         [(s,) for s in CHOSEN], name="chosen"
@@ -32,7 +33,9 @@ def solve(program):
         warnings.simplefilter("always")
         rows = [tuple(r) for r in nl.execute_datalog_program(program)]
     return rows, [
-        str(w.message) for w in caught if issubclass(w.category, UserWarning)
+        str(w.message) for w in caught
+        if issubclass(w.category, UserWarning)
+        and getattr(w.message, "reading", None) is None
     ]
 
 
