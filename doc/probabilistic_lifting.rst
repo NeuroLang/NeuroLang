@@ -1349,7 +1349,7 @@ Deterministic builtins
    :math:`W` on different tuples, the numerator of :math:`P[B \land \lnot
    N \land \lnot W \mid` exactly one of them :math:`]` is lifted as
    :math:`B \land \lnot N \land \lnot W`; kept whole beside :math:`B`,
-   the condition unfolds into 48 conjunctions of negated atoms.
+   the condition unfolds into 48 conjunctions.
 
    An atom :math:`C(\bar v)` within a negated existential of a
    conjunction which asserts :math:`C(\bar u)` is made :math:`C(\bar u)`,
