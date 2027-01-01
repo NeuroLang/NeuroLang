@@ -18,6 +18,7 @@ from nl_expr.exceptions import (
     NegativeFormulaNotNamedRelationException,
     NegativeFormulaNotSafeRangeException,
     NeuroLangException,
+    NeuroLangWarning,
     NonLiftableException,
     UnboundVariablesError,
     UnsupportedProgramError,
@@ -4152,6 +4153,7 @@ def test_sdd_minimization_does_not_change_the_probabilities(monkeypatch):
             probabilities[minimize] = [tuple(row) for row in result]
     finally:
         config.set("PROBABILISTIC_SOLVER", "sdd_minimization", previous)
+    # one manager for each query
     assert created == [False, True]
     assert probabilities["True"] == [
         pytest.approx(row) for row in probabilities["False"]
@@ -5563,7 +5565,7 @@ def test_warning_of_rules_added_to_the_program_before_an_import(tmp_path):
     nl, module = _nl_with_a_module(tmp_path)
     nl.execute_datalog_program("h(x) :- d(x), (x == 1)\nans(x) :- h(x)")
 
-    with pytest.warns(UserWarning, match="h already defined"):
+    with pytest.warns(NeuroLangWarning, match="h already defined"):
         nl.execute_datalog_program(f'.import("{module}")\nans(x) :- h(x)')
 
 

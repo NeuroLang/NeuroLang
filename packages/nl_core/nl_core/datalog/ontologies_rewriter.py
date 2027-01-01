@@ -5,6 +5,7 @@ from nl_expr.config import config
 from nl_expr.exceptions import (
     NegativeFormulaNotSafeRangeException,
     NeuroLangException,
+    NeuroLangWarning,
 )
 from nl_expr.expression_walker import (
     PatternWalker,
@@ -45,7 +46,7 @@ CUT_WARNING = (
 )
 
 
-class CutRewritingWarning(UserWarning):
+class CutRewritingWarning(NeuroLangWarning):
     """The rewriting was cut at ``max_rewritings``: its answers may be
     incomplete."""
 
