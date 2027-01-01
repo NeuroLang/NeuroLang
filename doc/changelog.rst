@@ -114,6 +114,10 @@ Unreleased
   aggregate or ``PROB``: with ``one`` = 1, ``ans(one, PROB) :- p(one)`` listed
   every row of ``p``. A rule or query of a program with such a name in its
   head and in its body gives a warning: it is no variable.
+- The name that an aggregate is applied to is a variable, also if it is that of
+  a constant of the session, in ``percentile(one, 50)`` and in the probability
+  ``h(x) :: max(one)`` as in ``max(one)``: with ``one`` = 1, both read the
+  value 1 only.
 - A stored rule keeps its variables when the session gives a value to the name
   of one later: with ``h(w, y) :- d2(w, y), d2(w, z)`` and then ``w := 2``,
   ``ans(v) :- h(1, v)`` had no row.

@@ -39,7 +39,10 @@ from nl_expr.expressions import (
     Symbol,
 )
 from nl_expr.logic import Conjunction
-from nl_expr.logic.expression_processing import extract_conjuncts
+from nl_expr.logic.expression_processing import (
+    extract_conjuncts,
+    extract_logic_free_variables,
+)
 from nl_expr.type_system import (
     Unknown,
     get_args,
@@ -484,9 +487,14 @@ class ChaseAggregationMixin:
             aggregation_args = arg.args[0].name
         else:
             aggregation_args = None
-            fa = ReplaceSymbolsByConstants(
-                self.datalog_program.symbol_table
-            ).walk(FunctionApplication(*arg.unapply()))
+            # the symbols left are functions, and variables, which can have
+            # the name of a constant of the session
+            variables = extract_logic_free_variables(arg)
+            fa = ReplaceSymbolsByConstants({
+                symbol: value for symbol, value
+                in self.datalog_program.symbol_table.items()
+                if symbol not in variables
+            }).walk(FunctionApplication(*arg.unapply()))
             fun_, arg_names = FA2L.walk(fa)
             fun_str = (
                 "lambda t: fun_(" +

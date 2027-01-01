@@ -266,23 +266,21 @@ class QueryBasedProbFactToDetRule(PatternWalker):
         prob_symb = Symbol.fresh()
         det_pred_symb = Symbol.fresh()
         agg_functor = QueryBasedProbFactToDetRule._get_agg_functor(impl)
+        probability = impl.consequent.probability
+        det_antecedent = impl.antecedent
         if agg_functor is None:
-            eq_formula = EQ(prob_symb, impl.consequent.probability)
-            det_consequent = det_pred_symb(
-                prob_symb, *impl.consequent.body.args
+            det_antecedent = conjunct_formulas(
+                det_antecedent, EQ(prob_symb, probability)
             )
-            prob_antecedent = det_consequent
-        else:
-            aggregated, *parameters = impl.consequent.probability.args
-            eq_formula = EQ(prob_symb, aggregated)
-            det_consequent = det_pred_symb(
-                agg_functor(prob_symb, *parameters),
-                *impl.consequent.body.args
+            probability = prob_symb
+        elif not isinstance(probability.args[0], Symbol):
+            aggregated, *parameters = probability.args
+            det_antecedent = conjunct_formulas(
+                det_antecedent, EQ(prob_symb, aggregated)
             )
-            prob_antecedent = det_pred_symb(
-                prob_symb, *impl.consequent.body.args
-            )
-        det_antecedent = conjunct_formulas(impl.antecedent, eq_formula)
+            probability = agg_functor(prob_symb, *parameters)
+        det_consequent = det_pred_symb(probability, *impl.consequent.body.args)
+        prob_antecedent = det_pred_symb(prob_symb, *impl.consequent.body.args)
         det_rule = Implication(det_consequent, det_antecedent)
         prob_consequent = impl.consequent.apply(
             prob_symb, impl.consequent.body

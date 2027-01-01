@@ -4348,6 +4348,10 @@ def test_session_symbol_in_aggregation_and_probabilistic_queries():
             "h(k) :: max(y / 10) :- e(k, y)\nans(x, PROB) :- h(x)",
             {("a", 0.2)},
         ),
+        ("k", "h(x) :: max(k) :- w(x, k)\nans(x, PROB) :- h(x)",
+         {("a", 0.4), ("b", 0.5)}),
+        ("k", "h(x) :: percentile(k, 50) :- w(x, k)\nans(x, PROB) :- h(x)",
+         {("a", 0.3), ("b", 0.5)}),
     ],
 )
 def test_session_constant_in_a_head_that_computes_a_term(
@@ -4359,6 +4363,7 @@ def test_session_constant_in_a_head_that_computes_a_term(
     nl.add_probabilistic_facts_from_tuples(
         [(0.5, "a"), (0.3, "b")], name="pr"
     )
+    nl.add_tuple_set([("a", .2), ("a", .4), ("b", .5)], name="w")
     nl.add_symbol(sum, name="total")
     nl.add_symbol("a", name=name)
 
