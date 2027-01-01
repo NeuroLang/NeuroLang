@@ -2258,8 +2258,8 @@ Projection on a variable
    comparisons whose quantified variables are :math:`x` and variables
    :math:`Y` of its own, with :math:`x` a separator of :math:`\exists x\,
    \exists Y\, \psi` (the projection on :math:`x` that
-   ``_separator_projection_plan`` plans), and :math:`A` the conjuncts
-   without quantified variables that share no relation with :math:`\psi`.
+   ``_separator_projection_plan`` plans), and :math:`A` the closed
+   conjuncts that share no relation with :math:`\psi`.
    The query :math:`Q_k` with :math:`k` copies :math:`\psi(x_i, Y_i)`, the
    same conjuncts up to the renaming of :math:`x` and :math:`Y`
    (``_copies_by_quantified_variable``: the copies are the components of

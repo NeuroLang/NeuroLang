@@ -299,8 +299,8 @@ def _at_least_plan(rule, symbol_table):
     """Plan for `∃x_1 … ∃x_k ∃Y_1 … ∃Y_k (A ∧ ψ(x_1, Y_1) ∧ … ∧
     ψ(x_k, Y_k) ∧ c)`, the copies `ψ(x_i, Y_i)` being the same conjuncts up
     to the renaming of `x` and of its own variables `Y`, `x` separating
-    `∃x ∃Y ψ(x, Y)`, `A` the conjuncts without quantified variables
-    sharing no relation with `ψ`, and `c` one strict comparison of each
+    `∃x ∃Y ψ(x, Y)`, `A` the closed conjuncts sharing no relation with
+    `ψ`, and `c` one strict comparison of each
     pair of the `x_i`, satisfied by some order of them: `A` holds and
     `∃Y ψ(a, Y)` holds for at least `k` values `a` of `x`, the events of
     different values being independent, so that the probability is that

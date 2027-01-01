@@ -1932,3 +1932,33 @@ def test_a_count_of_an_event_with_a_condition_of_its_own(event, holds):
         f"ans(p) :- PROB[{event}] = p"
     )]
     assert found == pytest.approx(expected)
+
+
+def test_a_count_with_a_condition_on_the_counted_relation_is_declined():
+    """A condition that shares a relation with the counted event is not
+    independent of it."""
+    from .. import NeurolangPDL
+
+    causal = {"g1": .4, "g2": .7, "g3": .2}
+    program = "ans(p) :- PROB[COUNT(g; causal(g), causal(t)) >= 2] = p"
+    expected = sum(
+        math.prod(
+            p if here else 1 - p
+            for p, here in zip(causal.values(), present)
+        )
+        for present in itertools.product((False, True), repeat=len(causal))
+        if sum(present) >= 2
+    )
+    for solvers in ({}, LIFTED_ONLY):
+        nl = NeurolangPDL(**solvers)
+        nl.add_probabilistic_facts_from_tuples(
+            [(p, g) for g, p in causal.items()], name="causal"
+        )
+        if solvers:
+            with pytest.raises(UnsupportedSolverError):
+                nl.execute_datalog_program(program)
+        else:
+            [(found,)] = [
+                tuple(row) for row in nl.execute_datalog_program(program)
+            ]
+            assert found == pytest.approx(expected)
