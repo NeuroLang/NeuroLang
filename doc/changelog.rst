@@ -116,8 +116,8 @@ Unreleased
   head and in its body gives a warning: it is no variable.
 - The name that an aggregate is applied to is a variable, also if it is that of
   a constant of the session, in ``percentile(one, 50)`` and in the probability
-  ``h(x) :: max(one)`` as in ``max(one)``: with ``one`` = 1, both read the
-  value 1 only.
+  ``h(x) :: max(one)`` as in ``max(one)``: with ``one`` = 1, both read only
+  the rows with the value 1.
 - A stored rule keeps its variables when the session gives a value to the name
   of one later: with ``h(w, y) :- d2(w, y), d2(w, z)`` and then ``w := 2``,
   ``ans(v) :- h(1, v)`` had no row.
@@ -155,8 +155,8 @@ Unreleased
   ``(d(x)) -: c(x)`` and ``c(x) :- e(x)``, a query of ``c`` gave the rows of
   the rule only.
 - So is one of a predicate that is the result of a ``PROB``: with
-  ``w(x, PROB) :- p(x)`` and ``(e(x, v)) -: w(x, v)``, several named queries
-  and ``solve_all`` lacked rows of ``w``, and a query of it was refused.
+  ``w(x, PROB) :- p(x)`` and ``(e(x, v)) -: w(x, v)``, a query of ``w`` was
+  refused, and ``solve_all`` lacked the rows that a rule reads in it.
 - A constraint that reads the relation of another constraint is applied, as
   ``(has(x, z)) -: g(x)`` after ``(d(x)) -: has(x, z)``; it gave no row.
 - An aggregate over a predicate of a constraint reads a value once per
