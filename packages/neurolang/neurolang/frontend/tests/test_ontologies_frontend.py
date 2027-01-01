@@ -2161,6 +2161,26 @@ def test_rdf_type_from_a_predicate_the_ontology_constrains_is_refused():
                   "ans(x) :- ex:Unit(x)")
 
 
+@pytest.mark.parametrize("types", [
+    "rdf:type(x, <http://ex.org/Dean>) :- w(x, v)",
+    "rdf:type(x, k) :- w(x, v), (k == <http://ex.org/Dean>)",
+    "rdf:type(x, k) :- w(x, v), of(v, k)",
+])
+@pytest.mark.parametrize("query", [
+    "ans(x) :- ex:Professor(x)",
+    "ans(x) :- rdf:type(x, <http://ex.org/Professor>)",
+    "ans(x) :- rdf:type(x, k), rdfs:label(k, 'professor')",
+])
+def test_a_type_from_the_result_of_a_probability(types, query):
+    nl = _labelled_deans()
+    nl.add_probabilistic_facts_from_tuples([(.5, "Eva")], name="chosen")
+    nl.add_tuple_set([(.5, "http://ex.org/Dean")], name="of")
+    people = _rows(nl, query)
+    assert _rows(
+        nl, f"w(x, PROB) :- chosen(x)\n{types}\n{query}"
+    ) == people | {("Eva",)}
+
+
 def test_a_type_stated_between_two_queries_is_seen():
     nl = _labelled_deans()
     assert _rows(nl, "ans(x) :- ex:Dean(x)") == {("http://ex.org/Juan",)}

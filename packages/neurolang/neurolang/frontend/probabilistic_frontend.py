@@ -683,9 +683,7 @@ class NeurolangPDL(QueryBuilderDatalog):
             }
             if reached & constrained:
                 return None
-            solution = self.chase_class(
-                self.program_ir, rules=rules
-            ).build_chase_solution()
+            solution = self._solve_strata(rule)
             relation = solution.get(fresh)
             if relation is None:
                 return set()
