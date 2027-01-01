@@ -1356,6 +1356,19 @@ def test_domain_fact_through_an_unnamed_value_is_chased():
     assert _answers(nl, "ans(x) :- Lead(x)") == named
 
 
+def test_a_rewriting_into_its_own_head_is_left_out():
+    """``∃y a(y) ∧ ∃x s(x)``, as ``r(w, v)`` needs, is rewritten into
+    itself and ``s(x)``: without facts of ``r`` and ``a``, it was a
+    recursion without a first case."""
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,)], name='s')
+    assert _answers(nl, """
+        (r(x, y)) -: a(y)
+        (a(y), s(x)) -: r(w, v)
+        ans(x) :- a(x)
+    """) == set()
+
+
 def test_all_values_through_an_inverse_is_not_found():
     """``Dept ⊑ ∀headedBy.Boss`` with ``headedBy`` the inverse of
     ``headOf`` makes Juan a Boss through his unnamed department: a rule of
