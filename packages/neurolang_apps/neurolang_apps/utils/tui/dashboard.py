@@ -231,13 +231,11 @@ class Dashboard:
     def _listens(self) -> bool:
         """Whether Datasette takes connections: its socket is there a
         moment before."""
-        connection = _UnixConnection(self.socket, self.ANSWER_SECONDS)
-        try:
-            connection.connect()
-        except (FileNotFoundError, ConnectionRefusedError):
-            return False
-        finally:
-            connection.close()
+        with socket.socket(socket.AF_UNIX) as connection:
+            try:
+                connection.connect(self.socket)
+            except OSError:
+                return False
         return True
 
     def get(self, target: str):
