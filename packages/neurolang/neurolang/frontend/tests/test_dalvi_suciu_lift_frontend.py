@@ -1793,3 +1793,34 @@ def test_a_text_filter_in_a_counted_or_negated_event(event, holds):
         f"ans(p) :- PROB[{event}] = p"
     )]
     assert found == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("comparison, holds", [
+    (">= 2", lambda count: count >= 2),
+    ("== 1", lambda count: count == 1),
+])
+def test_a_count_over_a_relation_with_many_other_columns(comparison, holds):
+    """A column of each copy that only one atom has needs no matching of
+    its variable with that of another copy."""
+    from .. import NeurolangPDL
+
+    causal = {"g1": .4, "g2": .7, "g3": .2}
+    nl = NeurolangPDL(**LIFTED_ONLY)
+    nl.add_tuple_set(
+        [(g, i, i, i, i, i, i) for i, g in enumerate(causal)], name="wide"
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(p, g) for g, p in causal.items()], name="causal"
+    )
+    expected = 0.
+    for present in itertools.product((False, True), repeat=len(causal)):
+        if holds(sum(present)):
+            expected += math.prod(
+                p if here else 1 - p
+                for p, here in zip(causal.values(), present)
+            )
+    [(found,)] = [tuple(row) for row in nl.execute_datalog_program(
+        "ans(p) :- PROB[COUNT(g; wide(g, _, _, _, _, _, _), causal(g)) "
+        f"{comparison}] = p"
+    )]
+    assert found == pytest.approx(expected)
