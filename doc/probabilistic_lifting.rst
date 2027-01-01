@@ -2324,6 +2324,16 @@ Projection on a variable
    which each copy only names the one counted, as ``w(x, _, _, _, _, _)``,
    is counted whatever its number of columns.
 
+   *Conditions of their own.* Conjuncts connected by quantified variables
+   to none of the :math:`x_i`, as :math:`\exists t\, B(t)` in
+   ``COUNT(x; R(x), B(t)) >= k``, are repeated by every copy, each with
+   variables of its own. Those which are the same up to the renaming of
+   their variables are kept once and are part of :math:`A`, as
+   :math:`\exists t_1 B(t_1) \land \dots \land \exists t_k B(t_k) \equiv
+   \exists t\, B(t)`, the conjunction being idempotent. :math:`A` must, as
+   above, share no probabilistic relation with :math:`\psi`, once the
+   constants are shattered.
+
    *At least k or a filtered value.* In a disjunction, the query
    :math:`Q_k` above with a disjunct
    :math:`A = \exists x\, (R(\bar u) \land \varphi(x))`, :math:`\varphi` a
