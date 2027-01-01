@@ -1792,10 +1792,16 @@ Exclusive disjuncts
    plans`_.
 
    Two disjuncts are exclusive too when one has a conjunct
-   :math:`\lnot N`, with no variable but answer ones, and the conjuncts
-   of the other imply :math:`N`, neither having a negation, as in
-   :math:`(A \land \lnot B) \lor (B \land \lnot A)`. Such a union, if it
-   is the whole query and is declined, is solved group by group.
+   :math:`\lnot N`, with no variable but answer ones, and conjuncts of the
+   other imply :math:`N`, as in
+   :math:`(A \land \lnot B) \lor (B \land \lnot A)`. :math:`N` and the
+   conjuncts used as premises have no negation, and a comparison too large
+   to be made (:ref:`bound-of-the-expansions`) shows no exclusivity. Such
+   a union, if it is the whole query and is declined, is solved group by
+   group, each group with the full head of the query, so that the columns
+   match: the union of their provenance sets, under the default provenance
+   solver, sums the probabilities of equal rows, and so adds those of the
+   groups.
 
    *Bayesian networks.* Let the probability table of each node :math:`Y`
    of a network be given by one choice :math:`C_{Y, \bar c}` per value
@@ -3068,9 +3074,11 @@ Exclusive disjuncts
    ``_existential_variables_and_body``): an atom within a negation, a
    quantifier or a disjunction is not implied by the disjunct.
 
-   For a conjunct :math:`\lnot N` of :math:`Q_i`, a world satisfying
-   :math:`Q_j\theta` satisfies conjuncts of :math:`Q_j` which imply
-   :math:`N\theta` (``is_contained``), and one satisfying
+   For a conjunct :math:`\lnot N` of :math:`Q_i`, :math:`N` has only
+   answer variables, so :math:`N\theta` does not depend on the values of
+   the quantified variables. A world satisfying :math:`Q_j\theta`
+   satisfies, for some of these values, conjuncts of :math:`Q_j` which
+   imply :math:`N\theta` (``is_contained``), and one satisfying
    :math:`Q_i\theta` satisfies :math:`\lnot N\theta`. No world satisfies
    both.
 

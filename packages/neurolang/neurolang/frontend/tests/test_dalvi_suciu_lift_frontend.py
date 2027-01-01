@@ -1674,28 +1674,31 @@ def test_rules_of_a_predicate_that_exclude_each_other():
     )
 
 
-def test_disjuncts_negating_another_value_are_not_exclusive():
-    """`∃x (a(x) ∧ ¬b(x))` and `∃x b(x)` can both hold: their union is
-    not split, and is declined."""
+def test_disjuncts_negating_a_quantified_variable_are_not_exclusive():
+    """`∃x (a(x) ∧ ¬b(x))` and `∃x (b(x) ∧ ¬a(x))` can both hold, at two
+    values of `x`: a negation with a variable which is not an answer one
+    does not split the union, which is declined."""
     from .. import NeurolangPDL
 
     nl = NeurolangPDL(**LIFTED_ONLY)
-    for name in ("a", "b"):
-        nl.add_probabilistic_facts_from_tuples(
-            [(.5, 1), (.5, 2)], name=name
-        )
+    for name, rows in (
+        ("a", [(.5, 1), (.4, 2), (.7, 3)]),
+        ("b", [(.3, 1), (.9, 2), (.6, 3)]),
+    ):
+        nl.add_probabilistic_facts_from_tuples(rows, name=name)
     with pytest.raises(UnsupportedSolverError):
         nl.execute_datalog_program(
-            "v() :- a(x), ~b(x)\n"
-            "v() :- b(x)\n"
-            "ans(p) :- PROB[v()] = p"
+            "one(x) :- a(x), ~b(x)\n"
+            "one(x) :- b(x), ~a(x)\n"
+            "ans(p) :- PROB[one(x)] = p"
         )
 
 
+@pytest.mark.timeout(20)
 def test_an_exclusivity_over_the_bound_leaves_the_others_to_be_tried():
     """The rules of `v` are exclusive through `~b(1)`: that `~n()`, too
     large to be compared, does not show it too is no reason to decline."""
-    k = 7
+    k = 12
     names = ["z", "w", "b"] + [f"{p}{i}" for p in "ad" for i in range(k)]
     rules = [f"c{i}() :- {p}{i}(1)" for i in range(k) for p in "ad"]
     rules += [
@@ -1711,13 +1714,13 @@ def test_an_exclusivity_over_the_bound_leaves_the_others_to_be_tried():
     assert found == pytest.approx(.25 * (1 - .75 ** k) + .25)
 
 
-@pytest.mark.timeout(10)
+@pytest.mark.timeout(20)
 def test_nested_exclusive_or_is_declined_at_once():
     """The negated formulas and their premises have negations, whose
     containment is not tested: its expansion is exponential."""
     from .. import NeurolangPDL
 
-    depth = 5
+    depth = 6
     nl = NeurolangPDL(**LIFTED_ONLY)
     for i in range(depth + 1):
         nl.add_probabilistic_facts_from_tuples(
