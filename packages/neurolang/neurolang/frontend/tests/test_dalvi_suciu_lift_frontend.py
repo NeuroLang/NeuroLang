@@ -5,6 +5,7 @@ import pytest
 
 from nl_core.probabilistic import dalvi_suciu_lift
 from nl_core.relational_algebra_provenance import DisjointProjection
+from nl_expr.exceptions import UnsupportedSolverError
 
 
 @pytest.mark.parametrize("rules, expected", [
@@ -1606,3 +1607,131 @@ def test_negated_conjunctions_beside_an_atom_are_declined_at_once():
         _negated_conjunctions(8, LIFTED_ONLY, "te('d5', 'z'), ")
     found, expected = _negated_conjunctions(8, {}, "te('d5', 'z'), ")
     assert found == pytest.approx(expected)
+
+
+EXCLUSIVE_OR_FACTS = {
+    "te": [(.5, "d1", "a"), (.4, "d2", "a"), (.6, "d2", "b"), (.7, "d3", "b")],
+    "rel": [(.9, "d1"), (.8, "d2"), (.7, "d3")],
+}
+GROUP_FACTS = {"a": [(.5, 1)], "b": [(.3, 1)], "c": [(.7, 1)]}
+
+
+def _about(world, topic):
+    return any((d, topic) in world["te"] for d, in world["rel"])
+
+
+@pytest.mark.parametrize("rules, facts, holds", [
+    pytest.param(
+        "a() :- te(d, 'a'), rel(d)\n"
+        "b() :- te(d, 'b'), rel(d)\n"
+        "v() :- a(), ~b()\n"
+        "v() :- b(), ~a()",
+        EXCLUSIVE_OR_FACTS,
+        lambda w: _about(w, "a") != _about(w, "b"),
+        id="exclusive or"
+    ),
+    pytest.param(
+        "v() :- a(1), b(1)\nv() :- a(1), c(1)\nv() :- b(1), ~a(1)",
+        GROUP_FACTS,
+        lambda w: bool(w["a"] and (w["b"] or w["c"])) or
+        bool(w["b"] and not w["a"]),
+        id="group of two disjuncts"
+    ),
+    pytest.param(
+        "n() :- b(1)\nn() :- c(1)\n"
+        "v() :- a(1), ~n()\nv() :- b(1), ~a(1)",
+        GROUP_FACTS,
+        lambda w: bool(w["a"] and not (w["b"] or w["c"])) or
+        bool(w["b"] and not w["a"]),
+        id="negated predicate of two rules"
+    ),
+])
+def test_a_union_of_exclusive_disjuncts(rules, facts, holds):
+    """Its probability is the sum of those of its groups of disjuncts, a
+    disjunct of one negating what a disjunct of another implies."""
+    [found] = _solve(
+        f"{rules}\nans(p) :- PROB[v()] = p", facts, {}, LIFTED_ONLY
+    )
+    assert found == pytest.approx(_by_enumeration(facts, holds))
+
+
+def test_rules_of_a_predicate_that_exclude_each_other():
+    """The disjuncts are exclusive for each value of the head variable."""
+    from .. import NeurolangPDL
+
+    nl = NeurolangPDL(**LIFTED_ONLY)
+    for name, rows in (
+        ("a", [(.5, 1), (.4, 2)]), ("b", [(.3, 1), (.9, 2)])
+    ):
+        nl.add_probabilistic_facts_from_tuples(rows, name=name)
+    found = nl.execute_datalog_program(
+        "one(x) :- a(x), ~b(x)\n"
+        "one(x) :- b(x), ~a(x)\n"
+        "ans(x, p) :- PROB[one(x)] = p"
+    )
+    assert dict(tuple(row) for row in found) == pytest.approx(
+        {1: .5 + .3 - 2 * .15, 2: .4 + .9 - 2 * .36}
+    )
+
+
+def test_disjuncts_negating_a_quantified_variable_are_not_exclusive():
+    """`∃x (a(x) ∧ ¬b(x))` and `∃x (b(x) ∧ ¬a(x))` can both hold, at two
+    values of `x`: a negation with a variable which is not an answer one
+    does not split the union, which is declined."""
+    from .. import NeurolangPDL
+
+    nl = NeurolangPDL(**LIFTED_ONLY)
+    for name, rows in (
+        ("a", [(.5, 1), (.4, 2), (.7, 3)]),
+        ("b", [(.3, 1), (.9, 2), (.6, 3)]),
+    ):
+        nl.add_probabilistic_facts_from_tuples(rows, name=name)
+    with pytest.raises(UnsupportedSolverError):
+        nl.execute_datalog_program(
+            "one(x) :- a(x), ~b(x)\n"
+            "one(x) :- b(x), ~a(x)\n"
+            "ans(p) :- PROB[one(x)] = p"
+        )
+
+
+@pytest.mark.timeout(20)
+def test_an_exclusivity_over_the_bound_leaves_the_others_to_be_tried():
+    """The rules of `v` are exclusive through `~b(1)`: that `~n()`, too
+    large to be compared, does not show it too is no reason to decline."""
+    k = 12
+    names = ["z", "w", "b"] + [f"{p}{i}" for p in "ad" for i in range(k)]
+    rules = [f"c{i}() :- {p}{i}(1)" for i in range(k) for p in "ad"]
+    rules += [
+        "n() :- " + ", ".join(f"c{i}()" for i in range(k)),
+        "v() :- z(1), ~b(1), ~n()",
+        "v() :- b(1), w(1)",
+        "ans(p) :- PROB[v()] = p",
+    ]
+    [found] = _solve(
+        "\n".join(rules), {name: [(.5, 1)] for name in names}, {},
+        LIFTED_ONLY
+    )
+    assert found == pytest.approx(.25 * (1 - .75 ** k) + .25)
+
+
+@pytest.mark.timeout(20)
+def test_nested_exclusive_or_is_declined_at_once():
+    """The negated formulas and their premises have negations, whose
+    containment is not tested: its expansion is exponential."""
+    from .. import NeurolangPDL
+
+    depth = 6
+    nl = NeurolangPDL(**LIFTED_ONLY)
+    for i in range(depth + 1):
+        nl.add_probabilistic_facts_from_tuples(
+            [(.5, 1), (.4, 2)], name=f"a{i}"
+        )
+    rules = ["l0(x) :- a0(x)"]
+    for i in range(1, depth + 1):
+        rules += [
+            f"l{i}(x) :- l{i - 1}(x), ~a{i}(x)",
+            f"l{i}(x) :- a{i}(x), ~l{i - 1}(x)",
+        ]
+    rules += [f"e(x) :- l{depth}(x)", "ans(x, p) :- PROB[e(x)] = p"]
+    with pytest.raises(UnsupportedSolverError):
+        nl.execute_datalog_program("\n".join(rules))
