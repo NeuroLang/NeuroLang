@@ -1279,7 +1279,15 @@ Deterministic builtins
 
    so that ``schaefer(l, r), startswith('17Networks LH Vis', l)`` in a
    probabilistic rule is lifted as when a deterministic rule selects the
-   labels, instead of being solved by weighted model counting.
+   labels, instead of being solved by weighted model counting. The builtins
+   are replaced wherever they are in the query, within a negation too, as in
+   :math:`\lnot\exists y\, (R(y) \land B(y) \land S(y))`.
+
+   Subqueries that only differ by the names of their columns are replaced by
+   the same relation. In :math:`\mathrm{PROB}[\mathrm{COUNT}(x; a(x)) \geq
+   k]` the event :math:`a` is copied :math:`k` times, and *At least k*
+   requires the copies to be the same up to the renaming of their variables:
+   with one relation per copy, a filter in :math:`a` would make them differ.
 
    An equality :math:`y = f(\bar x)` of a variable with a function of
    other variables, all of them in an atom :math:`A`, deterministic or
@@ -2653,7 +2661,12 @@ Deterministic builtins
    every world, and :math:`R(\bar x) \land B(\bar y) \equiv D(\bar x)`
    in every world by definition. As :math:`\bar y \subseteq \bar x`,
    :math:`D` is a selection of :math:`R`, which is finite. The replaced
-   builtins are not comparisons, which the lifting rules plan.
+   builtins are not comparisons, which the lifting rules plan. The
+   replacement is an equivalence of the conjunction, so it holds wherever the
+   conjunction is, under a negation too. Two definitions equal up to the
+   renaming of their columns, :math:`D(\bar x) := \varphi(\bar x)` and
+   :math:`D'(\bar z) := \varphi(\bar z)`, are the same relation by
+   definition, so :math:`D' = D`.
 
    For :math:`y = f(\bar x)`, :math:`A` is true only for tuples of its
    support, so :math:`A \land y = f(\bar x)` implies :math:`F(\bar x,

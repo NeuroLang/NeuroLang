@@ -188,6 +188,8 @@ Unreleased
 - A recursive predicate with a rule whose condition is only a negated
   probabilistic event, ``~exists(z; s(z), p('a'))``, has its rows; it gave
   none.
+- A function on the columns of a deterministic relation, as a text filter,
+  inside a counted or a negated event is lifted; the query was declined.
 - ``rdf:type(x, k)`` with a class named by its label has the instances of
   the subclasses also when another atom reads the class, as
   ``rdfs:label(k, l)``.
