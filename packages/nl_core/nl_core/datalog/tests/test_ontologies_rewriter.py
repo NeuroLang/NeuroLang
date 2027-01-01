@@ -883,6 +883,24 @@ def test_a_rewriting_that_does_not_end_is_cut():
     )
 
 
+def test_a_negated_atom_is_not_rewritten_with_the_same_atom():
+    """``a(x) ∧ c(x) → b(x)`` gives ``a(x)`` beside ``¬a(x)``: the step on
+    it with ``b(x) → a(x)`` was made in the negation too, without end."""
+    a, b, c, r, ans = S_("a"), S_("b"), S_("c"), S_("r"), S_("ans")
+    x, y = S_("x"), S_("y")
+    others = {r(x, y), Negation(a(x))}
+    query = I_(ans(y), Conjunction((b(x), *others)))
+    constraints = _categorize_constraints([
+        RI_(Conjunction((a(x), c(x))), b(x)), RI_(b(x), a(x))
+    ])
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setitem(config["ONTOLOGIES"], "max_rewritings", "20")
+        rewriter = OntologyRewriter(Union((query,)), constraints)
+        rewritings = rewriter.Xrewrite()
+    assert rewriter.cut_warning is None
+    assert all(others < set(q.antecedent.formulas) for q in rewritings)
+
+
 def test_a_repeated_atom_is_rewritten_by_an_existential_constraint():
     """``C1 ⊑ ∃r.C2`` rewrites ``r(x, y) ∧ r(x, y)``, the same query as
     ``r(x, y)``: a repeated atom does not make ``y`` shared."""

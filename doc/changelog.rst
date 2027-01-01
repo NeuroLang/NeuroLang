@@ -126,6 +126,9 @@ Unreleased
 - The negation of a class or property in the body of a constraint
   follows the option ``negation="open"`` of its ontology, as in a rule; it
   was read as ``closed``.
+- A constraint does not rewrite an atom within a negation:
+  ``ans(y) :- b(x), r(x, y), ~a(x)`` with ``(b(x)) -: a(x)`` and
+  ``(a(x), c(x)) -: b(x)`` did not end.
 - A constraint with a repeated unnamed value, ``(d(x)) -: t(x, z, z)``,
   gives the rows of ``t(x, y, y)``; it gave none.
 - A rule with a tuple in its head, ``q((1, x)) :- r(z, y), d(x)``, reads

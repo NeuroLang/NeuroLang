@@ -972,7 +972,11 @@ class OntologyRewriter:
             substitution[symbol.name] = value
         q = ReplaceSymbolWalker(substitution).walk(Implication(
             q.consequent,
-            ReplaceExpressionWalker({S: sigma.antecedent}).walk(q.antecedent),
+            ReplaceExpressionWalker({
+                # an equal atom within another formula, as a negation, stays
+                **{f: f for f in extract_conjuncts(q.antecedent)},
+                S: sigma.antecedent
+            }).walk(q.antecedent),
         ))
         return Implication(
             q.consequent, CollapseConjunctions().walk(q.antecedent)
