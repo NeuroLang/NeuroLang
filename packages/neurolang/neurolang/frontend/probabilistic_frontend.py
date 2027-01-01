@@ -2173,7 +2173,12 @@ class NeurolangPDL(QueryBuilderDatalog):
                     carries
                 )
                 for written in deterministic_program.formulas
-                for rule in _split_probability(written, constraints)
+                # a probabilistic query is the only rule of its predicate
+                for rule in (
+                    TranslateProbabilisticQueryMixin.probability_apart(written)
+                    if written.consequent.functor in constraints
+                    and is_within_language_prob_query(written) else (written,)
+                )
             ), ())),
             constraints, chased=True, holds=holds, carries=carries,
         )
@@ -2822,26 +2827,6 @@ def _has_probability(head) -> bool:
     return isinstance(head, tuple) and any(
         getattr(getattr(h, "expression", None), "functor", None) == PROB
         for h in head
-    )
-
-
-def _split_probability(rule, constraints):
-    """``H(x, PROB(x)) :- B`` as ``F(x, PROB(x)) :- B`` and ``H(x, p) :-
-    F(x, p)`` when the ``constraints`` derive ``H`` too: a probabilistic
-    query is the only rule of its predicate."""
-    head = rule.consequent
-    if not (
-        head.functor in constraints and is_within_language_prob_query(rule)
-    ):
-        return (rule,)
-    query = ir.Symbol.fresh()
-    values = tuple(
-        ir.Symbol.fresh() if isinstance(arg, ir.FunctionApplication) else arg
-        for arg in head.args
-    )
-    return (
-        Implication(query(*head.args), rule.antecedent),
-        Implication(head.functor(*values), query(*values)),
     )
 
 
