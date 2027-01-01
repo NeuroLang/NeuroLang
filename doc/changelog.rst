@@ -50,7 +50,7 @@ Unreleased
   its rules, ``wmql_x``...
 - A constraint, ``(p(x)) -: c(x)`` or an axiom of an ontology, only has
   deterministic predicates: with probabilistic facts, a choice, or a rule that
-  depends on them for one of its predicates, the program is refused. The result
+  depends on them for one of its predicates, every query is refused. The result
   of ``PROB`` is deterministic. Write the rule ``c(x) :- p(x)`` instead, or give
   the probabilistic facts another name than that of the class.
 - The result of ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM`` or

@@ -469,12 +469,6 @@ class NeurolangPDL(QueryBuilderDatalog):
             prefixes=prefixes, labels=labels, taken=self._taken_names(),
         )
         constraints, est_knowledge, entity_rules = onto.parse_ontology()
-        with self.scope:
-            self.program_ir.add_constraints(constraints)
-            self.program_ir.add_disjointness(onto.disjointness)
-            if individuals:
-                self._set_loaded_ontologies(type_predicate=onto.type_name())
-            self._check_constraints()
         if individuals:
             # parsed first: a failure leaves nothing half loaded
             facts = onto.parse_individuals()
@@ -1118,6 +1112,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         the transitive closures of on-demand relations are those relations
         (see ``_close_on_demand_paths``) unless *close* is false, as for a
         solution, which has them: *bodies* are those of the queries."""
+        self._check_constraints()
         open_world = self._open_world_rules(query)
         closures = on_demand_closures(self.program_ir, bodies) if close else {}
         if not open_world and not closures:
@@ -1179,7 +1174,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         with the rules of the auxiliary predicates they read, and an empty
         relation for each one without rules. Done before the program is
         stratified and rewritten with magic sets, these see the predicates
-        the negations read.
+        the negations read, probabilistic ones among them.
         """
         open_world = self.program_ir.open_world_predicates
         symbol_table = self.program_ir.symbol_table
@@ -1910,62 +1905,33 @@ class NeurolangPDL(QueryBuilderDatalog):
             ), copies
 
     def _check_constraints(self):
-        """Refuse a constraint of the program, written or read from an
-        ontology, with a probabilistic predicate."""
+        """Refuse a constraint, written or read from an ontology, with a
+        probabilistic predicate."""
         program = self.program_ir
         constraints = _constraints_of(self)
         if constraints is None or not (
             program.pfact_pred_symbs or program.pchoice_pred_symbs
         ):
             return
-        probabilistic = random_predicate_symbols(program)
-        found = {
+        constrained = {
             atom.functor
             for atom in constraints.computed_once(extract_logic_atoms)
-            if atom.functor in probabilistic
-        } | probabilistic & {
+        } | {
             Symbol(name) for _, names in program.disjointness for name in names
         }
         if self._type_predicate is not None:  # it gives those of the classes
-            found |= probabilistic & {Symbol(self._type_predicate)}
-        # a part of a body can be a fresh predicate, with rules of its own
-        while fresh := {s for s in found if s.is_fresh}:
-            found = (found - fresh) | probabilistic & {
-                atom.functor for symbol in fresh
-                for rule in program.symbol_table[symbol].formulas
-                for atom in extract_logic_atoms(rule.antecedent)
-            }
-        if not found:
-            return
-        names = sorted(symbol.name for symbol in found)
-        raise UnsupportedProgramError(
-            "Constraints only have deterministic predicates: "
-            f"{', '.join(names)} {'is' if len(names) == 1 else 'are'} "
-            "probabilistic. Give the probabilistic facts another name, or "
-            "write a rule instead of the constraint, as `c(x) :- p(x)`."
-        )
-
-    @contextlib.contextmanager
-    def _with_checked_constraints(self):
-        """Take back the rules and relations added to the program within if
-        a constraint then has a probabilistic predicate."""
-        table = self.symbol_table
-        before = {s: table[s] for s in table if table.is_own(s)}
-        try:
-            yield
-        finally:  # another error leaves what comes before it
-            try:
-                self._check_constraints()
-            except UnsupportedProgramError:
-                own = {s for s in table if table.is_own(s)}
-                for symbol in own - set(before):
-                    del table[symbol]
-                table.update(before)
-                raise
-
-    def _walk_program(self, rules):
-        with self._with_checked_constraints():
-            super()._walk_program(rules)
+            constrained.add(Symbol(self._type_predicate))
+        found = constrained & random_predicate_symbols(program)
+        if found:
+            # a fresh one is a part of a body
+            names = sorted(s.name for s in found if not s.is_fresh)
+            raise UnsupportedProgramError(
+                "Constraints only have deterministic predicates, and these "
+                f"are probabilistic: {', '.join(names) or 'a part of a body'}."
+                " Write a rule instead of the constraint, as `c(x) :- p(x)`, "
+                "or give the probabilistic facts another name; the session "
+                "forgets the present ones with .drop in the REPL."
+            )
 
     def _constraints_hold(self):
         """The predicates of the constraints that have facts or rules."""
@@ -2363,8 +2329,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         if isinstance(type_, tuple):
             type_ = Tuple[type_]
         symbol = ir.Symbol[AbstractSet[type_]](name)
-        with self._with_checked_constraints():
-            solver_add_method(symbol, iterable)
+        solver_add_method(symbol, iterable)
         return fe.Symbol(self, name)
 
     def add_resampling(
@@ -2729,11 +2694,10 @@ class NeurolangPDL(QueryBuilderDatalog):
         for col in columns:
             projections[col] = RelationalAlgebraColumnStr(col)
         ra_set = ra_set.extended_projection(projections)
-        with self._with_checked_constraints():
-            self.program_ir.add_probabilistic_choice_from_tuples(
-                symbol,
-                ra_set.projection_to_unnamed(*projections.keys())
-            )
+        self.program_ir.add_probabilistic_choice_from_tuples(
+            symbol,
+            ra_set.projection_to_unnamed(*projections.keys())
+        )
         return fe.Symbol(self, name)
 
     def k_fold_assign(

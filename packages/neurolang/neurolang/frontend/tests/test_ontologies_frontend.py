@@ -620,20 +620,21 @@ def test_probabilistic_query_disjunction_of_rewritings():
     "0.5::p(1)\n(d(x)) -: p(x)",
     "0.5::p(1)\n(d(x), ~p(x)) -: c(x)",
     "0.5::p(1)\n(d2(x, y), exists(z; d2(y, z), p(z))) -: c(x)",
-    "0.5::p(1)\n(p(x)) -: c(x)\nans(x) :- d(x)",
 ])
-def test_a_constraint_with_a_probabilistic_predicate(program):
-    """It is refused, and the program leaves no rule or relation."""
+@pytest.mark.parametrize("query", [
+    "ans(x, PROB) :- c(x)", "ans(x) :- d(x)",
+    "ans[a](x) :- d(x)\nans[b](x) :- c(x)",
+])
+def test_a_constraint_with_a_probabilistic_predicate(program, query):
+    """No query is answered."""
     nl = NeurolangPDL()
     nl.add_tuple_set([(1,), (2,)], name="d")
     nl.add_tuple_set([(1, 2), (2, 1)], name="d2")
-    before = dict(nl.symbol_table)
-    name = "h" if "h(x) :-" in program else "p"
-    with pytest.raises(
-        UnsupportedProgramError, match=f"deterministic predicates: {name} is"
-    ):
-        nl.execute_datalog_program(program)
-    assert dict(nl.symbol_table) == before
+    nl.execute_datalog_program(program)
+    with pytest.raises(UnsupportedProgramError, match="only have determin"):
+        nl.execute_datalog_program(query)
+    with pytest.raises(UnsupportedProgramError, match="only have determin"):
+        nl.solve_all()
 
 
 @pytest.mark.parametrize("program, expected", [
@@ -653,73 +654,13 @@ def test_a_constraint_beside_probabilistic_predicates(program, expected):
 
 
 def test_a_constraint_with_a_probabilistic_predicate_in_python():
-    match = "deterministic predicates: p is"
-    nl = NeurolangPDL()
-    nl.add_tuple_set([(1,)], name="d")
+    nl = pdl_with_facts()
+    with nl.scope as e:
+        nl.add_constraint(e.pn[e.x], e.c[e.x])
+        with pytest.raises(UnsupportedProgramError, match="probabilistic: pn"):
+            nl.query((e.x,), e.d[e.x])
     with nl.environment as e:
-        nl.add_constraint(e.p[e.x], e.c[e.x])
-    with pytest.raises(UnsupportedProgramError, match=match):
-        nl.add_probabilistic_facts_from_tuples([(.5, 1)], name="p")
-    with pytest.raises(UnsupportedProgramError, match=match):
-        nl.add_uniform_probabilistic_choice_over_set([(1,), (2,)], name="p")
-    nl.add_probabilistic_facts_from_tuples([(.5, 1)], name="q")
-    with nl.environment as e:
-        with pytest.raises(UnsupportedProgramError, match="predicates: q is"):
-            nl.add_constraint(e.q[e.x], e.c[e.x])
-        assert nl.execute_datalog_program("ans(x) :- d(x)")
-        with pytest.raises(UnsupportedProgramError, match=match):
-            e.p[e.x] = e.q[e.x]
         assert nl.query((e.x,), e.d[e.x])
-
-
-def test_an_imported_module_with_a_probabilistic_predicate(tmp_path):
-    nl = NeurolangPDL()
-    nl.add_tuple_set([(1,)], name="d")
-    nl.execute_datalog_program("(p(x)) -: c(x)")
-    module = tmp_path / "facts.dl"
-    module.write_text("0.5::p(1)\n")
-    for load in (
-        lambda: nl.import_datalog_module(module),
-        lambda: nl.execute_datalog_program(f'.import("{module}")'),
-    ):
-        with pytest.raises(UnsupportedProgramError, match="p is"):
-            load()
-    assert nl.execute_datalog_program("ans(x) :- d(x)")
-
-
-def test_a_refused_constraint_in_an_enclosed_scope():
-    nl = pdl_with_facts()
-    nl.execute_datalog_program("(d(x)) -: c(x)")
-    with nl.scope:
-        nl.execute_datalog_program("0.5::p(1)")
-        before = dict(nl.symbol_table)
-        for program in ("(p(x)) -: c(x)", "0.5::c(1)", "c(x) :- pn(x)"):
-            with pytest.raises(UnsupportedProgramError, match="deterministic"):
-                nl.execute_datalog_program(program)
-        assert dict(nl.symbol_table) == before
-    assert nl.execute_datalog_program("ans(x) :- c(x)")
-
-
-def test_a_refused_constraint_in_a_program_with_another_error():
-    nl = pdl_with_facts()
-    with pytest.raises(UnsupportedProgramError, match="deterministic"):
-        nl.execute_datalog_program(
-            "p(x) :: 0.5 :- d(x)\n(p(x)) -: c(x)\n(d(x)) -: c(x + 1)"
-        )
-    assert nl.execute_datalog_program("ans(x) :- d(x)")
-
-
-@pytest.mark.parametrize("body, names", [
-    ("d(x), PROB[pn(x)] = v, qn(x)", "qn is"),
-    ("d(x), exists(z; pn(z))", "pn is"),
-    ("pn(x), qn(x)", "pn, qn are"),
-])
-def test_the_error_names_the_probabilistic_predicates(body, names):
-    """Not those made of a part of the body, nor those within PROB."""
-    with pytest.raises(UnsupportedProgramError, match=f"predicates: {names}"):
-        pdl_with_facts().execute_datalog_program(
-            f"0.5::qn(1)\n({body}) -: c(x)"
-        )
 
 
 def test_an_ontology_after_a_probabilistic_query_on_its_predicate():
@@ -736,50 +677,30 @@ def test_an_ontology_after_a_probabilistic_query_on_its_predicate():
     assert set(answer) == {(1, .5), (2, .4)}
 
 
-@pytest.mark.parametrize("rule_first", [True, False])
-def test_a_probabilistic_rule_for_the_types_of_an_ontology(rule_first):
+def test_a_probabilistic_rule_for_the_types_of_an_ontology():
     """The instances of its classes are read from ``rdf:type``."""
-    ontology = io.StringIO("""
+    nl = pdl_with_facts()
+    nl.load_ontology(io.StringIO("""
     @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
     @prefix owl: <http://www.w3.org/2002/07/owl#> .
     @prefix : <http://ex.org/> .
     :B a owl:Class ; rdfs:subClassOf :C .
     :b a :B .
-    """)
-    nl = pdl_with_facts()
-    steps = [
-        lambda: nl.load_ontology(
-            ontology, format="turtle", individuals=True, names="prefixed"
-        ),
-        lambda: nl.execute_datalog_program(
-            "0.5::p('u')\nrdf:type(x, <http://ex.org/B>) :- p(x)"
-        ),
-    ]
-    if rule_first:
-        steps.reverse()
-    steps[0]()
-    with pytest.raises(UnsupportedProgramError, match="rdf:type is"):
-        steps[1]()
-    assert nl.execute_datalog_program("ans(x) :- d(x)")
+    """), format="turtle", individuals=True, names="prefixed",
+        prefixes={"ex": "http://ex.org/"})
+    nl.execute_datalog_program("rdf:type(x, <http://ex.org/B>) :- pn(x)")
+    with pytest.raises(UnsupportedProgramError, match="only have determin"):
+        nl.execute_datalog_program("ans(x) :- ex:C(x)")
 
 
 @pytest.mark.parametrize("name", ["Dean", "headOf", "Dept", "Unit"])
 def test_an_ontology_with_a_probabilistic_predicate(name):
-    facts = [(.5, "a", "b") if name == "headOf" else (.5, "a")]
-    match = f"deterministic predicates: {name} is"
     nl = _dean_dept_unit()
-    with pytest.raises(UnsupportedProgramError, match=match):
-        nl.add_probabilistic_facts_from_tuples(facts, name=name)
-    assert not nl.execute_datalog_program("ans(x) :- Unit(x)")
-
-    nl = NeurolangPDL()
-    nl.add_probabilistic_facts_from_tuples(facts, name=name)
-    with pytest.raises(UnsupportedProgramError, match=match):
-        nl.load_ontology(io.StringIO(DEAN_DEPT_UNIT), format="turtle")
-    variables = "x, y" if name == "headOf" else "x"
-    assert len(nl.execute_datalog_program(
-        f"ans({variables}, PROB) :- {name}({variables})"
-    )) == 1
+    nl.add_probabilistic_facts_from_tuples(
+        [(.5, "a", "b") if name == "headOf" else (.5, "a")], name=name
+    )
+    with pytest.raises(UnsupportedProgramError, match=f"listic: {name}"):
+        nl.execute_datalog_program("ans(x, PROB) :- Unit(x)")
 
 
 def test_negated_class_without_values_in_probabilistic_query():
@@ -2893,10 +2814,9 @@ def test_a_probabilistic_class_with_a_disjoint_one(negation):
     nl.load_ontology(io.StringIO(
         ANIMALS_ONTOLOGY.replace("Cat", "A").replace("Dog", "B")
     ), format="turtle", negation=negation)
-    with pytest.raises(
-        UnsupportedProgramError, match="deterministic predicates: B is"
-    ):
-        nl.add_probabilistic_facts_from_tuples([(0.5, "b")], name="B")
+    nl.add_probabilistic_facts_from_tuples([(0.5, "b")], name="B")
+    with pytest.raises(UnsupportedProgramError, match="probabilistic: B"):
+        nl.execute_datalog_program("ans(x, PROB) :- B(x)")
 
 
 def test_open_negation_is_one_atom_of_an_aggregation(disjoint_nl):
