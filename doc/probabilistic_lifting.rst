@@ -2264,7 +2264,8 @@ Projection on a variable
    same conjuncts up to the renaming of :math:`x` and :math:`Y`
    (``_copies_by_quantified_variable``: the copies are the components of
    the quantified variables connected by the conjuncts, matched by the
-   permutations of at most four variables :math:`Y`, see below),
+   permutations of at most ``max_copy_variables`` variables
+   :math:`Y`, see below),
    :math:`A`, and one
    strict comparison of each pair :math:`x_i, x_j`, :math:`\neq`,
    :math:`<` or :math:`>`, satisfied by some order of :math:`x_1, \dots,

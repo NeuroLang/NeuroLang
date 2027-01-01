@@ -1824,3 +1824,58 @@ def test_a_count_over_a_relation_with_many_other_columns(comparison, holds):
         f"{comparison}] = p"
     )]
     assert found == pytest.approx(expected)
+
+
+def test_a_count_with_many_variables_that_occur_twice_is_declined():
+    """Variables that two atoms name are matched by their permutations,
+    which ``max_copy_variables`` bounds."""
+    from .. import NeurolangPDL
+
+    nl = NeurolangPDL(**LIFTED_ONLY)
+    nl.add_tuple_set(
+        [(g, 0, 0, 0, 0, 0) for g in ("g1", "g2")], name="wide"
+    )
+    nl.add_tuple_set([(0,)], name="d")
+    nl.add_probabilistic_facts_from_tuples(
+        [(.4, "g1"), (.7, "g2")], name="causal"
+    )
+    with pytest.raises(UnsupportedSolverError):
+        nl.execute_datalog_program(
+            "ans(p) :- PROB[COUNT(g; causal(g), wide(g, y, z, u, v, r), "
+            "d(y), d(z), d(u), d(v), d(r)) >= 2] = p"
+        )
+
+
+def test_a_count_with_a_repeated_variable_among_many_columns():
+    """A variable in two columns of an atom is matched between the copies,
+    beside columns that only one of them has."""
+    from .. import NeurolangPDL
+
+    causal = {"g1": .4, "g2": .7, "g3": .2, "g4": .9}
+    nl = NeurolangPDL(**LIFTED_ONLY)
+    # ``g4`` has no row with equal second and last columns.
+    nl.add_tuple_set(
+        [
+            (g, i, i, i, i, i + (g == "g4"))
+            for i, g in enumerate(causal)
+        ],
+        name="wide",
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(p, g) for g, p in causal.items()], name="causal"
+    )
+    probabilities = [causal[g] for g in ("g1", "g2", "g3")]
+    expected = sum(
+        math.prod(
+            p if here else 1 - p
+            for p, here in zip(probabilities, present)
+        )
+        for present in itertools.product(
+            (False, True), repeat=len(probabilities)
+        )
+        if sum(present) >= 2
+    )
+    [(found,)] = [tuple(row) for row in nl.execute_datalog_program(
+        "ans(p) :- PROB[COUNT(g; wide(g, y, _, _, _, y), causal(g)) >= 2] = p"
+    )]
+    assert found == pytest.approx(expected)
