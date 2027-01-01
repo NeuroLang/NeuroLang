@@ -841,13 +841,16 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         ]
         if len(queries) == 1:
             self.frontend_translator.walk(queries[0])
-            self._walk_program([
-                rule
-                for rule in intermediate_representation.formulas
-                if not isinstance(rule, ir.Query)
-            ])
+            program = logic.Union(
+                [
+                    rule
+                    for rule in intermediate_representation.formulas
+                    if not isinstance(rule, ir.Query)
+                ]
+            )
+            self.program_ir.walk(program)
         else:
-            self._walk_program(intermediate_representation.formulas)
+            self.program_ir.walk(intermediate_representation)
         res = self.datalog_parser(autocompletion_code, None, None, True)
         return res
 
