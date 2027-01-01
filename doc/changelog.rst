@@ -154,6 +154,9 @@ Unreleased
 - A constraint of a predicate that also has a rule is applied: with
   ``(d(x)) -: c(x)`` and ``c(x) :- e(x)``, a query of ``c`` gave the rows of
   the rule only.
+- So is one of a predicate that is the result of a ``PROB``: with
+  ``w(x, PROB) :- p(x)`` and ``(e(x, v)) -: w(x, v)``, several named queries
+  and ``solve_all`` lacked rows of ``w``, and a query of it was refused.
 - A constraint that reads the relation of another constraint is applied, as
   ``(has(x, z)) -: g(x)`` after ``(d(x)) -: has(x, z)``; it gave no row.
 - An aggregate over a predicate of a constraint reads a value once per

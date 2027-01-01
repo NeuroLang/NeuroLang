@@ -4692,6 +4692,32 @@ def test_query_of_a_probabilistic_predicate_with_a_session_constant():
         nl.execute_datalog_program("ans(x) :- q(x, one)")
 
 
+@pytest.mark.parametrize("constraint, derived", [
+    ("(e(x, v)) -: w(x, v)", {(3, .1), (4, .2)}),
+    ("(e(x, v)) -: w(x, 1)", {(3, 1), (4, 1)}),
+    ("(w(x, v)) -: k(x, v)\n(e(x, v)) -: k(x, v)\n(k(x, v)) -: w(x, v)",
+     {(3, .1), (4, .2)}),
+])
+def test_constraint_on_the_result_of_a_probability(constraint, derived):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(3, .1), (4, .2)], name="e")
+    nl.add_probabilistic_facts_from_tuples([(.5, 1), (.4, 2)], name="p")
+    nl.execute_datalog_program(
+        f"w(x, PROB) :- p(x)\n{constraint}\ng(x, v) :- w(x, v)"
+    )
+    expected = {(1, .5), (2, .4)} | derived
+
+    res = nl.execute_datalog_program("ans(x, v) :- w(x, v)")
+    assert set(res.to_unnamed()) == expected
+    res = nl.execute_datalog_program(
+        "ans[a](x, v) :- w(x, v)\nans[b](x) :- e(x, v)"
+    )
+    assert set(res["a"].to_unnamed()) == expected
+    solution = nl.solve_all()
+    assert set(solution["w"].to_unnamed()) == expected
+    assert set(solution["g"].to_unnamed()) == expected
+
+
 @pytest.mark.parametrize("name", ["one", "big"])
 def test_constraint_whose_head_is_no_predicate(name):
     nl = NeurolangPDL()
