@@ -2181,6 +2181,21 @@ def test_a_type_from_the_result_of_a_probability(types, query):
     ) == people | {("Eva",)}
 
 
+@pytest.mark.parametrize("program, more", [
+    ("rdf:type(x, <http://ex.org/Dean>) :- staff(x, n), ~ex:Lone(x)",
+     {("Ana",), ("Luis",)}),
+    ("rdf:type(x, <http://ex.org/Dean>) :- ex:Lone(x)",
+     {("http://ex.org/Zoe",)}),
+    # another class has a type from a relation that is not there yet
+    ("rdf:type(x, <http://ex.org/Lone>) :- later(x)", set()),
+])
+def test_a_type_beside_a_class_without_axioms(program, more):
+    nl = _labelled_deans(":Lone a owl:Class . :Zoe a :Lone .")
+    query = "ans(x) :- ex:Professor(x)"
+    people = _rows(nl, query)
+    assert _rows(nl, f"{program}\n{query}") == people | more
+
+
 def test_a_type_stated_between_two_queries_is_seen():
     nl = _labelled_deans()
     assert _rows(nl, "ans(x) :- ex:Dean(x)") == {("http://ex.org/Juan",)}
