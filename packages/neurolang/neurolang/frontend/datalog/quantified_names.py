@@ -9,6 +9,7 @@ and its body shown as the engine reads it: with the inner variable renamed.
 import warnings
 from itertools import count
 from operator import floordiv
+from typing import Any
 
 from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
 from nl_core.probabilistic.expressions import (
@@ -57,9 +58,9 @@ class ParsableDatalogPrinter(DatalogPrettyPrinter):
 
     @ew.add_match(ir.Symbol)
     def format_symbol(self, expression):
-        if expression.is_fresh:
-            return self.names.get(expression, "_")
         name = expression.name
+        if expression.is_fresh:
+            name = self.names.get(expression, "_")
         if name.isidentifier():
             return name
         # the predicates of ontologies are IRIs, or names in backticks: the
@@ -75,6 +76,10 @@ class ParsableDatalogPrinter(DatalogPrettyPrinter):
         return "exists({}; {})".format(
             self.walk(expression.head), self.walk(expression.body)
         )
+
+    @ew.add_match(ir.FunctionApplication(ir.Constant[Any](floordiv), ...))
+    def format_condition_of_the_query_builder(self, expression):
+        return self.walk(Condition(*expression.args))
 
     @ew.add_match(Aggregate)
     def format_aggregate(self, expression):
@@ -124,9 +129,6 @@ def warn_reused_quantified_names(rule):
     name of a quantified variable outside of its quantifier, and return it.
     """
     antecedent, consequent = rule.antecedent, rule.consequent
-    if getattr(getattr(antecedent, "functor", None), "value", 0) is floordiv:
-        # "//" as the query builder writes it
-        antecedent = Condition(*antecedent.args)
     heads = list(quantifier_heads(antecedent))
     if not heads:
         return rule
@@ -155,7 +157,6 @@ def warn_reused_quantified_names(rule):
     if not prefixes:
         return rule
     reused = sorted(set(prefixes.values()))
-    antecedent = renamed
     # PROB[a(x)] > 0.3 is read with a result, which is shown too
     prefixes.update(
         (f.result, "p") for f in statistics
@@ -169,6 +170,6 @@ def warn_reused_quantified_names(rule):
         "The variable of an exists(...), or of a forall, and one of the "
         "same name outside of it are two variables, here "
         f"{', '.join(reused)}.",
-        reading=ParsableDatalogPrinter(names).walk(antecedent),
+        reading=ParsableDatalogPrinter(names).walk(renamed),
     ))
     return rule

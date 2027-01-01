@@ -588,7 +588,7 @@ def test_a_name_of_an_exists_used_outside_of_it_warns(program, read_as):
     rewritten = "\n".join([rule] + others)
     again, readings = _execute(rewritten)
     assert not readings
-    assert [row for row in again] == [
+    assert again == [
         pytest.approx(row) for row in answers
     ]
 
@@ -708,15 +708,21 @@ def test_a_constraint_of_the_query_builder_warns_of_a_name_of_an_exists():
             )
 
 
-def test_the_name_of_a_resampling_is_shown_unquoted():
-    program = "a(b, x) :- RESAMPLE[boot, 20](r(x)) = b, d(y), exists(y; d(y))."
-
+@pytest.mark.parametrize("program, read_as", [
+    (
+        "a(b, x) :- RESAMPLE[boot, 20](r(x)) = b, d(y), exists(y; d(y)).",
+        "RESAMPLE[boot, 20](r(x)) = b ∧ d(y) ∧ exists(y1; d(y1))",
+    ),
+    (
+        "ans(y) :- r(y), d(`a.b`), exists(`a.b`; d2(`a.b`)).",
+        "r(y) ∧ d(`a.b`) ∧ exists(`a.b1`; d2(`a.b1`))",
+    ),
+])
+def test_names_are_shown_as_the_parser_reads_them(program, read_as):
     with pytest.warns(NeuroLangWarning) as caught:
         datalog_parser(program)
 
-    assert caught[0].message.reading == (
-        "RESAMPLE[boot, 20](r(x)) = b ∧ d(y) ∧ exists(y1; d(y1))"
-    )
+    assert caught[0].message.reading == read_as
 
 
 def test_the_warning_of_a_name_of_an_exists_can_be_an_error():

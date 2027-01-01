@@ -933,10 +933,11 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
                 head if isinstance(head, fe.Expression)
                 else self.new_symbol()(*head)
             )
-            warn_reused_quantified_names(logic.Implication(*(
-                self.translate_expression_to_datalog.walk(e.expression)
-                for e in (atom, predicate)
-            )))
+            warn_reused_quantified_names(logic.Implication(
+                *self.translate_expression_to_datalog.walk(
+                    (atom.expression, predicate.expression)
+                )
+            ))
         with self._typed_body(head, predicate) as predicate:
             answer, functor_orig = self._answer(
                 head, predicate, show_rewritten=show_rewritten,
