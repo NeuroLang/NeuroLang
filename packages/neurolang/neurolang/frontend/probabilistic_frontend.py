@@ -1174,7 +1174,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         with the rules of the auxiliary predicates they read, and an empty
         relation for each one without rules. Done before the program is
         stratified and rewritten with magic sets, these see the predicates
-        the negations read, probabilistic ones among them.
+        the negations read.
         """
         open_world = self.program_ir.open_world_predicates
         symbol_table = self.program_ir.symbol_table
@@ -1929,8 +1929,9 @@ class NeurolangPDL(QueryBuilderDatalog):
                 "Constraints only have deterministic predicates, and these "
                 f"are probabilistic: {', '.join(names) or 'a part of a body'}."
                 " Write a rule instead of the constraint, as `c(x) :- p(x)`, "
-                "or give the probabilistic facts another name; the session "
-                "forgets the present ones with .drop in the REPL."
+                "or give the probabilistic facts another name. In the REPL, "
+                ".drop forgets facts and rules, .clear also constraints and "
+                "ontologies."
             )
 
     def _constraints_hold(self):
