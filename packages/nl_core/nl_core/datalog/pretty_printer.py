@@ -246,7 +246,8 @@ class DatalogPrettyPrinter(PatternWalker):
     def format_condition(self, expr: Condition) -> str:
         return " // ".join(
             f"({self.walk(f)})"
-            if isinstance(f, (Conjunction, Disjunction)) else self.walk(f)
+            if isinstance(f, (Conjunction, Disjunction)) or _is_infix(f)
+            else self.walk(f)
             for f in (expr.conditioned, expr.conditioning)
         )
 

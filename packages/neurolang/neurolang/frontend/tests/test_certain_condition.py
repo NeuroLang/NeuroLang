@@ -8,8 +8,6 @@ from itertools import product
 
 import pytest
 
-from nl_expr.exceptions import NeuroLangWarning
-
 from ...frontend import NeurolangPDL
 
 CHOSEN = ("s1", "s2", "s3")
@@ -36,8 +34,8 @@ def solve(program):
         rows = [tuple(r) for r in nl.execute_datalog_program(program)]
     return rows, [
         str(w.message) for w in caught
-        if isinstance(w.message, NeuroLangWarning)
-        and w.message.reading is None
+        if issubclass(w.category, UserWarning)
+        and getattr(w.message, "reading", None) is None
     ]
 
 

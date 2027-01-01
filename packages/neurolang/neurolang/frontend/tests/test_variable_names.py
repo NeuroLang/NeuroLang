@@ -22,6 +22,7 @@ from nl_expr.exceptions import (
 )
 
 from ...frontend import NeurolangDL, NeurolangPDL
+from ..datalog.standard_syntax import parser as datalog_parser
 
 RULE = "b(x) :- r(x).\n"
 
@@ -469,7 +470,7 @@ def _execute(program):
     ),
     (
         "ans(y) :- r(y), exists(x; dd(x, y), exists(x; d(x))).",
-        "r(y) ∧ exists(x1; dd(x1, y), exists(x2; d(x2)))",
+        "r(y) ∧ exists(x; dd(x, y) ∧ exists(x1; d(x1)))",
     ),
     (
         "ans(y) :- r(y), r(x), (d(x) | exists(x; d2(x))), dd(x, y).",
@@ -558,6 +559,23 @@ def _execute(program):
     (
         "ans[q](y) :- r(y), d(x), exists(x; d(x)).",
         "r(y) ∧ d(x) ∧ exists(x1; d(x1))",
+    ),
+    (
+        "ans(n) :- AGGREGATE[](PROB[q(x)] > 0.1 @ count(x)) = n, "
+        "exists(x; r(x)).",
+        "AGGREGATE[](PROB[q(x)] = p1 ∧ p1 > 0.1 @ count(x)) = n ∧ "
+        "exists(x1; r(x1))",
+    ),
+    (
+        "ans(y, c) :- AGGREGATE[y]((dd(y, z) | dd(z, y)) @ count(z)) = c, "
+        "d(x), exists(x; r(x)).",
+        "AGGREGATE[y]((dd(y, z) ∨ dd(z, y)) @ count(z)) = c ∧ d(x) ∧ "
+        "exists(x1; r(x1))",
+    ),
+    (
+        "ans(y) :- my_ont:p(y), d(x), exists(x; d(x)).\nmy_ont:p(x) :- "
+        "r(x).",
+        "`my_ont:p`(y) ∧ d(x) ∧ exists(x1; d(x1))",
     ),
 ])
 def test_a_name_of_an_exists_used_outside_of_it_warns(program, read_as):
@@ -649,7 +667,9 @@ def test_the_query_builder_warns_of_a_name_of_a_forall():
     nl = _engine()
 
     # the engine applies no constraint with a forall, and says so after
-    with pytest.warns(NeuroLangWarning, match=WARNING):
+    with pytest.warns(NeuroLangWarning, match=re.escape(
+        "r(x) ∧ ¬(exists(x1; ¬(q(x1))))"
+    )):
         with pytest.raises(Fol2DatalogTranslationException):
             with nl.scope as e:
                 nl.add_constraint(
@@ -658,7 +678,8 @@ def test_the_query_builder_warns_of_a_name_of_a_forall():
                 )
 
 
-def test_each_of_several_queries_warns_once():
+@pytest.mark.parametrize("show_ra", [False, True])
+def test_each_of_several_queries_warns_once(show_ra):
     program = (
         "ans[a](y) :- r(y), d(x), exists(x; d2(x)).\n"
         "ans[b](y) :- r(y)."
@@ -669,7 +690,7 @@ def test_each_of_several_queries_warns_once():
 
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        nl.execute_datalog_program(program)
+        nl.execute_datalog_program(program, show_ra=show_ra)
 
     assert len([
         w for w in caught if str(w.message).startswith(WARNING)
@@ -685,6 +706,28 @@ def test_a_constraint_of_the_query_builder_warns_of_a_name_of_an_exists():
                 nl.symbols.r(e.x) & nl.exists(e.x, nl.symbols.q(e.x)),
                 nl.symbols.s(e.y),
             )
+
+
+def test_the_name_of_a_resampling_is_shown_unquoted():
+    program = "a(b, x) :- RESAMPLE[boot, 20](r(x)) = b, d(y), exists(y; d(y))."
+
+    with pytest.warns(NeuroLangWarning) as caught:
+        datalog_parser(program)
+
+    assert caught[0].message.reading == (
+        "RESAMPLE[boot, 20](r(x)) = b ∧ d(y) ∧ exists(y1; d(y1))"
+    )
+
+
+def test_the_warning_of_a_name_of_an_exists_can_be_an_error():
+    nl = _engine()
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", NeuroLangWarning)
+        with pytest.raises(NeuroLangWarning) as error:
+            nl.execute_datalog_program("ans(y) :- r(y), exists(y; r(y)).")
+
+    assert error.value.reading == "r(y) ∧ exists(y1; r(y1))"
 
 
 def test_a_program_parsed_for_autocompletion_does_not_warn():

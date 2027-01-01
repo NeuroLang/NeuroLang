@@ -22,34 +22,10 @@ from nl_expr import expressions as ir
 from nl_expr import logic
 from nl_expr.exceptions import NeuroLangWarning
 from nl_expr.logic.expression_processing import extract_logic_free_variables
-from nl_expr.logic.transformations import (
-    ExtractBoundVariables,
-    FreshenVariablesWhenQuantified,
-)
+from nl_expr.logic.transformations import FreshenVariablesWhenQuantified
 
 from ..resampling import RESAMPLE_MARKER
 from .sugar import Aggregate
-
-
-class NestedQuantifiers(ExtractBoundVariables):
-    """
-    Return the quantified variables of a formula, and keep in ``nested``
-    those quantified again inside their quantifier.
-    """
-
-    def __init__(self):
-        self.nested = set()
-
-    @ew.add_match(ir.Constant)
-    def constant(self, expression):
-        return set()
-
-    @ew.add_match(logic.Quantifier)
-    def quantifier(self, expression):
-        inner = self.walk(expression.body)
-        if expression.head in inner:
-            self.nested.add(expression.head)
-        return inner | {expression.head}
 
 
 class RenameQuantified(FreshenVariablesWhenQuantified, ew.ExpressionWalker):
@@ -86,20 +62,18 @@ class ParsableDatalogPrinter(DatalogPrettyPrinter):
         name = expression.name
         if name.isidentifier():
             return name
-        # the predicates of ontologies are IRIs, or names in backticks
-        return f"<{name}>" if ":" in name else f"`{name}`"
+        # the predicates of ontologies are IRIs, or names in backticks: the
+        # scheme of an IRI has no "_"
+        scheme, colon, _ = name.partition(":")
+        return f"<{name}>" if colon and "_" not in scheme else f"`{name}`"
 
     @ew.add_match(logic.ExistentialPredicate)
     def format_exists(self, expression):
         if expression.head.is_fresh and expression.head not in self.names:
             # the "_" of a negation or of a disjunct
             return self.walk(expression.body)
-        body = expression.body
-        formulas = getattr(body, "formulas", None)
         return "exists({}; {})".format(
-            self.walk(expression.head),
-            ", ".join(map(self._walk_operand, formulas))
-            if isinstance(body, logic.Conjunction) else self.walk(body),
+            self.walk(expression.head), self.walk(expression.body)
         )
 
     @ew.add_match(Aggregate)
@@ -107,7 +81,7 @@ class ParsableDatalogPrinter(DatalogPrettyPrinter):
         *groups, function = expression.rule.consequent.args
         return "AGGREGATE[{}]({} @ {}) = {}".format(
             ", ".join(map(self.walk, groups)),
-            self.walk(expression.rule.antecedent),
+            self._walk_operand(expression.rule.antecedent),
             self.walk(function),
             self.walk(expression.result),
         )
@@ -123,7 +97,7 @@ class ParsableDatalogPrinter(DatalogPrettyPrinter):
     def format_resample(self, expression):
         name, atom, replicate, *size = expression.args
         return "RESAMPLE[{}]({}) = {}".format(
-            ", ".join(map(self.walk, (name, *size))),
+            ", ".join((name.value, *map(self.walk, size))),
             self.walk(atom),
             self.walk(replicate),
         )
@@ -153,33 +127,34 @@ def warn_reused_quantified_names(rule):
     if getattr(getattr(antecedent, "functor", None), "value", 0) is floordiv:
         # "//" as the query builder writes it
         antecedent = Condition(*antecedent.args)
-    nesting = NestedQuantifiers()
-    quantified = nesting.walk(antecedent)
-    if not quantified:
+    heads = list(quantifier_heads(antecedent))
+    if not heads:
         return rule
     outer = (antecedent, consequent)
     if isinstance(consequent, ProbabilisticPredicate):
         outer = (antecedent, *consequent.unapply())
+    # also those inside an AGGREGATE
     statistics = [
-        f for f in getattr(antecedent, "formulas", ())
-        if isinstance(f, EventStatistic)
+        node for _, node in ew.expression_iterator(antecedent)
+        if isinstance(node, EventStatistic)
     ]
     # the variables grouped or aggregated by an AGGREGATE are used too
     outer += tuple(
         f.rule.consequent for f in statistics if isinstance(f, Aggregate)
     )
-    reused = quantified & nesting.nested.union(
-        *map(extract_logic_free_variables, outer)
-    )
-    if not reused:
-        return rule
-    renamed = RenameQuantified(reused).walk(antecedent)
+    # apart from these, and from the variables of the quantifiers around
+    renamed = RenameQuantified(
+        set().union(*map(extract_logic_free_variables, outer))
+    ).walk(antecedent)
     # the walker keeps the shape of the formula: the quantifiers match
     prefixes = {
         new: old.name for old, new in
-        zip(quantifier_heads(antecedent), quantifier_heads(renamed))
+        zip(heads, quantifier_heads(renamed))
         if new != old
     }
+    if not prefixes:
+        return rule
+    reused = sorted(set(prefixes.values()))
     antecedent = renamed
     # PROB[a(x)] > 0.3 is read with a result, which is shown too
     prefixes.update(
@@ -193,7 +168,7 @@ def warn_reused_quantified_names(rule):
     warnings.warn(NeuroLangWarning(
         "The variable of an exists(...), or of a forall, and one of the "
         "same name outside of it are two variables, here "
-        f"{', '.join(sorted(variable.name for variable in reused))}.",
+        f"{', '.join(reused)}.",
         reading=ParsableDatalogPrinter(names).walk(antecedent),
     ))
     return rule

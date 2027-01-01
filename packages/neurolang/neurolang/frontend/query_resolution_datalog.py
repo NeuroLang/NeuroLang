@@ -388,7 +388,9 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
 
         resolve_types : bool
             whether its ``rdf:type`` atoms are still to be read, see
-            :meth:`_typed_rules`; those of a query to solve are not
+            :meth:`_typed_rules`; those of a query to solve are not. Such a
+            rule is one that a user writes, warned of by
+            `warn_reused_quantified_names`
 
         Returns
         -------
@@ -415,6 +417,10 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         antecedent = self.translate_expression_to_datalog.walk(
             antecedent.expression
         )
+        if resolve_types:
+            warn_reused_quantified_names(
+                logic.Implication(consequent, antecedent)
+            )
         rule = DesugarTuples(self.symbol_table).walk(
             datalog.Implication(consequent, antecedent)
         )
@@ -422,16 +428,6 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         for rule in rules:  # its own, the last
             self.program_ir.walk(rule)
         return rule
-
-    def warn_reused_names(self, head, predicate):
-        """
-        `warn_reused_quantified_names` for the rule *head* :- *predicate*
-        of front-end expressions that a user writes.
-        """
-        warn_reused_quantified_names(logic.Implication(*(
-            self.translate_expression_to_datalog.walk(e.expression)
-            for e in (head, predicate)
-        )))
 
     def add_constraint(
         self, antecedent: fe.Expression, consequent: fe.Expression
@@ -933,10 +929,14 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         else:
             raise ValueError("query takes 1 or 2 arguments")
         if isinstance(predicate, fe.Expression):
-            self.warn_reused_names(
-                self.new_symbol()(*head) if isinstance(head, tuple) else head,
-                predicate,
+            atom = (
+                head if isinstance(head, fe.Expression)
+                else self.new_symbol()(*head)
             )
+            warn_reused_quantified_names(logic.Implication(*(
+                self.translate_expression_to_datalog.walk(e.expression)
+                for e in (atom, predicate)
+            )))
         with self._typed_body(head, predicate) as predicate:
             answer, functor_orig = self._answer(
                 head, predicate, show_rewritten=show_rewritten,

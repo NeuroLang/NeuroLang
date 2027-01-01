@@ -1294,9 +1294,7 @@ class TranslateProbabilisticQueryMixin(ew.PatternWalker):
     def lift_ep_from_conditioned(self, impl):
         condition = impl.antecedent
         ep = condition.conditioned
-        if ep.head in extract_logic_free_variables(
-            condition.conditioning
-        ):
+        if ep.head in condition.conditioning._symbols:
             fresh_var = Symbol[ep.head.type].fresh()
             fresh_ep = ReplaceSymbolWalker({ep.head.name: fresh_var}).walk(ep)
             lifted_ep = fresh_ep
@@ -1312,9 +1310,7 @@ class TranslateProbabilisticQueryMixin(ew.PatternWalker):
     def lift_ep_from_conditioning(self, impl):
         condition = impl.antecedent
         ep = condition.conditioning
-        if ep.head in extract_logic_free_variables(
-            condition.conditioned
-        ):
+        if ep.head in condition.conditioned._symbols:
             fresh_var = Symbol[ep.head.type].fresh()
             fresh_ep = ReplaceSymbolWalker({ep.head.name: fresh_var}).walk(ep)
             lifted_ep = fresh_ep
