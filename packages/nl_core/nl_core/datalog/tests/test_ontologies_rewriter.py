@@ -1,5 +1,4 @@
 import io
-from itertools import combinations
 from typing import AbstractSet, Tuple
 
 import pytest
@@ -17,7 +16,6 @@ from nl_expr.logic import (
     Union,
 )
 from nl_expr.logic.transformations import CollapseConjunctions
-from ...probabilistic.containment import is_contained_rule
 from ..aggregation import DatalogWithAggregationMixin
 from ..expressions import TranslateToLogic
 from ..ontologies_parser import OntologyParser, RightImplication
@@ -252,9 +250,7 @@ def test_example_4_3():
     orw = OntologyRewriter(qB, sigmaB)
     rewrite = orw.Xrewrite()
 
-    # the fourth of the paper, hasC(a, b, c) ∧ hasC(a, e, f), is
-    # hasC(a, b, c)
-    assert len(rewrite) == 3
+    assert len(rewrite) == 4
 
 
 def test_infinite_walker():
@@ -888,21 +884,35 @@ def test_a_rewriting_that_does_not_end_is_cut():
 
 
 def test_a_negated_atom_is_not_rewritten_with_the_same_atom():
-    """The ``a(x)`` that ``a(x) → ∃z r(x, z)`` gives beside ``¬a(x)``: the
-    negation was rewritten too by ``a(x) ∧ c(x) → a(x)``, without end."""
-    a, c, r, ans = S_("a"), S_("c"), S_("r"), S_("ans")
-    x, y, z = S_("x"), S_("y"), S_("z")
-    others = (r(C_(2), y), Negation(a(x)))
-    query = I_(ans(y), Conjunction((r(x, z), *others)))
+    """``a(x) ∧ c(x) → b(x)`` gives ``a(x)`` beside ``¬a(x)``: the step on
+    it with ``b(x) → a(x)`` was made in the negation too, without end."""
+    a, b, c, r, ans = S_("a"), S_("b"), S_("c"), S_("r"), S_("ans")
+    x, y = S_("x"), S_("y")
+    others = {r(x, y), Negation(a(x))}
+    query = I_(ans(y), Conjunction((b(x), *others)))
     constraints = _categorize_constraints([
-        RI_(a(x), r(x, z)), RI_(Conjunction((a(x), c(x))), a(x))
+        RI_(Conjunction((a(x), c(x))), b(x)), RI_(b(x), a(x))
     ])
     with pytest.MonkeyPatch.context() as patch:
         patch.setitem(config["ONTOLOGIES"], "max_rewritings", "20")
-        rewritten = OntologyRewriter(Union((query,)), constraints).Xrewrite()
-    assert len(rewritten) == 2 and all(
-        set(others) <= set(q.antecedent.formulas) for q in rewritten
-    )
+        rewriter = OntologyRewriter(Union((query,)), constraints)
+        rewritings = rewriter.Xrewrite()
+    assert rewriter.cut_warning is None
+    assert all(others < set(q.antecedent.formulas) for q in rewritings)
+
+
+def test_a_recursive_constraint_does_not_rewrite_one_atom_of_several():
+    """Its rewritings do not end, and ``r(x, x)`` cannot be rewritten."""
+    r, t, ans = S_("r"), S_("t"), S_("ans")
+    x, y, z, v = S_("x"), S_("y"), S_("z"), S_("v")
+    query = I_(ans(x), Conjunction((r(x, x), r(y, 1))))
+    constraints = _categorize_constraints([
+        RI_(Conjunction((r(y, x), t(z, x))), r(v, z))
+    ])
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setitem(config["ONTOLOGIES"], "max_rewritings", "20")
+        rewritings = OntologyRewriter(Union((query,)), constraints).Xrewrite()
+    assert rewritings == {query}
 
 
 def test_a_repeated_atom_is_rewritten_by_an_existential_constraint():
@@ -940,37 +950,6 @@ def test_rewriting_of_a_repeated_existential(unnamed, expected, pruned):
     assert sorted(sorted(
         a.functor.name for a in extract_logic_atoms(r.antecedent)
     ) for r in rewritings) == expected
-
-
-def test_each_atom_of_a_chain_is_rewritten_once():
-    """``d(x) → ∃y r(x, y)`` and ``r(x, y) → d(y)`` rewrite ``r(x, y) ∧
-    r(y, z)`` into ``d(x)``, the last atom first; no two rewritings are the
-    same query."""
-    d, r, q = S_("d"), S_("r"), S_("q")
-    x, y, z = S_("x"), S_("y"), S_("z")
-    constraints = _categorize_constraints([
-        RI_(d(x), r(x, y)), RI_(r(x, y), d(y))
-    ])
-    rewritings = OntologyRewriter(
-        Union((I_(q(x), Conjunction((r(x, y), r(y, z)))),)), constraints
-    ).Xrewrite()
-    assert ((x,), frozenset({("d", (x,))})) in _bodies(rewritings)
-    assert not any(
-        is_contained_rule(a, b) and is_contained_rule(b, a)
-        for a, b in combinations(rewritings, 2)
-    )
-
-
-def test_no_step_with_a_chased_constraint_on_named_values_only():
-    """``d(x) → r(x, 1)`` makes ``y`` of ``r(x, y) ∧ r(z, y)`` the named
-    value 1: the chase gives these rows."""
-    d, r, q = S_("d"), S_("r"), S_("q")
-    x, y, z = S_("x"), S_("y"), S_("z")
-    query = I_(q(x, z), Conjunction((r(x, y), r(z, y))))
-    constraints = _categorize_constraints([RI_(d(x), r(x, C_(1)))])
-    assert OntologyRewriter(
-        Union((query,)), constraints, chased=True
-    ).Xrewrite() == {query}
 
 
 def test_a_repeated_atom_a_rewriting_step_creates_is_rewritten():

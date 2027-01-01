@@ -262,29 +262,26 @@ does not let a rule derive into a relation of facts.
 unifies with it.  An existential constraint applies only if the variable in
 its ``∃`` position is a variable of the query that occurs nowhere else than
 in the positions of the same existential, as ``y`` of ``t(x, y, y)`` for
-``d(x) → t(x, z, z)``, and is not in the head.  A *factorisation* step first
-unifies atoms that share that variable.  Each atom is tested alone:
+``d(x) → t(x, z, z)``, and is not in the head.  Each atom is tested alone:
 ``r(v, 8)`` in ``r(x, y), r(v, 8)`` does not prevent the step on the other
-one.  Each rewriting is kept minimal, without the atoms that the others
-imply, as one of ``r(x, y), r(x, z)``; then a rewriting that another one
-contains can be dropped with all those it would give.  On (I), the rewriting
-of the query is a union of rules, among which
+one, except with a constraint whose rewritings never end.  A *factorisation*
+step first unifies atoms that share that variable.  On (I), the rewriting of the query is the union of eight
+rules, among which
 
 .. code-block:: neurolang
 
    ans(x) :- headOf(x, y), Unit(y)
    ans(x) :- headOf(x, y), Dept(y)
-   ans(x) :- aux(x, y), Unit(y)
-   ans(x) :- headOf(x, y), aux(z, y)
+   ans(x) :- aux(x, y), Dept(y)
+   ans(x) :- aux(x, y), aux(z, y)
    ans(x) :- aux(x, y)
    ans(x) :- Dean(x)
 
 ``Unit(y)`` becomes ``Dept(y)``, then ``aux(z, y)`` by the
-full constraint ``aux(z, y) → Dept(y)``; with ``headOf(x, y)`` replaced by
-``aux(x, y)``, the atom ``aux(z, y)`` is implied and dropped, so ``y`` occurs
-once; finally, the existential constraint rewrites ``aux(x, y)`` into
-``Dean(x)``.  The rules over ``aux``, which has no values, are dropped before
-evaluation.
+full constraint ``aux(z, y) → Dept(y)``; the two ``aux`` atoms are factorised
+into ``aux(x, y)``, where ``y`` occurs once; finally, the existential
+constraint rewrites ``aux(x, y)`` into ``Dean(x)``.  The rules over
+``aux``, which has no values, are dropped before evaluation.
 
 **Dead rewritings.**  Some rewritings are dropped as soon as they appear,
 with all those they would give.  Let ``P`` be a predicate without facts or
@@ -548,10 +545,11 @@ One more limit concerns rules.  XRewrite rewrites each rule of the program
 on its own, so an unnamed value does not pass from one rule to another:
 with ``heads(x, y) :- headOf(x, y)``, ``ans(x) :- heads(x, y)`` returns Ana
 and not Juan, as ``y`` is in the head of ``heads``.  ``heads(x) :- headOf(x,
-y)`` returns both.  These assumptions delimit the guarantee: complete answers
-for Horn ontologies in which ``allValuesFrom`` reaches no named value from an
-unnamed one and no existential value meets a transitive property, for queries
-whose rewriting ends.
+y)`` returns both.  These assumptions
+delimit the guarantee: complete answers for Horn ontologies in which
+``allValuesFrom`` reaches no named value from an unnamed one and no
+existential value meets a transitive property, for queries whose rewriting
+ends.
 
 Negation and aggregation
 ------------------------
@@ -686,25 +684,29 @@ that list every member of a class, a closed world, keep ``closed``.
 Ontologies and probabilities
 ----------------------------
 
-The ontology acts as certain knowledge: it defines deterministic relations,
-and the probabilistic layer of [Zanitti2023]_ reasons on top of them.  A
-probabilistic rule reads an ontology predicate as any other.  On (I), with the
+The constraints apply to the deterministic rules of a program, solved
+before its probabilistic ones.  A probabilistic rule reads an ontology
+predicate through a deterministic rule that queries it.  On (I), with the
 probabilistic fact ``funded`` holding Juan with probability 0.5 and Ana with
 0.2,
 
 .. code-block:: neurolang
 
-   ans(x, PROB(x)) :- funded(x), headOf(x, y), Unit(y)
+   leads(x) :- headOf(x, y), Unit(y)
+   ans(x, PROB(x)) :- funded(x), leads(x)
 
-gives Juan 0.5 and Ana 0.2.
+gives Juan 0.5 and Ana 0.2.  Written directly, ``ans(x, PROB(x)) :-
+funded(x), headOf(x, y)`` gives only Ana, because the body of a
+probabilistic rule is not rewritten.  The ontology thus acts as certain
+knowledge: it defines deterministic relations, and the probabilistic layer
+of [Zanitti2023]_ reasons on top of them.
 
-A constraint, of an ontology or written with ``-:``, thus has only
-deterministic predicates: one with probabilistic facts or a choice, or with a
-rule that depends on them, is refused, as is the program, the ontology or the
-facts that would give it one.  The result of ``PROB`` is deterministic.  Write
-a rule instead, ``c(x) :- p(x)`` for ``(p(x)) -: c(x)``, or give the
-probabilistic facts another name than that of the class and join both in the
-query, as above.
+A constraint, of an ontology or written with ``-:``, only has deterministic
+predicates: with probabilistic facts or a choice for one of them, or a rule
+that depends on these, every query is refused.  The result of ``PROB`` is
+deterministic.  Write a rule instead, ``c(x) :- p(x)`` for ``(p(x)) -: c(x)``,
+or give the probabilistic facts another name than that of the class and join
+both in the query, as above.
 
 .. _ontologies-open-closed:
 

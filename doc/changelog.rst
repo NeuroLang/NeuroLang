@@ -50,7 +50,7 @@ Unreleased
   its rules, ``wmql_x``...
 - A constraint, ``(p(x)) -: c(x)`` or an axiom of an ontology, only has
   deterministic predicates: with probabilistic facts, a choice, or a rule that
-  depends on them for one of its predicates, the program is refused. The result
+  depends on them for one of its predicates, every query is refused. The result
   of ``PROB`` is deterministic. Write the rule ``c(x) :- p(x)`` instead, or give
   the probabilistic facts another name than that of the class.
 - The result of ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM`` or
@@ -126,6 +126,9 @@ Unreleased
 - The negation of a class or property in the body of a constraint
   follows the option ``negation="open"`` of its ontology, as in a rule; it
   was read as ``closed``.
+- A constraint does not rewrite an atom within a negation:
+  ``ans(y) :- b(x), r(x, y), ~a(x)`` with ``(b(x)) -: a(x)`` and
+  ``(a(x), c(x)) -: b(x)`` did not end.
 - A constraint rewrites an atom of a query also when another atom of the same
   predicate cannot be: with ``(d(x)) -: r(x, z)``, the query
   ``ans(x) :- r(x, y), r(v, 8)`` lacked the rows of ``d``.

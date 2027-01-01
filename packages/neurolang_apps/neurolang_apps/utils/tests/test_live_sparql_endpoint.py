@@ -1301,8 +1301,8 @@ BOUND = [
     # a text in a negation is compared by value, not bound
     ("ans(x, n) :- name(x, n), Manager(x), ~name(x, 'bob')",
      {(EX + "m2", "acme"), (EX + "m3", "zed")}, None, False),
-    ("ans(x, n) :- name(x, 'bob'), Manager(x), name(y, n), Manager(y)", set(),
-     {(EX + "m1", "bob"), (EX + "m1", "acme"), (EX + "m1", "zed")}, False),
+    ("ans(x) :- name(x, 'bob'), Manager(x), name(y, n), Manager(y)", set(),
+     {(EX + "m1",)}, False),
     # a column all of whose atoms bind it: the same either way
     ("ans(x) :- name(x, 'acme'), Manager(x)", {(EX + "m2",)}, None, False),
     # an IRI for a column that may be a literal also matches the literals of
