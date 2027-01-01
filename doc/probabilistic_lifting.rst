@@ -2334,6 +2334,17 @@ Projection on a variable
    above, share no probabilistic relation with :math:`\psi`, once the
    constants are shattered.
 
+   *Copies with a disjunction.* Where each copy has a disjunction, as
+   :math:`\psi(x) = R(x) \land (S(x, \text{`a'}) \lor S(x, \text{`b'}))`, the
+   disjunctive normal form of the :math:`k` copies has :math:`2^k`
+   conjunctions, and is not built: before it, one copy is normalised,
+   shattered and lifted with :math:`x` free, and ``ThresholdProjection``
+   is applied to its plan (``counted_disjunction_plan``). It needs
+   :math:`x` to be a separator of :math:`\psi` and no :math:`A`; otherwise,
+   or when the copy is not lifted, the rules above are tried on the query
+   as before. So is counted a predicate with two rules or with ``|`` in a
+   rule body; a ``|`` written inline in the counted event is not covered.
+
    *At least k or a filtered value.* In a disjunction, the query
    :math:`Q_k` above with a disjunct
    :math:`A = \exists x\, (R(\bar u) \land \varphi(x))`, :math:`\varphi` a
@@ -3667,6 +3678,17 @@ Projection on a variable
    up to renaming (every value of :math:`x` has the same event, whose
    probabilities :math:`p_a` the one plan gives), and one comparison of
    each pair satisfied by an order (distinct values).
+
+   ``counted_disjunction_plan`` checks the same hypotheses on the query
+   before its normal forms, with :math:`A` empty: the copies the same up
+   to renaming, one comparison of each pair satisfied by an order, and
+   the separator :math:`x` of :math:`\psi` (every probabilistic atom has
+   :math:`x`, at a common position for the atoms of one relation, and
+   none is of a choice, within the disjunctions too), which is what makes
+   the events :math:`\exists Y\, \psi(a, Y)` of different values
+   independent, whatever the connectives of :math:`\psi`. The plan of one
+   copy, lifted and checked by the rules of this page, gives the
+   :math:`p_a`, and the tail above :math:`P[Q_k]`.
 
    *At least k or a filtered value.* In a world where :math:`R(\bar u)`
    holds for a value :math:`a` of :math:`x` satisfying :math:`\varphi`,

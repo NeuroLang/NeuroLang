@@ -1,6 +1,6 @@
 import logging
 from contextlib import suppress
-from functools import reduce
+from functools import partial, reduce
 from itertools import chain
 
 import numpy as np
@@ -103,6 +103,8 @@ from .connected_components import (
 from .dependent_negations import (
     _projection_applies,
     _split_dependent_conjunct,
+    counted_disjunction,
+    counted_disjunction_plan,
     lift_with_dependent_negations,
 )
 from .disjoint_separator import disjoint_separator
@@ -188,20 +190,24 @@ def _solve_succ_query_on(
         flat_query_body = ChoicesGivenAsserted(
             cpl_program.pchoice_pred_symbs
         ).walk(flatten_query(query.antecedent, cpl_program))
+        too_large = None
         try:
             check_lifting_budget(flat_query_body)
-        except UnsupportedSolverError:
+        except UnsupportedSolverError as error:
             conditioned = given_an_asserted_choice(query, cpl_program)
-            if conditioned is None:
+            if conditioned is not None:
+                return solve_succ_query(
+                    *conditioned, run_relational_algebra_solver
+                )
+            # A counted disjunction can be lifted from one of its copies.
+            if counted_disjunction(query.consequent, flat_query_body) is None:
                 raise
-            return solve_succ_query(
-                *conditioned, run_relational_algebra_solver
-            )
+            too_large = error
 
     try:
         return _lift_flat_query(
             query, flat_query_body, cpl_program,
-            run_relational_algebra_solver, partly_merged
+            run_relational_algebra_solver, partly_merged, too_large
         )
     except UnsupportedSolverError:
         # A union declined whose disjuncts fall into exclusive groups has
@@ -223,10 +229,11 @@ def _solve_succ_query_on(
 
 def _lift_flat_query(
     query, flat_query_body, cpl_program, run_relational_algebra_solver,
-    partly_merged
+    partly_merged, too_large=None
 ):
     """Lift `query`, whose antecedent is flattened into `flat_query_body`,
-    on `cpl_program`."""
+    on `cpl_program`. `too_large` is the error of a body above the bound of
+    the lifting, raised unless it is lifted from one copy of its event."""
     if flat_query_body == TRUE:
         return certain_succ_answer()
     if FALSE in (
@@ -250,34 +257,28 @@ def _lift_flat_query(
                 ).walk(standardise_apart(flat_query_body)))), cpl_program
             )
         flat_query = Implication(query.consequent, flat_query_body)
-        non_repeating = _non_repeating_query_plan(
-            flat_query, cpl_program, deterministic_relations
+        lift = partial(
+            _normal_form_plan, cpl_program=cpl_program,
+            deterministic_relations=deterministic_relations,
+            bounded=partly_merged
         )
-        if non_repeating is not None:
-            ra_query, symbol_table, shattered_query = non_repeating
+        planned = _non_repeating_query_plan(
+            flat_query, cpl_program, deterministic_relations
+        ) or counted_disjunction_plan(flat_query, lift)
+        if planned is not None:
+            ra_query, symbol_table, shattered_query = planned
+        elif too_large is not None:
+            raise too_large
         else:
             union = _negated_union(flat_query_body)
             if union is not None:
                 flat_query = Implication(query.consequent, union)
-            shattered_query, symbol_table = _prepare_and_optimise_query(
-                flat_query, cpl_program, deterministic_relations,
-                bounded=partly_merged
-            )
-            if shattered_query.antecedent == FALSE:
+            ra_query, symbol_table, shattered_query = lift(flat_query)
+            if ra_query is None:
                 return (
                     empty_succ_answer(query) if union is None
                     else certain_succ_answer()
                 )
-            # The checks that a projection skipped are applied to each
-            # query lifted.
-            ra_query = lift_with_dependent_negations(
-                shattered_query, symbol_table,
-                check=_projection_applies(
-                    shattered_query.antecedent, symbol_table
-                ) and _fails_the_checks(
-                    flat_query, shattered_query, symbol_table
-                )
-            )
             if union is not None:
                 ra_query = rap.Difference(certain_succ_answer(), ra_query)
         if not _package.is_pure_lifted_plan(ra_query):
@@ -433,6 +434,26 @@ def _non_repeating_query_plan(
     if plan is None:
         return None
     return plan, symbol_table, unified_query
+
+
+def _normal_form_plan(
+    flat_query, cpl_program, deterministic_relations, bounded
+):
+    """Plan of the normal form of `flat_query`, None if it is false, with
+    its symbol table and the query planned."""
+    shattered_query, symbol_table = _prepare_and_optimise_query(
+        flat_query, cpl_program, deterministic_relations, bounded=bounded
+    )
+    if shattered_query.antecedent == FALSE:
+        return None, symbol_table, shattered_query
+    # The checks that a projection skipped are applied to each query lifted.
+    ra_query = lift_with_dependent_negations(
+        shattered_query, symbol_table,
+        check=_projection_applies(
+            shattered_query.antecedent, symbol_table
+        ) and _fails_the_checks(flat_query, shattered_query, symbol_table)
+    )
+    return ra_query, symbol_table, shattered_query
 
 
 def _prepare_and_optimise_query(

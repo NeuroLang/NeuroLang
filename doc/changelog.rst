@@ -202,6 +202,9 @@ Unreleased
   read the instances that the files and ``rdf:type`` give a class, as a query
   does; they had none. A class without instances that is given in a query,
   ``p(x) // ex:Dean(x)``, has no row; it was an unknown symbol.
+- A count in ``PROB[...]`` of an event with a disjunction in a rule body, or
+  of a predicate with two rules, is lifted from one copy of the event; it was
+  declined. A ``|`` written inline in the counted event is not covered.
 - A class named in ``rdf:type(x, k)`` by its label, or by its IRI in the atom,
   ``rdf:type(x, <http://ex.org/Dean>)``, has the instances of the subclasses
   also with several such atoms, in ``PROB[...]`` and the other brackets, on
