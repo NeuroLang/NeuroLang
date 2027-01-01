@@ -522,8 +522,8 @@ class OntologyRewriter:
         leaves the other atoms only into an atom ``P(…)`` with ``t`` in
         position ``i``, factorised with this one: if an occurrence of ``t``
         cannot reach it, the atom over ``P``, which has no values, is in
-        every rewriting of ``q``.  Nor does ``q`` give a row if its head is
-        in its body.
+        every rewriting of ``q``.  A ``q`` with its head in its body is left
+        out too: it adds no row.
         """
         formulas = getattr(q.antecedent, "formulas", (q.antecedent,))
         return q.consequent in formulas or self._dead_atoms(
