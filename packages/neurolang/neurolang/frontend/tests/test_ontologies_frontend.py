@@ -20,6 +20,7 @@ from nl_expr.expressions import Constant, Symbol
 from nl_core.probabilistic.exceptions import UnsupportedQueryError
 from nl_core.datalog.ontologies_parser import (
     NAME_COLLISION, NOT_IMPLEMENTED_DATATYPE_FILLER, NOT_IMPLEMENTED_HAS_KEY,
+    NOT_IMPLEMENTED_SAME_AS,
 )
 from ...frontend import NeurolangPDL
 
@@ -3552,3 +3553,35 @@ def test_has_key_is_dropped_with_a_warning(individuals):
     assert set(result) == {
         ("http://ex.org/z",) if individuals else ("z",)
     }
+
+
+@pytest.mark.parametrize("names, name", [
+    ("prefixed", "owl:sameAs"), ("label", "owl_sameas"),
+    # named by its IRI, as another IRI has its local name
+    ("local", "http://www.w3.org/2002/07/owl#sameAs"),
+])
+def test_same_as_is_not_applied_with_a_warning(names, name):
+    ttl = (
+        ":Dean a owl:Class . :juan a :Dean ; owl:sameAs :jj ; "
+        "<http://other.org/owl#sameAs> :k ."
+    )
+    nl, caught = _load_soundness(ttl, individuals=True, names=names)
+    assert [w for w in caught if NOT_IMPLEMENTED_SAME_AS in w] == [
+        f"{NOT_IMPLEMENTED_SAME_AS}, not applied; join with their relation, "
+        f"`{name}`"
+    ]
+    assert set(nl.execute_datalog_program(f"ans(x, y) :- `{name}`(x, y)")) == {
+        ("http://ex.org/juan", "http://ex.org/jj")
+    }
+
+
+@pytest.mark.parametrize("triple, expected", [
+    ("", []),
+    (":juan owl:sameAs :jj .", [
+        f"{NOT_IMPLEMENTED_SAME_AS}, not applied; individuals=True loads them"
+    ]),
+])
+def test_same_as_warns_only_when_in_the_files(triple, expected):
+    ttl = ":Dean a owl:Class . :juan a :Dean . " + triple
+    _, caught = _load_soundness(ttl, individuals=False)
+    assert caught == expected

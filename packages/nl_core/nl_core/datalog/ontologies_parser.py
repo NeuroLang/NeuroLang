@@ -120,6 +120,7 @@ NOT_IMPLEMENTED_BOTH_EXPRESSIONS = (
 )
 
 NOT_IMPLEMENTED_HAS_KEY = "Not implemented yet: owl:hasKey"
+NOT_IMPLEMENTED_SAME_AS = "Not implemented yet: equal individuals (owl:sameAs)"
 NOT_IMPLEMENTED_DATATYPE_FILLER = (
     "Not implemented yet: a datatype as the filler of someValuesFrom, read "
     "as the existence of a value of the property"
@@ -233,6 +234,11 @@ class OntologyParser:
         self._parse_disjointness()
         self._parse_related_individuals()
         self._warn_collisions()
+        if (None, OWL.sameAs, None) in self.rdfGraph:
+            warnings.warn(f"{NOT_IMPLEMENTED_SAME_AS}, not applied; " + (
+                f"join with their relation, `{self._parse_name(OWL.sameAs)}`"
+                if self.individuals else "individuals=True loads them"
+            ))
 
         return (
             self.parsed_constraints,
