@@ -1,6 +1,9 @@
 """Lifted queries run through the frontend: the solver's tests are in
 ``neurolang/probabilistic/tests/test_dalvi_suciu_lift.py``."""
 
+import itertools
+import math
+
 import pytest
 
 from nl_core.probabilistic import dalvi_suciu_lift
@@ -1735,3 +1738,58 @@ def test_nested_exclusive_or_is_declined_at_once():
     rules += [f"e(x) :- l{depth}(x)", "ans(x, p) :- PROB[e(x)] = p"]
     with pytest.raises(UnsupportedSolverError):
         nl.execute_datalog_program("\n".join(rules))
+
+
+# The rows of ``gwas`` of each gene; ``g3`` has no causal fact.
+GWAS = [
+    ("g1", 1, "A-B"), ("g1", 2, "A"), ("g2", 1, "A"), ("g3", 1, "A"),
+    ("g4", 1, "C"),
+]
+CAUSAL = {"g1": .4, "g2": .7, "g4": .2}
+
+
+def _named_a(genes):
+    """The causal genes among `genes` with a row of ``gwas`` naming A."""
+    return len({g for g, _, names in GWAS if "A" in names} & genes)
+
+
+@pytest.mark.parametrize("event, holds", [
+    (
+        "COUNT(g; gwas(g, _, n), contains(n, 'A'), causal(g)) >= 2",
+        lambda genes: _named_a(genes) >= 2,
+    ),
+    (
+        "COUNT(g; gwas(g, _, n), contains(n, 'A'), causal(g)) == 1",
+        lambda genes: _named_a(genes) == 1,
+    ),
+    (
+        "causal('g4'), "
+        "~exists(g, i, n; gwas(g, i, n), contains(n, 'A'), causal(g))",
+        lambda genes: "g4" in genes and not _named_a(genes),
+    ),
+])
+def test_a_text_filter_in_a_counted_or_negated_event(event, holds):
+    """A function on the columns of a deterministic relation, in each copy
+    of the event that a count makes, or under a negation, is lifted."""
+    from .. import NeurolangPDL
+
+    def contains(text: str, part: str) -> bool:
+        return part in text
+
+    nl = NeurolangPDL(**LIFTED_ONLY)
+    nl.add_symbol(contains, name="contains")
+    nl.add_tuple_set(GWAS, name="gwas")
+    nl.add_probabilistic_facts_from_tuples(
+        [(p, g) for g, p in CAUSAL.items()], name="causal"
+    )
+    expected = 0.
+    for present in itertools.product((False, True), repeat=len(CAUSAL)):
+        genes = {g for g, here in zip(CAUSAL, present) if here}
+        if holds(genes):
+            expected += math.prod(
+                p if g in genes else 1 - p for g, p in CAUSAL.items()
+            )
+    [(found,)] = [tuple(row) for row in nl.execute_datalog_program(
+        f"ans(p) :- PROB[{event}] = p"
+    )]
+    assert found == pytest.approx(expected)
