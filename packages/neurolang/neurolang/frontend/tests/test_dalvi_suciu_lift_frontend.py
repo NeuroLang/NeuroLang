@@ -1879,3 +1879,86 @@ def test_a_count_with_a_repeated_variable_among_many_columns():
         "ans(p) :- PROB[COUNT(g; wide(g, y, _, _, _, y), causal(g)) >= 2] = p"
     )]
     assert found == pytest.approx(expected)
+
+
+# The probabilities of ``causal(s, disease)`` for each study and disease.
+BY_DISEASE = {
+    ("s1", "a"): .1, ("s1", "b"): .2, ("s2", "a"): .3, ("s2", "b"): .4,
+    ("s3", "a"): .5, ("s3", "b"): .6,
+}
+
+
+@pytest.mark.parametrize("event, holds", [
+    (
+        "COUNT(s; causal(s, 'a'), exists(t; causal(t, 'b'))) > 1",
+        lambda a, b: len(a) > 1 and bool(b),
+    ),
+    (
+        "COUNT(s; causal(s, 'a'), causal(t, 'b')) >= 2",
+        lambda a, b: len(a) >= 2 and bool(b),
+    ),
+    (
+        "COUNT(s; causal(s, 'a'), causal(t, 'b')) == 2",
+        lambda a, b: len(a) == 2 and bool(b),
+    ),
+    (
+        "COUNT(s; causal(s, 'a'), causal('s1', 'b')) >= 2",
+        lambda a, b: len(a) >= 2 and "s1" in b,
+    ),
+    (
+        "COUNT(s; causal(s, 'a'), causal(t, 'b'), causal('s1', 'b')) >= 3",
+        lambda a, b: len(a) >= 3 and "s1" in b,
+    ),
+])
+def test_a_count_of_an_event_with_a_condition_of_its_own(event, holds):
+    """A condition on none of the counted values, which each copy of the
+    event that a count makes repeats, is lifted once."""
+    from .. import NeurolangPDL
+
+    nl = NeurolangPDL(**LIFTED_ONLY)
+    nl.add_probabilistic_facts_from_tuples(
+        [(p, s, d) for (s, d), p in BY_DISEASE.items()], name="causal"
+    )
+    expected = 0.
+    for present in itertools.product((False, True), repeat=len(BY_DISEASE)):
+        world = [fact for fact, here in zip(BY_DISEASE, present) if here]
+        a, b = ({s for s, d in world if d == disease} for disease in "ab")
+        if holds(a, b):
+            expected += math.prod(
+                p if here else 1 - p
+                for p, here in zip(BY_DISEASE.values(), present)
+            )
+    [(found,)] = [tuple(row) for row in nl.execute_datalog_program(
+        f"ans(p) :- PROB[{event}] = p"
+    )]
+    assert found == pytest.approx(expected)
+
+
+def test_a_count_with_a_condition_on_the_counted_relation_is_declined():
+    """A condition that shares a relation with the counted event is not
+    independent of it."""
+    from .. import NeurolangPDL
+
+    causal = {"g1": .4, "g2": .7, "g3": .2}
+    program = "ans(p) :- PROB[COUNT(g; causal(g), causal(t)) >= 2] = p"
+    expected = sum(
+        math.prod(
+            p if here else 1 - p
+            for p, here in zip(causal.values(), present)
+        )
+        for present in itertools.product((False, True), repeat=len(causal))
+        if sum(present) >= 2
+    )
+    for solvers in ({}, LIFTED_ONLY):
+        nl = NeurolangPDL(**solvers)
+        nl.add_probabilistic_facts_from_tuples(
+            [(p, g) for g, p in causal.items()], name="causal"
+        )
+        if solvers:
+            with pytest.raises(UnsupportedSolverError):
+                nl.execute_datalog_program(program)
+        else:
+            [(found,)] = [
+                tuple(row) for row in nl.execute_datalog_program(program)
+            ]
+            assert found == pytest.approx(expected)

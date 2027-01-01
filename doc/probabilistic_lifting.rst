@@ -2258,8 +2258,8 @@ Projection on a variable
    comparisons whose quantified variables are :math:`x` and variables
    :math:`Y` of its own, with :math:`x` a separator of :math:`\exists x\,
    \exists Y\, \psi` (the projection on :math:`x` that
-   ``_separator_projection_plan`` plans), and :math:`A` the conjuncts
-   without quantified variables that share no relation with :math:`\psi`.
+   ``_separator_projection_plan`` plans), and :math:`A` the closed
+   conjuncts that share no relation with :math:`\psi`.
    The query :math:`Q_k` with :math:`k` copies :math:`\psi(x_i, Y_i)`, the
    same conjuncts up to the renaming of :math:`x` and :math:`Y`
    (``_copies_by_quantified_variable``: the copies are the components of
@@ -2323,6 +2323,16 @@ Projection on a variable
    ``max_copy_variables`` of them. So a relation with many columns, of
    which each copy only names the one counted, as ``w(x, _, _, _, _, _)``,
    is counted whatever its number of columns.
+
+   *Conditions of their own.* Conjuncts connected by quantified variables
+   to none of the :math:`x_i`, as :math:`\exists t\, B(t)` in
+   ``COUNT(x; R(x), B(t)) >= k``, are repeated by every copy, each with
+   variables of its own. Those which are the same up to the renaming of
+   their variables are kept once and are part of :math:`A`, as
+   :math:`\exists t_1 B(t_1) \land \dots \land \exists t_k B(t_k) \equiv
+   \exists t\, B(t)`, the conjunction being idempotent. :math:`A` must, as
+   above, share no probabilistic relation with :math:`\psi`, once the
+   constants are shattered.
 
    *At least k or a filtered value.* In a disjunction, the query
    :math:`Q_k` above with a disjunct
