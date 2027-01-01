@@ -5408,7 +5408,7 @@ def test_prob_over_an_equality_under_an_exists(head, expected):
         "ans(y, PROB) :- s(x, y), s(1, w)"
     )
 
-    assert_almost_equal(res, expected)
+    _assert_same_rows(res, expected)
 
 
 def test_count_over_a_disjunction_guarded_by_another_variable():
