@@ -994,14 +994,20 @@ class SDDSemiring(Evaluate):
     def __init__(self, choice_count=0):
         super().__init__(choice_count)
         self.facts, self.probabilities, self.ordinary = {}, {}, 0
+        self.manager = self.initial_manager()
+
+    def initial_manager(self):
+        return self.new_manager(self.choice_count)
+
+    def new_manager(self, var_count):
         # A manager needs at least one variable. Unlike the manager of
         # ``SDDWMCSemiRingSolver.new_manager``, it does not collect garbage
         # or minimise: the values of the atoms are kept without references
         # between the rounds of a fixpoint, and compared with ``!=``, and
         # the minimisation changes the vtree, whose order of the variables
         # is that of the choices and facts above.
-        self.manager = sdd.SddManager(
-            var_count=max(choice_count, 1), auto_gc_and_minimize=False
+        return sdd.SddManager(
+            var_count=max(var_count, 1), auto_gc_and_minimize=False
         )
 
     def wmc_weights(self):
@@ -1136,6 +1142,14 @@ class LineageSDDSemiring(SDDSemiring):
     ``doc/probabilistic_lifting.rst``).
     """
 
+    def initial_manager(self):
+        """None: :meth:`prepare` makes it, once the facts are known."""
+
+    @add_match(Fact)
+    def fact(self, fact):
+        """The literal of a fact that :meth:`prepare` numbered."""
+        return self.facts[fact.variable]
+
     def prepare(self, program, roots):
         walker = LinkConjoinedFacts()
         for rule in program.formulas:
@@ -1148,9 +1162,7 @@ class LineageSDDSemiring(SDDSemiring):
             walker.walk(root)
         facts = walker.facts_in_order()
         # the vtree of the SDD library for a number of variables is balanced
-        self.manager = sdd.SddManager(
-            var_count=max(len(facts), 1), auto_gc_and_minimize=False
-        )
+        self.manager = self.new_manager(len(facts))
         for variable, fact in enumerate(facts, 1):
             self.probabilities[variable] = fact.probability
             self.facts[fact.variable] = self.manager.literal(variable)

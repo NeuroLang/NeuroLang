@@ -308,8 +308,6 @@ the queries on the Bayesian networks of 2 to 10 binary variables of BLInD
 [Nafar2025]_ that the lifted solvers do not plan are declined in 0.3 to
 6 s.
 
-.. _recursive-predicates:
-
 Variables of model counting
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -336,6 +334,8 @@ still have diagrams that are exponential in the size of the data.
 With ``[PROBABILISTIC_SOLVER] sdd_minimization``, the diagrams are built as
 they are computed, with a variable for every tuple of the relations of the
 query, for the SDD library to reorder.
+
+.. _recursive-predicates:
 
 Recursive predicates
 ~~~~~~~~~~~~~~~~~~~~

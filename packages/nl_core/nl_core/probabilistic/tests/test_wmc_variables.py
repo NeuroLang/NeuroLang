@@ -12,7 +12,11 @@ from nl_expr.expressions import Constant, Symbol
 from nl_expr.logic import Conjunction, Disjunction, Implication, Negation, Union
 
 from ..cplogic.program import CPLogicProgram
-from ..weighted_model_counting import solve_succ_query
+from ..ground_circuit import Fact
+from ..weighted_model_counting import (
+    LineageSDDSemiring,
+    solve_succ_query
+)
 
 te, rel, ev_a, ev_b, ans = (
     Symbol(name) for name in ("te", "rel", "ev_a", "ev_b", "ans")
@@ -130,3 +134,10 @@ def test_long_choice_followed_by_facts():
     assert result.relation.value.as_pandas_dataframe()[
         result.provenance_column.value
     ].item() == pytest.approx(.375)
+
+
+def test_fact_that_was_not_prepared_has_no_variable():
+    semiring = LineageSDDSemiring()
+    semiring.prepare(Union(()), [Fact(1, .5)])
+    with pytest.raises(KeyError):
+        semiring.walk(Fact(2, .5))
