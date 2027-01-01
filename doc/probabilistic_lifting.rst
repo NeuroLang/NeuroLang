@@ -577,7 +577,8 @@ rule evaluates ``left and not right`` and the ``Negation`` rule declines its
 second formula as if the semiring had no ``monus``. And an instance is not
 reused between queries.
 
-The default SDDs of recursive predicates number the choice facts first, in the order of their first
+The default SDDs of recursive predicates number the choice facts first, in
+the order of their first
 evaluation, in a manager whose vtree is nearly balanced over them, and each
 other fact by ``add_var_after_last`` in the order of its first evaluation,
 a right-linear layout. This layout is NeuroLang's: ProbLog 2.3 creates the

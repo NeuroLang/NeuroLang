@@ -1153,11 +1153,8 @@ class LineageSDDSemiring(SDDSemiring):
     def prepare(self, program, roots):
         walker = LinkConjoinedFacts()
         for rule in program.formulas:
-            walker.links.setdefault(rule.consequent, {})
-            leaf = walker.walk(rule.antecedent)
-            if leaf is not None:
-                walker.links[rule.consequent][leaf] = None
-                walker.links[leaf][rule.consequent] = None
+            # an atom is linked to its formula as if conjoined with it
+            walker.walk(Conjunction((rule.consequent, rule.antecedent)))
         for root in roots:
             walker.walk(root)
         facts = walker.facts_in_order()
