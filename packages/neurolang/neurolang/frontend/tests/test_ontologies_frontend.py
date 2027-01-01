@@ -1988,6 +1988,19 @@ PEOPLE = {(JUAN,), ("Ana",), ("Luis",)}
     (f"{PROFESSOR}, (rdfs:label(k, n) | staff(x, n))", PEOPLE),
     (f"(({PROFESSOR}) | staff(x, 'dean'))", PEOPLE),
     ("(rdf:type(x, k) | staff(x, k)), rdfs:label(k, 'professor')", PEOPLE),
+    # a comparison gives the label, and nothing more
+    ("rdf:type(x, k), rdfs:label(k, l), (l == 'professor')", PEOPLE),
+    ("exists(l; rdfs:label(k, l), rdf:type(x, k), ('dean' == l))",
+     {(JUAN,), ("Ana",)}),
+    ("rdf:type(x, k), rdfs:label(k, l), (l == 'course')", set()),
+    ("rdf:type(x, k), rdfs:label(k, l), (l == 'course' | l == 'professor')",
+     PEOPLE),
+    ("rdf:type(x, k), rdfs:label(k, l), (l == n), staff(x, n)",
+     {("Ana",), ("Luis",)}),
+    ("exists(l, k; rdf:type(x, k), rdfs:label(k, l), "
+     "(l == 'professor'), (l == 'dean'))", set()),
+    ("rdf:type(x, k), (k == <http://ex.org/Professor>), (x == 'Ana')",
+     {("Ana",)}),
     ("rdf:type(x, k), rdfs:label(k, 'course')", set()),
     ("rdf:type(x, k), rdfs:label(k, 'nothing')", set()),
     (f"staff(x, n), ~exists(k; {PROFESSOR})", set()),
@@ -2090,6 +2103,16 @@ def test_the_class_that_rdf_type_names_beside_a_probabilistic_atom():
         nl.execute_datalog_program(
             f"{TYPED_BY_LABEL}ans(x) :- {PROFESSOR}, ~guess(k)"
         )
+
+
+def test_the_class_that_its_label_names_beside_a_probabilistic_atom():
+    nl = _labelled_deans()
+    nl.add_probabilistic_facts_from_tuples(
+        [(.5, "http://ex.org/Professor", "a")], name="guess"
+    )
+    assert _rows(nl, TYPED_BY_LABEL + (
+        f"ans(x, PROB) :- {PROFESSOR}, guess(k, v), (v == 'a')"
+    )) == {(x, .5) for x, in PEOPLE}
 
 
 def test_the_class_that_rdf_type_names_in_a_constraint():

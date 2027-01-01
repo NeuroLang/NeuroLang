@@ -195,6 +195,8 @@ Unreleased
   read the instances that the files and ``rdf:type`` give a class, as a query
   does; they had none. A class without instances that is given in a query,
   ``p(x) // ex:Dean(x)``, has no row; it was an unknown symbol.
+- ``rdf:type(x, k), rdfs:label(k, l), (l == 'work')`` has the instances of the
+  subclasses, as with ``rdfs:label(k, 'work')``; it had only the types stated.
 - ``rdf:type(x, <http://ex.org/Dean>) :- w(x, v)`` gives the class its
   instances also when ``w`` is the result of a ``PROB``; it gave none. With
   a ``w`` that nothing defines, it is an unknown symbol, as in any rule.

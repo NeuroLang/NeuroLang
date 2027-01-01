@@ -11,6 +11,8 @@ from nl_core.datalog.constraints_representation import RightImplication
 from nl_core.datalog.expression_processing import (
     EQ,
     conjunct_if_needed,
+    is_finite_set,
+    is_symb_to_const_equality,
     session_values,
 )
 from nl_core.datalog.horn_clauses import convert_to_srnf, is_safe_range
@@ -47,8 +49,9 @@ class ResolveTypes(ExpressionWalker):
     - type(x, C) ≡ C(x);
     - φ(k) ∧ l(k) ≡ ∨_C (k = C ∧ φ(C) ∧ l(C)) ∨ (φ(k) ∧ l(k) ∧ ∧_C k ≠ C),
       for type(x, k) in φ, where l are the conjuncts with no other variable
-      than k and C the classes among the *values_of* k in l, the last
-      disjunct only if there are other values.
+      than k, or with others that a comparison gives, and C the classes
+      among the *values_of* k in l, the last disjunct only if there are
+      other values.
 
     The disjuncts are *rules* of their own, by their disjunction. A class
     that no l names stays a variable, of the types stated.
@@ -155,14 +158,26 @@ class ResolveTypes(ExpressionWalker):
 
     def naming(self, k, formulas):
         """l(k), none if it does not bind k: a type stated, as type('a', k),
-        names the class only if nothing else does."""
-        alone = tuple(
-            f for f in formulas if extract_logic_free_variables(f) == {k}
+        names the class only if nothing else does, and l(k, v) ∧ v = 'a' only
+        if no conjunct of k alone does."""
+        given = tuple(
+            f for f in formulas if k not in f._symbols
+            and (is_symb_to_const_equality(f) or is_finite_set(f))
         )
-        naming = tuple(
-            f for f in alone if self.type_predicate not in f._symbols
-        ) or alone
-        return naming if binds_its_variables(Conjunction(naming)) else ()
+        others = tuple(
+            f for f in formulas if self.type_predicate not in f._symbols
+        )
+        for candidates, values in (
+            (others, ()), (others, given), (formulas, given)
+        ):
+            known = extract_logic_free_variables(Conjunction(values))
+            naming = tuple(
+                f for f in candidates
+                if extract_logic_free_variables(f) - known == {k}
+            )
+            if naming and binds_its_variables(Conjunction(naming + values)):
+                return naming + values
+        return ()
 
     def cases(self, k, formulas, naming):
         """The conjuncts for the values of k in *naming* that are classes,
