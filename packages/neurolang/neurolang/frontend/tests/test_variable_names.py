@@ -18,6 +18,7 @@ from nl_core.datalog.horn_clauses import Fol2DatalogTranslationException
 from nl_expr.exceptions import (
     ForbiddenExpressionError,
     NeuroLangException,
+    NeuroLangWarning,
 )
 
 from ...frontend import NeurolangDL, NeurolangPDL
@@ -421,7 +422,7 @@ WARNING = "The variable of an exists"
 
 
 def _execute(program):
-    """The answers of *program*, and the warnings of names of exists."""
+    """The answers of *program*, and the readings that its warnings show."""
     nl = _engine()
     nl.add_tuple_set([(1,), (2,), (3,)], name="n")
     nl.add_tuple_set([("a",), ("c",)], name="d")
@@ -439,12 +440,14 @@ def _execute(program):
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         res = nl.execute_datalog_program(program)
-    messages = [str(w.message) for w in caught]
     rows = sorted(
         tuple(round(v, 6) if isinstance(v, float) else v for v in row)
         for row in (() if res is None else res)
     )
-    return rows, [m for m in messages if m.startswith(WARNING)]
+    return rows, [
+        w.message.reading for w in caught
+        if getattr(w.message, "reading", None) is not None
+    ]
 
 
 @pytest.mark.parametrize("program, read_as", [
@@ -558,17 +561,15 @@ def _execute(program):
     ),
 ])
 def test_a_name_of_an_exists_used_outside_of_it_warns(program, read_as):
-    answers, messages = _execute(program)
+    answers, [shown] = _execute(program)
 
-    [message] = messages
-    shown = message.partition(" is read as: ")[2]
     assert shown == read_as
     # the rule with the body shown is the program it is read as, and clear
     rule, *others = program.split("\n")
     rule = f"{rule.split(' :- ')[0]} :- {shown}."
     rewritten = "\n".join([rule] + others)
-    again, messages = _execute(rewritten)
-    assert not messages
+    again, readings = _execute(rewritten)
+    assert not readings
     assert [row for row in again] == [
         pytest.approx(row) for row in answers
     ]
@@ -582,15 +583,15 @@ def test_a_name_of_an_exists_used_outside_of_it_warns(program, read_as):
     "h(x, x) :- d(x).\nans(x, y) :- h(x, y).",
 ])
 def test_names_of_exists_used_nowhere_else_do_not_warn(program):
-    _, messages = _execute(program)
+    _, readings = _execute(program)
 
-    assert not messages
+    assert not readings
 
 
 def test_a_constraint_using_the_name_of_its_exists_outside_warns():
     program = "(q(x), exists(x; r(x))) -: s(y)."
 
-    with pytest.warns(UserWarning, match=re.escape(
+    with pytest.warns(NeuroLangWarning, match=re.escape(
         "q(x) ∧ exists(x1; r(x1))"
     )):
         _engine().execute_datalog_program(program)
@@ -635,7 +636,7 @@ def test_the_query_builder_warns_of_a_name_of_an_exists_beside_a_given(
     nl = _engine()
     nl.add_tuple_set([("a",), ("c",)], name="d")
 
-    with pytest.warns(UserWarning, match=re.escape(
+    with pytest.warns(NeuroLangWarning, match=re.escape(
         "(exists(x1; r(x1)) ∧ q(y)) // d(x)"
     )):
         with nl.scope as e:
@@ -648,7 +649,7 @@ def test_the_query_builder_warns_of_a_name_of_a_forall():
     nl = _engine()
 
     # the engine applies no constraint with a forall, and says so after
-    with pytest.warns(UserWarning, match=WARNING):
+    with pytest.warns(NeuroLangWarning, match=WARNING):
         with pytest.raises(Fol2DatalogTranslationException):
             with nl.scope as e:
                 nl.add_constraint(
@@ -678,7 +679,7 @@ def test_each_of_several_queries_warns_once():
 def test_a_constraint_of_the_query_builder_warns_of_a_name_of_an_exists():
     nl = _engine()
 
-    with pytest.warns(UserWarning, match=WARNING):
+    with pytest.warns(NeuroLangWarning, match=WARNING):
         with nl.scope as e:
             nl.add_constraint(
                 nl.symbols.r(e.x) & nl.exists(e.x, nl.symbols.q(e.x)),

@@ -20,6 +20,7 @@ from nl_core.relational_algebra.relational_algebra import OPERATOR_STRING
 from nl_expr import expression_walker as ew
 from nl_expr import expressions as ir
 from nl_expr import logic
+from nl_expr.exceptions import NeuroLangWarning
 from nl_expr.logic.expression_processing import extract_logic_free_variables
 from nl_expr.logic.transformations import (
     ExtractBoundVariables,
@@ -189,11 +190,10 @@ def warn_reused_quantified_names(rule):
         node.name for _, node in ew.expression_iterator(rule)
         if isinstance(node, ir.Symbol)
     ))
-    warnings.warn(
+    warnings.warn(NeuroLangWarning(
         "The variable of an exists(...), or of a forall, and one of the "
         "same name outside of it are two variables, here "
-        f"{', '.join(sorted(variable.name for variable in reused))}. "
-        "The body of the rule is read as: "
-        f"{ParsableDatalogPrinter(names).walk(antecedent)}"
-    )
+        f"{', '.join(sorted(variable.name for variable in reused))}.",
+        reading=ParsableDatalogPrinter(names).walk(antecedent),
+    ))
     return rule

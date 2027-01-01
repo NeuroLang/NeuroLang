@@ -23,6 +23,7 @@ from nl_core.datalog.range_restriction import (
 from nl_expr.exceptions import (
     ForbiddenDisjunctionError,
     ForbiddenExpressionError,
+    NeuroLangWarning,
     UnsupportedProgramError,
 )
 from nl_expr.exceptions import UnboundVariablesError
@@ -205,7 +206,8 @@ def warn_session_constants(rules, symbol_table):
         if constants:
             warnings.warn(
                 f"{constants} in the rule for {name}, not a "
-                "variable: use another name for a variable.", stacklevel=3
+                "variable: use another name for a variable.",
+                NeuroLangWarning, stacklevel=3,
             )
 
 
@@ -758,7 +760,7 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
                 f"{', '.join(added)} already defined: the rules of the "
                 "query are added to the earlier ones, not replacing them; "
                 "rename them, or run the queries in `with nl.scope:` to "
-                "keep their rules local.", stacklevel=3,
+                "keep their rules local.", NeuroLangWarning, stacklevel=3,
             )
 
     def _walk_program(self, rules):

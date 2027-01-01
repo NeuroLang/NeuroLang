@@ -96,6 +96,8 @@ Unreleased
   in ``PROB[exists(r; a(s, r)), b(r)]``, warns that the two are different
   variables, and shows the rule as it is read:
   ``PROB[exists(r1; a(s, r1)) ∧ b(r)]``.
+- The warnings on what a program means are of one class,
+  ``nl_expr.exceptions.NeuroLangWarning``, to filter them or make them errors.
 
 **Bug fixes:**
 

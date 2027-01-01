@@ -8,6 +8,8 @@ from itertools import product
 
 import pytest
 
+from nl_expr.exceptions import NeuroLangWarning
+
 from ...frontend import NeurolangPDL
 
 CHOSEN = ("s1", "s2", "s3")
@@ -19,7 +21,8 @@ FACTS = {
 
 
 def solve(program):
-    """The answers of *program* and the messages of its warnings."""
+    """The answers of *program* and the messages of its warnings on what
+    it means, but for those that show how a rule is read."""
     nl = NeurolangPDL()
     nl.add_uniform_probabilistic_choice_over_set(
         [(s,) for s in CHOSEN], name="chosen"
@@ -32,7 +35,9 @@ def solve(program):
         warnings.simplefilter("always")
         rows = [tuple(r) for r in nl.execute_datalog_program(program)]
     return rows, [
-        str(w.message) for w in caught if issubclass(w.category, UserWarning)
+        str(w.message) for w in caught
+        if isinstance(w.message, NeuroLangWarning)
+        and w.message.reading is None
     ]
 
 
@@ -66,9 +71,8 @@ def about_c(s, true):
     "ans(p) :- PROB[COUNT(x; a(s, x)) == 1 // c(t)] = p",
 ])
 def test_a_certain_condition_is_warned_of(program):
-    # COUNT == 1 is two queries, with the same message; the s of the exists
-    # is also warned of, as a variable of its own
-    (message,) = {m for m in solve(program)[1] if "two variables" not in m}
+    # COUNT == 1 is two queries, with the same message
+    (message,) = set(solve(program)[1])
     assert "holds in every possible world" in message
     assert "PROB[a(x) // chosen(x)]" in message
 
