@@ -92,6 +92,8 @@ Unreleased
 
 **Bug fixes:**
 
+- ``neurolang-repl-serve --dashboard`` waits until Datasette takes connections:
+  a request just after the start could fail with *Connection refused*.
 - A module sees the values that the program importing it names below the
   import: with ``h(x) :- d(x), (x == w)`` in a module, ``.import("m.dl")``
   followed by ``w := 2`` gave all of ``d``.  A variable of the module with
