@@ -2038,3 +2038,31 @@ def test_counts_of_an_event_with_a_disjunction_by_group(k):
         )
     )
     assert found == pytest.approx(expected)
+
+
+def test_a_probability_conditioned_on_exactly_one_of_three_events():
+    """The atom that the query asserts is decided within the condition,
+    which kept whole beside it ended in a RecursionError."""
+    from .. import NeurolangPDL
+
+    nl = NeurolangPDL(**LIFTED_ONLY)
+    probs = (.1, .2, .3, .4, .5, .6)
+    for name, p in zip(("b1", "b2", "n1", "n2", "w1", "w2"), probs):
+        nl.add_probabilistic_facts_from_tuples([(p, "c")], name=name)
+    numerator, denominator = 0., 0.
+    for present in itertools.product((False, True), repeat=len(probs)):
+        b, n, w = (all(present[i:i + 2]) for i in (0, 2, 4))
+        if b + n + w == 1:
+            weight = math.prod(
+                p if here else 1 - p for p, here in zip(probs, present)
+            )
+            numerator += b * weight
+            denominator += weight
+    [(found,)] = [tuple(row) for row in nl.execute_datalog_program(
+        "b() :- b1('c'), b2('c')\n"
+        "n() :- n1('c'), n2('c')\n"
+        "w() :- w1('c'), w2('c')\n"
+        "ans(p) :- PROB[b, ~n, ~w // "
+        "((b, ~n, ~w) | (~b, n, ~w) | (~b, ~n, w))] = p"
+    )]
+    assert found == pytest.approx(numerator / denominator)
