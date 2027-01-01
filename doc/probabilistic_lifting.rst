@@ -1342,6 +1342,15 @@ Deterministic builtins
    :math:`X_0 = t`. The proof is in `Correctness of the plans`_
    ("Rewriting of the choices").
 
+   A ground atom :math:`A(\bar a)` of any relation, a conjunct, likewise
+   decides its own occurrences, :math:`A(\bar a) \land \varphi \equiv
+   A(\bar a) \land \varphi[\top / A(\bar a)]`, the other tuples of
+   :math:`A` being kept. So, with three events :math:`B`, :math:`N` and
+   :math:`W` on different tuples, the numerator of :math:`P[B \land \lnot
+   N \land \lnot W \mid` exactly one of them :math:`]` is lifted as
+   :math:`B \land \lnot N \land \lnot W`; kept whole beside :math:`B`,
+   the condition unfolds into 48 conjunctions of negated atoms.
+
    An atom :math:`C(\bar v)` within a negated existential of a
    conjunction which asserts :math:`C(\bar u)` is made :math:`C(\bar u)`,
    when the variables of :math:`\bar v` that are not those of
@@ -3272,7 +3281,10 @@ Rewriting of the choices
    whose disjuncts are; a false disjunct is dropped.
 
    A ground conjunct :math:`C(\bar a)` decides the atoms of :math:`C`
-   elsewhere in its conjunction (``ChoicesGivenAsserted``). In a world
+   elsewhere in its conjunction (``ChoicesGivenAsserted``); the
+   replacement of :math:`C(\bar a)` by :math:`\top` only needs that
+   :math:`C(\bar a)` be asserted, and so holds for the ground atoms of
+   any relation. In a world
    where :math:`C(\bar a)` is false, both sides of :math:`C(\bar a) \land
    \varphi \equiv C(\bar a) \land \varphi'` are false. In a world where it
    is true, :math:`C(\bar a)` is true in every assignment of the
