@@ -1967,8 +1967,13 @@ def test_a_count_with_a_condition_on_the_counted_relation_is_declined():
 # The probability of the fact ``test(gene, variant)`` of each pair.
 TESTS = {
     (g, v): p for (g, v), p in zip(
-        itertools.product(("g1", "g2", "g3", "g4", "g5", "g6"), "ab"),
-        (.1, .2, .3, .4, .5, .6, .7, .8, .9, .15, .25, .35),
+        itertools.product(
+            ("g1", "g2", "g3", "g4", "g5", "g6", "g7", "g8"), "ab"
+        ),
+        (
+            .1, .2, .3, .4, .5, .6, .7, .8, .9, .15, .25, .35, .45, .55,
+            .65, .75
+        ),
     )
 }
 
@@ -1976,7 +1981,8 @@ TESTS = {
 @pytest.mark.parametrize("rules, k", [
     ("q(g) :- gene(g), (test(g, 'a') | test(g, 'b'))", 5),
     ("q(g) :- gene(g), test(g, 'a')\nq(g) :- gene(g), test(g, 'b')", 5),
-    ("q(g) :- gene(g), (test(g, 'a') | test(g, 'b'))", 6),
+    # 7 copies: the query as a whole is above the bound of the lifting.
+    ("q(g) :- gene(g), (test(g, 'a') | test(g, 'b'))", 7),
 ])
 def test_a_count_of_an_event_with_a_disjunction(rules, k):
     """The copies of the event that a count makes are lifted as one, as
@@ -2027,8 +2033,8 @@ def test_counts_of_an_event_with_a_disjunction_by_group(k):
         expected[group] = sum(counts[k:])
     found = dict(
         tuple(row) for row in nl.execute_datalog_program(
-            "q(t, g) :- member(t, g), (test(g, 'a') | test(g, 'b'))\n"
-            f"ans(t, p) :- PROB[COUNT(g; q(t, g)) >= {k} // (t)] = p"
+            "q(lab, g) :- member(lab, g), (test(g, 'a') | test(g, 'b'))\n"
+            f"ans(lab, p) :- PROB[COUNT(g; q(lab, g)) >= {k}] = p"
         )
     )
     assert found == pytest.approx(expected)
