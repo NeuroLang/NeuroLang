@@ -2313,6 +2313,15 @@ Projection on a variable
    P[Q_k]`, :math:`P[Q_k] - P[Q_{k+1}]`, of at least :math:`k` and
    :math:`k + 1`.
 
+   Copies are compared as follows. A variable of :math:`Y` that occurs
+   once in a copy is told apart by its place: it is replaced by the same
+   placeholder in every copy, and copies which are then equal are equal up
+   to the renaming of those variables, which are distinct. The other
+   variables of :math:`Y` are matched by their permutations, at most
+   ``max_copy_variables`` of them. So a relation with many columns, of
+   which each copy only names the one counted, as ``w(x, _, _, _, _, _)``,
+   is counted whatever its number of columns.
+
    *At least k or a filtered value.* In a disjunction, the query
    :math:`Q_k` above with a disjunct
    :math:`A = \exists x\, (R(\bar u) \land \varphi(x))`, :math:`\varphi` a
