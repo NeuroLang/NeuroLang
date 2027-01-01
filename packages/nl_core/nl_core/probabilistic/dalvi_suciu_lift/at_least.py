@@ -12,12 +12,7 @@ from nl_expr.expression_walker import (
     expression_iterator,
 )
 from nl_expr.expressions import Constant, FunctionApplication, Symbol
-from nl_expr.logic import (
-    Conjunction,
-    Disjunction,
-    ExistentialPredicate,
-    Negation,
-)
+from nl_expr.logic import Conjunction, Disjunction, Negation
 from nl_expr.logic.expression_processing import (
     extract_conjuncts,
     extract_logic_atoms,
@@ -31,6 +26,7 @@ from ..probabilistic_ra_utils import (
     ProbabilisticFactSet,
     is_atom_a_deterministic_relation,
 )
+from ..transforms import add_existentials_except
 
 from .choices import _tuples_of
 
@@ -122,9 +118,7 @@ def _copies_by_quantified_variable(atoms, variables, xs):
         copies.append((x, ys, tuple(groups.pop(find(x)))))
     if not all(_is_renaming(copy, copies[0]) for copy in copies[1:]):
         return None, None
-    return copies, tuple(dict.fromkeys(outside)) + _conditions(
-        groups, variables, find
-    )
+    return copies, tuple(outside) + _conditions(groups, variables, find)
 
 
 def _conditions(groups, variables, find):
@@ -136,13 +130,11 @@ def _conditions(groups, variables, find):
         condition = (None, {v for v in variables if find(v) == root}, atoms)
         if not any(_is_renaming(condition, other) for other in kept):
             kept.append(condition)
-    conditions = []
-    for _, ys, atoms in kept:
-        condition = Conjunction(tuple(atoms))
-        for y in sorted(ys, key=lambda v: v.name):
-            condition = ExistentialPredicate(y, condition)
-        conditions.append(condition)
-    return tuple(conditions)
+    conditions = (Conjunction(tuple(atoms)) for _, _, atoms in kept)
+    return tuple(
+        add_existentials_except(c, extract_logic_free_variables(c) - variables)
+        for c in conditions
+    )
 
 
 def _is_renaming(copy, other):
