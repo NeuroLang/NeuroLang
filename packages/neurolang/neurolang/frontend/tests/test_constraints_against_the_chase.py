@@ -115,6 +115,10 @@ def _answer(program):
     ("(a(x)) -: s(v, x)\n"
      "ans(y) :- s(w, u), s(w, y), s(y, x)",
      {(1,)}),
+    # two atoms of a value, beside another one of their predicate
+    ("(a(x)) -: r(x, v)\n"
+     "ans(x, u) :- r(x, y), r(u, y), r(w, 4)",
+     {(1, 1), (2, 2), (3, 3), (4, 4)}),
     # an atom that the query does not need
     ("(a(x)) -: k(x, v)\n"
      "(k(x, y)) -: m(y)\n"

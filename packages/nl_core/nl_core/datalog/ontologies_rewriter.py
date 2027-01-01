@@ -813,17 +813,22 @@ class OntologyRewriter:
         }) < 2:
             # one atom unifies only with itself: q0, never a new query
             return []
-        S = self._get_factorizable(sigma, q0.antecedent)
-        unified = self._full_unification(S) if len(S) > 1 else None
+        return [
+            q for S in self._get_factorizable(sigma, q0.antecedent)
+            if (q := self._factorized(q0, S)) is not None
+        ]
+
+    def _factorized(self, q0, S):
+        unified = self._full_unification(S)
         if unified is None:
-            return []
+            return None
         q = ReplaceSymbolWalker({
             arg.name: u
             for atom in S for arg, u in zip(atom.args, unified.args)
             if isinstance(arg, Symbol) and arg != u
         }).walk(q0)
         body = q.antecedent.apply(tuple(dict.fromkeys(q.antecedent.formulas)))
-        return [Implication(q.consequent, CollapseConjunctions().walk(body))]
+        return Implication(q.consequent, CollapseConjunctions().walk(body))
 
     def _is_new_factorization(self, new_q0, Q_rew, Q_explored):
         return (
@@ -844,31 +849,17 @@ class OntologyRewriter:
         return acum
 
     def _get_factorizable(self, sigma, q):
-        factorizable = []
-        for fv in self._sigma(sigma)[0]:
-            pos = self._get_position_existential(sigma.consequent, fv)
-            S = self._get_term(q, sigma.consequent)
-            if (
-                S
-                and self._is_factorizable(S, pos)
-                and self._var_same_position(pos, q, S)
-            ):
-                factorizable.append(S)
-
-        return sum(factorizable, [])
-
-    def _var_same_position(self, pos, q, S):
-        return all(
-            self._only_in(var, pos, q, S)
-            for var in self._equivalent_var(pos, S)
-        )
-
-    def _equivalent_var(self, pos, S):
-        eq_vars = []
-        for elem in pos:
-            eq_vars.append(S[0].args[elem])
-
-        return eq_vars
+        """The sets of atoms with a variable that ``q`` has only in them, in
+        the positions of an existential of ``sigma``."""
+        atoms = self._get_term(q, sigma.consequent)
+        sets = [
+            [atom for atom in atoms if var in atom.args]
+            for fv in self._sigma(sigma)[0]
+            for pos in [self._get_position_existential(sigma.consequent, fv)]
+            for var in dict.fromkeys(a.args[i] for a in atoms for i in pos)
+            if isinstance(var, Symbol) and self._only_in(var, pos, q, atoms)
+        ]
+        return [S for S in sets if len(S) > 1]
 
     def _only_in(self, var, positions, q, S):
         """Whether ``var`` is, in all of ``q``, only in the ``positions`` of
@@ -918,9 +909,6 @@ class OntologyRewriter:
         return self._unifies(S, sigma.consequent) and self._not_in_existential(
             q, S, sigma
         )
-
-    def _is_factorizable(self, S, pos):
-        return all(most_general_unifier(term, S[0]) for term in S) or pos
 
     def _unifies(self, S, sigma):
         return all(most_general_unifier(term, sigma) for term in S)
