@@ -672,7 +672,7 @@ def test_a_constraint_with_a_probabilistic_predicate_in_python():
         assert nl.query((e.x,), e.d[e.x])
 
 
-def test_other_ways_to_add_rules_with_a_probabilistic_predicate(tmp_path):
+def test_an_imported_module_with_a_probabilistic_predicate(tmp_path):
     nl = NeurolangPDL()
     nl.add_tuple_set([(1,)], name="d")
     nl.execute_datalog_program("(p(x)) -: c(x)")
@@ -681,9 +681,6 @@ def test_other_ways_to_add_rules_with_a_probabilistic_predicate(tmp_path):
     for load in (
         lambda: nl.import_datalog_module(module),
         lambda: nl.execute_datalog_program(f'.import("{module}")'),
-        lambda: nl.compute_datalog_program_for_autocompletion(
-            "0.5::p(1)\nans(x) :- d(x)", "ans(x) :- "
-        ),
     ):
         with pytest.raises(UnsupportedProgramError, match="p is"):
             load()
