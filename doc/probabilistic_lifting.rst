@@ -2343,7 +2343,7 @@ Projection on a variable
    :math:`x` to be a separator of :math:`\psi` and no :math:`A`; otherwise,
    or when the copy is not lifted, the rules above are tried on the query
    as before. So is counted a predicate with two rules or with ``|`` in a
-   body.
+   rule body; a ``|`` written inline in the counted event is not covered.
 
    *At least k or a filtered value.* In a disjunction, the query
    :math:`Q_k` above with a disjunct
