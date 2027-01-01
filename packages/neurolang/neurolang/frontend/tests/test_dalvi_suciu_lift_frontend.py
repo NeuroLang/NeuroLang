@@ -2179,3 +2179,41 @@ def test_a_probability_conditioned_on_exactly_one_of_three_events():
         "((b, ~n, ~w) | (~b, n, ~w) | (~b, ~n, w))] = p"
     )]
     assert found == pytest.approx(numerator / denominator)
+
+
+def test_a_count_above_the_bound_is_planned_from_one_copy_only(monkeypatch):
+    """A counted disjunction above the bound of the lifting is planned from
+    one copy of its event, whose plan is declined here by its negation: the
+    query as a whole, above the bound, is not shattered or planned."""
+    from nl_core.probabilistic import transforms
+    from nl_core.probabilistic.dalvi_suciu_lift import core
+
+    from .. import NeurolangPDL
+
+    shattered = []
+    shatter = core.shatter_constants
+
+    def recorded(formula, *args, **kwargs):
+        try:
+            transforms.check_lifting_budget(formula)
+        except UnsupportedSolverError:
+            shattered.append(formula)
+        return shatter(formula, *args, **kwargs)
+
+    monkeypatch.setattr(core, "shatter_constants", recorded)
+    nl = NeurolangPDL(**LIFTED_ONLY)
+    nl.add_tuple_set(
+        [(g,) for g in sorted({g for g, _ in TESTS})], name="gene"
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(p, g, v) for (g, v), p in TESTS.items()], name="test"
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(.2, "g1"), (.45, "g2")], name="b"
+    )
+    with pytest.raises(UnsupportedSolverError):
+        nl.execute_datalog_program(
+            "q(g) :- gene(g), (test(g, 'a') | test(g, 'b')), ~b(g)\n"
+            "ans(p) :- PROB[COUNT(g; q(g)) >= 7] = p"
+        )
+    assert shattered == []
