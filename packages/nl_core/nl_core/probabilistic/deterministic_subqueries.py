@@ -13,7 +13,11 @@ from itertools import chain
 from ..datalog.expression_processing import EQ, extract_logic_atoms
 from ..datalog.range_restriction import unbound_variables_error
 from ..datalog.translate_to_named_ra import TranslateToNamedRA
-from nl_expr.expression_walker import ReplaceSymbolWalker, add_match
+from nl_expr.expression_walker import (
+    ReplaceExpressionWalker,
+    ReplaceSymbolWalker,
+    add_match
+)
 from nl_expr.expressions import Constant, FunctionApplication, Symbol
 from nl_expr.logic import Conjunction, ExistentialPredicate, Negation
 from nl_expr.logic.expression_processing import extract_logic_free_variables
@@ -43,6 +47,9 @@ class ReplaceDeterministicNegations(LogicExpressionWalker):
     bind every variable of x̄, for D to be finite, otherwise ¬N is left
     unchanged.
 
+    Subqueries that only differ by the names of their columns, as those of
+    the copies of an event that is counted, are the same relation.
+
     The relations are in the attribute `relations`, a mapping from their
     symbols to their unevaluated relational algebra expressions, marked
     with `Materialise`, whose columns are numbered in the order of x̄
@@ -63,6 +70,7 @@ class ReplaceDeterministicNegations(LogicExpressionWalker):
     def __init__(self, program):
         self.program = program
         self.relations = {}
+        self.definitions = {}
 
     @add_match(
         Conjunction,
@@ -140,7 +148,7 @@ class ReplaceDeterministicNegations(LogicExpressionWalker):
             self._is_deterministic(formula)
         )
         if not self._can_replace(negation, guard, free_variables):
-            return negation
+            return self.walk(negation)
         negated = Negation(_conjoin_within_existentials(
             guard, negation.formula
         ))
@@ -197,11 +205,15 @@ class ReplaceDeterministicNegations(LogicExpressionWalker):
         are their values.
         """
         formula = ReplaceSymbolWalker(self.program.builtins()).walk(formula)
-        symbol = Symbol.fresh()
-        self.relations[symbol] = materialised_relation(
-            formula, columns, self._relations()
-        )
-        return symbol(*columns)
+        definition = ReplaceExpressionWalker({
+            column: Symbol(f"column_{i}") for i, column in enumerate(columns)
+        }).walk(formula), len(columns)
+        if definition not in self.definitions:
+            symbol = self.definitions[definition] = Symbol.fresh()
+            self.relations[symbol] = materialised_relation(
+                formula, columns, self._relations()
+            )
+        return self.definitions[definition](*columns)
 
 
 def materialised_relation(formula, columns, relations):

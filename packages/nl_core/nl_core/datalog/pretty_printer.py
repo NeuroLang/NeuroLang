@@ -96,6 +96,9 @@ class DatalogPrettyPrinter(PatternWalker):
     'ans(X) :-\n    Pred(X)'
     """
 
+    # how each infix operator is written
+    infix_symbols = {op: symbol for op, (symbol, _) in _INFIX_OPS.items()}
+
     def __init__(self, fresh_map=None, counter=None):
         super().__init__()
         self._fresh_map = fresh_map if fresh_map is not None else {}
@@ -143,7 +146,8 @@ class DatalogPrettyPrinter(PatternWalker):
 
     @add_match(FunctionApplication(Constant, ...), _is_infix)
     def format_infix(self, expr: FunctionApplication) -> str:
-        symbol, binding = _INFIX_OPS[expr.functor.value]
+        symbol = self.infix_symbols[expr.functor.value]
+        binding = _INFIX_OPS[expr.functor.value][1]
         # Operators group to the left, "**" to the right, and comparisons
         # do not chain.
         bindings = max(binding, 1), binding + 1
@@ -242,7 +246,8 @@ class DatalogPrettyPrinter(PatternWalker):
     def format_condition(self, expr: Condition) -> str:
         return " // ".join(
             f"({self.walk(f)})"
-            if isinstance(f, (Conjunction, Disjunction)) else self.walk(f)
+            if isinstance(f, (Conjunction, Disjunction)) or _is_infix(f)
+            else self.walk(f)
             for f in (expr.conditioned, expr.conditioning)
         )
 

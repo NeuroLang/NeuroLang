@@ -739,14 +739,18 @@ def are_exclusive(atoms, other_atoms):
 
 class ChoicesGivenAssertedMixin(PatternWalker):
     """
-    Decide, in the other conjuncts of a conjunction, the atoms of a
-    probabilistic choice C of `choice_symbols` that a ground conjunct
-    C(ā) decides: at most one tuple of C is true, so
+    Decide, in the other conjuncts of a conjunction, the atoms that a
+    ground atom conjunct A(ā) decides, wherever they are in them:
+
+        A(ā) ∧ φ ≡ A(ā) ∧ φ[⊤/A(ā)]
+
+    and, for a probabilistic choice C of `choice_symbols`, of which at
+    most one tuple is true,
 
         C(ā) ∧ φ ≡ C(ā) ∧ φ[⊤/C(ā), ⊥/C(t̄)]
 
     for every atom C(t̄) with a constant different from that of ā at a
-    position, wherever it is in φ, and ⊤ ∨ φ ≡ ⊤.
+    position, and ⊤ ∨ φ ≡ ⊤.
     """
 
     @add_match(
@@ -759,12 +763,14 @@ class ChoicesGivenAssertedMixin(PatternWalker):
     def conjunction(self, conjunction):
         asserted = {
             formula for formula in conjunction.formulas
-            if getattr(formula, "functor", None) in self.choice_symbols
+            if isinstance(formula, FunctionApplication)
             and is_ground_predicate(formula)
         }
         formulas = tuple(
             formula if formula in asserted
-            else self.walk(_decided_choice_atoms(formula, asserted))
+            else self.walk(_decided_choice_atoms(
+                formula, asserted, self.choice_symbols
+            ))
             for formula in conjunction.formulas
         )
         if formulas == conjunction.formulas:
@@ -772,8 +778,8 @@ class ChoicesGivenAssertedMixin(PatternWalker):
         return self.walk(Conjunction(formulas))
 
 
-def _decided_choice_atoms(formula, asserted):
-    """*formula* with the atoms the *asserted* ground choice atoms decide
+def _decided_choice_atoms(formula, asserted, choice_symbols):
+    """*formula* with the atoms the *asserted* ground atoms decide
     replaced by their truth values, see `ChoicesGivenAssertedMixin`."""
     decided = {}
     for atom in extract_logic_atoms(formula):
@@ -782,7 +788,10 @@ def _decided_choice_atoms(formula, asserted):
                 continue
             if atom == other:
                 decided[atom] = TRUE
-            elif differ_by_a_constant(atom, other):
+            elif (
+                other.functor in choice_symbols
+                and differ_by_a_constant(atom, other)
+            ):
                 decided[atom] = FALSE
     return ReplaceExpressionWalker(decided).walk(formula) if decided \
         else formula
