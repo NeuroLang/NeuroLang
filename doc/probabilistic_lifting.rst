@@ -2051,8 +2051,9 @@ Negations and comparisons sharing relations
 
 :func:`~neurolang.probabilistic.dalvi_suciu_lift.lift_with_dependent_negations`
 extends the algorithm to conjunctions :math:`A \land \lnot N` in which the
-negated conjunct :math:`N` shares probabilistic relations with :math:`A`,
-and to existential conjuncts with comparisons such as :math:`t \neq x`.
+negated conjunct :math:`N` shares probabilistic relations with :math:`A`
+or is itself a conjunction, and to existential conjuncts with comparisons
+such as :math:`t \neq x`.
 Such conjunctions fall outside unions of conjunctive queries, so the
 completeness result above does not apply to them.
 The rules below are tried in turn when the relations shared are
@@ -2125,7 +2126,17 @@ Negation by subtraction
       P[A \land \lnot N] = P[A] - P[A \land N],
 
    computed with ``Subtraction`` when both :math:`A` and :math:`A \land N`
-   are liftable.
+   are liftable. When :math:`N` shares no
+   probabilistic relation with :math:`A`, the plan is instead
+   :math:`\mathrm{Difference}(A, N)`, :math:`N` being lifted on its own
+   (see *Independent negation* in `Correctness of the plans`_). Such an
+   :math:`N` reaches this rule when it is a conjunction binding its
+   variables, as the
+   :math:`M(x) \land \exists t\, B(x, t)` that magic sets make with a
+   deterministic atom :math:`M(x)`: the normal forms make of
+   :math:`\lnot N` the clause :math:`\lnot M(x) \lor \lnot\exists t\,
+   B(x, t)`, which is not safe range (see `Clauses of the conjunctive
+   normal form`_).
 
 Existential shattering
    For a positive existential conjunct :math:`A \land \exists t\,\psi(t)`

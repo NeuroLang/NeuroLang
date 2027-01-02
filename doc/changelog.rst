@@ -341,6 +341,10 @@ Unreleased
   the probability was that of ``exists(x; a(x), b(x))``. They are two variables.
 - The error for a probabilistic atom outside ``PROB[...]`` writes each query to
   use instead once, also when the atom is inside ``PROB[...]`` too.
+- An event with the absence of another one, whose element a deterministic atom
+  or a constant restricts, as in ``PROB[chosen(s), c(s), exists(r; a(s, r),
+  label(r, 'A')), ~exists(t; a(s, t), label(t, 'B'))]``, is lifted: the lifted
+  solvers refused it with a *NotUnateException*.
 - A probabilistic query over only deterministic atoms that hold, as
   ``PROB[d('a')] = p`` or a condition ``p(x) // exists(z; d(z))``, failed with
   *unhashable type*.

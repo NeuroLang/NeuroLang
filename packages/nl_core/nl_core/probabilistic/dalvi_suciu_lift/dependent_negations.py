@@ -84,8 +84,9 @@ def lift_with_dependent_negations(rule, symbol_table, check=False):
     `A` of the rule is left to `dalvi_suciu_lift`, which lifts the
     query as P[A] (1 - P[N]), as `A` and `N` are independent: the query
     is liftable when `A` and `N` are, see Fink & Olteanu [1] for queries
-    with negation without repeated relations. Otherwise, if the shared
-    relations are tuple-independent, `free_variable_shattering_plan`
+    with negation without repeated relations. Otherwise, or if `N` is a
+    conjunction that binds its variables, if the shared relations are
+    tuple-independent, `free_variable_shattering_plan`
     and `negation_subtraction_plan` are tried in turn. They are sound
     but not known to be complete. Shared probabilistic choices are not
     supported, as the queries these rules build would conjoin atoms of
@@ -757,7 +758,8 @@ def negation_subtraction_plan(
     consequent, remainder, negated_formula, symbol_table
 ):
     """Plan for `A ∧ ¬N` as P[A] - P[A ∧ N], which is sound for any `A`
-    and `N`, as `A ∧ N` implies `A`.
+    and `N`, as `A ∧ N` implies `A`, or, if they share no probabilistic
+    relation, as P[A] (1 - P[N]).
 
     Parameters
     ----------
@@ -767,28 +769,37 @@ def negation_subtraction_plan(
         the conjunction `A`.
     negated_formula : LogicExpression
         the formula `N`, whose free variables are those of `A` or a
-        subset.
+        subset, binding them if it shares no probabilistic relation
+        with `A`.
     symbol_table : Mapping of Symbol to Expression
         symbol table for the relational symbols
 
     Returns
     -------
     Optional[RelationalAlgebraOperation]
-        the plan, or None if `A` or `A ∧ N` is not liftable.
+        the plan, or None if `A`, or the other formula it lifts, `N` or
+        `A ∧ N`, is not liftable.
     """
+    if _shares_a_probabilistic_relation(
+        negated_formula, remainder, symbol_table
+    ):
+        operation = rap.Subtraction
+        subtracted = Implication(
+            consequent,
+            Conjunction(remainder.formulas + (negated_formula,))
+        )
+    else:
+        operation = rap.Difference
+        subtracted = Implication(
+            Symbol.fresh()(*extract_logic_free_variables(negated_formula)),
+            negated_formula
+        )
     plans = _lift_pure(
-        (
-            Implication(consequent, remainder),
-            Implication(
-                consequent,
-                Conjunction(remainder.formulas + (negated_formula,))
-            ),
-        ),
-        symbol_table
+        (Implication(consequent, remainder), subtracted), symbol_table
     )
     if plans is None:
         return None
-    return rap.Subtraction(*plans)
+    return operation(*plans)
 
 
 def free_variable_shattering_plan(
@@ -1012,13 +1023,13 @@ def _lift_pure(rules, symbol_table):
     """Lift each rule, returning the plans if all of them are pure,
     None otherwise.
     """
-    plans = tuple(
-        lift_with_dependent_negations(rule, symbol_table, check=True)
-        for rule in rules
-    )
-    if all(_package.is_pure_lifted_plan(plan) for plan in plans):
-        return plans
-    return None
+    plans = ()
+    for rule in rules:
+        plan = lift_with_dependent_negations(rule, symbol_table, check=True)
+        if not _package.is_pure_lifted_plan(plan):
+            return None
+        plans += (plan,)
+    return plans
 
 
 def _split_comparison_conjunct(antecedent):
@@ -1059,8 +1070,9 @@ def _split_comparison_conjunct(antecedent):
 
 def _split_dependent_conjunct(antecedent, conjunct_class, symbol_table):
     """Find a conjunct of class `conjunct_class` sharing probabilistic
-    symbols with the rest of the conjunction, and whose free variables
-    are among those of the rest.
+    symbols with the rest of the conjunction, or negating a conjunction
+    that binds its variables, and whose free variables are among those of the
+    rest.
 
     Returns
     -------
@@ -1070,9 +1082,6 @@ def _split_dependent_conjunct(antecedent, conjunct_class, symbol_table):
     """
     if not isinstance(antecedent, Conjunction):
         return None
-    deterministic_symbols = extract_deterministic_symbols(
-        antecedent, symbol_table
-    )
     for i, formula in enumerate(antecedent.formulas):
         if not isinstance(formula, conjunct_class):
             continue
@@ -1082,11 +1091,26 @@ def _split_dependent_conjunct(antecedent, conjunct_class, symbol_table):
         if (
             extract_logic_free_variables(formula) <=
             extract_logic_free_variables(remainder) and
-            (extract_functors(formula) & extract_functors(remainder)) -
-            deterministic_symbols
+            (
+                _shares_a_probabilistic_relation(
+                    formula, remainder, symbol_table
+                ) or
+                # ¬(N1 ∧ N2): the normal form ¬N1 ∨ ¬N2 of a magic
+                # sets guard is not safe range
+                isinstance(formula, Negation) and
+                isinstance(formula.formula, Conjunction) and
+                binds_its_variables(formula.formula)
+            )
         ):
             return remainder, formula
     return None
+
+
+def _shares_a_probabilistic_relation(formula, other_formula, symbol_table):
+    return bool(
+        (extract_functors(formula) & extract_functors(other_formula)) -
+        extract_deterministic_symbols(formula, symbol_table)
+    )
 
 
 def _shares_a_choice_relation(formula, other_formula, symbol_table):
