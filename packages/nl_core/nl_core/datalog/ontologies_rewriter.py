@@ -456,7 +456,7 @@ class OntologyRewriter:
         self.cut_warning = None
         rename_count = 0
         Q_rew = set({})
-        found = {}
+        found, left_out = {}, set()
         for t in map(self._without_unneeded, self.query.formulas):
             Q_rew.add((t, "r", "u"))
             self._register(found, t)
@@ -475,8 +475,11 @@ class OntologyRewriter:
                 )
                 repeated = _repeated_functors(q0)
                 for sigma in selected_sigmas:
+                    head = sigma.consequent.functor
                     list_q0 = self.rewriting_step(q0, sigma, rename_count)
                     for new_q0 in list_q0:
+                        if (id(sigma), new_q0) in left_out:
+                            continue
                         if (
                             self._is_new_rewriting(
                                 new_q0, Q_rew, Q_explored, found
@@ -486,7 +489,14 @@ class OntologyRewriter:
                             new_q0 = self._without_unneeded(new_q0)
                             Q_rew.add((new_q0, "r", "u"))
                             self._register(found, new_q0)
-                    if sigma.consequent.functor not in repeated:
+                            continue
+                        left_out.add((id(sigma), new_q0))
+                        if head not in sigma.antecedent._symbols:
+                            # it may replace other atoms of q0 too
+                            list_q0 += self.rewriting_step(
+                                new_q0, sigma, rename_count
+                            )
+                    if head not in repeated:
                         # a factorization needs two atoms of sigma's head
                         continue
                     list_q0 = self.factorization_step(q0, sigma)

@@ -267,8 +267,10 @@ in the positions of the same existential, as ``y`` of ``t(x, y, y)`` for
 one, except with a constraint whose rewritings never end.  A *factorisation*
 step first unifies atoms that share that variable.  An atom that the
 constraints derive is left out of a query or a rewriting that has the same
-answers without it.  On (I), the rewriting of the query is the union of seven
-rules, among which
+answers without it.  A step that gives no new query goes on with the same
+constraint: ``a(x) → r(x, x)`` rewrites the two atoms of ``r(x, y), r(y, x)``
+in turn.  On (I), the rewriting of the query is the union of seven rules,
+among which
 
 .. code-block:: neurolang
 
