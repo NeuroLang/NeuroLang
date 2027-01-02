@@ -162,7 +162,7 @@ from .datalog.sugar import (
     TranslateProbabilisticQueryMixin,
     TranslateQueryBasedProbabilisticFactMixin,
 )
-from .datalog.sugar.rdf_types import ResolveTypes
+from .datalog.sugar.rdf_types import LOADED_ONTOLOGIES, OWLSugarMixin
 from .datalog.sugar.spatial import (
     TranslateEuclideanDistanceBoundMatrixMixin,
     TranslateRegionDestroy,
@@ -221,9 +221,6 @@ class LoadedOntologies(NamedTuple):
     stated_types: FrozenSet[Tuple[str, str]] = frozenset()
 
 
-# In the symbol table: what the ontologies loaded, by scope.
-LOADED_ONTOLOGIES = Symbol("__loaded_ontologies__")
-
 # The meanings of the negation of the predicates of an ontology (see
 # NeurolangPDL.load_ontology), the first the default.
 ONTOLOGY_NEGATIONS = ("closed", "open")
@@ -280,6 +277,7 @@ class RegionFrontendCPLogicSolver(
     TranslateProbabilityMixin,
     EqualitySymbolLeftHandSideNormaliseMixin,
     InlineEqualityConstantsMixin,
+    OWLSugarMixin,
     TranslateProbabilisticQueryMixin,
     DesugarTuplesMixin,
     TranslateToLogicWithAggregation,
@@ -366,6 +364,7 @@ class NeurolangPDL(QueryBuilderDatalog):
             solver = solver_class()
         else:
             solver = RegionFrontendCPLogicSolver()
+        solver.values_of = self._values_of
         super().__init__(
             solver, chase_class=chase_class
         )
@@ -674,7 +673,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         }
         with self.scope:
             fresh = Symbol.fresh()
-            self.program_ir.walk(Union((Implication(fresh(*variables), body),)))
+            self._add_resolved_rules(Implication(fresh(*variables), body))
             rule = self.program_ir.symbol_table[fresh].formulas[0]
             rules = reachable_code(rule, self.program_ir)
             reached = {
@@ -683,6 +682,12 @@ class NeurolangPDL(QueryBuilderDatalog):
             }
             if reached & constrained:
                 return None
+            # the classes without axioms, of the types the files state
+            self.program_ir.walk(Union(tuple(
+                self._stated_bridge(iri, name)
+                for iri, name in self._class_names.items()
+                if name in reached - self.program_ir.symbol_table.keys()
+            )))
             solution = self._solve_strata(rule)
             relation = solution.get(fresh)
             if relation is None:
@@ -691,6 +696,21 @@ class NeurolangPDL(QueryBuilderDatalog):
                 tuple(row)
                 for row in relation.value.unwrap()
             }
+
+    def _add_resolved_rules(self, *rules):
+        """Add to the current scope rules whose ``rdf:type`` atoms are those
+        of the types stated: the classes they name were resolved before."""
+        type_predicate = self._type_predicate
+        self._set_loaded_ontologies(type_predicate=None)
+        self.program_ir.walk(Union(rules))
+        self._set_loaded_ontologies(type_predicate=type_predicate)
+
+    def _stated_bridge(self, iri, name):
+        x = Symbol.fresh()
+        return Implication(
+            Symbol(name)(x),
+            Symbol(f"{self._type_predicate}@files")(x, Constant[str](iri)),
+        )
 
     def _type_bridges(self, bodies):
         """
@@ -711,7 +731,6 @@ class NeurolangPDL(QueryBuilderDatalog):
             or "__constraints__" not in self.symbol_table
         ):
             return ()
-        x = Symbol.fresh()
         stated = Symbol(f"{self._type_predicate}@files")
         read = set().union(*(e._symbols for e in (*bodies, *(
             rules for rules in self.program_ir.intensional_database().values()
@@ -740,9 +759,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         }
         stated_classes = {iri for _, iri in self._stated_types}
         bridges = [
-            Implication(
-                Symbol(classes[iri])(x), stated(x, Constant[str](iri)),
-            )
+            self._stated_bridge(iri, classes[iri])
             for iri in sorted(classes)
             if iri in stated_classes or classes[iri] not in defined
         ]
@@ -753,6 +770,8 @@ class NeurolangPDL(QueryBuilderDatalog):
             if stated in rule.antecedent._symbols:
                 continue
             instance, iri_term = rule.consequent.args
+            if isinstance(iri_term, Constant) and iri_term.value not in classes:
+                continue
             rows = self._closed_world_rows(
                 rule.antecedent, tuple(
                     a for a in (instance, iri_term) if isinstance(a, Symbol)
@@ -777,80 +796,6 @@ class NeurolangPDL(QueryBuilderDatalog):
                     else rule.antecedent,
                 ))
         return tuple(bridges)
-
-    def _typed_rules(self, rules):
-        """The ``rules`` and queries of a program with the classes that
-        their ``rdf:type`` atoms name (:class:`ResolveTypes`), as its other
-        rules give them."""
-        if self._type_predicate is None:
-            return rules
-        type_predicate = Symbol(self._type_predicate)
-        typed = [
-            rule for rule in rules if type_predicate in getattr(
-                rule, "body", getattr(rule, "antecedent", None)
-            )._symbols
-        ]
-        if not typed:
-            return rules
-        resolved = dict.fromkeys(typed)
-        with self.scope:
-            self._add_rules(
-                rule for rule in rules
-                if rule not in resolved and not isinstance(rule, ir.Query)
-            )
-            # the queries last: they read all the rules
-            for rule in sorted(typed, key=lambda r: isinstance(r, ir.Query)):
-                resolver = ResolveTypes(
-                    type_predicate, self._classes_named_in(rule),
-                    self.symbol_table, self._values_of,
-                )
-                typed_rule = resolver.walk(rule)
-                resolved[rule] = (
-                    *(r for case in resolver.rules.values() for r in case),
-                    typed_rule,
-                )
-                if not isinstance(rule, ir.Query):
-                    self._add_rules(resolved[rule])
-        return [r for rule in rules for r in resolved.get(rule, (rule,))]
-
-    @contextlib.contextmanager
-    def _typed_body(self, head, body):
-        if (
-            self._type_predicate is None or not isinstance(body, fe.Expression)
-            or self._type_predicate not in body.expression._symbols
-        ):
-            yield body
-            return
-        if isinstance(head, tuple):
-            head = self._head_terms(head)
-        self._check_query_head(head, body)
-        terms, _ = self._query_head_symbols(head)
-        *cases, query = self._typed_rules((ir.Query(
-            *self.translate_expression_to_datalog.walk(
-                (Symbol.fresh()(*terms), body.expression)
-            )
-        ),))
-        with self.scope:
-            self._walk_program(cases)
-            yield self.frontend_translator.walk(query.body)
-
-    def _add_rules(self, rules):
-        self._walk_program(probabilities_as_rules(
-            Union(tuple(rules)), self.symbol_table
-        ).formulas)
-
-    def _classes_named_in(self, rule):
-        """The classes whose atoms the ``rdf:type`` atoms of ``rule`` are: in
-        a rule of ``rdf:type`` only those with instances that a constraint
-        gives, which it cannot read (:meth:`_type_bridges`)."""
-        head = getattr(getattr(rule, "consequent", None), "functor", None)
-        if head != Symbol(self._type_predicate):
-            return self._class_names
-        derived = self.program_ir.categorized_constraints
-        return {
-            iri: name for iri, name in self._class_names.items()
-            if name in derived
-        }
 
     def _values_of(self, variable, body):
         # it may have the name of a constant of the session
@@ -987,6 +932,19 @@ class NeurolangPDL(QueryBuilderDatalog):
             S{Z: Unknown}
         )
         """
+        if _has_probability(head):
+            return self._execute_probabilistic_head_query(
+                head, predicate, show_rewritten=show_rewritten,
+                dry_run=dry_run, show_ra=show_ra,
+            )
+        if not isinstance(predicate, Condition) and self._reads_types(
+            predicate.expression
+        ):
+            # only a rule reads the classes it names
+            return (
+                self._execute_query_computing_terms if _computes_terms(head)
+                else self._execute_query_through_rule
+            )(head, predicate, show_rewritten, dry_run, show_ra)
         # a conditional body is solved through a rule, rewritten then
         with self._bridged(
             self._query_bodies(predicate)
@@ -1006,11 +964,6 @@ class NeurolangPDL(QueryBuilderDatalog):
     ):
         """The query of :meth:`_execute_query`, after the negations of the
         open-world ontologies are rewritten."""
-        if _has_probability(head):
-            return self._execute_probabilistic_head_query(
-                head, predicate, show_rewritten=show_rewritten,
-                dry_run=dry_run, show_ra=show_ra,
-            )
         if (
             contains_expectation(predicate.expression)
             or contains_probability(predicate.expression)
@@ -1097,7 +1050,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         self._bridging = True
         try:
             with self.scope:
-                self.program_ir.walk(Union(bridges))
+                self._add_resolved_rules(*bridges)
                 yield
         finally:
             self._bridging = False
@@ -1372,10 +1325,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         heads computing terms and probabilities are solved as any other.
         See :meth:`QueryBuilderDatalog._solve_queries`.
         """
-        with self._bridged([
-            body for _, predicate in queries
-            for body in self._query_bodies(predicate)
-        ]), self.scope:
+        with self.scope:
             prepared = []
             for head, body in queries:
                 self._check_not_probabilistic(body.expression)
@@ -1386,7 +1336,7 @@ class NeurolangPDL(QueryBuilderDatalog):
                     fresh.expression
                 ].formulas[0]
                 prepared.append((head, variables, rule))
-            with self._open_world_scope(
+            with self._bridged(), self._open_world_scope(
                 tuple(rule for _, _, rule in prepared)
             ):
                 rewritten = [
@@ -1443,7 +1393,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         with self.scope:
             try:
                 idbs = stratify_program(
-                    self._declare_fresh_rule(predicate), self.program_ir
+                    self._declare_fresh_rule(predicate)[1], self.program_ir
                 )
             except SymbolNotFoundError:
                 # Left to the base implementation, which reports it.
@@ -1451,20 +1401,10 @@ class NeurolangPDL(QueryBuilderDatalog):
         return bool(idbs.get("probabilistic", Union(tuple())).formulas)
 
     def _check_not_probabilistic(self, atom):
-        """Raise the error of a query on a probabilistic predicate, as
-        rewritten with the ontology when there are probabilistic facts."""
+        """Raise the error of a query on a probabilistic predicate."""
         functor = getattr(atom, "functor", None)
-        program = self.program_ir
-        rules = tuple(iter_implications(program.symbol_table.get(functor)))
-        with (
-            self._rewritten_with_ontology(rules)
-            if rules and (
-                program.pfact_pred_symbs or program.pchoice_pred_symbs
-            )
-            else contextlib.nullcontext()
-        ):
-            if is_probabilistic_predicate_symbol(functor, program):
-                raise self._probabilistic_query_error(atom)
+        if is_probabilistic_predicate_symbol(functor, self.program_ir):
+            raise self._probabilistic_query_error(atom)
 
     def _probabilistic_query_error(self, atom):
         """
@@ -1531,9 +1471,9 @@ class NeurolangPDL(QueryBuilderDatalog):
         whose existentials only rewrite atoms of variables not in its head.
         """
         with self.scope:
-            rule = self._declare_fresh_rule(predicate, head)
+            atom, _ = self._declare_fresh_rule(predicate, head)
             return self._execute_query(
-                head, fe.Expression(self, rule.consequent),
+                head, fe.Expression(self, atom),
                 show_rewritten=show_rewritten, dry_run=dry_run,
                 show_ra=show_ra,
             )
@@ -1567,7 +1507,8 @@ class NeurolangPDL(QueryBuilderDatalog):
     def _declare_fresh_rule(self, predicate, head=None):
         """Declare, in the current scope, the rule ``fresh(x, ...) :-
         predicate`` over the free variables of ``predicate``, those in the
-        query's ``head`` if given, and return it as stored in the program."""
+        query's ``head`` if given, and return its head and the rule as
+        stored in the program, where a constant can replace a variable."""
         variables = extract_logic_free_variables(predicate.expression)
         if head is None:
             variables -= set(session_values(
@@ -1578,12 +1519,12 @@ class NeurolangPDL(QueryBuilderDatalog):
                 h._symbols for h in self._query_head_symbols(head)[0]
             ))
         variables = tuple(sorted(variables, key=lambda symbol: symbol.name))
-        fresh = ir.Symbol.fresh()
+        atom = ir.Symbol.fresh()(*variables)
         self.program_ir.walk(Union((Implication(
-            fresh(*variables),
+            atom,
             self.translate_expression_to_datalog.walk(predicate.expression),
         ),)))
-        return self.program_ir.symbol_table[fresh].formulas[0]
+        return atom, self.program_ir.symbol_table[atom.functor].formulas[0]
 
     @staticmethod
     def _query_head_symbols(head):
@@ -2171,7 +2112,12 @@ class NeurolangPDL(QueryBuilderDatalog):
                     carries
                 )
                 for written in deterministic_program.formulas
-                for rule in _split_probability(written, constraints)
+                # a probabilistic query is the only rule of its predicate
+                for rule in (
+                    TranslateProbabilisticQueryMixin.probability_apart(written)
+                    if written.consequent.functor in constraints
+                    and is_within_language_prob_query(written) else (written,)
+                )
             ), ())),
             constraints, chased=True, holds=holds, carries=carries,
         )
@@ -2820,26 +2766,6 @@ def _has_probability(head) -> bool:
     return isinstance(head, tuple) and any(
         getattr(getattr(h, "expression", None), "functor", None) == PROB
         for h in head
-    )
-
-
-def _split_probability(rule, constraints):
-    """``H(x, PROB(x)) :- B`` as ``F(x, PROB(x)) :- B`` and ``H(x, p) :-
-    F(x, p)`` when the ``constraints`` derive ``H`` too: a probabilistic
-    query is the only rule of its predicate."""
-    head = rule.consequent
-    if not (
-        head.functor in constraints and is_within_language_prob_query(rule)
-    ):
-        return (rule,)
-    query = ir.Symbol.fresh()
-    values = tuple(
-        ir.Symbol.fresh() if isinstance(arg, ir.FunctionApplication) else arg
-        for arg in head.args
-    )
-    return (
-        Implication(query(*head.args), rule.antecedent),
-        Implication(head.functor(*values), query(*values)),
     )
 
 

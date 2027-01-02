@@ -1194,16 +1194,23 @@ def session_values(expression, symbol_table):
 def with_values_in_head(rule, symbol_table):
     """*rule*, whose head computes a term, with the values of the session's
     constants: P(c, count(y)) ← φ(c, y) ≡ P(1, count(y)) ← φ(1, y). The
-    name that is aggregated, the ``y`` of ``count(y)``, is a variable."""
+    name that is aggregated, the ``y`` of ``count(y)``, is a variable, and
+    renamed beside parameters, which are values: pct(y, c) ≡ pct(z, 1)."""
     head = rule.consequent
-    aggregated = set().union(*(
-        arg.args[:1] for arg in head.args
-        if isinstance(arg, AggregationApplication)
-    ))
+    aggregates = [
+        arg for arg in head.args if isinstance(arg, AggregationApplication)
+    ]
+    aggregated = {name for arg in aggregates for name in arg.args[:1]}
     return ReplaceFreeSymbolWalker({
-        name: value for name, value in session_values(
-            Conjunction((head, rule.antecedent)), symbol_table
-        ).items() if name not in aggregated
+        **{
+            name: Symbol.fresh() for arg in aggregates if len(arg.args) > 1
+            for name in extract_logic_free_variables(arg)
+        },
+        **{
+            name: value for name, value in session_values(
+                Conjunction((head, rule.antecedent)), symbol_table
+            ).items() if name not in aggregated
+        },
     }).walk(rule)
 
 
@@ -1459,9 +1466,9 @@ class UnifyExistentialVariableEqualitiesMixin(PatternWalker):
         equality, variable, term = _existential_variable_equality(existential)
         replacer = ReplaceVariables({variable: term})
         body = Conjunction(tuple(
-            replacer.walk(formula) for formula in body.formulas
+            replacer.walk(formula) for formula in elp.extract_conjuncts(body)
             if formula is not equality
-        ))
+        ) or (TRUE,))
         for head in reversed(variables):
             if head != variable:
                 body = ExistentialPredicate(head, body)
@@ -1477,10 +1484,8 @@ def _existential_variable_equality(existential):
     while isinstance(body, ExistentialPredicate):
         variables.add(body.head)
         body = body.body
-    if not isinstance(body, Conjunction) or len(body.formulas) < 2:
-        return None
     bound = set(ExtractBoundVariables().walk(body))
-    for formula in body.formulas:
+    for formula in elp.extract_conjuncts(body):
         if not is_var_equality_to_var_or_const(formula):
             continue
         for variable, term in (formula.args, formula.args[::-1]):

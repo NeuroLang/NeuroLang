@@ -25,6 +25,7 @@ from nl_expr.logic.expression_processing import (
 from nl_expr.logic.transformations import (
     CollapseConjunctions,
     LogicExpressionWalker,
+    RemoveDuplicatedConjunctsDisjuncts,
 )
 from nl_expr.logic.unification import apply_substitution, most_general_unifier
 from .expression_processing import (
@@ -456,8 +457,8 @@ class OntologyRewriter:
         self.cut_warning = None
         rename_count = 0
         Q_rew = set({})
-        found = {}
-        for t in map(self._without_unneeded, self.query.formulas):
+        found, left_out = {}, set()
+        for t in self.query.formulas:
             Q_rew.add((t, "r", "u"))
             self._register(found, t)
 
@@ -475,18 +476,32 @@ class OntologyRewriter:
                 )
                 repeated = _repeated_functors(q0)
                 for sigma in selected_sigmas:
+                    head = sigma.consequent.functor
                     list_q0 = self.rewriting_step(q0, sigma, rename_count)
                     for new_q0 in list_q0:
+                        if (id(sigma), new_q0) in left_out:
+                            continue
                         if (
                             self._is_new_rewriting(
                                 new_q0, Q_rew, Q_explored, found
                             )
                             and not self._dead(new_q0)
                         ):
-                            new_q0 = self._without_unneeded(new_q0)
                             Q_rew.add((new_q0, "r", "u"))
                             self._register(found, new_q0)
-                    if sigma.consequent.functor not in repeated:
+                            continue
+                        left_out.add((id(sigma), new_q0))
+                        if (
+                            head not in sigma.antecedent._symbols
+                            or extract_logic_free_variables(sigma.antecedent)
+                            <= set(sigma.consequent.args)
+                        ):
+                            # it may replace other atoms of q0 too; another
+                            # constraint may do so without end
+                            list_q0 += self.rewriting_step(
+                                new_q0, sigma, rename_count
+                            )
+                    if head not in repeated:
                         # a factorization needs two atoms of sigma's head
                         continue
                     list_q0 = self.factorization_step(q0, sigma)
@@ -497,7 +512,6 @@ class OntologyRewriter:
                             )
                             and not self._dead(new_q0)
                         ):
-                            new_q0 = self._without_unneeded(new_q0)
                             Q_rew.add((new_q0, "f", "u"))
                             self._register(found, new_q0)
 
@@ -509,23 +523,6 @@ class OntologyRewriter:
                     return Q_explored | {q[0] for q in Q_rew}
 
         return Q_explored
-
-    def _without_unneeded(self, q):
-        """
-        ``q``, a query or a rewriting, without the atoms to rewrite that it
-        does not need, as the ``m(x)`` of ``ans(y) :- c(y), m(x), m(u)``: a
-        rewriting of one of the two is contained in ``q``, and so left out
-        (:meth:`_subsumed`), and with it those of both.
-        """
-        repeated = _repeated_functors(q) & self.union_of_constraints.keys()
-        for atom in q.antecedent.formulas if repeated else ():
-            if getattr(atom, "functor", None) in repeated:
-                needed = Implication(q.consequent, q.antecedent.apply(tuple(
-                    f for f in q.antecedent.formulas if f is not atom
-                )))
-                if is_contained_rule(q, needed):
-                    return self._without_unneeded(needed)
-        return q
 
     def _dead(self, q):
         """
@@ -982,13 +979,11 @@ class OntologyRewriter:
             substitution[symbol.name] = value
         q = ReplaceSymbolWalker(substitution).walk(Implication(
             q.consequent,
-            ReplaceExpressionWalker({
-                # an equal atom within another formula, as a negation, stays
-                **{f: f for f in extract_conjuncts(q.antecedent)},
-                S: sigma.antecedent
-            }).walk(q.antecedent),
+            ReplaceExpressionWalker({S: sigma.antecedent}).walk(q.antecedent),
         ))
         return Implication(
-            q.consequent, CollapseConjunctions().walk(q.antecedent)
+            q.consequent, RemoveDuplicatedConjunctsDisjuncts().walk(
+                CollapseConjunctions().walk(q.antecedent)
+            )
         )
 

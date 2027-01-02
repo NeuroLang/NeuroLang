@@ -553,8 +553,11 @@ def fol_query_to_datalog_program(head, exp, symbol_table=None):
     program in datalog. Throw a NeuroLangTranslateToHornClauseException
     otherwise. The functions of *symbol_table* do not restrict variables.
     """
-    # a quantified variable is not the session symbol of its name
-    exp = FreshenVariablesWhenQuantified(set(symbol_table or ())).walk(exp)
+    # a quantified variable is not the session symbol of its name, of this
+    # scope, which can be empty, or of an enclosing one
+    exp = FreshenVariablesWhenQuantified(
+        set(() if symbol_table is None else symbol_table)
+    ).walk(exp)
     # P(x) ← φ(x, y) ≡ P(x) ← ∃y φ(x, y): written, the quantifier is pushed
     # into the disjuncts, and y need be bound only in those that have it.
     # An aggregate reads a value once per y, so there y is not quantified.
