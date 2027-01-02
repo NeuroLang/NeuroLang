@@ -60,10 +60,7 @@ from neurolang_apps.utils.llm.comments import commented_query, split_rules
 from neurolang_apps.utils.llm.config import DEFAULTS, assistant, config_path
 from neurolang_apps.utils.llm.examples import load_examples, select_examples
 from neurolang_apps.utils.llm import validation
-from neurolang_apps.utils.llm.validation import (
-    ranking_column,
-    run_preview,
-)
+from neurolang_apps.utils.llm.validation import ranking_column, run_preview
 from neurolang_apps.utils.tui import nifti, query_graph
 from neurolang_apps.utils.tui.app import AgentRun
 from neurolang_apps.utils.tui.assistant import (

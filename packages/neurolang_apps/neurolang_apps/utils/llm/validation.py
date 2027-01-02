@@ -449,16 +449,13 @@ def _ranked(frame):
 
 
 def _frames(result) -> list:
-    """
-    Return ``(name, frame)`` for each relation of a query *result*, its
-    rows ranked (:func:`ranking_column`).
-    """
+    """Return ``(name, frame)`` for each relation of a query *result*."""
     if isinstance(result, dict):
         return [
-            (key, _ranked(result_to_dataframe(value)))
+            (key, result_to_dataframe(value))
             for key, value in result.items()
         ]
-    return [("", _ranked(result_to_dataframe(result)))]
+    return [("", result_to_dataframe(result))]
 
 
 class QueryTooLarge(Exception):
@@ -779,7 +776,7 @@ def _preview(
             int(result),
         )
     parts, total, first = [], 0, None
-    frames = _frames(result)
+    frames = [(key, _ranked(frame)) for key, frame in _frames(result)]
     for key, frame in frames:
         total += len(frame)
         first = frame if first is None else first
