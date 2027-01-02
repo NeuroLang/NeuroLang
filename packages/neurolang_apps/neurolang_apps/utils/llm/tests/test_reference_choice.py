@@ -84,6 +84,16 @@ def test_the_reference_conditions_on_the_chosen_element(given, c):
         "wet(c) ^ w :- forecast(c, w)",
         "{}\nans(PROB) :- wet(c)", {(1.0,)},
     ),
+    (
+        "Several rules with the same head are a union, and a rule may be "
+        "recursive, but not `ans`, which has one rule. `%` starts a comment.",
+        "% {}\n"
+        "reach(x, y) :- link(x, y)  % a union of two rules\n"
+        "reach(x, y) :- reach(x, z), link(z, y)\n"
+        "ans(x, y) :- reach(x, y)",
+        {("a", "b"), ("b", "c"), ("c", "d"), ("a", "c"), ("b", "d"),
+         ("a", "d")},
+    ),
 ])
 def test_the_examples_of_the_reference_run(shown, program, answer):
     from neurolang.frontend import NeurolangPDL
@@ -92,6 +102,7 @@ def test_the_examples_of_the_reference_run(shown, program, answer):
     nl = NeurolangPDL()
     nl.add_tuple_set([("a", "b"), ("c", "d")], name="author")
     nl.add_tuple_set([("b", "poetry")], name="tagged")
+    nl.add_tuple_set([("a", "b"), ("b", "c"), ("c", "d")], name="link")
     nl.add_tuple_set([("Rome",), ("Oslo",), ("Lima",)], name="city")
     nl.add_tuple_set([("Rome", 0.9), ("Oslo", 0.1)], name="forecast")
     nl.add_probabilistic_facts_from_tuples(
