@@ -1,0 +1,161 @@
+"""Programs with constraints ``-:`` drawn at random, and their answers,
+computed apart from the engine by a script that is not kept here: the rows
+without an unnamed value of the chase of ``FACTS`` with the constraints.  A
+probability sums those of the possible worlds of ``PROBABLE``.  No W3C case of
+``test_w3c_owl_tests.py`` has two positive atoms of a predicate."""
+
+import pytest
+
+from ...frontend import NeurolangPDL
+
+FACTS = {
+    "a": [(1,), (2,)],
+    "b": [(2,), (3,)],
+    "c": [(3,)],
+    "r": [(3, 1), (4, 4)],
+    "s": [(1, 2), (4, 3)],
+    "t": [(3, 3, 1), (4, 2, 2)],
+}
+PROBABLE = {"p": [(0.5, 1), (0.4, 3)]}
+
+
+def _answer(program):
+    nl = NeurolangPDL()
+    for name, rows in FACTS.items():
+        nl.add_tuple_set(rows, name=name)
+    for name, rows in PROBABLE.items():
+        nl.add_probabilistic_facts_from_tuples(rows, name=name)
+    return {tuple(row) for row in nl.execute_datalog_program(program)}
+
+
+@pytest.mark.parametrize("program, expected", [
+    # one atom can be rewritten, another of the same predicate cannot
+    ("(a(x), b(y)) -: r(v, x)\n"
+     "(r(y, x)) -: t(x, v, v)\n"
+     "ans(y) :- t(2, w, w), r(y, 1), ~s(y, y)",
+     {(3,)}),
+    ("(a(x), c(y)) -: r(x, v)\n"
+     "ans(u) :- r(y, u), r(1, x)",
+     {(1,), (4,)}),
+    ("(r(x, y)) -: t(v, y, y)\n"
+     "ans(x) :- t(x, w, u), t(y, u, u)",
+     {(3,), (4,)}),
+    ("(a(y)) -: s(2, v)\n"
+     "ans(x) :- s(1, x), s(x, y), ~r(x, x)",
+     {(2,)}),
+    ("(s(x, y)) -: r(x, v)\n"
+     "ans(w, count(x)) :- r(w, u), r(x, x)",
+     {(1, 1), (3, 1), (4, 1)}),
+    ("(a(y)) -: r(y, v)\n"
+     "(c(x)) -: r(x, x)\n"
+     "ans(x, count(y)) :- r(y, x), r(x, u)",
+     {(1, 1), (3, 1), (4, 1)}),
+    ("(a(y)) -: s(v, y)\n"
+     "ans(x, y) :- s(w, y), s(x, u)",
+     {(1, 1), (1, 2), (1, 3), (4, 1), (4, 2), (4, 3)}),
+    ("(a(x)) -: r(x, v)\n"
+     "ans(u) :- r(w, y), r(u, w), ~a(u)",
+     {(3,), (4,)}),
+    ("(a(x)) -: r(1, v)\n"
+     "ans(u) :- r(y, y), r(u, x)",
+     {(1,), (3,), (4,)}),
+    # every atom can be rewritten
+    ("(b(x), a(x)) -: r(v, x)\n"
+     "ans(w) :- r(y, w), ~c(w)",
+     {(1,), (2,), (4,)}),
+    ("(a(y)) -: r(v, y)\n"
+     "ans(u, count(x)) :- b(u), r(y, x)",
+     {(2, 3), (3, 3)}),
+    ("(r(x, y)) -: s(x, v)\n"
+     "(a(x)) -: r(x, v)\n"
+     "ans(w) :- s(w, u)",
+     {(1,), (2,), (3,), (4,)}),
+    ("(a(x)) -: t(v, 2, v)\n"
+     "ans(x) :- t(u, x, u)",
+     {(2,)}),
+    ("(a(x), c(y)) -: s(v, x)\n"
+     "ans(w) :- s(y, w)",
+     {(1,), (2,), (3,)}),
+    # no unnamed value: the constraints are only chased
+    ("(a(y)) -: r(y, y)\n"
+     "(r(x, x), b(y)) -: s(y, x)\n"
+     "ans(x, count(u)) :- b(u), s(u, x)",
+     {(1, 2), (2, 2), (4, 2)}),
+    ("(b(x)) -: r(x, x)\n"
+     "(r(x, y)) -: s(y, y)\n"
+     "ans(y, x) :- s(y, x), s(x, 2), ~s(x, y)",
+     {(1, 2)}),
+    ("(a(y)) -: s(y, y)\n"
+     "ans(x, count(y)) :- s(4, x), s(y, y)",
+     {(3, 2)}),
+    ("(a(x), b(x)) -: r(2, x)\n"
+     "ans(x) :- r(x, x)",
+     {(2,), (4,)}),
+    ("(a(x), b(y)) -: s(x, x)\n"
+     "ans(y) :- s(y, y)",
+     {(1,), (2,)}),
+    ("(a(x)) -: r(1, x)\n"
+     "ans(y) :- r(1, y), ~b(y)",
+     {(1,)}),
+    ("(a(x)) -: r(x, x)\n"
+     "ans(u) :- b(u), ~r(u, u)",
+     {(3,)}),
+    ("(a(x)) -: r(x, 3)\n"
+     "ans(u) :- r(2, y), r(y, u)",
+     {(1,)}),
+    ("(a(x)) -: s(x, 1)\n"
+     "ans(x) :- s(u, x), s(u, u)",
+     {(1,), (2,)}),
+    ("(a(x)) -: s(x, x)\n"
+     "ans(y) :- s(1, x), s(x, y)",
+     {(1,), (2,)}),
+    ("(a(x)) -: r(x, x)\n"
+     "ans(u, count(x)) :- r(u, x)",
+     {(1, 1), (2, 1), (3, 1), (4, 1)}),
+    # answers the engine does not find yet
+    pytest.param(
+        "(a(x)) -: s(v, x)\n"
+        "ans(y) :- s(w, u), s(w, y), s(y, x)",
+        {(1,)}, marks=pytest.mark.xfail(
+            strict=True,
+            reason="only the whole set of atoms of a predicate is factorised",
+        ),
+    ),
+    pytest.param(
+        "(a(x)) -: k(x, v)\n"
+        "(k(x, y)) -: m(y)\n"
+        "ans(y) :- c(y), m(x), m(u)",
+        {(3,)}, marks=pytest.mark.xfail(
+            strict=True,
+            reason="a rewriting within a query with an unneeded atom is lost",
+        ),
+    ),
+])
+def test_constraints_against_the_chase(program, expected):
+    assert _answer(program) == expected
+
+
+@pytest.mark.parametrize("program, expected", [
+    ("(b(x)) -: r(v, 3)\n"
+     "ans(w, PROB) :- r(u, u), r(x, w), r(3, y), p(w)",
+     {(1,): 0.5, (3,): 0.4}),
+    ("(c(x), r(x, y)) -: s(v, 1)\n"
+     "ans(x, PROB) :- s(u, x), s(x, y), p(x)",
+     {(1,): 0.5}),
+    ("(a(x)) -: r(x, v)\n"
+     "ans(x, y, PROB) :- r(x, y), r(y, u), p(y)",
+     {(3, 1): 0.5}),
+    ("(r(y, x)) -: s(x, y)\n"
+     "(a(y)) -: r(1, y)\n"
+     "ans(y, PROB) :- s(y, y), p(y)",
+     {(1,): 0.5}),
+    ("(s(y, x)) -: r(x, y)\n"
+     "ans(y, PROB) :- r(2, y), p(y)",
+     {(1,): 0.5}),
+    ("(c(x)) -: r(3, x)\n"
+     "ans(u, PROB) :- r(u, x), p(x)",
+     {(3,): 0.7}),
+])
+def test_probabilities_with_constraints_against_the_chase(program, expected):
+    answer = {row[:-1]: row[-1] for row in _answer(program)}
+    assert answer == pytest.approx(expected)
