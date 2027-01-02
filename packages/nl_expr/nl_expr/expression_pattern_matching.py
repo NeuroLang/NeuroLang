@@ -29,6 +29,9 @@ UndeterminedType = TypeVar('UndeterminedType')
 
 Pattern = namedtuple('Pattern', ['pattern', 'guard', 'action'])
 
+# A pattern with the check that PatternMatcher.match makes of it.
+Candidate = namedtuple('Candidate', ('check',) + Pattern._fields)
+
 
 class NeuroLangPatternMatchingNoMatch(expressions.NeuroLangException):
     pass
@@ -269,8 +272,8 @@ def _could_match(pattern, expression_type):
     ``expression_type``: False only when that class rules it out, which
     :meth:`PatternMatcher.pattern_match` would find for every such
     expression.  An Expression class or instance matches only expressions
-    whose class is a subclass of its generic class, and a tuple only a
-    tuple; ``...`` and any other pattern stay.
+    whose class is a subclass of it or of its generic class, and a tuple
+    only a tuple; ``...`` and any other pattern stay.
     """
     if isclass(pattern) and issubclass(pattern, expressions.Expression):
         base = pattern
@@ -280,18 +283,113 @@ def _could_match(pattern, expression_type):
         return issubclass(expression_type, tuple)
     else:
         return True
-    return issubclass(
+    # A subclass of a parametrised class is one of it, not of its generic.
+    return issubclass(expression_type, base) or issubclass(
         expression_type, getattr(base, '__generic_class__', base)
     )
 
 
-# For each pattern matcher class, its patterns in order and, by class of
-# expression, those that may match it: fixed once the class is made.
+def _check_by_walker(pattern):
+    """:meth:`PatternMatcher.pattern_match` itself, of ``pattern``."""
+    return lambda walker, expression: walker.pattern_match(pattern, expression)
+
+
+def _compile_pattern(pattern):
+    """
+    A function ``check(walker, expression)`` with the truth of
+    ``walker.pattern_match(pattern, expression)``, in which what depends
+    on the pattern alone is found once. Instance patterns whose type is
+    a plain ``tuple`` class, and classes that are not of expressions, are
+    left to ``pattern_match``. A pattern whose attributes cannot be read
+    raises at the walker's first match.
+    """
+    if pattern is ...:
+        return lambda walker, expression: True
+    elif isclass(pattern):
+        if issubclass(pattern, expressions.Expression):
+            return lambda walker, expression: isinstance(expression, pattern)
+    elif isinstance(pattern, expressions.Expression):
+        if not (isclass(pattern.type) and issubclass(pattern.type, Tuple)):
+            return _compile_instance_pattern(pattern)
+    elif isinstance(pattern, tuple):
+        return _compile_tuple_pattern(pattern)
+    else:
+        return lambda walker, expression: pattern == expression
+    return _check_by_walker(pattern)
+
+
+def _compile_instance_pattern(pattern):
+    """:func:`_compile_pattern` of an Expression instance."""
+    pattern_class = type(pattern)
+    generic_class = getattr(pattern_class, '__generic_class__', None)
+    pattern_type = pattern.type
+    parts = tuple(
+        (name, _compile_pattern(getattr(pattern, name)))
+        for name, parameter in signature(pattern_class).items()
+        if parameter.default is inspect.Parameter.empty
+    )
+
+    def check(walker, expression):
+        if not (
+            generic_class is not None
+            and isinstance(expression, generic_class)
+            and expressions.is_leq_informative(expression.type, pattern_type)
+            or isinstance(expression, pattern_class)
+        ):
+            return False
+        for name, part in parts:
+            if not part(walker, getattr(expression, name)):
+                return False
+        return True
+
+    return check
+
+
+def _compile_tuple_pattern(pattern):
+    """:func:`_compile_pattern` of a tuple of patterns."""
+    parts = tuple(map(_compile_pattern, pattern))
+
+    def check(walker, expression):
+        if not isinstance(expression, tuple):
+            return pattern == expression
+        if len(parts) != len(expression):
+            return False
+        for part, item in zip(parts, expression):
+            if not part(walker, item):
+                return False
+        return True
+
+    return check
+
+
+def _compile_candidate(pattern):
+    """
+    The check of a pattern that :func:`_could_match` keeps: None when
+    that settles it, as for an Expression class that is not parametrised.
+    """
+    if pattern is ... or (
+        isclass(pattern)
+        and issubclass(pattern, expressions.Expression)
+        and not hasattr(pattern, '__generic_class__')
+    ):
+        return None
+    return _compile_pattern(pattern)
+
+
+# For each pattern matcher class, its patterns in order, their checks and,
+# by class of expression, those that may match it: fixed once the class is
+# made.
 _DISPATCH = WeakKeyDictionary()
 
 
 class PatternMatcher(metaclass=PatternMatchingMetaClass):
-    """Class for expression pattern matching."""
+    """Class for expression pattern matching.
+
+    Which ``pattern_match`` methods a class has is read at its first
+    match, so overrides of them belong in the class body. They are asked
+    only about the patterns that :func:`_could_match` keeps for the class
+    of the expression.
+    """
 
     def __init__(self, *args, **kwargs):
         pass
@@ -312,20 +410,30 @@ class PatternMatcher(metaclass=PatternMatchingMetaClass):
         return iter(self._dispatch()[0])
 
     def _dispatch(self):
-        """The patterns of this class in order, and the cache of those
-        that may match each class of expression."""
+        """The patterns of this class in order, their checks, and the
+        cache of those that may match each class of expression."""
         cls = self.__class__
         dispatch = _DISPATCH.get(cls)
         if dispatch is None:
-            dispatch = _DISPATCH[cls] = (tuple(chain(*(
+            patterns = tuple(chain(*(
                 pm.__patterns__ for pm in cls.mro()
                 if hasattr(pm, '__patterns__')
-            ))), {})
+            )))
+            # A class with its own pattern_match methods is asked
+            # about each pattern that _could_match keeps.
+            own = any(
+                getattr(cls, name) is not method
+                for name, method in vars(PatternMatcher).items()
+                if name.startswith('pattern_match')
+            )
+            compile_ = _check_by_walker if own else _compile_candidate
+            checks = tuple(compile_(p.pattern) for p in patterns)
+            dispatch = _DISPATCH[cls] = (patterns, checks, {})
         return dispatch
 
     def _candidate_patterns(self, expression):
         """The patterns, in order, that may match ``expression``."""
-        patterns, by_type = self._dispatch()
+        patterns, checks, by_type = self._dispatch()
         expression_type = type(expression)
         # Parametrised classes have the patterns of their generic class,
         # and keying by them here would keep every one of them.
@@ -334,7 +442,8 @@ class PatternMatcher(metaclass=PatternMatchingMetaClass):
         candidates = by_type.get(expression_type)
         if candidates is None:
             candidates = by_type[expression_type] = tuple(
-                p for p in patterns if _could_match(p[0], expression_type)
+                Candidate(check, *p) for check, p in zip(checks, patterns)
+                if _could_match(p.pattern, expression_type)
             )
         return candidates
 
@@ -347,8 +456,8 @@ class PatternMatcher(metaclass=PatternMatchingMetaClass):
 
         if LOG.isEnabledFor(logging.INFO):
             return self._match_logged(expression)
-        for pattern, guard, action in self._candidate_patterns(expression):
-            if self.pattern_match(pattern, expression) and (
+        for check, _, guard, action in self._candidate_patterns(expression):
+            if (check is None or check(self, expression)) and (
                 guard is None or guard(expression)
             ):
                 return action(self, expression)
@@ -360,7 +469,7 @@ class PatternMatcher(metaclass=PatternMatchingMetaClass):
             '\033[1m\033[91mExpression\033[0m: %(expression)s',
             {'expression': expression}
         )
-        for pattern, guard, action in self._candidate_patterns(expression):
+        for _, pattern, guard, action in self._candidate_patterns(expression):
             name = '\033[1m\033[91m' + action.__qualname__ + '\033[0m'
             pattern_match = self.pattern_match(pattern, expression)
             guard_match = pattern_match and (
@@ -393,6 +502,8 @@ class PatternMatcher(metaclass=PatternMatchingMetaClass):
 
     def pattern_match(self, pattern, expression):
         """Return ``True`` if ``pattern`` matches ``expression``.
+
+        ``match`` uses :func:`_compile_pattern`, which must agree with this.
 
         Patterns are of the following form:
 
