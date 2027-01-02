@@ -1126,7 +1126,7 @@ class FlattenQueryInNonRecursiveUCQ(PatternWalker):
         if len(new_formulas) > 0:
             res = Conjunction(tuple(new_formulas))
         else:
-            res = new_formulas[0]
+            res = TRUE
         return res
 
     @add_match(Disjunction)
