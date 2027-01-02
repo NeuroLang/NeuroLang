@@ -659,7 +659,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         rules = self.program_ir.symbol_table.get(Symbol(self._type_predicate))
         return rules is not None and types_relation(
             self._type_predicate, source
-        ) in rules._symbols
+        ) in rules.symbols
 
     # What the ontologies loaded, in the symbol table: it follows its
     # scopes, as the constraints, rules and facts of the ontologies do.
@@ -761,7 +761,7 @@ class NeurolangPDL(QueryBuilderDatalog):
             constraint.consequent.functor for constraint in constraints.formulas
         } | {
             Symbol(name) for name in self._class_names.values()
-        } & constraints._symbols
+        } & constraints.symbols
         with self.scope:
             fresh = Symbol.fresh()
             self._add_resolved_rules(Implication(fresh(*variables), body))

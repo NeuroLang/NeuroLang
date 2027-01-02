@@ -293,7 +293,7 @@ class LabelsOfClasses(ExpressionWalker):
         classes = {
             atom.args[1] for atom in atoms
             if atom.functor == self.type_predicate
-            and atom.args[1]._symbols <= set(names.values())
+            and atom.args[1].symbols <= set(names.values())
         }
         formulas = ReplaceExpressionWalker({
             atom: self.labels(*atom.args) for atom in atoms
@@ -330,11 +330,11 @@ def with_ontology_names(expression, symbol_table):
     names = loaded.value.term_names
     replacements = {
         symbol.name: Symbol(names[symbol.name])
-        for symbol in expression._symbols if symbol not in symbol_table
+        for symbol in expression.symbols if symbol not in symbol_table
         and names.get(symbol.name, symbol.name) != symbol.name
     }
     if not replacements and (
-        loaded.value.type_predicate not in expression._symbols
+        loaded.value.type_predicate not in expression.symbols
     ):
         return expression
     return OntologyTerms(replacements, loaded.value).walk(expression)
@@ -427,7 +427,7 @@ class ResolveTypesMixin(PatternWalker):
         label, labels = self.label_predicates()
         if (
             label.name not in self.categorized_constraints
-            or label not in rule._symbols
+            or label not in rule.symbols
         ):
             return rule
         if labels not in self.symbol_table:

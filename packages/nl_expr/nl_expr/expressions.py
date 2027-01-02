@@ -328,6 +328,12 @@ class Expression(metaclass=ExpressionMeta):
     def type(self, value):
         self.__dict__['_type'] = value
 
+    @property
+    def symbols(self):
+        """The set of the symbols of the expression, the predicates and the
+        functions too, without the variables it quantifies."""
+        return self._symbols
+
     def __init__(self, *args, **kwargs):
         raise TypeError("Expression can not be instantiated")
 

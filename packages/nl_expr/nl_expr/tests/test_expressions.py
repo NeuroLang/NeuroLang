@@ -386,7 +386,7 @@ def test_nested_existentials():
 
     exp = E_(x, E_(y, P(x) & Q(y)))
 
-    assert exp._symbols == {Q, P}
+    assert exp.symbols == {Q, P}
 
 
 def test_nested_universals():
@@ -397,7 +397,7 @@ def test_nested_universals():
 
     exp = U_(x, U_(y, P(x) & Q(y)))
 
-    assert exp._symbols == {Q, P}
+    assert exp.symbols == {Q, P}
 
 
 def test_fresh_symbol_subclass():
