@@ -54,6 +54,12 @@ NE = Constant(ne)
 LOADED_ONTOLOGIES = Symbol("__loaded_ontologies__")
 
 
+def types_relation(type_predicate, rows):
+    """The symbol of the relation that the engine makes of *rows* of the
+    ontologies for the types, of a private name: no listing shows it."""
+    return Symbol(f"_{type_predicate}@{rows}")
+
+
 class ResolveTypes(ExpressionWalker):
     """
     Rewrite the atoms ``type(x, k)`` of a program whose class ``k`` is known
@@ -371,7 +377,7 @@ class ResolveTypesMixin(PatternWalker):
             return (rule,)
         loaded = self.symbol_table[LOADED_ONTOLOGIES]
         type_predicate = Symbol(loaded.value.type_predicate)
-        all_types = Symbol(f"{type_predicate.name}@all")
+        all_types = types_relation(type_predicate.name, "all")
         head = getattr(rule.consequent, "functor", None)
         if head == all_types:
             return (rule,)
@@ -401,7 +407,7 @@ class ResolveTypesMixin(PatternWalker):
         label = loaded.iri_names.get(str(RDFS.label))
         if label not in self.categorized_constraints:
             return rule
-        labels = Symbol(f"{loaded.type_predicate}@labels")
+        labels = types_relation(loaded.type_predicate, "labels")
         stated = self.symbol_table[label]
         if isinstance(stated, Constant):
             rows = Symbol.fresh()
@@ -423,7 +429,7 @@ class ResolveTypesMixin(PatternWalker):
         """The types of an individual and the named classes above them, the
         first time that a rule reads them."""
         x, j, k = Symbol.fresh(), Symbol.fresh(), Symbol.fresh()
-        above = Symbol(f"{types.name}@above")
+        above = types_relation(types.name, "above")
         self.walk(Union((
             Implication(all_types(x, k), types(x, k)),
             Implication(all_types(x, k), Conjunction(

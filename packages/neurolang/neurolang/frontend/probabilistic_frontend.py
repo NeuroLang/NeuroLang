@@ -166,7 +166,11 @@ from .datalog.sugar import (
     TranslateProbabilisticQueryMixin,
     TranslateQueryBasedProbabilisticFactMixin,
 )
-from .datalog.sugar.owl import LOADED_ONTOLOGIES, OWLSugarMixin
+from .datalog.sugar.owl import (
+    LOADED_ONTOLOGIES,
+    OWLSugarMixin,
+    types_relation,
+)
 from .datalog.sugar.spatial import (
     TranslateEuclideanDistanceBoundMatrixMixin,
     TranslateRegionDestroy,
@@ -580,13 +584,13 @@ class NeurolangPDL(QueryBuilderDatalog):
         self.add_tuple_set({
             (a, c) for a, c in self._close_relation(RDFS.subClassOf)
             if c in self._class_names
-        }, name=f"{self._type_predicate}@above")
+        }, name=types_relation(self._type_predicate, "above").name)
         # those that make their instances an owl:Thing
         self.add_tuple_set(
             {*self._class_names, str(OWL.NamedIndividual)},
-            name=f"{self._type_predicate}@classes",
+            name=types_relation(self._type_predicate, "classes").name,
         )
-        labels = f"{self._type_predicate}@labels"
+        labels = types_relation(self._type_predicate, "labels").name
         self.add_tuple_set(
             self._loaded_rows(labels, {labels}) | onto.class_labels(),
             name=labels,
@@ -630,7 +634,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         """The ``rdf:type`` facts of the files, in a relation of their
         own that a rule of ``rdf:type`` reads: the rules of a program can
         state more types, ``rdf:type(e, t) :- …``."""
-        stated = Symbol(f"{self._type_predicate}@files")
+        stated = types_relation(self._type_predicate, "files")
         before = self._loaded_rows(stated.name, {stated.name})
         self.add_tuple_set(before | set(rows), name=stated.name)
         self._set_loaded_ontologies(stated_types=self._stated_types | {
@@ -774,7 +778,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         self._set_loaded_ontologies(type_predicate=type_predicate)
 
     def _stated_bridge(self, iri, name):
-        stated = Symbol(f"{self._type_predicate}@files")
+        stated = types_relation(self._type_predicate, "files")
         if stated not in self.program_ir.symbol_table:
             # no individuals were loaded: the types are those of the program
             stated = Symbol(self._type_predicate)
@@ -784,7 +788,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         x, k = Symbol.fresh(), Symbol.fresh()
         body = types(x, Constant[str](iri))
         if iri == str(OWL.Thing):
-            classes = Symbol(f"{self._type_predicate}@classes")
+            classes = types_relation(self._type_predicate, "classes")
             body = Conjunction((types(x, k), classes(k)))
         return Implication(Symbol(name)(x), body)
 
@@ -809,7 +813,7 @@ class NeurolangPDL(QueryBuilderDatalog):
             or "__constraints__" not in self.symbol_table
         ):
             return ()
-        stated = Symbol(f"{self._type_predicate}@files")
+        stated = types_relation(self._type_predicate, "files")
         read = set().union(*(e._symbols for e in (*bodies, *(
             rules for rules in self.program_ir.intensional_database().values()
             if not only_constraints(rules)
