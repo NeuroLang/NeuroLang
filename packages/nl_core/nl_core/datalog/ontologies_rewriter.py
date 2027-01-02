@@ -193,6 +193,10 @@ def _arguments(formula):
 
 
 def _existential_variables(sigma):
+    return sigma.computed_once(_free_variables_of_the_head)
+
+
+def _free_variables_of_the_head(sigma):
     return ExtractFreeVariablesRightImplicationWalker().walk(sigma)
 
 
