@@ -283,6 +283,11 @@ Unreleased
   ``names=`` the ontology is loaded with, as ``<http://ex.org/Dean>(x)`` or
   ``rdf:type(x, 'ex:Dean')``; they were unknown symbols, and the text
   ``'ex:Dean'`` gave no row.
+- ``rdfs:subClassOf(a, c)`` gives all the classes above ``a``, as
+  ``rdfs:subPropertyOf`` the properties, and ``rdf:type(x, k)`` with a free ``k``
+  the types of ``x`` and the classes above them, as RDF says; they had only the
+  pairs and the types written in the files. ``neurolang:subClassOf`` still has the
+  pairs of the files.
 - ``why`` explains a row of a predicate with an aggregate and other rules
   by a rule that gives this row, not by the aggregate when it does not.
 - ``exists`` in the body of a rule with a computed probability,

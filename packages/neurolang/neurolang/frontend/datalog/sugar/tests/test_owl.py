@@ -12,15 +12,15 @@ from nl_expr.logic import (
 from ..owl import ResolveTypes
 from ..tuples import EQ
 
-typ, label, knows, C, D, x, k, l = map(
-    Symbol, ("type", "label", "knows", "C", "D", "x", "k", "l")
+typ, every, label, knows, C, D, x, k, l = map(
+    Symbol, ("type", "every", "label", "knows", "C", "D", "x", "k", "l")
 )
 c, d, other = map(Constant[str], ("iri:C", "iri:D", "iri:other"))
 
 
 def resolver(*values):
     return ResolveTypes(
-        typ, {"iri:C": "C", "iri:D": "D"}, {},
+        typ, every, {"iri:C": "C", "iri:D": "D"}, {},
         lambda variable, body: set(values)
     )
 
@@ -30,7 +30,8 @@ def resolve(formula, *values):
 
 
 @pytest.mark.parametrize("atom, expected", [
-    (typ(x, c), C(x)), (typ(x, k), typ(x, k)), (typ(x, other), typ(x, other)),
+    (typ(x, c), C(x)), (typ(x, k), every(x, k)),
+    (typ(x, other), typ(x, other)),
     (knows(x, c), knows(x, c)),
 ])
 def test_the_type_of_a_class_is_its_atom(atom, expected):
@@ -58,6 +59,8 @@ def test_a_class_with_several_values_is_a_case_for_each():
 
 
 def test_a_class_that_nothing_names_stays_a_variable():
-    body = Conjunction((typ(x, k), label(k, l)))
-    rule = Implication(Symbol("ans")(x), ExistentialPredicate(k, body))
-    assert resolve(rule, "iri:C") is rule
+    """Of the types and the classes above them."""
+    def rule(types):
+        body = Conjunction((types(x, k), label(k, l)))
+        return Implication(Symbol("ans")(x), ExistentialPredicate(k, body))
+    assert resolve(rule(typ), "iri:C") == rule(every)

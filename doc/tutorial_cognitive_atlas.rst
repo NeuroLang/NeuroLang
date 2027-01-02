@@ -40,9 +40,10 @@ values.  The ones to know:
 ``skos:definition(class, text)``
     its definition.
 ``rdfs:subClassOf(class, super_class)``
-    the class hierarchy, and the axioms that are not a class, such as the
-    restrictions below.  ``neurolang:subClassOf`` holds the hierarchy on
-    the names of the classes (``cogat:CAO_00587``), not on their IRIs.
+    the class hierarchy at any depth, and the axioms that are not a class,
+    such as the restrictions below.  ``neurolang:subClassOf`` holds the
+    hierarchy of the file, one step at a time, on the names of the classes
+    (``cogat:CAO_00587``), not on their IRIs.
 ``owl:onProperty(restriction, property)``, ``owl:someValuesFrom(restriction, class)``
     the existential restrictions.  A contrast that measures a concept is a
     subclass of the restriction ``measures some <concept>``.
@@ -50,8 +51,7 @@ values.  The ones to know:
 and, defined by the engine with rules over those:
 
 ``cogat_subclass_of(class, ancestor)``
-    the hierarchy at any depth: the closure of ``rdfs:subClassOf`` on
-    classes.
+    the same hierarchy, on the classes alone.
 ``cogat_measures(contrast, concept)``
     the contrasts (and tasks) that measure a concept.
 ``cogat_term(class, term)``
@@ -75,8 +75,8 @@ A concept is found by its label, and what is known of it by its IRI:
         rdfs:subClassOf(c, p), rdfs:label(p, parent)
 
 The first returns the definition of *working memory*, "active maintenance and
-flexible updating of goal-task relevant information…", the second its parent,
-*Cognitive control*.
+flexible updating of goal-task relevant information…", the second the classes
+above it, here one, *Cognitive control*.
 
 Below a concept
 ---------------

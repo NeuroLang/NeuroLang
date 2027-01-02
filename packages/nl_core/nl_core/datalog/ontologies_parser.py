@@ -61,6 +61,20 @@ CARDINALITIES = frozenset((
 ))
 
 
+def transitive_closure(pairs):
+    """The pairs (a, c) with a path of *pairs* from a to c."""
+    above = defaultdict(set)
+    for a, b in pairs:
+        above[a].add(b)
+    for reached in list(above.values()):
+        pending = list(reached)
+        while pending:
+            new = above.get(pending.pop(), set()) - reached
+            reached |= new
+            pending += new
+    return {(a, c) for a, reached in above.items() for c in reached}
+
+
 def is_datatype(term):
     """Whether *term* is a datatype (``xsd:integer``, ``rdfs:Literal``),
     whose values are literals, not individuals."""

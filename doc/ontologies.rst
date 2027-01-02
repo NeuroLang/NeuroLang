@@ -845,8 +845,8 @@ the query.
      - Why
    * - Which task is each? ``rdf:type(e, t)``
      - e1 Stroop, e2 stop signal, e3 go/no-go; 0.6 s
-     - the same; 8.1 s
-     - our data
+     - the same, and ``COGPO_00049``, the class above the three; 8.1 s
+     - our data, and every one of these tasks is a behavioural one
    * - Has a contrast?
      - none; 0.4 s
      - e1, e2, e3; 3.0 s
@@ -1087,9 +1087,31 @@ with the IRI of the class.  NeuroLang finds the class before rewriting, in
 the queries and the rules of the program, wherever the atom and those that
 fix ``k`` stand side by side: within ``exists``, ``|``, ``~`` and brackets
 too.  A label of several classes gives a case for each, and a label of none
-gives no answer.  ``rdf:type(e, t)`` with ``t`` free reads the types stated,
-those of the files and of the rules; with ``k`` fixed, the instances of
-the class include those of its subclasses.
+gives no answer.  With ``k`` fixed, the instances of the class include those
+of its subclasses.
+
+``rdf:type(e, t)`` with ``t`` free gives the types stated, those of the files and
+of the rules, and the named classes above them, for an ontology loaded with
+``individuals=True``.  ``rdfs:subClassOf(a, c)`` and ``rdfs:subPropertyOf(p, q)``
+are transitive, as RDF says (`RDF 1.1 Semantics
+<https://www.w3.org/TR/rdf11-mt/#rdfs-interpretations>`_, *rdfs5*, *rdfs9* and
+*rdfs11*): they give the pairs of the files and those that they imply, computed
+once, when the files are loaded.  They are SPARQL's ``rdfs:subClassOf+``
+(`SPARQL 1.1, section 9 <https://www.w3.org/TR/sparql11-query/#propertypaths>`_):
+
+- A class is not listed above itself, unless the files have a cycle, ``a ⊑ b``
+  and ``b ⊑ a``.  W3C's relation is reflexive, SPARQL's ``*``, which is
+  ``(rdfs:subClassOf(a, c) | (c == a))`` for an ``a`` that another atom gives.
+- ``owl:Thing``, which is above each class, is listed only where the files state
+  it.
+
+The class nearest to an individual is the one with no other below it::
+
+   ans(e, t) :- rdf:type(e, t),
+       ~exists(s; rdf:type(e, s), rdfs:subClassOf(s, t))
+
+``neurolang:subClassOf('C', 'D')``, on the names of the classes, has only the
+pairs of the files.
 
 Writing such queries
 ~~~~~~~~~~~~~~~~~~~~

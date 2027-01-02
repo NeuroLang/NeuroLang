@@ -29,6 +29,7 @@ from types import MappingProxyType
 from uuid import uuid1
 
 import pandas as pd
+from rdflib import RDFS
 from nl_expr.type_system import get_args, replace_type_variable_fix_python36_37
 
 from nl_expr import expressions as ir
@@ -72,7 +73,10 @@ from nl_core.datalog.magic_sets import (
 from nl_core.datalog.transitive_closure import on_demand_closures
 from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
 from nl_core.datalog.negation import DatalogProgramNegationMixin
-from nl_core.datalog.ontologies_parser import OntologyParser
+from nl_core.datalog.ontologies_parser import (
+    OntologyParser,
+    transitive_closure,
+)
 from nl_core.datalog.ontologies_rewriter import (
     CutRewritingWarning,
     OntologyRewriter,
@@ -564,7 +568,24 @@ class NeurolangPDL(QueryBuilderDatalog):
                 self._set_loaded_ontologies(
                     predicates=self.ontology_predicates | {name}
                 )
+        self._close_relation(RDFS.subPropertyOf)
+        # the named classes above each one, for the types of an individual
+        self.add_tuple_set({
+            (a, c) for a, c in self._close_relation(RDFS.subClassOf)
+            if c in self._class_names
+        }, name=f"{self._type_predicate}@above")
         return self.connector_symbol
+
+    def _close_relation(self, iri):
+        """The rows of the property *iri* of RDFS, which is transitive, those
+        that the ones of the ontologies imply added."""
+        name = self._loaded_ontologies.iri_names.get(str(iri))
+        rows = transitive_closure(
+            self._loaded_rows(name, self.ontology_predicates)
+        )
+        if rows:
+            self.add_tuple_set(rows, name=name)
+        return rows
 
     def _drop_constraints_of(self, name):
         """The constraints of an ontology loaded before, which a relation
