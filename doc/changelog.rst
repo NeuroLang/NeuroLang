@@ -289,6 +289,9 @@ Unreleased
   a ``w`` that nothing defines, it is an unknown symbol, as in any rule.
 - A class that a query, a rule or a constraint written in Python names by its
   label has the instances of its subclasses, as in the text of a program.
+- A rule beside one with ``PROB`` in its head, ``h(x, PROB) :- p(x)`` and then
+  ``h(x, y) :- t(x, y)``, is refused as in the other order; ``solve_all()`` lacked
+  its rows. ``h(x, w) :- PROB[p(x)] = w`` can be beside others.
 - ``why`` explains a row of a predicate with an aggregate and other rules
   by a rule that gives this row, not by the aggregate when it does not.
 - ``exists`` in the body of a rule with a computed probability,
