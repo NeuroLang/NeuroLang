@@ -19,6 +19,8 @@ import numpy as np
 import pandas as pd
 
 from nl_expr.exceptions import NeuroLangException
+from nl_expr.expression_pattern_matching import add_match
+from nl_expr.expression_walker import PatternWalker
 from nl_expr.expressions import Constant, FunctionApplication, Symbol
 from nl_expr.logic import Conjunction, Implication
 from nl_expr.logic.expression_processing import (
@@ -40,34 +42,50 @@ def refuse_plan(run_relational_algebra_solver):
         )
 
 
-def comparison_events(query):
+class SplitCountComparison(PatternWalker):
     """
-    The events of *query* as rules, those of the two counts in the order of
-    the comparison and then, if there is any, that of what else must hold,
-    and the sign of the events of each in the difference of the counts,
-    None for the latter.
+    The events of the query of a comparison of two counts as rules, those of
+    the two counts in the order of the comparison and then, if there is any,
+    that of what else must hold, and the sign of the events of each in the
+    difference of the counts, None for the latter.
     """
-    comparison = count_comparison(query)
-    rest = tuple(
-        f for f in extract_conjuncts(query.antecedent) if f != comparison
+
+    @add_match(
+        Implication(..., Conjunction),
+        lambda query: count_comparison(query) is not None,
     )
-    counted = tuple(
-        next(
-            f for f in rest
-            if isinstance(f, FunctionApplication) and f.args[-1:] == (value,)
+    def events(self, query):
+        """
+        ``p(g, PROB(g)) :- a'(g_a, x), b'(g_b, y), θ(x, y), d`` gives
+        ``ea(g_a, x) :- a'(g_a, x)``, ``eb(g_b, y) :- b'(g_b, y)`` and
+        ``r(g_d) :- d``. Each head holds in the same worlds as its body, so
+        the query holds in a world, for a group, when θ compares the numbers
+        of tuples of ``ea`` and of ``eb`` of the group, ``r`` holding.
+        """
+        comparison = count_comparison(query)
+        rest = tuple(
+            f for f in extract_conjuncts(query.antecedent) if f != comparison
         )
-        for value in comparison.args
-    )
-    events = tuple(
-        Implication(Symbol.fresh()(*atom.args), atom) for atom in counted
-    )
-    rest = tuple(f for f in rest if f not in counted)
-    if not rest:
-        return events, (1, -1)
-    rest = Conjunction(rest)
-    free = extract_logic_free_variables(rest)
-    head = Symbol.fresh()(*(v for v in _group_variables(query) if v in free))
-    return events + (Implication(head, rest),), (1, -1, None)
+        counted = tuple(
+            next(
+                f for f in rest
+                if isinstance(f, FunctionApplication)
+                and f.args[-1:] == (value,)
+            )
+            for value in comparison.args
+        )
+        events = tuple(
+            Implication(Symbol.fresh()(*atom.args), atom) for atom in counted
+        )
+        rest = tuple(f for f in rest if f not in counted)
+        if not rest:
+            return events, (1, -1)
+        rest = Conjunction(rest)
+        free = extract_logic_free_variables(rest)
+        head = Symbol.fresh()(
+            *(v for v in _group_variables(query) if v in free)
+        )
+        return events + (Implication(head, rest),), (1, -1, None)
 
 
 def comparison_groups(query, events, rows):

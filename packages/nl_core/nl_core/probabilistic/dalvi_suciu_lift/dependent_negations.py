@@ -44,7 +44,7 @@ from nl_expr.logic.transformations import (
     is_negation,
 )
 from ..count_comparison import (
-    comparison_events,
+    SplitCountComparison,
     comparison_groups,
     comparison_result,
 )
@@ -73,9 +73,9 @@ from .query_checks import (
     _verify_that_the_query_is_unate,
 )
 from .separators import (
-    _is_separator_variable,
-    _separates,
+    is_separator_variable,
     probabilistic_atoms,
+    separates,
 )
 
 
@@ -378,7 +378,7 @@ def counted_disjunction_plan(query, lift):
     if not (
         plan is not None and _package.is_pure_lifted_plan(plan) and
         planned.consequent == copy.consequent and
-        _separates(x, event, symbol_table)
+        separates(x, event, symbol_table)
     ):
         return None
     columns = tuple(str2columnstr_constant(v.name) for v in head)
@@ -400,7 +400,7 @@ def solve_independent_counts(query, cpl_program, succ_solver):
     is deterministic: it gives the groups. Raises ``UnsupportedSolverError``
     otherwise.
     """
-    events, signs = comparison_events(query)
+    events, signs = SplitCountComparison().walk(query)
     if not _events_are_independent(events, cpl_program):
         raise NonLiftableException(
             "The comparison of two counts is lifted only when the events "
@@ -444,7 +444,7 @@ def _events_are_independent(events, cpl_program):
         symbol_table = generate_probabilistic_symbol_table_for_query(
             cpl_program, formula
         )
-        if i < 2 and not _separates(
+        if i < 2 and not separates(
             event.consequent.args[-1], formula, symbol_table
         ):
             return False
@@ -681,7 +681,7 @@ def _split_separator_projection(antecedent, symbol_table, separators=None):
         quantified = Conjunction(inside)
         for other in sorted(others, key=lambda v: v.name):
             quantified = ExistentialPredicate(other, quantified)
-        if _separates(variable, quantified, symbol_table):
+        if separates(variable, quantified, symbol_table):
             return variable, others, inside, outside
     return None
 
@@ -756,7 +756,7 @@ def _extremum_conjunct(variable, variables, conjuncts, symbol_table):
     others = extract_logic_free_variables(group) & variables - {variable}
     if (
         others & extract_logic_free_variables(Conjunction(comparisons)) or
-        not _separates(
+        not separates(
             variable, add_existentials_except(
                 group, extract_logic_free_variables(group) - others
             ), symbol_table
@@ -921,7 +921,7 @@ def free_variable_shattering_plan(
     remainder_variables = extract_logic_free_variables(remainder)
     for t in extract_logic_free_variables(body) - free_variables:
         psi_t = add_existentials_except(body, free_variables | {t})
-        if not _is_separator_variable(t, psi_t, symbol_table):
+        if not is_separator_variable(t, psi_t, symbol_table):
             continue
         for x in sorted(remainder_variables, key=lambda v: v.name):
             psi_x = ReplaceVariables({t: x}).walk(psi_t)
@@ -1004,7 +1004,7 @@ def comparison_conjunct_plan(consequent, remainder, conjunct, symbol_table):
             continue
         psi_t = add_existentials_except(psi_body, free_variables | {t})
         if not (
-            _is_separator_variable(t, psi_t, symbol_table) and
+            is_separator_variable(t, psi_t, symbol_table) and
             are_different_tuples_when_different(
                 psi_t, t, remainder,
                 _terms_different_from(t, comparisons), symbol_table

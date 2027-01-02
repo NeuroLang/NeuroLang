@@ -172,7 +172,7 @@ projected variable of ``a`` or ``b`` that :math:`c` has too is one: that
 count is then of the event and :math:`c` together.
 
 **Rewrite.** Each event becomes a rule of its own, and a last rule names
-them (``count_comparison_rules``):
+them (``CountNodeRules``):
 
 .. code-block:: prolog
 
@@ -2113,7 +2113,7 @@ Answer variables as constants
    It applies when the events of different values of :math:`y` have
    different tuples (``_partition_plan``): :math:`y` is a separator
    variable of the branch :math:`\{x\}, \{y\}` once renamed
-   (``_is_separator_variable``), and every atom of :math:`Q` has :math:`y`
+   (``is_separator_variable``), and every atom of :math:`Q` has :math:`y`
    at a position where the atoms of the branch :math:`\{x, y\}`, of the
    same relation, have :math:`x` (``are_different_tuples_when_different``).
    The chain :math:`\exists y, z\, R(x, y) \land R(y, z)` fails the
@@ -2341,7 +2341,7 @@ Projection on a variable
    when :math:`K` is an atom :math:`R(\bar u)` whose only variable of
    :math:`X` is :math:`v`, or when :math:`v` separates :math:`\exists Y\,
    K`, its events for different values of :math:`v` having different
-   tuples (``_separates``): in
+   tuples (``separates``): in
    :math:`R(x) \land S(x, y) \land T(z) \land y < z`, :math:`y` is not
    taken, :math:`R(x)` being in :math:`K` for every value of :math:`y`,
    and the projection is on the greatest :math:`z` of :math:`T(z)`; in
@@ -2717,7 +2717,7 @@ The probabilistic model
    variables but the rule "answer variables as constants" of `Extensions
    of the Dalvi–Suciu algorithm`_, for two variables: the rules whose
    proofs reason on the term at a position of an atom
-   (``are_different_tuples_when_different``, ``_separates``,
+   (``are_different_tuples_when_different``, ``separates``,
    ``find_separator_variables``) require the same variable at that
    position in the atoms they compare, and do not take two different free
    variables to be different values.
@@ -2921,7 +2921,7 @@ Free-variable shattering
    :math:`L = A \land \lnot\psi(x)`. The rule checks that
 
    * :math:`t` is a separator variable of :math:`\psi`
-     (``_is_separator_variable``): every probabilistic atom of
+     (``is_separator_variable``): every probabilistic atom of
      :math:`\psi` has :math:`t`, and any two atoms of the same relation
      have :math:`t` at a common position (``find_separator_variables``).
      A tuple of :math:`\psi(a)` through one of them and a tuple of
@@ -3774,7 +3774,7 @@ Projection on a variable
 
    *Independent projection.* Every probabilistic atom of :math:`\psi` has
    :math:`v`, and any two atoms of a relation have it at a common position
-   (``_separates``); the query being standardised apart, these atoms
+   (``separates``); the query being standardised apart, these atoms
    depend on :math:`v`. For :math:`a \neq b`, the tuples of
    :math:`\psi[a/v]` and :math:`\psi[b/v]` thus differ at that position, and
    none is of a probabilistic choice (also checked): the events are
@@ -3829,7 +3829,7 @@ Projection on a variable
    holds). These are all the conjuncts of :math:`\varphi`, which then
    holds with the added conjunct. The converse is immediate, so both
    queries have the same worlds; the greatest value is symmetric. The
-   choice of :math:`v` by ``_separates`` only selects a query that the
+   choice of :math:`v` by ``separates`` only selects a query that the
    rules lift, and plays no part in this proof. The query rewritten is
    then projected exclusively, proved above.
 
@@ -3864,7 +3864,7 @@ Projection on a variable
    Lemma 1, the events :math:`A` and :math:`|V| \ge k` are independent: the
    probability is the product. The separator :math:`x` is in every
    probabilistic atom of :math:`\exists Y\, \psi`, at a common position for the
-   atoms of a relation, and none is of a choice (``_separates``), so the atoms for
+   atoms of a relation, and none is of a choice (``separates``), so the atoms for
    two values :math:`a \neq b` of :math:`x` are different tuples of
    tuple-independent relations: the events :math:`\exists Y\, \psi(a, Y)`,
    :math:`\exists Y\, \psi(b, Y)`, ... are independent (Lemma 1), with
@@ -3941,7 +3941,7 @@ Projection on a variable
 
    *Different values.* :math:`z` is in every probabilistic atom of the
    clauses, at a common position for the atoms of a relation, and none is
-   of a choice (``_separates``, applied to the disjunction of the clauses,
+   of a choice (``separates``, applied to the disjunction of the clauses,
    or to :math:`\psi`, for which the atoms of all the values of :math:`x`
    have :math:`z` at the same positions). The atoms of :math:`C(a),
    \theta_1(a), \dots, \theta_n(a)` and those of :math:`C(b),

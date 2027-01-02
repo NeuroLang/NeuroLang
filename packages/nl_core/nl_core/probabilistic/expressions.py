@@ -7,11 +7,11 @@ from nl_expr.expression_walker import PatternWalker
 from nl_expr.logic import (
     TRUE,
     BinaryLogicOperator,
+    Conjunction,
     Implication,
     LogicOperator,
     NaryLogicOperator,
 )
-from nl_expr.logic.expression_processing import extract_conjuncts
 
 PROB = Symbol("PROB")
 # Adornment of the predicate of the probabilities of the conditions of a
@@ -160,15 +160,31 @@ class CountComparison(FunctionApplication):
         return f"CountComparison[{self.functor}](COUNT({x}), COUNT({y}))"
 
 
+class _FindCountComparison(PatternWalker):
+    """The ``CountComparison`` among the conjuncts of the body of a rule."""
+
+    @add_match(Implication)
+    def rule(self, rule):
+        return self.walk(rule.antecedent)
+
+    @add_match(Conjunction)
+    def conjunction(self, conjunction):
+        found = map(self.walk, conjunction.formulas)
+        return next((f for f in found if f is not None), None)
+
+    @add_match(CountComparison)
+    def comparison(self, comparison):
+        return comparison
+
+    @add_match(Expression)
+    def other(self, expression):
+        return None
+
+
 def count_comparison(query):
     """The ``CountComparison`` of the body of the rule *query*, or None, as
     for a query given as a bare formula."""
-    if not isinstance(query, Implication):
-        return None
-    return next((
-        f for f in extract_conjuncts(query.antecedent)
-        if isinstance(f, CountComparison)
-    ), None)
+    return _FindCountComparison().walk(query)
 
 
 class _HasExpectation(PatternWalker):

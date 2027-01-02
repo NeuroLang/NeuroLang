@@ -85,7 +85,7 @@ from ..datalog.chase import Chase
 from .cplogic.grounding import DatalogWithNegation, cplogic_to_datalog
 from .expression_processing import lift_optimization_for_choice_predicates
 from .count_comparison import (
-    comparison_events,
+    SplitCountComparison,
     comparison_groups,
     comparison_result,
     refuse_plan,
@@ -828,7 +828,7 @@ def solve_count_comparison(query, cpl_program):
     What else must hold, ``d``, is conjoined to every ``S_d`` of its block:
     the masses are those of the worlds where ``d`` holds.
     """
-    events, signs = comparison_events(query)
+    events, signs = SplitCountComparison().walk(query)
     rows, semiring = _event_rows(events, cpl_program)
     # a tuple of probability 0 does not exist: it gives no group
     probabilities = iter(semiring.finalize(pd.Series([

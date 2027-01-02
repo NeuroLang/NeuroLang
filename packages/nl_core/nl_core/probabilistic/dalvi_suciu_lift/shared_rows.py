@@ -27,7 +27,7 @@ from ..transforms import add_existentials_except, unify_existential_variables
 from .. import dalvi_suciu_lift as _package
 from .at_least import _at_least_copies
 from .helpers import PQD
-from .separators import _deterministic_relation, _separates
+from .separators import _deterministic_relation, separates
 
 
 def conjunction_sharing_rows_plan(conjunction, symbol_table):
@@ -55,7 +55,7 @@ def conjunction_sharing_rows_plan(conjunction, symbol_table):
     events = [extract_conjuncts(formula) for formula in matrix.formulas]
     common = set.intersection(*map(set, events))
     for z in sorted(variables, key=lambda v: v.name):
-        if not _separates(z, matrix, symbol_table):
+        if not separates(z, matrix, symbol_table):
             continue
         split = [
             _split_connected(
@@ -88,7 +88,7 @@ def at_least_sharing_rows_plan(rule, symbol_table):
     if _has_negation_or_disjunction(formula):
         return None
     for z in sorted(ys, key=lambda v: v.name):
-        if not _separates(z, formula, symbol_table):
+        if not separates(z, formula, symbol_table):
             continue
         theta, shared = _split_connected(
             atoms, {
@@ -97,7 +97,7 @@ def at_least_sharing_rows_plan(rule, symbol_table):
             }, ys - {z}
         )
         if (
-            _separates(x, Conjunction(theta), symbol_table) and
+            separates(x, Conjunction(theta), symbol_table) and
             not _too_many(_number_of_values(x, theta, symbol_table))
         ):
             return _shared_rows_plan(

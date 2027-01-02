@@ -51,7 +51,7 @@ def probabilistic_atoms(formula, symbol_table):
     ]
 
 
-def _separates(variable, formula, symbol_table):
+def separates(variable, formula, symbol_table):
     """Whether the events of `formula` for different values of `variable`
     have different tuples: every probabilistic atom of `formula`, within
     its negations and existentials too, has `variable`, at a common
@@ -80,7 +80,7 @@ def _separates(variable, formula, symbol_table):
     )
 
 
-def _is_separator_variable(t, formula, symbol_table):
+def is_separator_variable(t, formula, symbol_table):
     separator_variables, _ = find_separator_variables(
         ExistentialPredicate(t, formula), symbol_table
     )
