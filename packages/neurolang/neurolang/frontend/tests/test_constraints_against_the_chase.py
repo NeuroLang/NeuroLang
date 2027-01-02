@@ -201,6 +201,15 @@ def test_a_loop_through_the_parts_of_a_constraint_ends(monkeypatch):
         ) == {(1,)}
 
 
+def test_a_loop_with_a_constant_is_rewritten():
+    """``k(x, 1)`` has no variable that a rewriting step renews."""
+    assert _answer(
+        "(a(x)) -: m(x, v)\n(m(x, v)) -: r(v, x)\n(m(x, v)) -: k(v, 1)\n"
+        "(k(x, 1), r(x, y)) -: c(x)\n(c(x)) -: k(x, 1)\n"
+        "ans(x) :- m(x, v), c(v)"
+    ) == {(1,), (2,)}
+
+
 @pytest.mark.parametrize("program, expected", [
     ("(b(x)) -: r(v, 3)\n"
      "ans(w, PROB) :- r(u, u), r(x, w), r(3, y), p(w)",
