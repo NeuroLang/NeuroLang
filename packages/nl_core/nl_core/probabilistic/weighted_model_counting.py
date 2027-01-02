@@ -30,6 +30,7 @@ from nl_expr.expression_walker import (
     ExpressionWalker,
     PatternWalker,
     ReplaceExpressionWalker,
+    WalkExpressionsOnceMixin,
     add_match,
 )
 from nl_expr.expressions import (
@@ -824,6 +825,11 @@ def solve_succ_query_sdd_direct(
 
         SUCC[ P(x) ]
 
+    With `per_row_model`, and unless ``sdd_minimization`` is set, the
+    provenance of a query without recursion is built as a circuit too, so
+    that only the facts it uses have SDD variables
+    (:class:`LineageSDDSemiring`).
+
     The recursive predicates the query depends on are grounded once and
     solved one strongly connected component at a time in the `semiring`, a
     subclass of the walker :class:`~.ground_circuit.Evaluate`, by default
@@ -858,12 +864,17 @@ def solve_succ_query_sdd_direct(
             Conjunction((flat_query, *flat_steps.values())) if flat_steps
             else flat_query
         )
-        circuit = recursive or semiring is not None
+        circuit = recursive or semiring is not None or (
+            per_row_model and not config.getboolean(
+                "PROBABILISTIC_SOLVER", "sdd_minimization"
+            )
+        )
         if circuit:
             solver = CircuitSolver(symbol_table)
             ground_recursive_atoms(solver, cpl_program, steps)
             result = solver.solve(ra_query)
-            semiring = (semiring or SDDSemiring)(solver.choice_count)
+            default = SDDSemiring if recursive else LineageSDDSemiring
+            semiring = (semiring or default)(solver.choice_count)
             prob_set_result = evaluate_circuit(
                 result, Union(tuple(solver.rules)), semiring
             )
@@ -983,14 +994,20 @@ class SDDSemiring(Evaluate):
     def __init__(self, choice_count=0):
         super().__init__(choice_count)
         self.facts, self.probabilities, self.ordinary = {}, {}, 0
+        self.manager = self.initial_manager()
+
+    def initial_manager(self):
+        return self.new_manager(self.choice_count)
+
+    def new_manager(self, var_count):
         # A manager needs at least one variable. Unlike the manager of
         # ``SDDWMCSemiRingSolver.new_manager``, it does not collect garbage
         # or minimise: the values of the atoms are kept without references
         # between the rounds of a fixpoint, and compared with ``!=``, and
         # the minimisation changes the vtree, whose order of the variables
         # is that of the choices and facts above.
-        self.manager = sdd.SddManager(
-            var_count=max(choice_count, 1), auto_gc_and_minimize=False
+        return sdd.SddManager(
+            var_count=max(var_count, 1), auto_gc_and_minimize=False
         )
 
     def wmc_weights(self):
@@ -1065,6 +1082,90 @@ def drop_negated_literals(cpl_program):
             return TRUE
 
     return DropNegatedLiterals()
+
+
+class LinkConjoinedFacts(WalkExpressionsOnceMixin, PatternWalker):
+    """
+    The leaf, a fact or a ground atom, that stands for a formula, None if it
+    has none. The leaves of the operands of each conjunction are linked in
+    `links`, whose keys are all the leaves met.
+    """
+
+    def __init__(self):
+        self.links = {}
+
+    @add_match(Fact)
+    def fact(self, fact):
+        self.links.setdefault(fact, {})
+        return fact
+
+    @add_match(FunctionApplication)
+    def atom(self, atom):
+        self.links.setdefault(atom, {})
+        return atom
+
+    @add_match(Negation)
+    def negation(self, negation):
+        return self.walk(negation.formula)
+
+    @add_match(Conjunction)
+    def conjunction(self, conjunction):
+        leaves = [
+            leaf for leaf in map(self.walk, conjunction.formulas)
+            if leaf is not None
+        ]
+        for left, right in zip(leaves, leaves[1:]):
+            self.links[left][right] = self.links[right][left] = None
+        return next(iter(leaves), None)
+
+    @add_match(Disjunction)
+    def disjunction(self, disjunction):
+        leaves = list(map(self.walk, disjunction.formulas))
+        return next((leaf for leaf in leaves if leaf is not None), None)
+
+    def facts_in_order(self):
+        """The facts, depth first along the links."""
+        order, stack = {}, list(self.links)[::-1]
+        while stack:
+            leaf = stack.pop()
+            if leaf not in order:
+                order[leaf] = None
+                stack.extend(reversed(self.links[leaf]))
+        return [leaf for leaf in order if isinstance(leaf, Fact)]
+
+
+class LineageSDDSemiring(SDDSemiring):
+    """
+    The SDDs of a query without recursion: a variable for each fact of its
+    circuit, those that are conjoined next to each other, under a balanced
+    vtree (see "Variables of model counting" in
+    ``doc/probabilistic_lifting.rst``).
+    """
+
+    def initial_manager(self):
+        """None: :meth:`prepare` makes it, once the facts are known."""
+
+    @add_match(Fact)
+    def fact(self, fact):
+        """The literal of a fact that :meth:`prepare` numbered."""
+        return self.facts[fact.variable]
+
+    def prepare(self, program, roots):
+        walker = LinkConjoinedFacts()
+        for rule in program.formulas:
+            walker.links.setdefault(rule.consequent, {})
+            leaf = walker.walk(rule.antecedent)
+            if leaf is not None:
+                walker.links[rule.consequent][leaf] = None
+                walker.links[leaf][rule.consequent] = None
+        for root in roots:
+            walker.walk(root)
+        facts = walker.facts_in_order()
+        # the vtree of the SDD library for a number of variables is balanced
+        self.manager = self.new_manager(len(facts))
+        for variable, fact in enumerate(facts, 1):
+            self.probabilities[variable] = fact.probability
+            self.facts[fact.variable] = self.manager.literal(variable)
 
 
 def deterministic_support(cpl_program, predicates):
@@ -1142,7 +1243,9 @@ def evaluate_circuit(provenance_set, program, semiring):
     relation = provenance_set.relation.value
     column = provenance_set.provenance_column.value
     df = relation.as_pandas_dataframe()
-    values = solve_components(program, list(df[column]), semiring)
+    roots = list(df[column])
+    semiring.prepare(program, roots)
+    values = solve_components(program, roots, semiring)
     kept = [i for i, value in enumerate(values) if value is not None]
     df = df.iloc[kept].copy()
     df[column] = [values[i] for i in kept]

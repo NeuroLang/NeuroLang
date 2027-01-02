@@ -466,20 +466,14 @@ class FreshenVariablesWhenQuantified(LogicExpressionWalker):
             head = new_head
             body = new_body
 
-        new_expression = expression.apply(
-            head,
-            FreshenVariablesWhenQuantified(
-                set(self.free_variables) | {head}
-            ).walk(body)
-        )
-        return new_expression
-
-    @add_match(Implication)
-    def walk_through_implication(self, expression):
-        return Implication(
-            self.walk(expression.consequent),
-            self.walk(expression.antecedent)
-        )
+        free_variables = self.free_variables
+        self.free_variables = set(free_variables) | {head}
+        body = self.walk(body)
+        self.free_variables = free_variables
+        if head == expression.head and body is expression.body:
+            # an ExpressionWalker walks again what was rebuilt
+            return expression
+        return expression.apply(head, body)
 
 
 class ExtractBoundVariables(WalkLogicProgramAggregatingSets):

@@ -308,6 +308,33 @@ the queries on the Bayesian networks of 2 to 10 binary variables of BLInD
 [Nafar2025]_ that the lifted solvers do not plan are declined in 0.3 to
 6 s.
 
+Variables of model counting
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The third solver computes the probability of each answer as the weighted
+model count of the diagram of its lineage, the Boolean formula over the
+facts that derive it. For a query without recursion it first builds that
+formula as a circuit, without a diagram, and then gives an SDD variable to
+each fact of the circuit alone: a fact that no derivation joins or subtracts
+adds nothing to the formula, so it has no variable. A variable that a
+diagram does not depend on has the weights :math:`1 - p` and :math:`p`,
+which sum to 1, so leaving it out does not change the count. Neither does
+the order of the variables or the shape of the vtree: they change only the
+size of the diagrams [Darwiche2011]_.
+
+That size is what bounds the queries this solver answers. Numbered relation
+after relation, the facts that are joined are far apart, and the diagram of
+:math:`\bigvee_x R(x) \land S(x)` under a right-linear vtree is then
+exponential in the number of values of :math:`x`. The variables are instead
+numbered depth first along the links between facts that a conjunction
+joins, so that those of the same join values are next to each other, under
+a balanced vtree. This is a heuristic: a query that is not liftable can
+still have diagrams that are exponential in the size of the data.
+
+With ``[PROBABILISTIC_SOLVER] sdd_minimization``, the diagrams are built as
+they are computed, with a variable for every tuple of the relations of the
+query, for the SDD library to reorder.
+
 .. _recursive-predicates:
 
 Recursive predicates
@@ -550,7 +577,7 @@ rule evaluates ``left and not right`` and the ``Negation`` rule declines its
 second formula as if the semiring had no ``monus``. And an instance is not
 reused between queries.
 
-The default SDDs number the choice facts first, in the order of their first
+The default SDDs of recursive predicates number the choice facts first, in the order of their first
 evaluation, in a manager whose vtree is nearly balanced over them, and each
 other fact by ``add_var_after_last`` in the order of its first evaluation,
 a right-linear layout. This layout is NeuroLang's: ProbLog 2.3 creates the
@@ -1252,7 +1279,15 @@ Deterministic builtins
 
    so that ``schaefer(l, r), startswith('17Networks LH Vis', l)`` in a
    probabilistic rule is lifted as when a deterministic rule selects the
-   labels, instead of being solved by weighted model counting.
+   labels, instead of being solved by weighted model counting. The builtins
+   are replaced wherever they are in the query, within a negation too, as in
+   :math:`\lnot\exists y\, (R(y) \land B(y) \land S(y))`.
+
+   Subqueries that only differ by the names of their columns are replaced by
+   the same relation. In :math:`\mathrm{PROB}[\mathrm{COUNT}(x; a(x)) \geq
+   k]` the event :math:`a` is copied :math:`k` times, and *At least k*
+   requires the copies to be the same up to the renaming of their variables:
+   with one relation per copy, a filter in :math:`a` would make them differ.
 
    An equality :math:`y = f(\bar x)` of a variable with a function of
    other variables, all of them in an atom :math:`A`, deterministic or
@@ -1306,6 +1341,15 @@ Deterministic builtins
    conjunctions, was declined by the budget, and is lifted from the 32 of
    :math:`X_0 = t`. The proof is in `Correctness of the plans`_
    ("Rewriting of the choices").
+
+   A ground atom :math:`A(\bar a)` of any relation, a conjunct, likewise
+   decides its own occurrences, :math:`A(\bar a) \land \varphi \equiv
+   A(\bar a) \land \varphi[\top / A(\bar a)]`, the other tuples of
+   :math:`A` being kept. So, with three events :math:`B`, :math:`N` and
+   :math:`W` on different tuples, the numerator of :math:`P[B \land \lnot
+   N \land \lnot W \mid` exactly one of them :math:`]` is lifted as
+   :math:`B \land \lnot N \land \lnot W`; kept whole beside :math:`B`,
+   the condition unfolds into 48 conjunctions.
 
    An atom :math:`C(\bar v)` within a negated existential of a
    conjunction which asserts :math:`C(\bar u)` is made :math:`C(\bar u)`,
@@ -1791,6 +1835,18 @@ Exclusive disjuncts
    are tried on the union as it is. The proof is in `Correctness of the
    plans`_.
 
+   Two disjuncts are exclusive too when one has a conjunct
+   :math:`\lnot N`, with no variable but answer ones, and conjuncts of the
+   other imply :math:`N`, as in
+   :math:`(A \land \lnot B) \lor (B \land \lnot A)`. :math:`N` and the
+   conjuncts used as premises have no negation, and a comparison too large
+   to be made (:ref:`bound-of-the-expansions`) shows no exclusivity. Such
+   a union, if it is the whole query and is declined, is solved group by
+   group, each group with the full head of the query, so that the columns
+   match: the union of their provenance sets, under the default provenance
+   solver, sums the probabilities of equal rows, and so adds those of the
+   groups.
+
    *Bayesian networks.* Let the probability table of each node :math:`Y`
    of a network be given by one choice :math:`C_{Y, \bar c}` per value
    :math:`\bar c` of its parents, and the node by the rules
@@ -2211,13 +2267,15 @@ Projection on a variable
    comparisons whose quantified variables are :math:`x` and variables
    :math:`Y` of its own, with :math:`x` a separator of :math:`\exists x\,
    \exists Y\, \psi` (the projection on :math:`x` that
-   ``_separator_projection_plan`` plans), and :math:`A` the conjuncts
-   without quantified variables that share no relation with :math:`\psi`.
+   ``_separator_projection_plan`` plans), and :math:`A` the closed
+   conjuncts that share no relation with :math:`\psi`.
    The query :math:`Q_k` with :math:`k` copies :math:`\psi(x_i, Y_i)`, the
    same conjuncts up to the renaming of :math:`x` and :math:`Y`
    (``_copies_by_quantified_variable``: the copies are the components of
    the quantified variables connected by the conjuncts, matched by the
-   permutations of at most four variables :math:`Y`), :math:`A`, and one
+   permutations of at most ``max_copy_variables`` variables
+   :math:`Y`, see below),
+   :math:`A`, and one
    strict comparison of each pair :math:`x_i, x_j`, :math:`\neq`,
    :math:`<` or :math:`>`, satisfied by some order of :math:`x_1, \dots,
    x_k`, holds when :math:`\exists Y\, \psi(a, Y)` holds for at least
@@ -2265,6 +2323,36 @@ Projection on a variable
    and the other comparisons of the count as the complements :math:`1 -
    P[Q_k]`, :math:`P[Q_k] - P[Q_{k+1}]`, of at least :math:`k` and
    :math:`k + 1`.
+
+   Copies are compared as follows. A variable of :math:`Y` that occurs
+   once in a copy is told apart by its place: it is replaced by the same
+   placeholder in every copy, and copies which are then equal are equal up
+   to the renaming of those variables, which are distinct. The other
+   variables of :math:`Y` are matched by their permutations, at most
+   ``max_copy_variables`` of them. So a relation with many columns, of
+   which each copy only names the one counted, as ``w(x, _, _, _, _, _)``,
+   is counted whatever its number of columns.
+
+   *Conditions of their own.* Conjuncts connected by quantified variables
+   to none of the :math:`x_i`, as :math:`\exists t\, B(t)` in
+   ``COUNT(x; R(x), B(t)) >= k``, are repeated by every copy, each with
+   variables of its own. Those which are the same up to the renaming of
+   their variables are kept once and are part of :math:`A`, as
+   :math:`\exists t_1 B(t_1) \land \dots \land \exists t_k B(t_k) \equiv
+   \exists t\, B(t)`, the conjunction being idempotent. :math:`A` must, as
+   above, share no probabilistic relation with :math:`\psi`, once the
+   constants are shattered.
+
+   *Copies with a disjunction.* Where each copy has a disjunction, as
+   :math:`\psi(x) = R(x) \land (S(x, \text{`a'}) \lor S(x, \text{`b'}))`, the
+   disjunctive normal form of the :math:`k` copies has :math:`2^k`
+   conjunctions, and is not built: before it, one copy is normalised,
+   shattered and lifted with :math:`x` free, and ``ThresholdProjection``
+   is applied to its plan (``counted_disjunction_plan``). It needs
+   :math:`x` to be a separator of :math:`\psi` and no :math:`A`; otherwise,
+   or when the copy is not lifted, the rules above are tried on the query
+   as before. So is counted a predicate with two rules or with ``|`` in a
+   rule body; a ``|`` written inline in the counted event is not covered.
 
    *At least k or a filtered value.* In a disjunction, the query
    :math:`Q_k` above with a disjunct
@@ -2614,7 +2702,12 @@ Deterministic builtins
    every world, and :math:`R(\bar x) \land B(\bar y) \equiv D(\bar x)`
    in every world by definition. As :math:`\bar y \subseteq \bar x`,
    :math:`D` is a selection of :math:`R`, which is finite. The replaced
-   builtins are not comparisons, which the lifting rules plan.
+   builtins are not comparisons, which the lifting rules plan. The
+   replacement is an equivalence of the conjunction, so it holds wherever the
+   conjunction is, under a negation too. Two definitions equal up to the
+   renaming of their columns, :math:`D(\bar x) := \varphi(\bar x)` and
+   :math:`D'(\bar z) := \varphi(\bar z)`, are the same relation by
+   definition, so :math:`D' = D`.
 
    For :math:`y = f(\bar x)`, :math:`A` is true only for tuples of its
    support, so :math:`A \land y = f(\bar x)` implies :math:`F(\bar x,
@@ -3062,6 +3155,14 @@ Exclusive disjuncts
    ``_existential_variables_and_body``): an atom within a negation, a
    quantifier or a disjunction is not implied by the disjunct.
 
+   For a conjunct :math:`\lnot N` of :math:`Q_i`, :math:`N` has only
+   answer variables, so :math:`N\theta` does not depend on the values of
+   the quantified variables. A world satisfying :math:`Q_j\theta`
+   satisfies, for some of these values, conjuncts of :math:`Q_j` which
+   imply :math:`N\theta` (``is_contained``), and one satisfying
+   :math:`Q_i\theta` satisfies :math:`\lnot N\theta`. No world satisfies
+   both.
+
    *Groups.* Two disjuncts of different groups are exclusive, otherwise
    an edge of the graph would join them. For groups :math:`g \neq h`,
    :math:`G_g\theta \land G_h\theta = \bigvee_{i \in g, j \in h}
@@ -3180,7 +3281,10 @@ Rewriting of the choices
    whose disjuncts are; a false disjunct is dropped.
 
    A ground conjunct :math:`C(\bar a)` decides the atoms of :math:`C`
-   elsewhere in its conjunction (``ChoicesGivenAsserted``). In a world
+   elsewhere in its conjunction (``ChoicesGivenAsserted``); the
+   replacement of :math:`C(\bar a)` by :math:`\top` only needs that
+   :math:`C(\bar a)` be asserted, and so holds for the ground atoms of
+   any relation. In a world
    where :math:`C(\bar a)` is false, both sides of :math:`C(\bar a) \land
    \varphi \equiv C(\bar a) \land \varphi'` are false. In a world where it
    is true, :math:`C(\bar a)` is true in every assignment of the
@@ -3586,6 +3690,17 @@ Projection on a variable
    up to renaming (every value of :math:`x` has the same event, whose
    probabilities :math:`p_a` the one plan gives), and one comparison of
    each pair satisfied by an order (distinct values).
+
+   ``counted_disjunction_plan`` checks the same hypotheses on the query
+   before its normal forms, with :math:`A` empty: the copies the same up
+   to renaming, one comparison of each pair satisfied by an order, and
+   the separator :math:`x` of :math:`\psi` (every probabilistic atom has
+   :math:`x`, at a common position for the atoms of one relation, and
+   none is of a choice, within the disjunctions too), which is what makes
+   the events :math:`\exists Y\, \psi(a, Y)` of different values
+   independent, whatever the connectives of :math:`\psi`. The plan of one
+   copy, lifted and checked by the rules of this page, gives the
+   :math:`p_a`, and the tail above :math:`P[Q_k]`.
 
    *At least k or a filtered value.* In a world where :math:`R(\bar u)`
    holds for a value :math:`a` of :math:`x` satisfying :math:`\varphi`,
