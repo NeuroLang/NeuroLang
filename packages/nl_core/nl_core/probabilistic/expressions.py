@@ -1,3 +1,4 @@
+from nl_expr.exceptions import NeuroLangException
 from nl_expr.expressions import (
     Constant, Definition, Expression, FunctionApplication, Symbol,
 )
@@ -131,8 +132,28 @@ class CountComparison(FunctionApplication):
     ``x`` and ``y`` being the last variables of the atoms of the two counted
     events: it compares, in each world, the numbers of values of the two
     events, not the values. The other atoms of the query must hold, as what
-    is known. The solvers of the probabilities read it.
+    is known. The solvers of the probabilities read it. *functor* is one of
+    the comparisons of the language and *args* the two values.
     """
+
+    def __init__(
+        self, functor, args,
+        kwargs=None, validate_arguments=False, verify_type=True
+    ):
+        # here, as the datalog package imports this module
+        from ..datalog.expression_processing import COMPARISONS
+
+        if not (
+            isinstance(functor, Constant) and functor.value in COMPARISONS
+            and isinstance(args, tuple) and len(args) == 2
+        ):
+            raise NeuroLangException(
+                f"Two counts are compared by a comparison, not {functor} "
+                f"of {args}"
+            )
+        super().__init__(
+            functor, args, kwargs, validate_arguments, verify_type
+        )
 
     def __repr__(self):
         x, y = self.args

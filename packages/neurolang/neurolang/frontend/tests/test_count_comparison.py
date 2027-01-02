@@ -11,11 +11,13 @@ from math import comb
 import pytest
 
 from nl_core.probabilistic import dalvi_suciu_lift, weighted_model_counting
+from nl_core.probabilistic.expressions import CountComparison
 from nl_expr.exceptions import (
     ForbiddenExpressionError,
     NeuroLangException,
     UnsupportedSolverError,
 )
+from nl_expr.expressions import Constant, Symbol
 from ...frontend import NeurolangDL, NeurolangPDL
 
 OPERATORS = {
@@ -521,3 +523,22 @@ def test_solvers_that_translate_the_query_refuse_the_comparison():
     nl.add_probabilistic_facts_from_tuples([(0.5, 0)], name="b")
     with pytest.raises(UnsupportedSolverError, match="two counts"):
         nl.execute_datalog_program(f"ans(p) :- {COMPARISON}")
+
+
+@pytest.mark.parametrize("functor, arity", [
+    (Constant(operator.add), 2),
+    (Symbol("q"), 2),
+    (Constant(operator.gt), 1),
+    (Constant(operator.gt), 3),
+])
+def test_only_a_binary_comparison_compares_counts(functor, arity):
+    args = tuple(Symbol.fresh() for _ in range(arity))
+    with pytest.raises(NeuroLangException, match="compared by a comparison"):
+        CountComparison(functor, args)
+
+
+@pytest.mark.parametrize("comparison", OPERATORS.values())
+def test_every_comparison_of_the_language_compares_counts(comparison):
+    args = (Symbol("x"), Symbol("y"))
+    built = CountComparison(Constant(comparison), args)
+    assert built.unapply() == (Constant(comparison), args)
