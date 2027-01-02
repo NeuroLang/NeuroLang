@@ -391,12 +391,15 @@ never creates.  NeuroLang rewrites such a constraint as the rule
 out of the head, and adds its rewritings, among which ``Manager(x) :-
 Dean(x)``, to the chased rules.  Hence ``Manager('Juan')`` is a named fact
 of the chase, and every full constraint applies to it.  Secondly,
-a constraint whose body has an atom of its head's predicate with a
-variable out of the head is applied by the chase only, as transitivity,
+a constraint whose body has several atoms, one of its head's predicate with
+a variable out of the head, is applied by the chase only, as transitivity,
 ``p(x, y) ∧ p(y, z) → p(x, z)``, or ``A(x) ∧ p(x, y) → A(y)`` of (II).  A
 rewriting step with it renews such an atom: with transitivity it replaces
 ``p(x, y)`` by ``p(x, w) ∧ p(w, y)``, whose two atoms it rewrites again,
-without end.
+without end.  With a body of one atom, as ``p(x, y) → ∃z p(y, z)``, a step
+replaces an atom by one, so that the queries, up to the names of their
+variables, are finitely many: these constraints are linear, for which
+XRewrite ends [Gottlob2014]_.
 
 A constraint written with ``-:`` whose body has several atoms and a variable
 out of the head, ``φ(x, y) → c(x)``, is split as ``b(x) → c(x)``, with ``b``
@@ -520,7 +523,8 @@ instances of ``A``.  In general, a transitive property makes a certain
 answer a question of reachability, which no union of conjunctive queries
 expresses, as (II) shows; OWL 2 QL, the profile designed for such
 rewritings, has no transitive properties.  A full constraint whose body
-has an atom of its head's predicate with a variable out of the head, as
+has several atoms, one of its head's predicate with a variable out of the
+head, as
 ``A ⊑ ∀p.A``, ``hasParent ∘ hasAncestor ⊑ hasAncestor`` or ``∃S.U ⊑ U``,
 is only chased, on named values.  With ``A ⊑ ∀p.A`` and ``A ⊑ ∃p.B``,
 ``ans(x) :- p(x, y), B(y), A(y)`` misses the instances of A.
