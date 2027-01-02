@@ -54,6 +54,30 @@ def test_the_reference_conditions_on_the_chosen_element(given, c):
     assert answer == pytest.approx(_of_the_chosen(c))
 
 
+def test_the_comparisons_of_counts_of_the_reference_run():
+    from neurolang.frontend import NeurolangPDL
+
+    programs = [
+        " ".join(p.split())
+        for p in re.findall(r"`(ans[^`]*)`", datalog_reference())
+        if len(re.findall("COUNT", p)) == 2
+    ]
+    nl = NeurolangPDL()
+    for name, days in (("rainy_day", 2), ("windy_day", 1), ("cold_day", 1)):
+        nl.add_probabilistic_facts_from_tuples(
+            [(0.5, "Rome", d) for d in range(days)], name=name
+        )
+    answers = [
+        [tuple(row) for row in nl.execute_datalog_program(program)]
+        for program in programs
+    ]
+    # Bin(2, 1/2) > 0 for Rome, as Oslo has no rainy day; then
+    # Bin(2, 1/2) > Bin(1, 1/2), which the cold day does not change
+    assert answers == [
+        [(pytest.approx(0.75),)], [("Rome", pytest.approx(0.5))]
+    ]
+
+
 def test_the_reference_is_of_the_language_alone():
     """What is particular to a dataset goes in the ``assistant_guidance`` of
     its engine, not in the reference that every engine gives."""
