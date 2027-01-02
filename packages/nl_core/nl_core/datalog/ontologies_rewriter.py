@@ -497,9 +497,16 @@ class OntologyRewriter:
                 repeated = _repeated_functors(q0)
                 for sigma in selected_sigmas:
                     head = sigma.consequent.functor
-                    list_q0 = self.rewriting_step(q0, sigma, rename_count)
-                    for new_q0 in list_q0:
-                        left = id(sigma), _numbered(new_q0)
+                    # how many other atoms of q0 it may replace too
+                    others = len(
+                        self._get_term(q0.antecedent, sigma.consequent)
+                    ) - 1
+                    list_q0 = [
+                        (others, q) for q in
+                        self.rewriting_step(q0, sigma, rename_count)
+                    ]
+                    for others, new_q0 in list_q0:
+                        left = id(sigma), others, _numbered(new_q0)
                         if left in left_out:
                             continue
                         if (
@@ -512,16 +519,11 @@ class OntologyRewriter:
                             self._register(found, new_q0)
                             continue
                         left_out.add(left)
-                        if (
-                            head not in sigma.antecedent._symbols
-                            or extract_logic_free_variables(sigma.antecedent)
-                            <= set(sigma.consequent.args)
-                        ):
-                            # it may replace other atoms of q0 too; another
-                            # constraint may do so without end
-                            list_q0 += self.rewriting_step(
-                                new_q0, sigma, rename_count
-                            )
+                        if others:
+                            list_q0 += [
+                                (others - 1, q) for q in
+                                self.rewriting_step(new_q0, sigma, rename_count)
+                            ]
                     if head not in repeated:
                         # a factorization needs two atoms of sigma's head
                         continue

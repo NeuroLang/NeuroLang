@@ -271,8 +271,12 @@ one, except with a constraint whose rewritings never end.  A *factorisation*
 step first unifies atoms that share that variable.  A step whose query is
 contained in one found before, and so is left out, goes on with the same
 constraint, without which answers can be lost [Konig2013]_: ``a(x) → m(x)``
-rewrites one atom of ``m(x), m(u)``, then the other.  On (I), the rewriting
-of the query is the union of eight rules, among which
+rewrites one atom of ``m(x), m(u)``, then the other.  It takes as many steps
+as the query has atoms of the predicate of the constraint's head, which is
+enough: if the query left out, ``q``, is an instance of ``p``, each of its
+atoms is the image of some of those of ``p``, and a step on it is a step on
+each of them.  Hence it ends, also if the body has an atom of that predicate.
+On (I), the rewriting of the query is the union of eight rules, among which
 
 .. code-block:: neurolang
 
