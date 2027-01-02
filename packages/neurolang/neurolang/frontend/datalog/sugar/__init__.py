@@ -27,6 +27,7 @@ from nl_core.datalog.expressions import (
     AdornedSymbol,
     AggregationApplication,
 )
+from nl_core.datalog.range_restriction import binds_its_variables
 from nl_core.probabilistic.expression_processing import (
     is_within_language_prob_query,
 )
@@ -45,7 +46,10 @@ from nl_expr.expressions import (
     Constant, FunctionApplication, Query, Statement, Symbol,
 )
 from nl_expr.config import config
-from nl_expr.logic.expression_processing import extract_conjuncts
+from nl_expr.logic.expression_processing import (
+    ExtractRelationalAtoms,
+    extract_conjuncts,
+)
 from nl_expr.logic import (
     TRUE,
     Conjunction,
@@ -1420,6 +1424,22 @@ class TranslateProbabilisticQueryMixin(ew.PatternWalker):
                 cls._replace_prob_query_arg_by_var(variables, p),
             ),
         )
+
+    @ew.add_match(
+        Implication(..., Condition),
+        lambda implication: binds_its_variables(
+            implication.antecedent.conditioning
+        ) and not ExtractRelationalAtoms().walk(
+            implication.antecedent.conditioning
+        ),
+    )
+    def condition_on_values(self, implication):
+        """P(φ | x = a) ≡ P(φ ∧ x = a): a condition on no relation is
+        certain or impossible."""
+        return self.walk(implication.apply(
+            implication.consequent,
+            conjunct_formulas(*implication.antecedent.unapply()),
+        ))
 
     @ew.add_match(
         Implication(..., Condition),
