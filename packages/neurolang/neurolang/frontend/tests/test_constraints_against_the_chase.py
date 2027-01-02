@@ -4,8 +4,11 @@ without an unnamed value of the chase of ``FACTS`` with the constraints.  A
 probability sums those of the possible worlds of ``PROBABLE``.  No W3C case of
 ``test_w3c_owl_tests.py`` has two positive atoms of a predicate."""
 
+import warnings
+
 import pytest
 from nl_core.probabilistic.weighted_model_counting import solve_succ_query
+from nl_expr.config import config
 from nl_expr.exceptions import PredicateArityError
 
 from ...frontend import NeurolangPDL
@@ -162,9 +165,44 @@ def _answer(program, **solvers):
     ("(a(x)) -: t(x, x, v)\n"
      "ans(x) :- t(w, x, u), t(y, z, v1), t(y, w, v2), t(z, y, v3)",
      {(1,), (2,), (3,)}),
+    # a body of several atoms holds of an unnamed value
+    ("(a(x)) -: k(v, x)\n"
+     "(k(y, x), a(x)) -: m(y)\n"
+     "ans(u) :- m(y), a(u)",
+     {(1,), (2,)}),
+    # one of them has no rows
+    ("(k(y, x), c(y)) -: r(y, v)\n"
+     "ans(x) :- r(x, y)",
+     {(3,), (4,)}),
+    # no constraint introduces a value: none is read in the rewritings
+    ("(s(y, x), a(x)) -: r(y, x)\n"
+     "(r(x, y)) -: n(x)\n"
+     "(n(y)) -: a(y)\n"
+     "ans(x) :- n(x), n(u)",
+     {(1,), (3,), (4,)}),
 ])
 def test_constraints_against_the_chase(program, expected):
     assert _answer(program) == expected
+
+
+def test_a_loop_through_the_parts_of_a_constraint_ends(monkeypatch):
+    """``a(y) → m(y) → b(y) → s(y, w), a(w)``, with ``b`` the body of the
+    first constraint, is left to the chase, as a loop of one constraint."""
+    monkeypatch.setitem(config["ONTOLOGIES"], "max_rewritings", "20")
+    with warnings.catch_warnings(action="error"):
+        assert _answer(
+            "(c(x)) -: s(x, v)\n(s(x, y), a(y)) -: m(x)\n(m(x)) -: a(x)\n"
+            "ans(x) :- s(x, y), a(y)"
+        ) == {(1,)}
+
+
+def test_a_loop_with_a_constant_is_rewritten():
+    """``k(x, 1)`` has no variable that a rewriting step renews."""
+    assert _answer(
+        "(a(x)) -: m(x, v)\n(m(x, v)) -: r(v, x)\n(m(x, v)) -: k(v, 1)\n"
+        "(k(x, 1), r(x, y)) -: c(x)\n(c(x)) -: k(x, 1)\n"
+        "ans(x) :- m(x, v), c(v)"
+    ) == {(1,), (2,)}
 
 
 @pytest.mark.parametrize("program, expected", [
@@ -210,7 +248,7 @@ def test_the_solver_gets_no_rule_contained_in_another():
         "t(z6, z7, x), p(y)",
         probabilistic_solvers=(solver,), probabilistic_marg_solvers=(None,),
     ) == {(1, 0.5), (3, 0.4)}
-    assert len(rules) == 19  # 18 of the rewritings and the query
+    assert len(rules) == 5  # 4 of the rewritings and the query
 
 
 def test_a_rule_of_the_program_contained_in_a_rewriting_is_checked():

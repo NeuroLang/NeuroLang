@@ -199,6 +199,10 @@ Unreleased
 - A query with an atom that it does not need, as the ``m(x)`` of
   ``ans(y) :- c(y), m(x), m(u)``, or that a constraint makes so, has all its
   rows: with ``(d(x)) -: k(x, v)`` and ``(k(x, y)) -: m(y)`` it lacked them.
+- A constraint whose body has several atoms holds of an unnamed value too:
+  with ``(c(x)) -: k(v, x)`` and ``(k(y, x), c(x)) -: m(y)``, the query
+  ``ans(u) :- m(y), d(u)`` had no row. One of them may have no rows, which
+  was a *Symbol not found* error.
 - A constraint with a repeated unnamed value, ``(d(x)) -: t(x, z, z)``,
   gives the rows of ``t(x, y, y)``; it gave none.
 - A rule with a tuple in its head, ``q((1, x)) :- r(z, y), d(x)``, reads

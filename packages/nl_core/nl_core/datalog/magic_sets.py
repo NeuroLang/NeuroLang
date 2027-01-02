@@ -5,6 +5,7 @@ Magic Sets [1] rewriting implementation for Datalog.
 """
 
 from abc import ABC, abstractmethod
+from collections import defaultdict
 from itertools import groupby
 from typing import Iterable, List, Set, Tuple
 
@@ -55,7 +56,6 @@ from .wrapped_collections import OnDemandRelationalAlgebraSet
 from .expression_processing import (
     FlattenQueryInNonRecursiveUCQ,
     _body_predicates,
-    any_body_preds_in_set,
     extract_logic_atoms,
     extract_logic_free_variables,
     order_conjunction_by_shared_variables,
@@ -1517,13 +1517,15 @@ def random_predicate_symbols(datalog) -> Set[Symbol]:
 
 def symbols_depending_on(rules, symbols):
     """Return ``symbols`` and the heads of ``rules`` depending on them."""
-    new_symbols = symbols
+    heads = defaultdict(set)
+    for rule in rules:
+        for predicate in _body_predicates(rule):
+            heads[predicate].add(rule.consequent.functor)
+    new_symbols = symbols = set(symbols)
     while new_symbols:
-        new_symbols = {
-            rule.consequent.functor for rule in rules
-            if any_body_preds_in_set(rule, symbols)
-        } - symbols
-        symbols = symbols | new_symbols
+        new_symbols = set().union(*map(heads.__getitem__, new_symbols))
+        new_symbols -= symbols
+        symbols |= new_symbols
     return symbols
 
 
