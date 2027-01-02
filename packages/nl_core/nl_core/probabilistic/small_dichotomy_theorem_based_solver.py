@@ -57,6 +57,7 @@ from ..relational_algebra import (
 from nl_expr.utils.various import log_performance
 from nl_expr.utils.orderedset import OrderedSet
 from .exceptions import NotHierarchicalQueryException
+from .expressions import count_comparison
 from .expression_processing import (
     ChoicesGivenAsserted,
     lift_optimization_for_choice_predicates
@@ -156,6 +157,10 @@ def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
         set.
 
     """
+    if count_comparison(query) is not None:
+        raise UnsupportedSolverError(
+            "The dichotomy theorem is not for the comparison of two counts"
+        )
 
     with log_performance(
         LOG,

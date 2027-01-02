@@ -1,3 +1,4 @@
+from nl_expr.exceptions import NeuroLangException
 from nl_expr.expressions import (
     Constant, Definition, Expression, FunctionApplication, Symbol,
 )
@@ -6,6 +7,8 @@ from nl_expr.expression_walker import PatternWalker
 from nl_expr.logic import (
     TRUE,
     BinaryLogicOperator,
+    Conjunction,
+    Implication,
     LogicOperator,
     NaryLogicOperator,
 )
@@ -121,6 +124,67 @@ class ProbabilityOfCount(ProbabilityNode):
     def __repr__(self):
         return f"PROB[{self.count}; {self.event} // {self.known}] = " \
             f"{self.result}"
+
+
+class CountComparison(FunctionApplication):
+    """
+    ``θ(x, y)`` in the query of ``PROB[COUNT(x; a) θ COUNT(y; b) // c]``,
+    ``x`` and ``y`` being the last variables of the atoms of the two counted
+    events: it compares, in each world, the numbers of values of the two
+    events, not the values. The other atoms of the query must hold, as what
+    is known. The solvers of the probabilities read it. *functor* is one of
+    the comparisons of the language and *args* the two values.
+    """
+
+    def __init__(
+        self, functor, args,
+        kwargs=None, validate_arguments=False, verify_type=True
+    ):
+        # here, as the datalog package imports this module
+        from ..datalog.expression_processing import COMPARISONS
+
+        if not (
+            isinstance(functor, Constant) and functor.value in COMPARISONS
+            and isinstance(args, tuple) and len(args) == 2
+        ):
+            raise NeuroLangException(
+                f"Two counts are compared by a comparison, not {functor} "
+                f"of {args}"
+            )
+        super().__init__(
+            functor, args, kwargs, validate_arguments, verify_type
+        )
+
+    def __repr__(self):
+        x, y = self.args
+        return f"CountComparison[{self.functor}](COUNT({x}), COUNT({y}))"
+
+
+class _FindCountComparison(PatternWalker):
+    """The ``CountComparison`` among the conjuncts of the body of a rule."""
+
+    @add_match(Implication)
+    def rule(self, rule):
+        return self.walk(rule.antecedent)
+
+    @add_match(Conjunction)
+    def conjunction(self, conjunction):
+        found = map(self.walk, conjunction.formulas)
+        return next((f for f in found if f is not None), None)
+
+    @add_match(CountComparison)
+    def comparison(self, comparison):
+        return comparison
+
+    @add_match(Expression)
+    def other(self, expression):
+        return None
+
+
+def count_comparison(query):
+    """The ``CountComparison`` of the body of the rule *query*, or None, as
+    for a query given as a bare formula."""
+    return _FindCountComparison().walk(query)
 
 
 class _HasExpectation(PatternWalker):
