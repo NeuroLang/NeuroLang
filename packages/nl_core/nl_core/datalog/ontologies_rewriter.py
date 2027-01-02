@@ -5,6 +5,7 @@ from nl_expr.config import config
 from nl_expr.exceptions import (
     NegativeFormulaNotSafeRangeException,
     NeuroLangException,
+    NeuroLangWarning,
 )
 from nl_expr.expression_walker import (
     PatternWalker,
@@ -46,7 +47,7 @@ CUT_WARNING = (
 )
 
 
-class CutRewritingWarning(UserWarning):
+class CutRewritingWarning(NeuroLangWarning):
     """The rewriting was cut at ``max_rewritings``: its answers may be
     incomplete."""
 
@@ -538,10 +539,11 @@ class OntologyRewriter:
         leaves the other atoms only into an atom ``P(…)`` with ``t`` in
         position ``i``, factorised with this one: if an occurrence of ``t``
         cannot reach it, the atom over ``P``, which has no values, is in
-        every rewriting of ``q``.
+        every rewriting of ``q``.  A ``q`` with its head in its body is left
+        out too: it adds no row.
         """
         formulas = getattr(q.antecedent, "formulas", (q.antecedent,))
-        return self._dead_atoms(
+        return q.consequent in formulas or self._dead_atoms(
             [(f.functor, f.args) for f in formulas if hasattr(f, "functor")],
             [f for f in formulas if not hasattr(f, "functor")],
             self._distinguished(q),

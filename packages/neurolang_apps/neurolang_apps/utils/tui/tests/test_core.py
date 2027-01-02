@@ -139,6 +139,12 @@ def test_a_variable_projected_in_several_brackets_is_noted_once(engine):
     assert " ".join(_output(app).split()).count("project x, each its own") == 1
 
 
+def test_the_reading_of_a_reused_name_of_an_exists_is_noted(engine):
+    app = _app(engine)
+    app._execute_and_display("ans(y) :- P(y), P(x), exists(x; P(x))")
+    assert "exists(x1; P(x1))" in " ".join(_output(app).split())
+
+
 def test_each_rule_with_a_variable_projected_in_several_brackets_is_noted(
     engine
 ):

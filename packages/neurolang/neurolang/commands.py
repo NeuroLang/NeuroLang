@@ -476,6 +476,8 @@ class CommandsMixin(PatternWalker):
         if str(path) in self.imported_modules():
             return
         # imported here: the frontend imports this module
+        from nl_core.datalog.magic_sets import order_rules_definitions_first
+
         from .frontend.datalog.sugar import AggregatesAsRules
         from .frontend.query_resolution_datalog import (
             check_variable_names,
@@ -496,7 +498,9 @@ class CommandsMixin(PatternWalker):
                 self.walk(names)
                 check_variable_names(rules.formulas, self)
                 warn_session_constants(rules.formulas, self.symbol_table)
-                self.walk(AggregatesAsRules(self.symbol_table).walk(rules))
+                self.walk(Union(order_rules_definitions_first(
+                    AggregatesAsRules(self.symbol_table).walk(rules).formulas
+                )))
             except DatalogModuleError:
                 raise
             except NeuroLangException as e:
