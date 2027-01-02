@@ -917,7 +917,7 @@ class OntologyRewriter:
         S = self._get_term(q.antecedent, sigma.consequent)
         if self.chased and not self._sigma(sigma)[0]:
             if self._is_chased_only(sigma) or not (
-                self._unnamed & sigma.antecedent._symbols
+                self._unnamed & sigma.antecedent.symbols
             ):
                 return []
             S = [
