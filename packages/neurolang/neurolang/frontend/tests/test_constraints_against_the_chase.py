@@ -143,6 +143,19 @@ def _answer(program):
     ("(a(x)) -: m(x)\n"
      "ans(y) :- c(y), m(x), m(u), x < 2, ~b(u)",
      {(3,)}),
+    # a constraint that gives a value twice replaces several atoms at once
+    ("(a(x)) -: t(x, x, v)\n"
+     "ans(x) :- t(x, y, u), t(y, x, w)",
+     {(1,), (2,), (3,)}),
+    ("(a(x)) -: t(x, x, v)\n"
+     "ans(x) :- t(x, y, u1), t(y, z, u2), t(z, w, u3), t(w, x, u4)",
+     {(1,), (2,), (3,)}),
+    ("(a(x)) -: t(x, x, v)\n"
+     "ans(x) :- t(x, y, u1), t(y, z, u2), t(z, w, u3), t(w, x, u4), b(x)",
+     {(2,), (3,)}),
+    ("(a(x)) -: t(x, x, v)\n"
+     "ans(x) :- t(w, x, u), t(y, z, v1), t(y, w, v2), t(z, y, v3)",
+     {(1,), (2,), (3,)}),
 ])
 def test_constraints_against_the_chase(program, expected):
     assert _answer(program) == expected
