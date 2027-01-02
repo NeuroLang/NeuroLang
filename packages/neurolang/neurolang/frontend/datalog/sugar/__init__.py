@@ -1427,7 +1427,10 @@ class TranslateProbabilisticQueryMixin(ew.PatternWalker):
 
     @ew.add_match(
         Implication(..., Condition),
-        lambda implication: binds_its_variables(
+        lambda implication: any(
+            isinstance(arg, ProbabilisticQuery)
+            for arg in implication.consequent.args
+        ) and binds_its_variables(
             implication.antecedent.conditioning
         ) and not ExtractRelationalAtoms().walk(
             implication.antecedent.conditioning

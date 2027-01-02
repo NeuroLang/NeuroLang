@@ -4548,6 +4548,17 @@ def test_a_comparison_with_a_constant_is_a_condition(program, expected):
     assert set(nl.execute_datalog_program(program)) == expected
 
 
+@pytest.mark.parametrize("program", [
+    "q(x) :- d(x) // (x == 1)\nans(x) :- q(x)",
+    "q(x) :: 0.5 :- d(x) // (x == 1)\nans(x, PROB) :- q(x)",
+])
+def test_a_condition_without_prob_is_not_a_conjunction(program):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,)], name="d")
+    with pytest.raises(NeuroLangException):
+        nl.execute_datalog_program(program)
+
+
 @pytest.mark.parametrize("program, expected", [
     ("ans(v, PROB) :- a(v), contains(roi, v)", {((0, 0, 1), 0.5)}),
     ("ans(v, u) :- PROB[a(v), contains(roi, v)] = u", {((0, 0, 1), 0.5)}),
