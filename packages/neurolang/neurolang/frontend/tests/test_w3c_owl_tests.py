@@ -37,16 +37,15 @@ OWL2_URL = "https://www.w3.org/2009/11/owl-test/all.rdf"
 OWL2_ENV = "NEUROLANG_OWL2_TESTS"
 OWL2_TIMEOUT = 60
 OTEST2 = rdflib.Namespace("http://www.w3.org/2007/OWL/testOntology#")
-UNDECLARED = "RDF-based test: an undeclared class or restriction is not read"
+NAMED_RESTRICTION = "RDF-based test: a restriction with an IRI is not read"
 OWL2_XFAIL = {
     "New-Feature-DisjointObjectProperties-001": (
         "owl:differentFrom from owl:propertyDisjointWith is not derived"
     ),
-    "rdfbased-sem-rdfs-subclass-cond": UNDECLARED,
-    "rdfbased-sem-restrict-allvalues-inst-obj": UNDECLARED,
-    "rdfbased-sem-restrict-hasvalue-inst-obj": UNDECLARED,
-    "rdfbased-sem-restrict-hasvalue-inst-subj": UNDECLARED,
-    "rdfbased-sem-restrict-somevalues-inst-subj": UNDECLARED,
+    "rdfbased-sem-restrict-allvalues-inst-obj": NAMED_RESTRICTION,
+    "rdfbased-sem-restrict-hasvalue-inst-obj": NAMED_RESTRICTION,
+    "rdfbased-sem-restrict-hasvalue-inst-subj": NAMED_RESTRICTION,
+    "rdfbased-sem-restrict-somevalues-inst-subj": NAMED_RESTRICTION,
 }
 PROPERTY_AXIOMS = (
     RDFS.subPropertyOf, RDFS.domain, RDFS.range, OWL.inverseOf,
