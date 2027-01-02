@@ -31,6 +31,8 @@ from nl_expr.expression_walker import (
     PatternWalker,
     ReplaceExpressionWalker,
     ReplaceSymbolWalker,
+    SymbolTableGuard,
+    SymbolTablePatternWalker,
     add_match,
     expression_iterator,
 )
@@ -40,7 +42,13 @@ from nl_expr.expressions import (
     Query,
     Symbol,
 )
-from nl_expr.logic import Conjunction, Disjunction, Implication, Union
+from nl_expr.logic import (
+    Conjunction,
+    Disjunction,
+    Implication,
+    LogicOperator,
+    Union,
+)
 from nl_expr.logic.expression_processing import (
     extract_conjuncts,
     extract_logic_atoms,
@@ -314,32 +322,39 @@ class OntologyTerms(ReplaceSymbolWalker):
         return atom.apply(atom.functor, (x, Constant[str](iri)))
 
 
-class OntologyNamesMixin(PatternWalker):
+def with_ontology_names(expression, symbol_table):
+    """*expression* with the predicates of the ontologies."""
+    loaded = symbol_table.get(LOADED_ONTOLOGIES)
+    if loaded is None:
+        return expression
+    names = loaded.value.term_names
+    replacements = {
+        symbol.name: Symbol(names[symbol.name])
+        for symbol in expression._symbols if symbol not in symbol_table
+        and names.get(symbol.name, symbol.name) != symbol.name
+    }
+    if not replacements and (
+        loaded.value.type_predicate not in expression._symbols
+    ):
+        return expression
+    return OntologyTerms(replacements, loaded.value).walk(expression)
+
+
+@SymbolTableGuard
+def has_other_ontology_names(expression, symbol_table):
+    """Whether *expression* names a predicate or class of the ontologies by
+    its IRI or prefixed name."""
+    return with_ontology_names(expression, symbol_table) is not expression
+
+
+class OntologyNamesMixin(SymbolTablePatternWalker):
     """<http://ex.org/Dean>(x) ≡ ex:Dean(x) ≡ C(x), C the predicate that the
     ontologies give to Dean, for the names that are not in the program, and
     rdf:type(x, 'ex:Dean') ≡ rdf:type(x, <http://ex.org/Dean>)."""
 
-    def walk(self, expression):
-        if isinstance(expression, (Implication, RightImplication, Union)):
-            expression = self.with_ontology_names(expression)
-        return super().walk(expression)
-
-    def with_ontology_names(self, expression):
-        """*expression* with the predicates of the ontologies."""
-        loaded = self.symbol_table.get(LOADED_ONTOLOGIES)
-        if loaded is None:
-            return expression
-        names = loaded.value.term_names
-        replacements = {
-            symbol.name: Symbol(names[symbol.name])
-            for symbol in expression._symbols if symbol not in self.symbol_table
-            and names.get(symbol.name, symbol.name) != symbol.name
-        }
-        if not replacements and (
-            loaded.value.type_predicate not in expression._symbols
-        ):
-            return expression
-        return OntologyTerms(replacements, loaded.value).walk(expression)
+    @add_match(LogicOperator, has_other_ontology_names)
+    def ontology_names(self, expression):
+        return self.walk(with_ontology_names(expression, self.symbol_table))
 
 
 class ResolveTypesMixin(PatternWalker):
@@ -348,6 +363,11 @@ class ResolveTypesMixin(PatternWalker):
     that solves the program gives."""
 
     def walk(self, expression):
+        if (
+            isinstance(expression, LogicOperator)
+            and has_other_ontology_names(expression, self.symbol_table)
+        ):  # renamed first
+            return super().walk(expression)
         # not a pattern: a guard does not see the symbol table
         if isinstance(expression, Union) and self.reads_types(expression):
             # as those of a module: the rules of what names a class first

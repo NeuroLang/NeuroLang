@@ -94,6 +94,36 @@ def test_symbol_table_scopes():
         solver.pop_scope()
 
 
+def test_a_guard_reads_the_symbol_table():
+    @expression_walker.SymbolTableGuard
+    def is_defined(expression, symbol_table):
+        return expression in symbol_table
+
+    class Base(expression_walker.PatternWalker):
+        @expression_walker.add_match(S_, lambda s: s.name == "b")
+        def b(self, symbol):
+            return "b"
+
+    class Walker(expression_walker.SymbolTablePatternWalker, Base):
+        def __init__(self, symbol_table):
+            self.symbol_table = symbol_table
+
+        @expression_walker.add_match(S_, is_defined)
+        def defined(self, symbol):
+            return "defined"
+
+        @expression_walker.add_match(S_("c"))
+        def c(self, symbol):
+            return "c"
+
+    walker = Walker({S_("a"): C_(1)})
+    assert walker.walk(S_("a")) == "defined"
+    assert walker.walk(S_("b")) == "b"
+    assert walker.walk(S_("c")) == "c"
+    walker.symbol_table[S_("b")] = C_(2)
+    assert walker.walk(S_("b")) == "defined"
+
+
 def test_entry_point_walker():
     class PM(expression_walker.EntryPointPatternWalker):
         @expression_walker.add_entry_point_match(F_(S_('start'), ...))
