@@ -65,6 +65,7 @@ from nl_core.probabilistic.containment import is_contained
 from nl_core.probabilistic.expressions import (
     CONDITION_ADORNMENT,
     PROB,
+    ComparedCounts,
     Condition,
     EventStatistic,
     Expectation,
@@ -74,7 +75,6 @@ from nl_core.probabilistic.expressions import (
     ProbabilisticQuery,
     Probability,
     ProbabilityOfCount,
-    ComparedCounts,
     RelativeRisk,
     contains_expectation,
     contains_probability,
@@ -492,6 +492,17 @@ class RefuseExpectationMixin(ew.PatternWalker):
             "PROB, MARG and REL_RISK need probabilistic relations and this "
             "engine has none, so a probability cannot be computed here."
         )
+
+    @ew.add_match(
+        Implication(FunctionApplication, ...),
+        lambda implication: any(
+            isinstance(arg, FunctionApplication) and arg.functor == PROB
+            for arg in implication.consequent.args
+        ),
+    )
+    def refuse_probability_rule(self, implication):
+        """The rule that the PROB of a query has become."""
+        self.refuse_probability(implication)
 
     @ew.add_match(RightImplication)
     def refuse_constraint(self, constraint):
@@ -1057,7 +1068,8 @@ def count_comparison_rules(probability, outside):
     for count, event in ((first, probability.event), (second, second_event)):
         (x,) = count.args
         if known is not None:
-            event, known = join_known_to_counted(x, event, known, outside)
+            # *known* keeps its names, for the other count and its own rule
+            event, _ = join_known_to_counted(x, event, known, outside)
         group, _ = count_groups(x, event, None, outside)
         events.append((group, x, event))
     if known is not None:

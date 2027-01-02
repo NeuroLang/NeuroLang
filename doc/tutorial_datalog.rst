@@ -656,8 +656,16 @@ This is not the probability that ``x`` succeeds and ``y`` does not, which is
 0.375 here. Each count has its own counted and projected variables, and the
 variables of the counts that occur elsewhere in the rule group the answer.
 The counts may use the same facts, which are then the same in both: nothing
-is assumed independent. An empty event counts 0. What is known after ``//``
-is an event, not a count. How it is computed, and its cost, are in
+is assumed independent. What is known after ``//`` is an event, not a count.
+
+When both counts group by the same variables, a group has one of the two
+events at least, and the other may count 0. When the variables of one count
+are among those of the other, the groups are those of the latter: with
+``a(g, x)`` and ``b(g, h, y)``, a ``g`` that only ``a`` has gets no row.
+Otherwise, as with ``r(g, h, x)`` and ``q(h, k, y)``, the groups are the
+join of those of both events, and a group of one with no match in the other
+gets no row. Without a group variable the one group exists even if both
+events are empty. How it is computed, and its cost, are in
 :doc:`probabilistic_lifting`, *Comparing two counts*.
 
 Counting values chosen by a probabilistic choice, such as the studies of

@@ -15,7 +15,6 @@ from ..datalog.expression_processing import (
 )
 from ..datalog.instance import MapInstance, WrappedRelationalAlgebraFrozenSet
 from ..datalog.range_restriction import check_range_restriction
-from nl_expr.logic.expression_processing import extract_conjuncts
 from nl_expr.config import config
 from nl_expr.exceptions import NeuroLangWarning, UnsupportedSolverError
 from nl_expr.expression_pattern_matching import add_match
@@ -40,6 +39,7 @@ from nl_expr.logic import (
     Union,
     UniversalPredicate,
 )
+from nl_expr.logic.expression_processing import extract_conjuncts
 from ..relational_algebra import (
     EliminateTrivialProjections,
     ExtendedProjection,
@@ -78,10 +78,10 @@ from .expression_processing import (
     within_language_succ_query_to_intensional_rule
 )
 from .expressions import (
-    is_count_comparison,
     CONDITION_ADORNMENT,
     Condition,
     ProbabilisticPredicate,
+    is_count_comparison,
 )
 from .probabilistic_ra_utils import (
     DeterministicFactSet,
@@ -440,6 +440,10 @@ def compute_probabilistic_solution(
             if any(map(
                 is_count_comparison, extract_conjuncts(rule.antecedent)
             )):
+                if count_comparison_solver is None:
+                    raise UnsupportedSolverError(
+                        "No solver was given for the comparison of two counts"
+                    )
                 rule_solvers = ((count_comparison_solver,) * 2,)
             relation = solve_with_first_solver(
                 rule_solvers,

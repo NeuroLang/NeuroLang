@@ -83,6 +83,7 @@ from ..utils.relational_algebra_set import (
 from ..datalog.chase import Chase
 from .cplogic.grounding import DatalogWithNegation, cplogic_to_datalog
 from .expression_processing import lift_optimization_for_choice_predicates
+from .expressions import is_count_comparison
 from .ground_circuit import Evaluate, Fact, is_monus, solve_components
 from .transforms import add_existentials_except
 from .probabilistic_ra_utils import (
@@ -91,7 +92,6 @@ from .probabilistic_ra_utils import (
     ProbabilisticFactSet,
     generate_probabilistic_symbol_table_for_query
 )
-from .expressions import is_count_comparison
 from .query_resolution import lift_solve_marg_query as _solve_marg_query
 from .stratification import reachable_code_from_query
 
@@ -853,7 +853,7 @@ def solve_count_comparison(query, cpl_program):
     by_key = tuple(defaultdict(list) for _ in events)
     for names, keys, event_rows in zip(variables, by_key, rows):
         for row, node in event_rows:
-            keys[tuple(row[v.name] for v in names)].append(node)
+            keys[_key(row, names)].append(node)
 
     groups = _groups_of_events(variables, by_key)
     blocks, supports = [], {}
@@ -954,33 +954,46 @@ def _event_rows(queries, cpl_program):
     return rows, semiring
 
 
+def _key(row, variables):
+    """
+    The values of `variables` in `row`, a missing value being `np.nan`
+    itself: a NaN is not equal to itself, and keys are compared by identity
+    first.
+    """
+    return tuple(
+        np.nan if pd.api.types.is_scalar(value) and pd.isna(value) else value
+        for value in (row[v.name] for v in variables)
+    )
+
+
 def _groups_of_events(variables, by_key):
     """
     The groups, as mappings of each group variable to its value, that the
     events with these `variables` and rows `by_key` give: those of the counts
-    with the most variables, joined. Events with fewer variables count the
-    same in each group that agrees on theirs, and what is known, the third,
-    only gives the values of the variables that neither count has.
+    with the most variables, joined, then joined with those of what is known,
+    the third. Events with fewer variables count the same in each group that
+    agrees on theirs.
     """
-    sources = list(zip(variables[:2], by_key[:2]))
-    counted = set().union(*variables[:2])
-    sources += [
-        (v, rows) for v, rows in zip(variables[2:], by_key[2:])
-        if not set(v) <= counted
+    counts = list(zip(variables[:2], by_key[:2]))
+    names = {frozenset(v) for v, _ in counts}
+    sources = [
+        [source for source in counts if frozenset(source[0]) == maximal]
+        for maximal in names
+        if not any(maximal < other for other in names)
     ]
-    names = {frozenset(v) for v, _ in sources}
+    sources += [[known] for known in zip(variables[2:], by_key[2:])]
     groups = [{}]
-    for maximal in (n for n in names if not any(n < other for other in names)):
-        keys = {frozenset()} if not maximal else {
+    for source in sources:
+        keys = {frozenset()} if not source[0][0] else {
             frozenset(zip(event_variables, key))
-            for event_variables, rows in sources
-            if frozenset(event_variables) == maximal
+            for event_variables, rows in source
             for key in rows
         }
+        # compared as tuples, by identity first, so that NaN matches itself
         groups = [
             {**group, **dict(key)}
             for group in groups for key in keys
-            if all(group.get(v, value) == value for v, value in key)
+            if all((group.get(v, value),) == (value,) for v, value in key)
         ]
     return groups
 

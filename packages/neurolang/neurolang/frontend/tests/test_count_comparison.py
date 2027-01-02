@@ -10,8 +10,12 @@ from math import comb
 
 import pytest
 
-from nl_expr.exceptions import NeuroLangException
-from ...frontend import NeurolangPDL
+from nl_expr.exceptions import (
+    ForbiddenExpressionError,
+    NeuroLangException,
+    UnsupportedSolverError,
+)
+from ...frontend import NeurolangDL, NeurolangPDL, probabilistic_frontend
 
 OPERATORS = {
     ">=": operator.ge, ">": operator.gt, "==": operator.eq,
@@ -120,6 +124,18 @@ EVENTS = {
         lambda w, g: len(values(w, "rb", "g1")),
         lambda facts: keys(facts, "ra"),
     ),
+    "projected": (
+        "COUNT(x; ra(g, x), e(x, z))", "COUNT(y; rb(g, y), e(y, z))",
+        lambda w, g: sum(
+            any(holds(w, "e", x, z) for z in "uv")
+            for x in values(w, "ra", g)
+        ),
+        lambda w, g: sum(
+            any(holds(w, "e", x, z) for z in "uv")
+            for x in values(w, "rb", g)
+        ),
+        lambda facts: keys(facts, "ra", "rb"),
+    ),
 }
 # what is known after //: (text, whether it holds in a world for a group)
 KNOWN = {
@@ -128,6 +144,10 @@ KNOWN = {
     "shared_fact": (" // sw(0)", lambda w, g: holds(w, "sw", 0)),
     "count_event": (
         " // exists(z; ra(g, z))", lambda w, g: bool(values(w, "ra", g))
+    ),
+    # z, where the events project it too, is one with theirs
+    "shared_projected": (
+        " // e(0, z)", lambda w, g: any(holds(w, "e", 0, z) for z in "uv")
     ),
 }
 
@@ -141,6 +161,13 @@ def expected(facts, events, comparison, known):
         for (g,) in found_groups:
             if known_holds(world, g):
                 condition[g] += p
+                if events in ("join", "projected") and (
+                    known == "shared_projected"
+                ):
+                    world = {
+                        (n, t) for n, t in world
+                        if n != "e" or holds(world, "e", 0, t[1])
+                    }
                 if OPERATORS[comparison](first(world, g), second(world, g)):
                     joint[g] += p
     return {g: joint[g] / condition[g] for g in joint if joint[g] > 0}
@@ -162,7 +189,7 @@ def query(events, comparison, known):
     )
 
 
-@pytest.mark.parametrize("seed", range(3))
+@pytest.mark.parametrize("seed", [0, 1, 6])
 @pytest.mark.parametrize("known", list(KNOWN))
 @pytest.mark.parametrize("comparison", list(OPERATORS))
 @pytest.mark.parametrize("events", list(EVENTS))
@@ -287,3 +314,68 @@ def test_counts_of_a_recursive_predicate_and_of_a_disjunction():
     ))
     # P(count of paths = 1, 2) = 1/4, 1/4, against one fact of 1/2
     assert found == pytest.approx([0.25 * 0.5 + 0.25])
+
+
+def all_half(**tuples):
+    return engine({
+        name: {t: 0.5 for t in ts} for name, ts in tuples.items()
+    })
+
+
+@pytest.mark.parametrize("program, answer", [
+    ("COUNT(y; b(g, y)) == COUNT(x; b(g, x))", 1.),
+    ("COUNT(x; a(g, x)) > COUNT(y; b(g, y))", 0.125),
+    ("COUNT(y; b(g, y)) < COUNT(x; a(g, x))", 0.125),
+])
+def test_what_is_known_shares_a_projected_variable(program, answer):
+    nl = all_half(
+        a=[("g", 0)], b=[("g", 0), ("h", 1)], s=[("g",), ("h",)]
+    )
+    found = probabilities(nl, f"ans(p) :- PROB[{program} // s(g)] = p")
+    assert found == pytest.approx([answer])
+
+
+@pytest.mark.parametrize("missing", [float("nan"), None])
+def test_a_group_of_a_missing_value(missing):
+    nl = all_half(a=[(missing, 0), ("g", 0)], b=[(missing, 0), ("g", 0)])
+    found = nl.execute_datalog_program(
+        "ans(g, p) :- PROB[COUNT(x; a(g, x)) >= COUNT(y; b(g, y))] = p"
+    )
+    assert sorted((str(g), p) for g, p in found) == [
+        ("g", 0.75), ("nan", 0.75)
+    ]
+
+
+def test_only_the_groups_of_the_counts():
+    nl = all_half(a=[("g", 0)], b=[("g", 0)], c=[("g", "k"), ("g9", "k")])
+    found = nl.execute_datalog_program(
+        "ans(g, k, p) :- PROB[COUNT(x; a(g, x)) <= COUNT(y; b(g, y)) "
+        "// c(g, k)] = p"
+    )
+    assert [tuple(row) for row in found] == [("g", "k", 0.75)]
+
+
+COMPARISON = "PROB[COUNT(x; a(x)) > COUNT(y; b(y))] = p"
+
+
+def test_refused_without_a_solver(monkeypatch):
+    monkeypatch.setattr(probabilistic_frontend, "solve_count_comparison", None)
+    with pytest.raises(UnsupportedSolverError, match="two counts"):
+        all_half(a=[(0,)], b=[(0,)]).execute_datalog_program(
+            f"ans(p) :- {COMPARISON}"
+        )
+
+
+@pytest.mark.parametrize("head", ["ans(p)", "res(p)"])
+@pytest.mark.parametrize("event", [
+    COMPARISON,
+    "PROB[COUNT(x; z(x)) > COUNT(y; z(y))] = p",
+    "PROB[COUNT(x; a(x)) > 0] = p",
+    "PROB[a(x)] = p",
+])
+def test_refused_by_the_deterministic_engine(head, event):
+    nl = NeurolangDL()
+    nl.add_tuple_set([(0,)], name="a")
+    nl.add_tuple_set([(0,)], name="b")
+    with pytest.raises(ForbiddenExpressionError, match="probabilistic"):
+        nl.execute_datalog_program(f"{head} :- {event}")

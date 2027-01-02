@@ -135,6 +135,9 @@ per line; the query is the rule whose head is `ans(...)`.
   distinct x for which a holds satisfies θ k (`COUNT(x; a(x)) >= 1` is
   P[exists x a(x)]), and after `//` can come a count of the same event,
   `PROB[COUNT(x; a(x)) >= 3 // COUNT(x; a(x)) >= 1]`;
+  two counts, as in `COUNT(x; a(x)) > COUNT(y; b(y))`, are of the same
+  possible world and may share facts (arithmetic on a count, and a single
+  `=` between counts, are syntax errors);
   `REL_RISK[a // b]` is P(a | b) / P(a | not b) =
   P(a and b) (1 - P(b)) / ((P(a) - P(a and b)) P(b)). Still write the
   construct, never this arithmetic over PROB results: the engine lifts the

@@ -241,11 +241,29 @@ block, as model counting is. Blocks are still convolved: pairs of events of
 up to a constant. One fact that every event uses makes one block of the
 whole group.
 
-**Groups.** They are the values that the variables of the counts occurring
-elsewhere in the rule take in the tuples of ``a1`` and ``b1``. A count that
-lacks a group variable is the same in every group that agrees on the others.
-A group with an empty event counts 0 for it, and without a group variable the
-one group exists even if both events are empty.
+One fact that every tuple uses also makes the blocks of a group one block:
+about 0.4 s for 50 tuples per count, 3 s for 100 and 65 s for 200.
+
+**Groups.** Let :math:`G_a` and :math:`G_b` be the variables of each count
+that occur elsewhere in the rule. The groups of the counts are
+
+* the values of :math:`G_a` in the tuples of ``a1`` or of ``b1``, when
+  :math:`G_a = G_b`;
+* the values of :math:`G_a` in the tuples of ``a1`` alone, when
+  :math:`G_b \subset G_a`, and conversely: ``b`` then counts the same in
+  every group that agrees on :math:`G_b`;
+* otherwise, the join of the values of :math:`G_a` in ``a1`` with those of
+  :math:`G_b` in ``b1`` (their product if they have no common variable).
+
+These are joined with the tuples of ``c1``, which only removes groups or adds
+the variables that neither count has. Without a variable in :math:`G_a` or
+:math:`G_b` there is one group, also if both events are empty. A count with
+no tuple in a group counts 0, but not every group where a count is 0 is
+listed. With ``a(g, x)`` and ``b(g, h, y)``, the groups are the
+:math:`(g, h)` of ``b``: a :math:`g` that only ``a`` has gets no row. With
+``r(g, h, x)`` and ``q(h, k, y)``, they are the :math:`(g, h, k)` with
+:math:`(g, h)` in ``r`` and :math:`(h, k)` in ``q``: a pair of one with no
+match in the other gets no row.
 
 Solvers and their order
 -----------------------
