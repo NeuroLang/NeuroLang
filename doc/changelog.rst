@@ -126,6 +126,9 @@ Unreleased
 
 **Bug fixes:**
 
+- A query on an ontology with labels loaded without ``individuals=True`` no
+  longer computes the instances of each labelled class, only those of the
+  classes it reads: 0.05 s and not 2 s with 100 classes.
 - ``neurolang-repl-serve --dashboard`` waits until Datasette takes connections:
   a request just after the start could fail with *Connection refused*.
 - The lifted solvers answer a probability conditioned on exactly one of
