@@ -822,6 +822,20 @@ class OntologyRewriter:
             for q_head, q_functors, q in found.get(key, ())
         )
 
+    @staticmethod
+    def without_contained(rules):
+        """The ``rules`` that no other one contains, one of each group of
+        equivalent ones: each is tested against those before it, and then
+        against those after it."""
+        for _ in range(2):
+            kept, found = [], {}
+            for rule in rules:
+                if not OntologyRewriter._subsumed(rule, found):
+                    OntologyRewriter._register(found, rule)
+                    kept.append(rule)
+            rules = kept[::-1]
+        return rules
+
     def factorization_step(self, q0, sigma):
         """Unify the atoms of ``q0`` that ``sigma`` factorizes, in all of
         ``q0``, and keep one copy of each atom."""

@@ -286,6 +286,16 @@ into ``aux(x, y)``, where ``y`` occurs once; finally, the existential
 constraint rewrites ``aux(x, y)`` into ``Dean(x)``.  The rules over
 ``aux``, which has no values, are dropped before evaluation.
 
+**Contained rewritings.**  A rewriting can contain one found before it, and a
+factorisation is contained in the query it comes from.  If a homomorphism maps
+the body of a rule ``p``, a negated atom or a comparison to the same one, to
+atoms of the body of ``q``, and the head of ``p`` to that of ``q``, each row of
+``q`` is one of ``p`` (Chandra and Merlin), in every possible world too: without
+``q`` no answer and no probability changes.  When a rule of the program reads
+a probabilistic predicate, the rules that another one contains are dropped
+after the rewriting, and one of each group of equivalent ones is kept: the
+time of a probability can grow fast with the rules of its event.
+
 **Dead rewritings.**  Some rewritings are dropped as soon as they appear,
 with all those they would give.  Let ``P`` be a predicate without facts or
 rules whose constraints are all existential in a position ``i``, as
