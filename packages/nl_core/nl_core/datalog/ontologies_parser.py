@@ -159,8 +159,8 @@ class OntologyParser:
     in the files to a dictionary from IRI to label, called once when
     the first name is needed, or such a dictionary; used for naming
     only. *taken* is a dictionary from name to IRI (None for a name that
-    is no ontology's) of the names already used, that ``label`` does not
-    give to another IRI.
+    is no ontology's) of the names already used: an IRI keeps its name,
+    and ``label`` does not give it to another IRI.
 
     With *individuals*, every triple is also a fact (see
     :meth:`parse_individuals`) and the annotations of classes are facts
@@ -540,8 +540,8 @@ class OntologyParser:
         String with the new name associated to the entity.
         """
         name = (
-            self._label_names.get(obj) or self._local_names.get(obj)
-            or self._value_name(obj)
+            self._earlier_names.get(str(obj)) or self._label_names.get(obj)
+            or self._local_names.get(obj) or self._value_name(obj)
         )
         if isinstance(obj, URIRef):
             self._names[obj] = name
@@ -558,6 +558,11 @@ class OntologyParser:
         return by_name
 
     @cached_property
+    def _earlier_names(self):
+        """The name of each IRI that an ontology loaded before named."""
+        return {iri: name for name, iri in self.taken.items() if iri}
+
+    @cached_property
     def _local_names(self):
         """The full IRI, as name, of each IRI whose local name another IRI
         of the graph, or of the ontologies loaded before, has, with a
@@ -567,9 +572,8 @@ class OntologyParser:
         colliding = {
             iri for name, iris in self._iris_by_value_name.items()
             for iri in iris
-            if self.taken.get(name) != str(iri) and (
+            if str(iri) not in self._earlier_names and (
                 len(iris) > 1 or self.taken.get(name) is not None
-                or self.taken.get(str(iri)) == str(iri)
             )
         }
         return {iri: str(iri) for iri in colliding}

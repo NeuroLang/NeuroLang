@@ -173,8 +173,9 @@ instances of ``C``: it gives a fact about ``C`` (``neurolang:p('C', 'v')``,
 or with ``individuals=True`` ``p('<IRI of C>', '<IRI of v>')``), and no
 constraint.  With ``names="local"`` or ``"label"``, the classes and
 properties of the files, or of an ontology loaded before, with the same local
-name are named by their full IRI, with a warning; an IRI keeps the name an
-earlier load gave it.
+name are named by their full IRI, with a warning.  An IRI keeps the name an
+earlier load gave it, also if the later load has another ``names``: after a load
+with ``names="prefixed"``, ``ex:Professor`` is still ``ex:Professor``.
 The name of a class is never an instance of it: the facts of the connector
 symbol ``connector('C', 'label')`` are the labels of the classes, and the
 rule ``C(x) :- connector(x, 'label'), ¬neurolang:class_label(x, 'label')``
