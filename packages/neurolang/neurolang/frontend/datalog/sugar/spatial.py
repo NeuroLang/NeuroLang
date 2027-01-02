@@ -1055,9 +1055,17 @@ def _is_contains_atom(atom):
         or isinstance(atom.functor, Symbol)
         and atom.functor.name == "contains"
     )
-    if not (is_contains and len(atom.args) >= 1 and isinstance(atom.args[0], Symbol)):
+    if not (is_contains and len(atom.args) >= 1):
         return False
-    return is_leq_informative(atom.args[0].type, ExplicitVBR)
+    container = atom.args[0]
+    if isinstance(container, Constant):  # named, to be a column
+        return isinstance(container.value, tuple) or (
+            isinstance(container.value, ExplicitVBR)
+            and isinstance(atom.args[-1], Symbol)
+        )
+    return isinstance(container, Symbol) and is_leq_informative(
+        container.type, ExplicitVBR
+    )
 
 
 def region_voxels(region: ExplicitVBR) -> typing.Tuple:

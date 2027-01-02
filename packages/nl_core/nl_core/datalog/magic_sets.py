@@ -4,8 +4,8 @@ Magic Sets [1] rewriting implementation for Datalog.
 [1] F. Bancilhon, D. Maier, Y. Sagiv, J. D. Ullman, in ACM PODS ’86, pp. 1–15.
 """
 
-from collections import Counter, defaultdict
 from abc import ABC, abstractmethod
+from itertools import groupby
 from typing import Iterable, List, Set, Tuple
 
 
@@ -21,7 +21,9 @@ from nl_expr.expression_pattern_matching import (
     NeuroLangPatternMatchingNoMatch,
     add_match,
 )
-from nl_expr.logic import Negation
+from nl_expr.logic import FALSE, Negation
+from nl_expr.logic.expression_processing import extract_conjuncts
+from nl_expr.logic.transformations import ReplaceFreeSymbolWalker
 from ..probabilistic.expressions import ProbabilisticQuery
 from . import extract_logic_predicates, DatalogProgram
 from .exceptions import (
@@ -46,13 +48,16 @@ from .constraints_representation import (
     reachable_code,
 )
 from .range_restriction import unbound_variables_error
+from .wrapped_collections import OnDemandRelationalAlgebraSet
 from .expression_processing import (
     FlattenQueryInNonRecursiveUCQ,
     _body_predicates,
     any_body_preds_in_set,
+    extract_logic_atoms,
     extract_logic_free_variables,
     order_conjunction_by_shared_variables,
     recursive_components,
+    session_values,
     strongly_connected_components,
 )
 
@@ -308,6 +313,9 @@ class SIPS(ABC):
                 adorned_antecedent += (head,)
             else:
                 adorned_antecedent += (predicate,)
+        if FALSE in extract_conjuncts(rule.antecedent):
+            # not a predicate: kept, or the rule would derive rows
+            adorned_antecedent += (FALSE,)
         return arcs, adorned_antecedent
 
     def _adorn_predicate(
@@ -507,6 +515,8 @@ class LeftToRightSIPS(SIPS):
         if not self._stored(functor):
             return False
         relation = self.datalog.extensional_database()[functor].value
+        if isinstance(relation, OnDemandRelationalAlgebraSet):
+            return False  # its rows are not known, it holds none yet
         return len(relation) <= config.getint(
             "MAGIC_SETS", "seed_rows", fallback=100
         )
@@ -891,7 +901,18 @@ def _magic_rewrite(
             unadorned_code, _origins(adorned_code), recursive
         )
     # 6. Restrictions of stored relations are left to the rules using them
-    return goal, Union(unfold_restrictions(unadorned_code, datalog, goal))
+    rules = tuple(unfold_restrictions(unadorned_code, datalog, goal))
+    # 7. A name the session has given a value since is still a variable
+    renamed = {
+        variable: variable.fresh() for rule in rules
+        for variable in session_values(
+            Conjunction((rule.consequent, rule.antecedent)),
+            datalog.symbol_table,
+        )
+    }
+    if renamed:
+        rules = map(ReplaceFreeSymbolWalker(renamed).walk, rules)
+    return goal, Union(tuple(rules))
 
 
 def _body_functors(rule):
@@ -1002,49 +1023,45 @@ def unfold_restrictions(rules, datalog, goal):
     )
 
 
-def order_rules_definitions_first(rules):
+def order_rules_definitions_first(rules, last=lambda rule: False):
     """
     Order ``rules`` so that predicates are defined before they are used.
 
     A rule comes after the rules defining the predicates of its body,
-    those of recursive predicates aside; otherwise, the order of
-    ``rules`` is kept. Walking the rules in this order, the types of
-    the predicates of a rule body are known when the rule is walked.
+    and in a recursion after a rule of each of them where one can be
+    taken first; the rules of a predicate that is not recursive keep
+    their order. Walking the rules in this order, the types of the
+    predicates of a rule body are known when the rule is walked. Those
+    for which *last* is true come after the others of their recursion.
     Unlike :func:`.expression_processing.stratify`, the predicates of
     the bodies not defined in ``rules``, such as probabilistic ones, are
     taken as known, and the rules after a recursive one are still
     ordered.
     """
-    # Passes: each takes, in order, the rules whose body has no predicate
-    # defined by a rule still to take but their own, or the first rule
-    # left when none has. A rule waits on a count of such predicates,
-    # updated when the last rule of one is taken: each body is read once,
-    # not once a pass (a pass compared thousands of symbols, 16 s of a
-    # query of tracts). Rules go by position, as comparing rules is
-    # comparing their expressions.
+    # The predicates that depend on each other are a component, numbered
+    # after those it depends on; the sort keeps the order of its rules.
     rules = list(rules)
-    heads = [rule.consequent.functor for rule in rules]
-    rules_of = Counter(heads)
-    waiting_on = [_body_predicates(rule) for rule in rules]
-    users = defaultdict(list)
-    for i, body in enumerate(waiting_on):
-        waiting_on[i] = {p for p in body if p in rules_of and p != heads[i]}
-        for predicate in waiting_on[i]:
-            users[predicate].append(i)
-    pending = dict.fromkeys(range(len(rules)))
+    depends_on = {rule.consequent.functor: {} for rule in rules}
+    for rule in rules:
+        depends_on[rule.consequent.functor].update(dict.fromkeys(
+            atom.functor for atom in extract_logic_atoms(rule.antecedent)
+        ))
+    component = strongly_connected_components(depends_on)
+
+    def number(rule):
+        return component[rule.consequent.functor], last(rule)
+
     ordered = []
-    while pending:
-        ready = [i for i in pending if not waiting_on[i]] or [
-            next(iter(pending))
-        ]
-        for i in ready:
-            del pending[i]
-            ordered.append(rules[i])
-            rules_of[heads[i]] -= 1
-        for predicate in {heads[i] for i in ready}:
-            if rules_of[predicate] == 0:
-                for j in users[predicate]:
-                    waiting_on[j].discard(predicate)
+    for _, waiting in groupby(sorted(rules, key=number), key=number):
+        waiting = list(waiting)
+        undefined = {rule.consequent.functor for rule in waiting}
+        while waiting:
+            rule = waiting.pop(next(
+                (i for i, rule in enumerate(waiting)
+                 if undefined.isdisjoint(_body_predicates(rule))), 0
+            ))
+            undefined.discard(rule.consequent.functor)
+            ordered.append(rule)
     return tuple(ordered)
 
 
@@ -1467,7 +1484,7 @@ def probabilistic_symbols(datalog: DatalogProgram) -> Set[Symbol]:
         wlq_symbols = set(datalog.within_language_prob_queries())
     except AttributeError:
         return set()
-    return _symbols_depending_on(
+    return symbols_depending_on(
         get_list_of_intensional_rules(datalog),
         random_predicate_symbols(datalog) | wlq_symbols,
     )
@@ -1488,10 +1505,10 @@ def random_predicate_symbols(datalog) -> Set[Symbol]:
         rule for rule in get_list_of_intensional_rules(datalog)
         if rule.consequent.functor not in wlq_symbols
     ]
-    return _symbols_depending_on(rules, random_symbols)
+    return symbols_depending_on(rules, random_symbols)
 
 
-def _symbols_depending_on(rules, symbols):
+def symbols_depending_on(rules, symbols):
     """Return ``symbols`` and the heads of ``rules`` depending on them."""
     new_symbols = symbols
     while new_symbols:

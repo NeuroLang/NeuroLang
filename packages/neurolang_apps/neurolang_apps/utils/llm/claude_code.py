@@ -140,6 +140,7 @@ class Bridge:
         self.toolbox = Toolbox(
             agent.context, agent.language, agent.config.preview_rows,
             agent.config.query_timeout, agent.config.query_memory_mb,
+            label_predicates=agent.config.label_predicates,
         )
         self.rejections = 0
         self.accepted = False

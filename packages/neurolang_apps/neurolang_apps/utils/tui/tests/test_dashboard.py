@@ -3,6 +3,7 @@ server it shows the uptime of."""
 
 import json
 import sqlite3
+import sys
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -119,6 +120,31 @@ def test_datasette_serves_the_log_on_its_socket(log):
     finally:
         board.close()
     assert not board.directory.exists()
+
+
+def test_the_dashboard_waits_until_its_server_listens(log, tmp_path):
+    """The socket is there from the bind on, before the server listens."""
+    from neurolang_apps.utils.tui.dashboard import PREFIX, Dashboard
+
+    server = tmp_path / "server"
+    server.write_text(f"""#!{sys.executable}
+import socket, sys, time
+server = socket.socket(socket.AF_UNIX)
+server.bind(sys.argv[sys.argv.index("--uds") + 1])
+time.sleep(1)
+server.listen()
+while True:
+    connection, _ = server.accept()
+    if connection.recv(1000):
+        connection.sendall(b"HTTP/1.0 200 OK\\r\\n\\r\\nup")
+    connection.close()
+""")
+    server.chmod(0o700)
+    board = Dashboard([log.path], python=str(server))
+    try:
+        assert board.get(PREFIX)[::2] == (200, b"up")
+    finally:
+        board.close()
 
 
 def test_a_log_made_before_the_tokens_takes_them(tmp_path):
@@ -266,3 +292,16 @@ def test_the_spend_is_by_key_model_and_user(tmp_path):
     assert log.spend(user="bob")[0]["tokens_in"] == 1000
     figures = log.report()["figures"]
     assert figures["cost"] == 0.75 and figures["tokens_server"] == 2020
+
+
+def test_the_activity_is_filtered_by_group(tmp_path):
+    log = ActivityLog(tmp_path / "a.sqlite")
+    log.add("guest:1", "submit", groups="guest", text=".ask a", failed=False)
+    log.add("guest:2", "submit", groups="guest", text="x", failed=False)
+    log.add("ann", "submit", groups="lab,guests", text="y", failed=False)
+    report = log.report(group="guest")
+    assert report["figures"]["inputs"] == 2
+    assert [u["user"] for u in report["users"]] == ["guest:2", "guest:1"]
+    assert report["groups"] == ["guest", "guests", "lab"]
+    assert len(log.inputs(group="guest")) == 2
+    assert log.report()["figures"]["inputs"] == 3

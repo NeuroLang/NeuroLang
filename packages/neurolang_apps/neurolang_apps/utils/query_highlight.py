@@ -3,11 +3,11 @@ Syntax highlighting of Datalog queries.
 
 :func:`tokens` splits a line of a query into fragments of the kinds
 ``comment``, ``keyword``, ``operator``, ``predicate``, ``string`` and
-``number`` (or ``""`` for the rest): a ``%`` outside a string starts a
-comment, to the end of the line. The grammar's keywords (``PROB``,
-``AGGREGATE``…), its operators (``:-``, ``~``, ``//``, comparisons…) and
-the predicates applied to arguments are highlighted, as are strings and
-numbers.
+``number`` (or ``""`` for the rest): a ``%`` outside a string, an IRI or
+a name in backticks starts a comment, to the end of the line. The
+grammar's keywords (``PROB``, ``AGGREGATE``…), its operators (``:-``,
+``~``, ``//``, comparisons…) and the predicates applied to arguments are
+highlighted, as are strings and numbers.
 
 The REPL styles the fragments as it edits a line, and :func:`highlight`
 colours a query with ANSI codes for a terminal.
@@ -18,11 +18,16 @@ import re
 
 from neurolang.frontend.datalog.standard_syntax import compiled_grammar
 
+# An IRI and a name in backticks, which are read whole
+_QUOTED = "|".join(
+    terminal.pattern.to_regexp() for terminal in compiled_grammar().terminals
+    if terminal.name in ("IRI", "IDENTIFIER_REGEXP")
+)
 _TOKEN = re.compile(
     r"""(?P<string>"[^"]*"?|'[^']*'?)"""
     r"|(?P<comment>%.*)"
     r"|(?P<number>\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)"
-    r"|(?P<word>[A-Za-z_][A-Za-z0-9_]*)(?P<call>\s*\()?"
+    rf"|(?P<word>[A-Za-z_][A-Za-z0-9_]*|{_QUOTED})(?P<call>\s*\()?"
     r"|(?P<operator>:~:|:-|::|:=|-:|//|==|<=|>=|!=|\*\*|[^\w\s])"
 )
 

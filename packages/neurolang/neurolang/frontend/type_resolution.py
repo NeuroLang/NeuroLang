@@ -11,7 +11,7 @@ symbols.  Propagates these types to body variable symbols.
 
 Matches Implication nodes whose head FunctionApplication still has an
 Unknown type, resolves body-predicate types, marks the head as processed
-by setting its function type, and re-enters the walk so downstream
+by rebuilding the rule with a head of type bool, and walks it, so downstream
 handlers (e.g. DatalogProgramMixin.statement_intensional) can register
 the rule.
 """
@@ -39,6 +39,8 @@ from nl_expr.type_system import (
     unify_types,
 )
 
+from .datalog.sugar.rdf_types import LOADED_ONTOLOGIES
+
 
 def _is_adorned(functor) -> bool:
     """
@@ -49,6 +51,12 @@ def _is_adorned(functor) -> bool:
     return isinstance(functor, AdornedSymbol) or (
         isinstance(functor, Symbol) and "^" in functor.name
     )
+
+
+def _with_boolean_head(rule):
+    """The rule, or fact, `rule` with a head of type bool."""
+    head, *rest = rule.unapply()
+    return rule.apply(head.cast(bool), *rest)
 
 
 class TypeResolutionMixin(PatternWalker):
@@ -75,8 +83,7 @@ class TypeResolutionMixin(PatternWalker):
         # creates rules whose head functor is an AdornedSymbol.
         # The original rules were already resolved — skip here.
         if _is_adorned(head.functor):
-            head.change_type(bool)
-            return self.walk(expression)
+            return self.walk(_with_boolean_head(expression))
 
         self._resolve_body_types(body)
 
@@ -86,12 +93,10 @@ class TypeResolutionMixin(PatternWalker):
         # Unknown on the head args and IDB propagation would fail.
         self._propagate_types_to_head(head, body)
 
-        # Change the head FA class to FunctionApplication[bool] so the
+        # A head of type FunctionApplication[bool] so the
         # FunctionApplication[Unknown] pattern no longer matches on
         # re-entry via self.walk().
-        head.change_type(bool)
-
-        return self.walk(expression)
+        return self.walk(_with_boolean_head(expression))
 
     def _resolve_body_types(self, body):
         predicates = list(extract_logic_atoms(body))
@@ -116,6 +121,12 @@ class TypeResolutionMixin(PatternWalker):
 
             entry = self.symbol_table.get(pred.functor)
             if entry is None:
+                ontologies = self.symbol_table.get(LOADED_ONTOLOGIES)
+                if (
+                    ontologies is not None
+                    and pred.functor in ontologies.value.class_names.values()
+                ):
+                    continue  # its instances are added to solve a query
                 warnings.warn(
                     f"Symbol {predicate_identity(pred.functor)} used in rule body "
                     f"has no entry in the symbol table. Types cannot "

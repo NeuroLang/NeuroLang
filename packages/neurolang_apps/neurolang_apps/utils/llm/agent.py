@@ -38,7 +38,8 @@ from .context import EngineContext
 from .examples import load_examples, select_examples
 from .providers import LLMError, make_client
 from .validation import (
-    QueryTimeout, QueryTooLarge, _in_child, check_query, run_preview,
+    QueryTimeout, QueryTooLarge, in_child, check_query, problem,
+    run_preview,
 )
 
 MAX_OBSERVATION = 2000
@@ -77,6 +78,15 @@ def _normalise_keywords(text: str) -> str:
             line = f"{keyword}: {value}"
         lines.append(line)
     return "\n".join(lines)
+
+
+class CallLimitError(LLMError):
+    """A question asked for more requests than ``max_calls``; *result*
+    keeps the usage of those it made."""
+
+    def __init__(self, message: str, result: "AgentResult"):
+        super().__init__(message)
+        self.result = result
 
 
 @dataclass
@@ -298,9 +308,10 @@ class Toolbox:
         self, context: EngineContext, language: str, preview_rows: int = 10,
         query_timeout: Optional[float] = None,
         query_memory_mb: Optional[float] = None,
-        max_cells: Optional[int] = None,
+        max_cells: Optional[int] = None, label_predicates=None,
     ):
         self.context = context
+        self.label_predicates = label_predicates
         self.language = language
         self.preview_rows = preview_rows
         self.query_timeout = query_timeout
@@ -320,8 +331,14 @@ class Toolbox:
         self.answer_rows = ""
         self.answer_frames = None
         self.answer_preview = None
-        # The observations of the calls, by tool and arguments.
+        # The last successful preview, as (query text, preview).
+        self.last_preview = (None, None)
+        # The observations of the calls, with their problems, by tool and
+        # arguments.
         self.observations = {}
+        # The problems (see validation.CheckResult) of the last call: none
+        # unless it failed.
+        self.problems = []
         # The facts search_values found, and its calls finding none new.
         self.values_found = set()
         self.searches_without_new_values = 0
@@ -335,17 +352,19 @@ class Toolbox:
         """
         key = (name, json.dumps(arguments, sort_keys=True, default=str))
         if key in self.observations and name != "final_answer":
+            previous, self.problems = self.observations[key]
             observation, final = (
                 f"You already called {name} with these arguments, which "
-                f"gave:\n{truncate(self.observations[key], 500)}\n"
+                f"gave:\n{truncate(previous, 500)}\n"
                 "Do not call it again: use that result and take the next "
                 "step."
             ), None
         else:
+            self.problems = []
             observation, final = self._call(name, arguments)
-            self.observations[key] = observation
+            self.observations[key] = observation, self.problems
         if name == "search_values":
-            values = set(self.observations[key].splitlines()[1:])
+            values = set(self.observations[key][0].splitlines()[1:])
             stale = values <= self.values_found
             self.searches_without_new_values += stale
             self.values_found |= values
@@ -377,7 +396,7 @@ class Toolbox:
     def tool_describe_predicate(self, name: str):
         # Its sample rows run the rules: as long as any query may.
         try:
-            return _in_child(
+            return in_child(
                 lambda: self.context.describe(name),
                 self.query_timeout, self.query_memory_mb,
             ), None
@@ -390,30 +409,56 @@ class Toolbox:
     def tool_search_values(self, pattern: str, predicate=None, column=None):
         return self.context.search_values(pattern, predicate, column), None
 
-    def tool_check_query(self, query: str):
-        result = check_query(
+    def check(self, query: str):
+        """Check *query* against the engine, noting its constants."""
+        return check_query(
             self.context.nl, query, self.language,
             self.context.engine_name if self.context.declared else "",
+            self.label_predicates,
         )
+
+    def tool_check_query(self, query: str):
+        result = self.check(query)
         if not result.ok:
+            self.problems = result.problems
             return f"The query fails:\n{result.message}", None
         text = "The query is valid."
         if result.notes:
             text += f"\n{result.notes}"
         return text, None
 
+    def _preview(self, query: str):
+        """
+        The preview of *query*. The engine does not change during an ask,
+        so the last successful one is reused by a run_query or
+        final_answer of the same exact text (whitespace can matter, in
+        string constants).
+        """
+        text, preview = self.last_preview
+        if text != query:
+            preview = run_preview(
+                self.context.nl, query, self.language, self.preview_rows,
+                self.context.engine_name if self.context.declared else "",
+                self.query_timeout, self.query_memory_mb, self.max_cells,
+                self.label_predicates,
+            )
+            if preview.ok:
+                self.last_preview = (query, preview)
+        return preview
+
     def tool_run_query(self, query: str):
-        check = check_query(self.context.nl, query, self.language)
+        check = check_query(
+            self.context.nl, query, self.language, "", self.label_predicates
+        )
         if not check.ok:
+            self.problems = check.problems
             return f"The query fails:\n{check.message}", None
         self.last_run_query = query.strip()
-        preview = run_preview(
-            self.context.nl, query, self.language, self.preview_rows,
-            self.context.engine_name if self.context.declared else "",
-            self.query_timeout, self.query_memory_mb, self.max_cells,
-        )
+        preview = self._preview(query)
         if preview.ok and preview.rows:
             self.queries_with_rows.append(query.strip())
+        if not preview.ok:
+            self.problems = [problem(preview.text)]
         return preview.text, None
 
     def tool_final_answer(self, query: str = "", explanation: str = ""):
@@ -422,21 +467,14 @@ class Toolbox:
                 "No query: give it with final_answer, or run it with "
                 "run_query first."
             ), None
-        result = check_query(
-            self.context.nl, query, self.language,
-            self.context.engine_name if self.context.declared else "",
-        )
+        result = self.check(query)
         if not result.ok:
             return (
                 f"The answer is rejected: the query fails:\n{result.message}"
                 "\nCorrect it and call final_answer again."
             ), None
         normalised = " ".join(query.split())
-        preview = run_preview(
-            self.context.nl, query, self.language, self.preview_rows,
-            self.context.engine_name if self.context.declared else "",
-            self.query_timeout, self.query_memory_mb, self.max_cells,
-        )
+        preview = self._preview(query)
         if not preview.ok:
             return (
                 f"The answer is rejected: running the query fails:\n"
@@ -495,7 +533,7 @@ class Agent:
         on_step: Optional[Callable] = None, exclude_question: str = "",
         examples: Optional[list] = None, description: Optional[str] = None,
         guidance: Optional[str] = None, fallback_client=None,
-        ontologies=None,
+        ontologies=None, ontology_descriptions=None,
     ):
         self.nl = nl
         self.provider = provider
@@ -504,13 +542,16 @@ class Agent:
         self.engine_name = engine_name
         self.client = client or make_client(provider, config.timeout)
         self.fallback_client = fallback_client
-        self.context = EngineContext(nl, engine_name, loaded, ontologies)
+        self.context = EngineContext(
+            nl, engine_name, loaded, ontologies, ontology_descriptions
+        )
         self.on_step = on_step or (lambda step: None)
         self.exclude_question = exclude_question
         self.examples = examples
         self.description = description
         self.guidance = guidance
         self.previous = None
+        self.asked = 0  # the requests to the model since :meth:`run` began
 
     def system_prompt(
         self, question: str, text_tools: bool = False,
@@ -556,6 +597,13 @@ class Agent:
         """
         client = client or self.client
         for _ in range(2):
+            limit = self.config.max_calls
+            if limit and self.asked >= limit:
+                raise CallLimitError(
+                    f"The assistant has a limit of {limit} requests to the "
+                    "model for a question (max_calls).", result
+                )
+            self.asked += 1
             reply = client.complete(
                 messages, tools, self.config.temperature
                 if temperature is None else temperature,
@@ -611,8 +659,12 @@ class Agent:
         ``commented`` (see :meth:`_comment`).
         """
         start = time.perf_counter()
-        self.previous = previous
-        result = self._run(question)
+        self.previous, self.asked = previous, 0
+        try:
+            result = self._run(question)
+        except CallLimitError as exc:  # keep what it used
+            result = exc.result
+            result.error = str(exc)
         if result.valid and result.query and self.config.comment_rules:
             self._comment(result, question)
         result.seconds = time.perf_counter() - start
@@ -633,7 +685,10 @@ class Agent:
         chosen, majority = self._vote([
             self._sample(question, temperature) for _ in range(samples)
         ])
-        if majority or fallback is None:
+        spent = self.config.max_calls and (
+            self.asked >= self.config.max_calls
+        )
+        if majority or fallback is None or spent:
             return chosen
         self._step(chosen, AgentStep(
             "", "fallback", {
@@ -656,6 +711,9 @@ class Agent:
         """Return an answer to *question*, failed if the model failed."""
         try:
             return self._attempt(question, temperature)
+        except CallLimitError as exc:  # keep what it used
+            exc.result.error = str(exc)
+            return exc.result
         except LLMError as exc:
             return AgentResult(language=self.language, error=str(exc))
 
@@ -679,6 +737,7 @@ class Agent:
                 self.nl, candidate.query, self.language, 0,
                 timeout=self.config.query_timeout,
                 memory_mb=self.config.query_memory_mb,
+                label_predicates=self.config.label_predicates,
             )
             frame = preview.frame if preview.ok else None
         if frame is not None:
@@ -753,7 +812,10 @@ class IclAgent(Agent):
                 )
                 self._step(result, AgentStep(reply.text.strip(), "answer"))
                 return result
-            check = check_query(self.nl, query, self.language)
+            check = check_query(
+                self.nl, query, self.language, "",
+                self.config.label_predicates,
+            )
             self._step(result, AgentStep(
                 "", "query", {"query": query},
                 "valid" if check.ok else check.message,
@@ -819,6 +881,7 @@ class ReactAgent(Agent):
         toolbox = Toolbox(
             self.context, self.language, self.config.preview_rows,
             self.config.query_timeout, self.config.query_memory_mb,
+            label_predicates=self.config.label_predicates,
         )
         messages = [
             {"role": "system", "content": self.system_prompt(
@@ -913,7 +976,8 @@ class ReactAgent(Agent):
         Translate *query* back into English and judge whether it answers
         *question*. Record the step and return the observation rejecting
         the answer, or None when it is judged to answer the question, or
-        cannot be judged (an error of the model).
+        cannot be judged (an error of the model; at the limit of calls,
+        the answer is marked in ``error`` as not verified).
         """
         from .providers import LLMError
 
@@ -937,6 +1001,8 @@ class ReactAgent(Agent):
                 "", "verify", {"query": query},
                 f"The verification failed: {exc}",
             ))
+            if isinstance(exc, CallLimitError):  # as when it stops a run
+                result.error = f"The answer is not verified: {exc}"
             return None
         result.back_translation = english
         result.verified = verdict

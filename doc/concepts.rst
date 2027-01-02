@@ -396,32 +396,9 @@ init script, add a corresponding :mod:`init` module under
 example, and the ``destrieux`` engine entry for a purely YAML-driven
 example.
 
+
 Architecture
--------------
+------------
 
-NeuroLang is structured in three layers::
-
-   ┌─────────────────────────────────────────────────────────┐
-   │                    User / Python                        │
-   │     NeurolangDL  /  NeurolangPDL  frontend              │
-   │           (packages/neurolang: neurolang.frontend)      │
-   └───────────────────────┬─────────────────────────────────┘
-                           │  Datalog/probabilistic program
-                           ▼
-   ┌─────────────────────────────────────────────────────────┐
-   │          Intermediate Representation (IR)               │
-   │   Expressions, symbol table, type system                │
-   │   (packages/nl_expr: nl_expr.expressions, .logic)       │
-   └───────────────────────┬─────────────────────────────────┘
-                           │  Relational algebra plan
-                           ▼
-   ┌─────────────────────────────────────────────────────────┐
-   │                     Solver                              │
-   │   Chase algorithm, relational algebra, SDD/WMC          │
-   │   (packages/nl_core: nl_core.datalog, .probabilistic)   │
-   └─────────────────────────────────────────────────────────┘
-
-The **frontend** layer translates Python expressions into an internal IR. The
-**IR layer** performs type inference and expression normalisation. The
-**solver** executes the query using a chase-based fixpoint algorithm (for
-deterministic queries) or a weighted model counter (for probabilistic queries).
+How the packages fit together, and the path of a query through them, are in
+:doc:`architecture`.

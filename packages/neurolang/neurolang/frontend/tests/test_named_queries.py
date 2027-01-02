@@ -268,3 +268,12 @@ class TestProbabilistic:
             pdl.execute_datalog_program(
                 "ans[a](x) :- P(x)\nans[b](x) :- edge(x, y)"
             )
+
+
+def test_a_variable_of_exists_named_as_a_session_constant(nl):
+    nl.add_symbol(3, name="k")
+    answers = nl.execute_datalog_program("""
+        ans[last](y) :- edge(x, y), ~exists(k; edge(y, k))
+        ans[all](y) :- edge(x, y)
+    """)
+    assert rows(answers["last"]) == [(5,)]

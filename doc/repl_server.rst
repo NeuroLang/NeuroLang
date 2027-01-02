@@ -3,20 +3,15 @@
 Serving the REPL
 ================
 
-The REPL page (:file:`doc/_static/repl`) runs in a browser.  NeuroLang
-answers it in one of two places:
+The REPL page (:file:`doc/_static/repl`) runs in a browser, and
+``neurolang-repl-serve`` answers it with NeuroLang in its own Python: the
+engines with all their analyses, as fast as the machine, and, with a users
+file, a session of its own for each tab of each user, the AI assistant's
+keys kept on the server, an admin console and the ratings stored with the
+user who rates.  The public server, https://neurolang.inria.fr, is one.
 
-- **in the browser**, on Pyodide, from a bundle of NeuroLang's wheels and
-  an engine's data: the page of the documentation, or
-  ``neurolang-repl-serve`` without ``--local``;
-- **on a server**, in its Python, with ``neurolang-repl-serve --local``:
-  the engines with all their analyses, as fast as the machine, and, with a
-  users file, a session of its own for each tab of each user, the AI
-  assistant's keys kept on the server, an admin console and the ratings
-  stored with the user who rates.
-
-This page is about the second: how to set up such a server for a group of
-people.  :doc:`contributing` tells how to run the page of a checkout for
+This page is about how to set up such a server for a group of people.
+`Running the page of a checkout`_, at the end, is how to run it for
 development.
 
 .. contents:: On this page
@@ -34,12 +29,11 @@ On a Linux server, from a checkout of NeuroLang, with `uv
    uv sync --extra apps --extra tui --extra llm
 
    # the first user, an admin (asks their password; makes users.yaml)
-   uv run --extra apps neurolang-repl-serve --users users.yaml --add-user ann --groups admin
+   uv run --extra apps --extra tui --extra llm neurolang-repl-serve --users users.yaml --add-user ann --groups admin
 
    # its options in server.yaml, its secrets in secrets.yaml (chmod 600):
    # see "Configuration files" below
    cat > server.yaml <<EOF
-   local: true
    host: 0.0.0.0
    port: 8443
    cert: cert.pem
@@ -84,8 +78,8 @@ Requirements
   without them leaves the packages there: it installs what it lacks, and
   removes nothing).
 - Memory for the engines: several GB for Neurosynth with all its analyses
-  (``lift``, ``relative_risk``...; ``--light`` leaves them out, as the page
-  in the browser does).  The sessions of the users share the memory of the
+  (``lift``, ``relative_risk``...; ``--light`` leaves out the analyses that
+  need the most memory).  The sessions of the users share the memory of the
   engine's data (see `Sessions`_).
 - On Linux, forking the sessions (``--users``); macOS works too.
 - Access to the internet from the server, for the first download of the
@@ -103,9 +97,7 @@ Serving
 ~~~~~~~
 
 ``--local``
-   NeuroLang runs in this server's Python; the page's worker sends what it
-   is asked to the server (``/api/...``).  Without it, the server serves the
-   page and a bundle for the browser (see :doc:`contributing`).
+   Accepted and does nothing: NeuroLang always runs in this server's Python.
 ``--data-dir DIR``
    The engines' data directory (default ``neurolang_data``, relative to
    where the command runs; give an absolute path for a service).
@@ -128,18 +120,24 @@ Serving
 ``--resolution MM``
    The resolution of the engines' MNI grid (default 2).
 ``--light``
-   Leave out the analyses a browser cannot hold, as the page does.
+   Leave out the analyses that need the most memory.
 ``--engine NAME``
    The engines the page offers (repeat it; default: all of them).
 ``--default-engine NAME``
-   With ``--local``, the engine the page starts with, one of ``--engine``
+   The engine the page starts with, one of ``--engine``
    (default: the bundle's, ``neurosynth_iit``, if offered).  The admin
    console may turn engines off and choose another (see `The admin
    console`_).
 ``--host HOST``, ``--port PORT``
    Where it listens: ``127.0.0.1`` by default, this machine only; ``0.0.0.0``
-   for the network.  A port below 1024 needs root, which the service does
-   not have: use a port above, or a reverse proxy.
+   for the network.  A port below 1024 needs root, which the service of a
+   user does not have: use a port above, a reverse proxy, or
+   ``--service-user``.
+``--service-user USER``
+   With ``--daemon install`` or ``reinstall``, as root on Linux: a service
+   of the system running as USER, not root, which may bind a port below
+   1024 (443) and gains no other privilege.  The server's files must be
+   USER's to read, and its folders to write in; the install checks it.
 ``--server-name NAME``
    Without ``--users`` nor ``--password-file``, the server answers only the
    requests sent to (whose ``Host`` is) ``localhost``, ``127.0.0.1``,
@@ -199,43 +197,50 @@ Who may use it
 
 ``--users users.yaml``
    The users, each with a name and a password, their groups, and their
-   assistants (see `Users and groups`_); with ``--local``, each tab of each
+   assistants (see `Users and groups`_); each tab of each
    user has a session of its own.
 ``--password-file FILE``
    Instead of users, one password (the first line of FILE), with any user
    name; the visitors share one session.
 ``--max-sessions N``, ``--idle-minutes M``
-   With ``--users`` and ``--local``: the sessions at most at once (8, at
+   With ``--users``: the sessions at most at once (8, at
    least 1), and the minutes after which an unused one ends (120, above 0).
 ``--max-running N``, ``--query-minutes M``
-   With ``--users`` and ``--local``: the queries running at once, of all
+   With ``--users``: the queries running at once, of all
    the sessions (the machine's CPUs, at least 1), and the minutes after
    which a query is stopped (60; 0, never); see `Sessions`_.
 ``--session-memory-mb MB``
-   With ``--users`` and ``--local``, on Linux: a query taking its
+   With ``--users``, on Linux: a query taking its
    session's process more than MB megabytes of memory of its own (0, never)
    is stopped; see `Sessions`_.
 ``--uploads-dir DIR``, ``--max-upload-mb MB``, ``--max-uploads-mb MB``
    The files the pages upload (**Upload data**: tables, images): with
-   ``--users`` and ``--local``, a session keeps them in a folder of its own
+   ``--users``, a session keeps them in a folder of its own
    in DIR (``~/.cache/neurolang/repl-uploads``), removed when it ends,
    stopped or unused for ``--idle-minutes``; the server empties DIR when it
    starts, and removes the folders of the sessions whose process died.  A
    file takes at most MB megabytes (50), all those of a session together
    at most MB (200).
 ``--mcp``, ``--mcp-results-dir DIR``
-   With ``--users`` and ``--local``: answer MCP clients at ``/mcp``, each
+   With ``--users``: answer MCP clients at ``/mcp``, each
    user with the token of their account page, the files of the answers in
    DIR (``~/.cache/neurolang/repl-mcp``); see `MCP clients`_.
-``--guests``, ``--max-guest-sessions N``
-   With ``--users`` and ``--local``: let visitors in as guests, without an
-   account, at most N sessions of guests at once (2); see `Guests`_.
+``--guests``, ``--max-guest-sessions N``, ``--max-all-guest-sessions N``
+   With ``--users``: let visitors in as guests, without an
+   account, each with at most N sessions at once, one for each tab (2), and
+   all the guests at most N (100); see `Guests`_.
 ``--secure-cookie``
    With ``--users`` behind a reverse proxy of HTTPS (no ``--cert``): the
    login cookie goes over HTTPS only, as it does with ``--cert``.
 ``--orcid orcid.yaml``
    With ``--users``: the users named by an ORCID iD sign in with ORCID, and
    an iD of no user may ask for an account (see `Signing in with ORCID`_).
+``--notify-email ADDRESS``, ``--smtp-host HOST``, ``--smtp-port PORT``
+   With ``--orcid``: mail ADDRESS each request of an account, through the
+   mail server HOST (localhost), PORT (25), without a login.
+``--guest-questions N``
+   With ``--guests`` and ``--orcid``: after N questions to the assistant (3;
+   0, never) a guest is asked to sign in with ORCID and ask for an account.
 
 Configuration
 ~~~~~~~~~~~~~
@@ -251,18 +256,18 @@ The AI assistant
 ``--env-file llm.env``
    ``NAME=VALUE`` lines put in the server's environment: the key of the
    provider of the server's AI configuration (see `The AI assistant's
-   keys`_), the default of those who log in.  It needs ``--local``, and
+   keys`_), the default of those who log in.  It needs
    ``--users`` or ``--password-file``.
 
 Storing the ratings
 ~~~~~~~~~~~~~~~~~~~
 
 ``--feedback-db feedback.sqlite``
-   With ``--local``, store the ratings of the page on the server (see
+   Store the ratings of the page on the server (see
    `Feedback`_).
 
 ``--activity-db activity.sqlite``
-   With ``--local`` and ``--users``, log what each user runs, its result
+   With ``--users``, log what each user runs, its result
    and the resources it took (see `Activity and usage`_), which the admins
    read at ``/admin/activity`` (see `The activity page`_).
 
@@ -384,17 +389,31 @@ A user has:
    ``base_url``, which it needs), its ``model`` (the provider's by default)
    and its ``key``, its ``effort`` (``low``, ``medium``, ``high``,
    ``xhigh`` or ``max``: how hard the model thinks; the provider's default
-   if left out), and its ``price``, if given: its ``input`` and
-   ``output``, in dollars a million tokens (see `Spend`_).  A change that
+   if left out), its ``timeout`` (the seconds a request to the model may
+   take, above 0; 60 if left out, too short for a model that thinks at
+   length), its ``max_calls`` (the most requests to the model a question
+   makes, all included; a question asking for one more stops with an
+   error, counted in the user's spend, while its verification and
+   comments of rules, if they reach it, are skipped) and its
+   ``monthly_calls`` (the most requests a user makes through it a month,
+   after which their ``.ask`` is refused; it counts each user, and each
+   guest login, a guest being a new user at each, so it is no global cap),
+   no limit if left out; an answer in progress is not stopped, so a user
+   may pass ``monthly_calls`` by one answer (up to ``max_calls`` requests
+   more, several tabs at once too), and the calls logged before this
+   feature count as 0 in the month it is deployed; the turns of the
+   provider ``claude-code`` are bounded by ``max_steps`` only (they still
+   count in the log, so in ``monthly_calls``), and its ``price``, if
+   given: its ``input`` and ``output``, in dollars a million tokens (see `Spend`_).  A change that
    gives no key keeps the one before, for the same provider and
    ``base_url`` only.
 ``llms``
    More of their assistants, by name, each as ``llm`` (which is the one
    named ``default``).
 ``budget``
-   The most they may spend a month, in ``dollars`` and in ``tokens`` (sent
-   and received), either or both; theirs, else that of the first of their
-   groups, by name, that has one (see `Spend`_).
+   The most they may spend a month, in ``dollars``, in ``tokens`` (sent
+   and received) and in ``calls`` to the model, any of them; theirs, else
+   that of the first of their groups, by name, that has one (see `Spend`_).
 ``llm_choice``
    The assistant they answer with: the one they chose, on their account
    page or in the menu of the REPL page, or the admin console's *Answers
@@ -477,8 +496,8 @@ the page remembers it with the other choices of the form).
 
 An assistant is copied to other users and groups with the console's *Copy
 assistants* form, or from the command line, all of a user's or group's, or
-the one named by ``--llm-name``, with its model, key, effort and price; the
-keys are not shown, each copy is the target's own, and one a target has by
+the one named by ``--llm-name``, with its model, key, effort, price,
+limits and timeout; the keys are not shown, each copy is the target's own, and one a target has by
 that name is kept unless ``--replace``::
 
    neurolang-repl-serve --users users.yaml --copy-llm group:lab ann bob group:visitors
@@ -508,11 +527,12 @@ provider, then model), which is the one to keep up to date.  The invoice of the 
 Analytics API's (an admin key of Anthropic's); it is not read here.
 
 A user's or group's ``budget`` caps it: once a user has spent their
-dollars or their tokens of the month on the assistants of the server and
-of their groups (the key they give in the page is theirs, and not
-counted), their ``.ask`` and ``.llm QUESTION`` are refused until the next
-month, UTC, or until an admin raises it; the account page says how much
-is left, the console how much each user spent.  An answer in progress
+dollars, their tokens or their LLM calls (each request to the model; an
+answer makes several, as its tally says) of the month on the assistants of
+the server and of their groups (the key they give in the page is theirs,
+and not counted), their ``.ask`` and ``.llm QUESTION`` are refused until
+the next month, UTC, or until an admin raises it; the account page says how
+much is left, the console how much each user spent.  An answer in progress
 is not stopped, so a user may pass their budget by one answer; answers
 without a price count their tokens only.
 
@@ -551,7 +571,7 @@ server runs it on the engine of the session, in the server's process; the
 sign-in is that of the *user running the server*, so what it needs, and who
 may use it, depends on how the server runs.
 
-**On your own machine** (``--local``, no ``--users``): the one who runs the
+**On your own machine** (no ``--users``): the one who runs the
 server is the one who asks.
 
 1. Install Claude Code and sign in once, in a terminal: ``claude``.
@@ -569,7 +589,7 @@ server is the one who asks.
 
 4. Serve, and ask in the page as usual::
 
-      neurolang-repl-serve --local
+      neurolang-repl-serve
 
    The page is that of the REPL's ``.ask``: the same configuration, the
    same provider.  To start with another provider, change ``default_provider``;
@@ -635,7 +655,7 @@ refusal (403).  It shows:
   in dollars and in tokens, and the *Budget a month* column, with how much
   each user has spent.
 - **Spend this month**: see `Spend`_.
-- **Engines**: with ``--local``, the engines the server prepared
+- **Engines**: the engines the server prepared
   (``--engine``), whether its page offers each, and the one it starts with
   (``--default-engine``).  A change is the page's when it is opened (or
   reloaded); the sessions running keep their engine, and the server
@@ -643,7 +663,28 @@ refusal (403).  It shows:
   the default among them.  The choice is kept next to the users file
   (``users.yaml.engines.json``), and holds over the configuration's at the
   next start; an engine it does not name (added to ``engines`` since) is
-  offered.  Remove the file to go back to the configuration's.
+  offered.  Remove the file to go back to the configuration's.  Below
+  them, the records a load from a SPARQL endpoint (the page's *SPARQL
+  endpoint*) asks by default and at most, kept in the same file, over
+  ``sparql.records`` and ``sparql.max_records`` of the page's
+  ``settings.yaml``.
+- **SPARQL endpoints**: with ``--users``, the list of the
+  *presets* of the page's *SPARQL endpoint* form, which it offers in its
+  *Preset* menu in the pages opened from now on (Bgee, Uberon through
+  Ubergraph, MeSH and Wikidata at first, those of ``sparql.presets`` of the page's
+  ``settings.yaml``, which the page keeps if the server gives no list).  A
+  preset has a label, the address of the endpoint, the ``CONSTRUCT`` query
+  that loads its ontology, optionally the ``templates`` it is trusted to
+  define for that address (JSON, see :doc:`engine_configuration`: Wikidata's
+  ``wikidata_search``; a session's ``.ontology`` has no option for them), a description for the query assistant (at most
+  ``ontology.description_chars`` characters) and whether it loads live (the
+  label and the query have ``ontology.label_chars`` and
+  ``ontology.query_chars`` at most); the
+  console adds, edits and removes them.  The address of a preset is an
+  endpoint the sessions of a confined server may ask, live or not, as the
+  *other addresses* below it are, and the rows a live relation asks at most.
+  The list is kept next to the users file (``users.yaml.endpoints.json``);
+  remove the file to go back to the three.
 - **Sessions**: the user, tab and engine of each, how long it has been
   unused, whether it works, the CPU seconds and the memory of its process
   (see `Activity and usage`_); it ends one.  Above them, the memory of the
@@ -674,8 +715,8 @@ With ``--users``, the server has a login page, ``/login``: a page opened
 without a login leads there, and back once logged in (to a page of the
 server only).  A login is a cookie signed by the server (HttpOnly,
 SameSite=Lax, Secure over HTTPS or with ``--secure-cookie``), good for 7
-days; it ends when the user logs out (*Log out*, at the top of the REPL
-with ``--local``, ``/logout``), in every browser where they logged in
+days; it ends when the user logs out (*Log out*, at the top of the REPL,
+``/logout``), in every browser where they logged in
 before (every copy of the cookie),
 when their password changes (the browser that changed it stays logged in),
 when they are removed, and when the server restarts (it signs with a key
@@ -706,10 +747,15 @@ nothing else of their record).
          orcid_name: Josiah Carberry
 
 - An iD of no user may **ask for an account**, with a message for the
-  admins.  The requests wait in :file:`users.yaml.requests.json`, next to the
+  admins and, if they wish, their e-mail address, which only the admins
+  see and which goes with the request when it is approved or declined.  The requests wait in :file:`users.yaml.requests.json`, next to the
   users file; the console lists them under *Account requests*, where an
   admin approves one, adding the user named by the iD to the groups given,
-  or declines it.  Until then, the iD has no access.
+  or declines it.  Until then, the iD has no access.  With
+  ``--notify-email``, each new request is also mailed to that address, and
+  the server's log has a line for each, ``Request of an account of ID:
+  mailed`` or ``not mailed`` with why, which the console's *Mail* column of
+  the requests shows too.
 
 The client is ORCID's: register one at `ORCID's developer tools
 <https://orcid.org/developer-tools>`_ (its *Public API* is enough), with the
@@ -768,6 +814,8 @@ the server refuses a users file where it names a user and is another's
 ``orcid``.
 
 
+.. _repl-server-guests:
+
 Guests
 ------
 
@@ -779,9 +827,13 @@ page, unless an admin gave the group ``guest`` an assistant (below): their
 sessions have no key of the server or of a user (the server's keys are not
 even in their processes' environment).  A guest
 has no account page, no console, and their ratings are signed by their
-guest's name and the group ``guest``.  The guests have at most
-``--max-guest-sessions`` sessions at once (2), so that they cannot take
-those of the users.  A guest's login ends when they log out, after 7
+guest's name and the group ``guest``.  A guest has at most
+``--max-guest-sessions`` sessions at once, one for each tab of their
+browser, and all the guests at most ``--max-all-guest-sessions``; a visitor
+who is over either is told which, and what frees a place: the guest logging
+out, which ends their sessions, or a session left unused for
+``--idle-minutes``.  Only the sessions that run or start count, and the
+server's own ``--max-sessions`` still applies to all.  A guest's login ends when they log out, after 7
 days, and when the server restarts; a guest who logs in again is another
 guest, with sessions of their own.
 
@@ -797,7 +849,7 @@ what a guest finds:
 ``budget``
    The most each guest may spend a month, set in the console's *Budgets* for
    the group ``guest``.  It is a cap for each guest, and a guest who logs in
-   again is a new one: the ``--max-guest-sessions`` limit and a small budget
+   again is a new one: the ``--max-all-guest-sessions`` limit and a small budget
    keep the cost of a shared key down.
 ``welcome``
    A message, plain text of at most 2000 characters, that the login page
@@ -806,6 +858,15 @@ what a guest finds:
 
 An assistant set for the guests reaches the sessions guests start from then
 on, not those already open.
+
+With ``--orcid`` (so that a guest can ask for an account), a guest who has
+answered ``--guest-questions`` questions of the assistant finds, under each
+answer from then on, a link to sign in with ORCID.  The questions are
+counted for each login of a guest (and a guest who signs in again counts
+from 0), since the server started.  The activity page's *Group* filter, set to ``guest``, shows
+what the guests ran (with ``--activity-db``).
+
+.. _repl-server-mcp-clients:
 
 MCP clients
 -----------
@@ -829,7 +890,7 @@ Claude Code::
   ``--max-sessions`` and ends unused after ``--idle-minutes``), on the
   default engine, or another of the page's with ``/mcp?engine=NAME``; its
   REPL answers in plain text. A session that ended starts again at the
-  next request, and its first ``ask`` gives the whole prompt again.
+  next request.
 - **The files** of the answers (the viewer, the images, the rows, the query
   and its graph) are kept in ``--mcp-results-dir``, in a folder per user
   (the ``list_answers`` of an MCP client lists theirs only), a folder per
@@ -846,7 +907,7 @@ Claude Code::
 Accounts
 --------
 
-With ``--local``, the REPL shows the name of the user logged in at its top,
+With ``--users``, the REPL shows the name of the user logged in at its top,
 linked to their account page, ``/account``: their name and groups, whose
 assistant they have, a form that saves their own (provider, model, its
 address for ``custom``, key; the key kept on the server and never shown
@@ -890,7 +951,7 @@ hand.
 Sessions
 --------
 
-With ``--users`` and ``--local``, each tab of each user has a session of its
+With ``--users``, each tab of each user has a session of its
 own, in a process of its own (``neurolang_apps.utils.tui.sessions``):
 
 - Each engine has a *builder* process of its own, which builds the engine
@@ -944,7 +1005,7 @@ own, in a process of its own (``neurolang_apps.utils.tui.sessions``):
   its sessions then share, rather than each load them, in memory of its
   own, at its first ``query_similarity`` (unless
   ``--no-preload-embeddings``, or ``preload_embeddings: false``; the
-  single-user ``--local`` server loads them when it builds an engine, and
+  single-user server loads them when it builds an engine, and
   preparing the engines writes their cache).  The query model is the numpy one
   (``specter2_numpy``) when its weights are next to the model's copies,
   ``{data_dir}/{engine}/embeddings/models/*.npz`` (for an engine extending
@@ -1052,7 +1113,7 @@ linked from the console): what the users ran and what it took, read at a
 glance.
 
 - **Filters**, one row above everything they scope: the period (24 hours,
-  7 days, 30 days, all), a user, an engine.  The view is in the page's
+  7 days, 30 days, all), a user, a group, an engine.  The view is in the page's
   address, so that it can be kept and shared; times are in the browser's
   time zone.
 - **Figures** of the period: the uptime, the users and the sessions they
@@ -1179,12 +1240,11 @@ other options given:
 It runs the Python of the environment that installs it (that of ``uv run``,
 the checkout's :file:`.venv/bin/python`; ``--python PATH`` for another),
 with that environment's ``PATH``, the paths of the options made absolute,
-``--no-browser``, and nothing built again.  ``install`` first checks that
+``--no-browser``.  ``install`` first checks that
 this Python can import what it serves with (it says which extras to add),
-checks the certificate, the password file and the keys, and builds the
-bundle (without ``--local``), here, where you see the errors; ``reinstall``
-does all that before it removes the service installed, which a failure
-leaves as it was.  It does not
+checks the certificate, the password file and the keys, here, where you
+see the errors; ``reinstall`` does all that before it removes the service
+installed, which a failure leaves as it was.  It does not
 copy your shell's other variables: an API key in your ``~/.bashrc`` does not
 reach it; put it in ``--env-file`` or the users file.
 
@@ -1205,14 +1265,17 @@ reach it; put it in ``--env-file`` or the users file.
 Security
 --------
 
-- With ``--local``, anyone who logs in runs queries and commands in the
+- Anyone who logs in runs queries and commands in the
   server's Python.  With users or a password, their statements are *confined*
   (``neurolang.confine``): ``.load``, ``.image`` and ``.load_tractogram``
   load the files they upload (**Upload data**, kept in the session's folder
   of ``--uploads-dir``), and no other path;
   ``.load_csv``, ``.load_atlas``, ``.import``, ``.load_tractogram`` (a file
-  not uploaded) and ``.view`` read the files of the data directory only (``--data-dir``) and
-  fetch no address; ``.save``,
+  not uploaded) and ``.view`` read the files of the data directory only
+  (``--data-dir``) and fetch no address: ``.load_atlas`` loads the files of
+  an atlas (of kind ``freesurfer``, ``bids`` or ``tsv``), it downloads none,
+  and ``.load_tractogram`` loads a tractogram of Yeh's atlases only if the
+  engine has it already; ``.save``,
   ``.transcript`` and ``index_tracts`` write no file (the page downloads the
   results instead).  The engines themselves are built unconfined (their
   ``datalog_init``), and the modules they ship are still imported.
@@ -1283,3 +1346,35 @@ Too many sessions
 Queries wait for long
    The console's *Sessions* show which are at work: raise ``--max-running``
    if the machine's CPUs are not all busy, or lower ``--query-minutes``.
+
+
+.. _repl-checkout:
+
+Running the page of a checkout
+------------------------------
+
+To run the page of your checkout on your machine::
+
+   uv run --extra apps --extra tui --extra llm neurolang-repl-serve --engine neurosynth --data-dir neurolang_data
+
+The page's worker (:file:`local_worker.js`) sends what it is
+asked to the server, which builds the engine from ``--data-dir`` (by default
+``neurolang_data``, as ``neurolang-query``), with all of its analyses
+(``lift``, ``ratios``...) unless ``--light``, and runs the page's REPL
+(``neurolang_apps.utils.tui.local_backend``).  Queries take the time and the
+memory they take in ``neurolang-query``; *Stop* interrupts the query on the
+server, and the AI assistant is the one configured on this machine, unless a
+key is given in the page.  The server answers this machine only, unless
+``--host``: whoever it answers runs queries, and saves files, with its
+Python.
+
+The server answers a POST only if it is in JSON (``Content-Type:
+application/json``, which a form of another site cannot send), with the
+site's ``Origin`` if the browser gives one, with a password or without.  A
+connection that says nothing for a minute (its TLS handshake, its request)
+is closed, and the body of a request to ``/api/`` is a JSON object of 1 MB
+at most.
+
+To serve it to a group of users, with HTTPS, accounts, the AI assistant's
+keys and a service, see `Quick start`_, `HTTPS`_, `Who may use it`_,
+`Guests`_ and `Running as a service`_.

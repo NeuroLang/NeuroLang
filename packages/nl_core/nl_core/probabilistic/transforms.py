@@ -7,7 +7,7 @@ from nl_expr.exceptions import NonLiftableException, UnsupportedSolverError
 from nl_expr.expression_walker import (
     ChainedWalker,
     PatternWalker,
-    ReplaceExpressionWalker,
+    ReplaceVariables,
     add_match,
 )
 from nl_expr.expressions import Constant, FunctionApplication, Symbol
@@ -35,7 +35,7 @@ from nl_expr.logic.transformations import (
     PushExistentialsDown,
     RemoveDuplicatedConjunctsDisjuncts,
     RemoveTrivialOperations,
-    RemoveUniversalPredicates,
+    convert_to_pnf,
     convert_to_pnf_with_dnf_matrix,
 )
 from nl_expr.logic.unification import most_general_unifier
@@ -265,6 +265,15 @@ def verify_the_expansion_is_bounded(formula, size):
         )
 
 
+def convert_to_bounded_pnf_with_dnf_matrix(query):
+    """`convert_to_pnf_with_dnf_matrix` of a `query` whose disjunctive normal
+    form is not too large, see `verify_the_expansion_is_bounded`: counted
+    once the negations are at the atoms, as the matrix multiplies them."""
+    query = convert_to_pnf(query)
+    verify_the_expansion_is_bounded(query, DNF_SIZE)
+    return convert_to_pnf_with_dnf_matrix(query)
+
+
 def minimize_component_disjunction(disjunction, head_vars=None):
     """Given a disjunction of queries Q1  ∨ ... ∨ Qn
     remove each query Qi such that exists Qj and
@@ -461,8 +470,8 @@ def unify_existential_variables(query):
         logic expression with existential variables unifies
     """
     original_query = query
-    query = convert_to_pnf_with_dnf_matrix(query)
-    query = RTO.walk(RemoveUniversalPredicates().walk(query))
+    query = query.computed_once(convert_to_pnf_with_dnf_matrix)
+    query = RTO.walk(query)
     variables_to_project = extract_logic_free_variables(query)
     while isinstance(query, ExistentialPredicate):
         query = query.body
@@ -507,7 +516,7 @@ def unify_existential_variables(query):
         variable: find(variable) for variable in representative
         if find(variable) != variable
     }
-    query = ReplaceExpressionWalker(substitution).walk(query)
+    query = ReplaceVariables(substitution).walk(query)
     query = add_existentials_except(query, variables_to_project)
     return query
 

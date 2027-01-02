@@ -3,6 +3,7 @@
 import gzip
 import io
 import re
+import warnings
 
 import pytest
 
@@ -13,6 +14,7 @@ from rich.console import Console  # noqa: E402
 
 from nl_expr.expressions import Symbol  # noqa: E402
 from neurolang.frontend import NeurolangPDL  # noqa: E402
+from neurolang_apps.utils import engine_registry  # noqa: E402
 from neurolang_apps.utils.tui import (  # noqa: E402
     InteractiveTuiApp,
     TuiSettings,
@@ -41,6 +43,22 @@ def app():
 
 def _idb_names(app):
     return [s.name for s in app._nl.program_ir.intensional_database()]
+
+
+def test_an_aggregate_with_a_constant_of_the_session(app):
+    """Its rule stays in the session, and .datalog shows its query."""
+    app._execute_and_display("n := 0")
+    rule = "AGGREGATE[x](person(x), n < 1 @ count(x)) > n"
+    app._execute_and_display(f"counted(x) :- {rule}")
+    assert "counted" in _idb_names(app)
+    app._execute_and_display(f"ans(x) :- {rule}")
+    app._handle_dot_command(".datalog")
+    # nor is a constant of the query a variable
+    app._execute_and_display(
+        "k := 0\nans(x) :- AGGREGATE[x](person(x), k < 1 @ count(x)) > k"
+    )
+    app._handle_dot_command(".datalog")
+    assert "Error" not in _output(app)
 
 
 def test_idb_lists_session_predicate(app):
@@ -131,6 +149,13 @@ def test_datalog_prints_the_last_datalog_query(app, capsys):
     assert "use .rewritten" not in out
     assert "── rule ──\nfan(x) :-\n    active(x)" in out
     assert "── query ──\nans(x) :-\n    fan(x)" in out
+
+
+def test_datalog_prints_a_statement_as_written(app, capsys):
+    app._execute_and_display("c := 3\nans(x) :- active(x), (x < c)")
+    capsys.readouterr()
+    out = _command(app, ".datalog") + capsys.readouterr().out
+    assert "── rule ──\nc := 3" in out
 
 
 def _command(app, line):
@@ -537,6 +562,16 @@ def test_documenting_a_predicate_says_so(app):
     assert "defined singer" in out and "documented" not in out
 
 
+def test_naming_a_value_says_so(app):
+    out = _submit(app, "w := 3\nnext(x) := x + 1")
+    assert "defined w" in out and "defined next" in out
+
+
+def test_documenting_a_named_value_says_defined_only(app):
+    out = _submit(app, "%% the threshold\nw := 3")
+    assert "defined w" in out and "documented" not in out
+
+
 def test_failed_query_without_definitions_says_nothing_more(app):
     out = _submit(app, "ans(x) :- person(x, y)")
     assert app.failed
@@ -617,6 +652,7 @@ def test_facts_added_to_a_relation(app):
     assert _messages(_submit(app, "foo(2)\nfoo(3)")) == [
         "defined foo/1 (now 3 facts)"
     ]
+    assert _messages(_submit(app, "foo(3)")) == ["foo/1 unchanged (3 facts)"]
 
 
 def test_definition_with_a_query_shows_both(app):
@@ -646,6 +682,36 @@ def test_the_rules_of_a_query_are_local_to_it(app, program, again):
     _submit(app, again)
     assert len(app.results[-1].frame) == 2
     assert "not an IDB predicate" in _command(app, ".idb bar")
+
+
+@pytest.mark.parametrize("program", [
+    "0.5::p(1)\n0.4::p(2)\nans(x, PROB) :- p(x)",
+    "0.6 ^ p(1)\n0.4 ^ p(2)\nans(x, PROB) :- p(x)",
+])
+def test_the_probabilistic_facts_of_a_query_are_local_to_it(app, program):
+    for _ in range(2):
+        _submit(app, program)
+        assert len(app.results[-1].frame) == 2 and not app.failed
+    assert "not defined" in _command(app, ".drop p")
+
+
+@pytest.mark.parametrize("facts", [
+    "0.5::p(1)", "0.5::p(1)\n0.4::p(2)", "0.6 ^ p(1)\n0.4 ^ p(2)",
+])
+def test_probabilistic_facts_are_forgotten(app, tmp_path, facts):
+    """By .drop, and after the query that has them, with an import too."""
+    module = _write(tmp_path / "module.dl", "0.3::q(1)\n")
+    _submit(app, facts)
+    _command(app, ".drop p")
+    assert _query(app, "ans(x) :- plays(x)") == {("alice",)}
+    # one submission: _submit would run the import on its own
+    app._execute_and_display(
+        f'.import("{module}")\n{facts}\nans(x, PROB) :- p(x)'
+    )
+    assert _query(app, "ans(x) :- plays(x)") == {("alice",)}
+    assert _query(app, "ans(x, PROB) :- q(x)") == {(1, 0.3)}
+    _submit(app, "p(1)")
+    assert _query(app, "ans(x) :- p(x)") == {(1,)}
 
 
 def test_rules_without_a_query_stay(app):
@@ -839,6 +905,57 @@ def test_ontology_loads_a_file_into_the_session(app, ontology):
     assert "Employee" not in _output(app)[before:]
 
 
+def test_ontology_prints_the_warnings_of_each_load(app, ontology):
+    ontology.write_text(ONTOLOGY + """
+ex:Member a owl:Class ; rdfs:subClassOf [ a owl:Class ;
+    owl:unionOf ( ex:Employee ex:Guest ) ] .
+""")
+    for _ in range(2):
+        before = len(_output(app))
+        app._handle_dot_command(f".ontology {ontology}")
+        assert "note: Not implemented yet: unionOf" in _output(app)[before:]
+        app._handle_dot_command(".clear")
+
+
+def test_ontology_prints_the_warnings_of_a_load_that_fails(
+    app, ontology, monkeypatch
+):
+    def fail(*args, **kwargs):
+        warnings.warn("left out")
+        raise ValueError("no")
+
+    monkeypatch.setattr(engine_registry, "load_ontology_entry", fail)
+    app._handle_dot_command(f".ontology {ontology}")
+    assert "note: left out" in _output(app)
+
+
+def test_an_uploaded_ontology_is_listed_as_the_ontology_it_is(app, ontology):
+    """Not as a relation, which .rename and .drop would not find: the
+    uploads say it is an ontology, with its predicates, until .clear."""
+    from neurolang_apps.utils.tui.session import store_upload
+
+    store_upload(app, "staff.ttl", ontology.read_bytes())
+    assert "not loaded" in _command(app, ".uploads")
+    app._handle_dot_command(".ontology staff.ttl")
+    out = _command(app, ".uploads")
+    assert "ontology: 2 predicates" in out
+    assert app.uploads.listing()[0]["loaded"] == []
+    assert "staff.ttl is the ontology loaded in this session: .clear " \
+        "unloads it." in _command(app, ".uploads remove staff.ttl")
+    assert app.failed
+    assert "ontology: 2 predicates" in _command(app, ".uploads")
+    _command(app, ".clear")
+    assert "not loaded" in _command(app, ".uploads")
+    assert "staff.ttl" in app.uploads
+
+
+def test_uploads_remove_ignores_an_ontology_not_uploaded(app, ontology):
+    app._handle_dot_command(f".ontology {ontology}")
+    out = _command(app, f".uploads remove {ontology}").replace("\n", "")
+    assert f"No file {ontology} was uploaded" in out
+    assert "is the ontology loaded" not in out
+
+
 def test_the_assistant_is_told_the_ontologies_of_the_session(app, ontology):
     """The ontologies loaded with .ontology are listed in what the
     assistant knows of the engine, by source."""
@@ -851,8 +968,6 @@ def test_the_assistant_is_told_the_ontologies_of_the_session(app, ontology):
     assert f"- ontology {ontology} (loaded in the session): 2 predicates" in (
         summary
     )
-    from neurolang_apps.utils import engine_registry
-
     source = engine_registry.engine_ontology_sources("neurosynth")[0]
     assert f"- ontology {source} (loaded by the engine)" in summary
 
@@ -869,10 +984,74 @@ def test_the_context_follows_the_ontologies_loaded_later(app, ontology):
     )
 
 
+def _ontology_line(app, source):
+    """The line of the schema the assistant reads about *source*."""
+    from neurolang_apps.utils.llm.context import EngineContext
+
+    summary = EngineContext(
+        app._nl, "neurosynth", app.loaded_relations, app.loaded_ontologies,
+        app.ontology_descriptions,
+    ).schema_summary()
+    return next(
+        line for line in summary.splitlines()
+        if line.startswith(f"- ontology {source} (loaded in the session)")
+    )
+
+
+def test_ontology_description_is_told_to_the_assistant(app, ontology):
+    """``--description`` is kept for the session, on one line, and ends the
+    line of the ontology in the schema the assistant reads."""
+    app._handle_dot_command(
+        f".ontology {ontology} --description 'Staff of the lab.\n  Managers "
+        "are  employees.'"
+    )
+    text = "Staff of the lab. Managers are employees."
+    assert app.ontology_descriptions == {str(ontology): text}
+    assert _ontology_line(app, ontology).endswith(
+        f"2 predicates \u2014 {text}"
+    )
+
+
+def test_ontology_without_description_is_listed_as_before(app, ontology):
+    app._handle_dot_command(f".ontology {ontology}")
+    assert _ontology_line(app, ontology).endswith("2 predicates")
+
+
+def test_ontology_description_is_cut(app, ontology):
+    from neurolang_apps.utils.llm.config import DEFAULTS
+
+    chars = DEFAULTS["ontology"]["description_chars"]
+    app._handle_dot_command(f".ontology {ontology} --description {'x' * 2000}")
+    line = _ontology_line(app, ontology)
+    assert line.endswith("\u2014 " + "x" * chars)
+
+
+def test_clear_forgets_the_description_of_an_ontology(app, ontology):
+    app._handle_dot_command(f".ontology {ontology} --description first")
+    app._handle_dot_command(".clear")
+    assert app.ontology_descriptions == {}
+    app._nl.add_tuple_set([("alice",)], name="Manager")
+    app._handle_dot_command(f".ontology {ontology}")
+    assert "first" not in _ontology_line(app, ontology)
+
+
+def test_ontology_description_needs_a_text(app, ontology):
+    app._handle_dot_command(f".ontology {ontology} --description")
+    assert "--description takes 1 value" in _said(app) and app.failed
+    assert app.loaded_ontologies == {}
+
+
+def test_ontology_description_cannot_start_with_dashes(app, ontology):
+    app._handle_dot_command(f".ontology {ontology} --description '--x'")
+    assert "--description takes 1 value, none starting with --" in _said(app)
+    assert app.failed and app.loaded_ontologies == {}
+
+
 def test_an_ontology_is_loaded_once(app, ontology):
     app._handle_dot_command(f".ontology {ontology}")
     app._handle_dot_command(f".ontology {ontology}")
-    assert f"The ontology {ontology} is already loaded." in _said(app)
+    assert (f"The ontology {ontology} is already loaded: .clear unloads "
+            "the ontologies of the session.") in _said(app)
     cogat = (
         "https://raw.githubusercontent.com/CognitiveAtlas/cogat-ontology/"
         "master/ontology/cogat.v2.owl"
@@ -901,12 +1080,27 @@ def test_drop_refuses_a_predicate_of_an_ontology(app, ontology):
     assert _employees(app) == {("alice",)}
 
 
+def test_ontology_negation_open(app, ontology):
+    """``--negation open`` makes the negation of the classes of the
+    ontology the entailed one; another value is refused."""
+    app._handle_dot_command(f".ontology {ontology} --negation certain")
+    assert "negation is one of closed, open" in _said(app) and app.failed
+    app._handle_dot_command(f".ontology {ontology} --negation open")
+    assert {"Employee", "Manager"} <= {
+        s.name for s in app._nl.program_ir.open_world_predicates
+    }
+
+
 @pytest.mark.parametrize(
     "arguments, message",
     [
         ("", "Usage: .ontology"),
         ("a.ttl --names iri", "Usage: .ontology"),
         ("a.ttl --zoom 2", "Unknown option --zoom"),
+        # a template may call a service of any endpoint: only an entry of
+        # an engine's configuration has them, the REPL's .ontology has none
+        ("http://e/sparql --query q --live --templates t",
+         "Unknown option --templates"),
         ("no_such_file.ttl", "Cannot load the ontology no_such_file.ttl"),
     ],
 )
@@ -934,7 +1128,7 @@ def test_an_uploaded_ontology_is_loaded_on_a_server(
     app._handle_dot_command(".ontology staff.ttl --names local")
     assert "loaded the ontology staff.ttl: 2 predicates" in _said(app)
     assert _employees(app) == {("alice",)}
-    assert app.uploads.listing()[0]["loaded"] == ["ontology"]
+    assert "staff.ttl" in app.loaded_ontologies
 
 
 def test_ontology_reads_the_triples_of_a_sparql_endpoint(
@@ -964,7 +1158,152 @@ def test_ontology_reads_the_triples_of_a_sparql_endpoint(
     assert f"loaded the ontology {source}" in _said(app)
     assert _employees(app) == {(f"{EX}m1",)}
     app._handle_dot_command(command)
-    assert "is already loaded." in _said(app) and len(queries) == 1
+    assert "is already loaded: .clear unloads" in _said(app)
+    assert len(queries) == 1
     app._handle_dot_command(".clear")
     app._handle_dot_command(command)  # from the cache
     assert len(queries) == 1 and list((tmp_path / "ontologies").iterdir())
+
+
+def test_ontology_live_has_the_templates_the_server_trusts_for_the_address(
+    monkeypatch, tmp_path
+):
+    """The templates of a live load of an endpoint are those the server's
+    admin trusts for its address (``TEMPLATES_ENV``), none a statement
+    gives: the address of another endpoint gets none."""
+    import json
+
+    from neurolang_apps.utils import sparql_endpoint
+    from neurolang_apps.utils.tests.test_sparql_endpoint import (
+        EX, TRIPLES, Reply,
+    )
+
+    def urlopen(request, timeout):
+        if "CONSTRUCT" in request.data.decode():
+            return Reply(TRIPLES, "application/n-triples")
+        return Reply(json.dumps({"results": {"bindings": []}}).encode(),
+                     "application/sparql-results+json")
+
+    monkeypatch.setattr(sparql_endpoint, "urlopen", urlopen)
+    templates = {"pair": {"sparql": f"?v0 <{EX}worksFor> ?v1"}}
+    monkeypatch.setenv(sparql_endpoint.TEMPLATES_ENV, json.dumps(
+        {"https://example.org/sparql": templates}
+    ))
+    base = f"--classes-under {EX}Employee --live"
+    nl = NeurolangPDL()
+    console = Console(file=io.StringIO(), width=100)
+    session = InteractiveTuiApp(
+        nl, TuiSettings(data_dir=str(tmp_path)), console=console,
+        err_console=console,
+    )
+    session.run_batch([f".ontology https://other.org/sparql {base}"])
+    assert "pair" not in sparql_endpoint.live_relations(nl)
+    session.run_batch([f".ontology https://example.org/sparql {base}"])
+    assert "pair" in sparql_endpoint.live_relations(nl)
+
+
+def test_ontology_live_asks_the_endpoint_at_each_query(
+    app, monkeypatch, tmp_path
+):
+    """With --live, the classes and properties of the endpoint are asked
+    for when a query reads them; a confined server asks only the endpoints
+    its admin allows."""
+    import json
+    import urllib.parse
+
+    from neurolang.confine import CONFINE_ENV, ENDPOINTS_ENV
+    from neurolang_apps.utils import sparql_endpoint
+    from neurolang_apps.utils.tests.test_sparql_endpoint import (
+        EX, TRIPLES, Reply,
+    )
+
+    queries = []
+
+    def urlopen(request, timeout):
+        query = request.data.decode()
+        if "CONSTRUCT" in query:
+            return Reply(TRIPLES, "application/n-triples")
+        rows = []  # none are labelled
+        if "label" not in query:
+            queries.append(query)
+            row = {"v0": {"type": "uri", "value": f"{EX}e9"}}
+            # the classes asked together
+            if "VALUES ?c" in urllib.parse.unquote_plus(query):
+                row["c"] = {"type": "uri", "value": f"{EX}Employee"}
+            rows = [row]
+        return Reply(json.dumps({"results": {"bindings": rows}}).encode(),
+                     "application/sparql-results+json")
+
+    monkeypatch.setattr(sparql_endpoint, "urlopen", urlopen)
+    app.settings.data_dir = str(tmp_path)
+    address = "https://example.org/sparql"
+    command = f".ontology {address} --classes-under {EX}Employee --live"
+    monkeypatch.setenv(CONFINE_ENV, str(tmp_path / "data"))
+    app._handle_dot_command(command)
+    assert "fetches no address" in _said(app) and queries == []
+    assert "ask an admin to allow the endpoint" in _said(app)
+    monkeypatch.setenv(ENDPOINTS_ENV, address)
+    app._handle_dot_command(command)
+    assert "loaded the ontology" in _said(app)
+    # the live relations are listed with the ontology's predicates
+    (listed,) = app.loaded_ontologies.values()
+    assert {"Employee", "Manager", "neurolang:subClassOf"} <= set(listed)
+    assert _employees(app) == {(f"{EX}e9",)}
+    assert _employees(app) == {(f"{EX}e9",)}
+    # the classes the rewriting reads, together, once for each query
+    assert len(set(queries)) == 1 and len(queries) == 2
+    monkeypatch.delenv(ENDPOINTS_ENV)  # no longer allowed
+    with pytest.raises(PermissionError):
+        _employees(app)
+
+
+def test_ontology_live_names_by_label_unless_names_local(
+    app, monkeypatch, tmp_path
+):
+    """With --live, the predicates are named by their labels, by default;
+    --names local keeps the names of the IRIs."""
+    import json
+
+    from neurolang_apps.utils import sparql_endpoint
+    from neurolang_apps.utils.tests.test_sparql_endpoint import Reply
+
+    obo = "http://purl.obolibrary.org/obo/"
+    triples = "".join(
+        f"<{obo}{name}> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> "
+        f"<http://www.w3.org/2002/07/owl#{kind}> .\n"
+        for name, kind in [("UBERON_2", "Class"), ("BFO_0000050",
+                                                   "ObjectProperty")]
+    ).encode()
+    labels = {f"{obo}UBERON_2": "brain", f"{obo}BFO_0000050": "part of"}
+
+    def urlopen(request, timeout):
+        query = request.data.decode()
+        if "CONSTRUCT" in query:
+            return Reply(triples, "application/n-triples")
+        rows = [
+            {"v0": {"type": "uri", "value": iri},
+             "v1": {"type": "literal", "value": label}}
+            for iri, label in labels.items()
+        ] if "label" in query else []
+        return Reply(json.dumps({"results": {"bindings": rows}}).encode(),
+                     "application/sparql-results+json")
+
+    monkeypatch.setattr(sparql_endpoint, "urlopen", urlopen)
+    app.settings.data_dir = str(tmp_path)
+    command = (
+        f".ontology https://example.org/sparql --classes-under {obo}UBERON_2"
+        " --live"
+    )
+    app._handle_dot_command(command + " --names local")
+    (local,) = app.loaded_ontologies.values()
+    assert {"UBERON_2", "BFO_0000050"} <= set(local)
+    app._handle_dot_command(".clear")
+    app._handle_dot_command(command)
+    (labelled,) = app.loaded_ontologies.values()
+    assert {"uberon_brain", "bfo_part_of"} <= set(labelled)
+    assert not {"UBERON_2", "BFO_0000050"} & set(labelled)
+
+
+def test_ontology_live_asks_an_endpoint(app):
+    app._handle_dot_command(".ontology staff.ttl --live")
+    assert "--live asks a SPARQL endpoint" in _said(app) and app.failed

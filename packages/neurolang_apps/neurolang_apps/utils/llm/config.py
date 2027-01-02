@@ -161,6 +161,16 @@ class AssistantConfig:
     turns the verification off. Those two requests go to the provider
     *verify_provider* (a name in the file), if any, else to the agent's:
     a smaller model checks faster than the one writing the query.
+    *label_predicates* name the relations (entity, label) of the labels
+    of the entities: a query naming a labelled entity by its identifier
+    or IRI gets a note, to name it with its label, which its reader can
+    check (only stored relations are read). *max_calls* is the most
+    requests to the model of one question, all included; none for no
+    limit. A question reaching it fails with its usage counted; the
+    verification and the comments of rules, which it also stops, are
+    skipped as for any other failure of the model. The turns of the
+    provider Claude Code are bounded by *max_steps* only (they still
+    count in the log, so in *monthly_calls*).
     """
 
     # Their defaults are those of defaults.yaml.
@@ -179,6 +189,10 @@ class AssistantConfig:
     query_memory_mb: float = _ASSISTANT["query_memory_mb"]
     verify_rounds: int = _ASSISTANT["verify_rounds"]
     comment_rules: bool = _ASSISTANT["comment_rules"]
+    label_predicates: list = field(
+        default_factory=lambda: list(_ASSISTANT["label_predicates"])
+    )
+    max_calls: Optional[int] = _ASSISTANT["max_calls"]
 
 
 @dataclass(frozen=True)
@@ -322,7 +336,18 @@ def _check_claude_code(provider: ProviderConfig) -> None:
         )
 
 
-def _assistant(entry) -> AssistantConfig:
+def calls_of(calls) -> int:
+    """Return the number of *calls* to a model, a whole number above 0."""
+    number = calls
+    if isinstance(calls, float) and calls.is_integer():
+        number = int(calls)
+    if isinstance(number, bool) or not isinstance(number, int) \
+            or number < 1:
+        raise ValueError("is a whole number of calls, above 0")
+    return number
+
+
+def assistant(entry) -> AssistantConfig:
     """Return the assistant settings of the YAML mapping *entry*."""
     entry = entry or {}
     known = {f.name for f in fields(AssistantConfig)}
@@ -331,10 +356,15 @@ def _assistant(entry) -> AssistantConfig:
         raise LLMConfigError(
             f"Unknown assistant settings: {', '.join(unknown)}."
         )
-    assistant = AssistantConfig(**entry)
-    _check_choice(assistant.strategy, STRATEGIES, "strategy")
-    _check_choice(assistant.language, LANGUAGES, "language")
-    return assistant
+    settings = AssistantConfig(**entry)
+    _check_choice(settings.strategy, STRATEGIES, "strategy")
+    _check_choice(settings.language, LANGUAGES, "language")
+    if settings.max_calls is not None:
+        try:
+            settings.max_calls = calls_of(settings.max_calls)
+        except ValueError as error:
+            raise LLMConfigError(f"max_calls {error}.") from None
+    return settings
 
 
 def parse_config(data: dict, path: Optional[Path] = None) -> LLMConfig:
@@ -353,7 +383,7 @@ def parse_config(data: dict, path: Optional[Path] = None) -> LLMConfig:
     except TypeError as exc:
         raise LLMConfigError(f"Invalid feedback settings: {exc}.") from exc
     config = LLMConfig(
-        providers, default, _assistant(data.get("assistant")), path, feedback
+        providers, default, assistant(data.get("assistant")), path, feedback
     )
     config.provider()
     if config.assistant.verify_provider is not None:

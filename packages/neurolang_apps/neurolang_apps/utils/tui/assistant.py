@@ -29,6 +29,7 @@ from rich.markup import escape
 from rich.panel import Panel
 from rich.text import Text
 
+from neurolang.confine import confined_roots
 from neurolang_apps.utils import query_highlight
 
 from .commands import HELP_TOPICS, command, uses_predicates
@@ -80,7 +81,7 @@ class AssistantState:
     # (question, result, provider, strategy).
     last_run: Optional[tuple] = None
     # The REPL's last query when the last answer was made, to tell whether
-    # a query ran since (see :func:`_previous`).
+    # a query ran since (see :func:`previous_attempt`).
     last_ran: Optional[tuple] = None
 
     def config(self):
@@ -404,11 +405,12 @@ def _make_agent(app, provider, assistant, language, strategy, **options):
         app._nl, provider, assistant, language, strategy,
         engine_name=app.settings.engine_name, loaded=app.loaded_relations,
         ontologies=app.loaded_ontologies,
-        **_without_left_out(app), **options,
+        ontology_descriptions=app.ontology_descriptions,
+        **without_left_out(app), **options,
     )
 
 
-def _without_left_out(app) -> dict:
+def without_left_out(app) -> dict:
     """
     Return the guidance and the examples of the assistant on an engine
     leaving out predicates (``left_out_predicates``): the engine's, told
@@ -451,7 +453,7 @@ def _rows_text(block) -> str:
     )
 
 
-def _run_outcome(app) -> str:
+def run_outcome(app) -> str:
     """
     Return what the last query that ran gave: its error, or its rows, and
     the notes it gave, such as a predicate that has no facts or rules.
@@ -476,7 +478,7 @@ def _attempt_outcome(result) -> str:
     return ""
 
 
-def _previous(app):
+def previous_attempt(app):
     """
     Return the :class:`~.llm.agent.Previous` to refine, or None: the last
     query that ran, if one ran since the assistant's last answer (it may
@@ -489,7 +491,7 @@ def _previous(app):
     asked = state.last_run[0] if state.last_run else ""
     ran = app.last_query
     if ran is not None and ran is not state.last_ran:
-        return Previous(asked, ran[0], _run_outcome(app))
+        return Previous(asked, ran[0], run_outcome(app))
     if state.last_run and state.last_run[1].query:
         result = state.last_run[1]
         return Previous(asked, result.query, _attempt_outcome(result))
@@ -502,7 +504,7 @@ def _run_request(app, request, language, strategy) -> None:
     *language* and with the *strategy* the command gives; with ``--refine``
     it changes the last query for the question, if there is one.
     """
-    previous = _previous(app) if request.refine else None
+    previous = previous_attempt(app) if request.refine else None
     if request.refine and previous is None:
         app.failed = True
         app.console.print(
@@ -525,7 +527,7 @@ def _run_assistant(
 
     *language*, *strategy* and *steps* (the most steps of the ReAct
     agent) override those of the session and of the configuration when
-    given. With a *previous* attempt (see :func:`_previous`), the agent
+    given. With a *previous* attempt (see :func:`previous_attempt`), the agent
     changes its query, and what happened to it, for the question instead of
     starting afresh.
     """
@@ -701,6 +703,15 @@ def cmd_llm(app, arg: str) -> None:
     from neurolang_apps.utils.llm import LLMConfigError
     value = value.strip()
     state = app.assistant
+    if action in ("provider", "reload") and confined_roots() is not None:
+        # On a server the assistant is the user's (their account, or the
+        # key the page gives), not one of the server's own configuration.
+        app.failed = True
+        app.console.print(
+            "[yellow]On this server the assistant is set in the page's "
+            "assistant settings, not with .llm provider or reload[/yellow]"
+        )
+        return
     try:
         if action == "provider" and value:
             state.config().provider(value)

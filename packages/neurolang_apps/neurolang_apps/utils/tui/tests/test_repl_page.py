@@ -8,8 +8,9 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
-from neurolang_apps.utils import query_highlight
+from neurolang_apps.utils import query_highlight, sparql_endpoint
 
 JS_TESTS = sorted((Path(__file__).parent / "js").glob("*.test.mjs"))
 
@@ -19,6 +20,8 @@ HIGHLIGHTED = [
     "ans(s, p) :- PROB[a(s)] = p, (p > 0.5), ~b(s, 'x')",
     "% the studies (all) of 'pain'",
     "a(s, '50%') % note",
+    "`a%b`(s), <http://a.org/b%20c>(s, <http://a.org/d%20e>), (s < 3) % note",
+    "a(s), `b % c",
     "q(x) \u2190 r(x) \u2227 \u00acs(x)",
     "naïve(é) :- x == 1.5e-3, 'open",
     "p(x) :- AGGREGATE[x](q(x, y) @ count(y)) = n // r(n)",
@@ -118,3 +121,77 @@ def test_every_construct_of_the_grammar_has_a_topic():
     assert words <= keywords | query_highlight.DATALOG_OPERATORS, sorted(
         words - keywords - query_highlight.DATALOG_OPERATORS
     )
+
+
+def test_no_form_of_the_page_is_inside_another():
+    """A browser drops a form tag inside a form: its fields would join the
+    outer form, and a script looking for it by id finds nothing."""
+    from html.parser import HTMLParser
+
+    class Forms(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.depth = 0
+            self.nested = []
+
+        def handle_starttag(self, tag, attrs):
+            if tag == "form":
+                if self.depth:
+                    self.nested.append(dict(attrs).get("id"))
+                self.depth += 1
+
+        def handle_endtag(self, tag):
+            if tag == "form":
+                self.depth -= 1
+
+    forms = Forms()
+    forms.feed((ROOT / "doc" / "_static" / "repl" / "index.html").read_text())
+    assert forms.nested == []
+
+
+def test_the_sparql_settings_of_the_page_are_those_of_the_server():
+    """The page asks an endpoint as the server does: the same formats, in
+    order of weight, and the same time to answer."""
+    settings = yaml.safe_load(
+        (ROOT / "doc" / "_static" / "repl" / "settings.yaml").read_text()
+    )["sparql"]
+    assert settings["formats"] == sparql_endpoint.EXTENSIONS
+    assert settings["timeout_s"] == sparql_endpoint.DEFAULTS["timeout"]
+
+
+def test_the_presets_of_the_endpoint_form_have_what_it_fills_in():
+    """Each preset gives the form's fields, and a description the assistant
+    reads whole (it keeps ``ontology.description_chars`` characters)."""
+    from neurolang_apps.utils.llm.config import DEFAULTS
+
+    presets = yaml.safe_load(
+        (ROOT / "doc" / "_static" / "repl" / "settings.yaml").read_text()
+    )["sparql"]["presets"]
+    assert presets
+    for preset in presets.values():
+        assert set(preset) - {"templates"} == {
+            "label", "url", "query", "description", "live"
+        }
+        assert preset["url"].startswith("https://")
+        assert preset["query"].lstrip().startswith(("PREFIX", "CONSTRUCT"))
+        assert isinstance(preset["live"], bool)
+        assert 0 < len(preset["description"]) <= DEFAULTS["ontology"]["description_chars"]
+        sparql_endpoint.template_relations(
+            {"templates": preset.get("templates", {})}
+        )  # the templates a preset trusts are valid
+
+
+def test_the_presets_are_bgee_uberon_mesh_wikidata_and_the_page_reads_the_servers():
+    """The page offers the presets of settings.yaml, unless the server's
+    ``bundle.json`` (the admin console's list) gives its own."""
+    page = ROOT / "doc" / "_static" / "repl"
+    presets = yaml.safe_load((page / "settings.yaml").read_text())[
+        "sparql"]["presets"]
+    assert {p["url"] for p in presets.values()} == {
+        "https://www.bgee.org/sparql/",
+        "https://ubergraph.apps.renci.org/sparql",
+        "https://id.nlm.nih.gov/mesh/sparql",
+        "https://query.wikidata.org/sparql",
+    } and all(p["live"] for p in presets.values())
+    script = (page / "repl.js").read_text()
+    assert "bundle.presets ?? Object.values(SETTINGS.sparql.presets)" in script

@@ -82,7 +82,10 @@ def test_a_link_opens_the_page_with_the_example(repl_links, tmp_path):
         "ans(s) :- mentions(s, \"pain\")",
         "q(x) :- r(x) % é, ∧\nans(x) :- q(x)",
     ]
-    links = [repl_links.repl_link(code, "neurosynth") for code in examples]
+    page = "https://host/repl.html"
+    links = [
+        repl_links.repl_link(code, "neurosynth", page) for code in examples
+    ]
     script = tmp_path / "decode.mjs"
     script.write_text(
         f"import {{ decodeShare }} from {json.dumps(SHARE_JS.as_uri())};\n"
@@ -94,3 +97,13 @@ def test_a_link_opens_the_page_with_the_example(repl_links, tmp_path):
     )
     assert json.loads(result.stdout) == [{"code": code} for code in examples]
     assert all("?engine=neurosynth#" in link for link in links)
+
+
+def test_the_repl_doc_quotes_the_cut_of_an_ontology_description():
+    from neurolang_apps.utils.llm.config import DEFAULTS
+
+    docs = Path(__file__).parents[6] / "doc" / "repl.rst"
+    if not docs.exists():  # not a checkout
+        return
+    chars = DEFAULTS["ontology"]["description_chars"]
+    assert f"cut at {chars} characters" in " ".join(docs.read_text().split())

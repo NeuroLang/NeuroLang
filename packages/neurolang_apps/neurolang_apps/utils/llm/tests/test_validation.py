@@ -1,6 +1,9 @@
+import io
 import warnings
 
 import pytest
+from neurolang.frontend import NeurolangPDL
+from nl_expr.config import config
 
 from ..context import EngineContext
 from ..examples import Example
@@ -12,6 +15,19 @@ from ..validation import (
 )
 
 
+CUT_ONTOLOGY = """
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix : <http://ex.org/> .
+:C0 a owl:Class ; rdfs:subClassOf [ a owl:Restriction ;
+    owl:onProperty :s ; owl:someValuesFrom :C1 ] .
+:C1 a owl:Class . :C2 a owl:Class .
+:r owl:equivalentProperty :s .
+:r owl:propertyChainAxiom ( :p :s ) .
+:s rdfs:domain :C2 .
+"""
+
+
 def symbols(nl):
     """Return the names of the symbols of the engine."""
     return {getattr(s, "name", s) for s in nl.symbol_table}
@@ -21,6 +37,9 @@ def symbols(nl):
     ("ans(s) :- mentions(s, 'pain')", "datalog"),
     ("ans[pain](s) :- mentions(s, 'pain')", "datalog"),
     ("ans() :- mentions(1, 'pain')", "datalog"),
+    # a predicate defined on a later line than the aggregate that uses it
+    ("ans(n) :- AGGREGATE[](q(s) @ count(s)) = n\nq(s) :- study(s)",
+     "datalog"),
 ])
 def test_valid_queries(nl, query, language):
     result = check_query(nl, query, language)
@@ -222,6 +241,17 @@ def test_describe_a_rule_computed_for_a_given_text(nl, monkeypatch):
     assert "4 rows, e.g.:" in context.describe("mentions")
 
 
+def test_describe_a_rule_of_an_ontology_named_with_a_hyphen(nl):
+    """The name of a predicate of an ontology, ``rdf-schema:label``, is
+    written between backticks to read its rows."""
+    nl.execute_datalog_program(
+        "`rdf-schema:label`(s, t) :- mentions(s, t)"
+    )
+    description = EngineContext(nl).describe("rdf-schema:label")
+    assert "4 rows, e.g.:" in description
+    assert "Error" not in description
+
+
 def test_search_shows_the_closest_of_many_values(nl, monkeypatch):
     monkeypatch.setattr(
         "neurolang_apps.utils.llm.context.MAX_VALUES_LISTED", 2
@@ -240,7 +270,7 @@ def test_schema_summary_counts_the_classes_named_by_iri(nl):
     assert "http://x.org/onto#C0" not in summary
     assert (
         "- 3 classes named by IRI in <http://x.org/onto#>, not listed: "
-        "search_values finds their IRIs by label"
+        "search_values finds them by label"
     ) in summary.splitlines()
 
 
@@ -311,6 +341,21 @@ def test_search_a_rule_whose_columns_have_the_same_name(nl, monkeypatch):
     )
 
 
+def test_search_keeps_the_same_facts_whatever_the_order_of_the_rows(
+    nl, monkeypatch
+):
+    monkeypatch.setattr(
+        "neurolang_apps.utils.llm.context.MAX_FACTS_PER_COLUMN", 2
+    )
+    nl.add_tuple_set(
+        [(f"http://x.org/item{i}",) for i in (3, 1, 4, 2)], name="item"
+    )
+    found = EngineContext(nl).search_values("x.org/item", "item")
+    assert found.splitlines()[1:] == [
+        "item(<http://x.org/item1>)", "item(<http://x.org/item2>)"
+    ]
+
+
 def test_rows_of_a_rule(nl):
     nl.execute_datalog_program("pain_study(s) :- mentions(s, 'pain')")
     context = EngineContext(nl)
@@ -329,6 +374,22 @@ def test_arity_errors_skip_iris_and_read_prefixed_names(nl):
     assert arity_errors(nl, text) == []
     assert arity_errors(nl, "ans(n) :- pv:name(n)") == [
         "pv:name has 2 columns, not 1: use it as pv:name/2"
+    ]
+
+
+def test_arity_errors_count_the_probability_of_a_prob_rule(nl):
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, "a"), (0.7, "b")], name="chance"
+    )
+    nl.execute_datalog_program("p_a(x, PROB(x)) :- chance(x)")
+    # the probability is a column of the rule, but not of the fact
+    assert arity_errors(nl, "ans(x, p) :- p_a(x, p)") == []
+    assert arity_errors(nl, "ans(x) :- chance(x)") == []
+    assert arity_errors(nl, "ans(x) :- p_a(x)") == [
+        "p_a has 2 columns, not 1: use it as p_a/2"
+    ]
+    assert arity_errors(nl, "ans(x, p) :- chance(x, p)") == [
+        "chance has 1 columns, not 2: use it as chance/1"
     ]
 
 
@@ -363,6 +424,27 @@ def test_previews_stop_slow_queries(forking, nl, monkeypatch):
     monkeypatch.setattr(validation, "_execute", slow)
     preview = run_preview(nl, "ans(s) :- study(s)", "datalog", timeout=0.2)
     assert not preview.ok and "more than 0 s and was stopped" in preview.text
+
+
+def test_previews_stop_slow_queries_in_a_thread(nl, monkeypatch):
+    """Where the query runs in a thread rather than a child (no fork, or
+    numpy's BLAS would crash it), its timeout reads as such, not as an
+    internal error."""
+    import os
+    import time
+
+    def slow(s: int) -> int:
+        end = time.monotonic() + 5
+        while time.monotonic() < end:  # Python code, which the timeout stops
+            time.sleep(0.01)
+        return s
+
+    nl.add_symbol(slow, name="slow")
+    monkeypatch.delattr(os, "fork", raising=False)
+    preview = run_preview(
+        nl, "ans(s, x) :- study(s) & (x == slow(s))", "datalog", timeout=1
+    )
+    assert not preview.ok and "more than 1 s and was stopped" in preview.text
 
 
 def test_search_matches_iris_and_shows_varied_predicates(nl):
@@ -414,7 +496,7 @@ def test_memory_of_a_child_is_not_that_it_reads(forking):
 
     import numpy as np
 
-    from ..validation import QueryTooLarge, _in_child
+    from ..validation import QueryTooLarge, in_child
 
     data = np.ones(300 * 2 ** 20 // 8)
 
@@ -427,9 +509,9 @@ def test_memory_of_a_child_is_not_that_it_reads(forking):
         time.sleep(30)
         return float(hoard.sum())
 
-    assert _in_child(read, 20, 200) == data.size
+    assert in_child(read, 20, 200) == data.size
     with pytest.raises(QueryTooLarge):
-        _in_child(copy, 20, 200)
+        in_child(copy, 20, 200)
 
 
 def test_previews_report_a_crashed_child(forking, nl, monkeypatch):
@@ -483,10 +565,10 @@ def test_a_predicate_the_engine_leaves_out_is_not_available(nl):
         nl, "ans(i, j, k, u) :- uniformity('pain', i, j, k, u)", "datalog"
     )
     assert not result.ok
-    assert "uniformity is not available in the browser" in result.message
+    assert "uniformity is not available" in result.message
     assert "has no facts or rules" not in result.message
     described = EngineContext(nl).describe("uniformity")
-    assert "uniformity is not available in the browser" in described
+    assert "uniformity is not available" in described
 
 
 @pytest.mark.skipif(
@@ -534,4 +616,64 @@ def test_a_child_is_not_forked_where_the_blas_would_crash_it(monkeypatch):
 
     monkeypatch.setattr(neurolang_apps, "BLAS_FORK_SAFE", False)
     monkeypatch.setattr(validation, "_accelerate", lambda: True)
-    assert validation._in_child(os.getpid, 20, 4096) == os.getpid()
+
+    def no_accelerate(*args, **kwargs):  # nor BLASSetThreading
+        raise OSError
+
+    monkeypatch.setattr("ctypes.CDLL", no_accelerate)
+    assert validation.in_child(os.getpid, 20, 4096) == os.getpid()
+
+
+def test_a_preview_tells_the_warnings_of_the_run(monkeypatch):
+    """A rewriting cut at ``max_rewritings`` is told in the preview, not
+    only to the REPL's console."""
+    monkeypatch.setitem(config["ONTOLOGIES"], "max_rewritings", "1")
+    nl = NeurolangPDL()
+    nl.load_ontology(io.StringIO(CUT_ONTOLOGY), format="turtle")
+    nl.add_tuple_set([("a",)], name="C0")
+    nl.add_tuple_set([("n1", "a")], name="p")
+    preview = run_preview(nl, "ans(x) :- C2(x)", "datalog")
+    assert preview.ok and "cut" in preview.text
+
+
+def test_a_slow_query_is_stopped_after_numpy_loaded_first(forking):
+    """
+    A query is stopped at its time limit even where numpy loaded before
+    neurolang_apps and ran its BLAS with several threads, as in a script
+    or a notebook: on macOS, the child that runs it keeps Accelerate to
+    its own thread, where it ran in a thread that could not be stopped
+    during a call to C, e.g. pandas, or here time.sleep. The child still
+    multiplies matrices.
+    """
+    import os
+    import platform
+    import subprocess
+    import sys
+
+    release = platform.mac_ver()[0]
+    if release and int(release.split(".")[0]) < 15:
+        pytest.skip("Accelerate before macOS 15 runs the query in a thread")
+
+    code = (
+        "import time, numpy as np\n"
+        "np.random.rand(1000, 1000) @ np.random.rand(1000, 1000)\n"
+        "import neurolang_apps\n"
+        "from neurolang_apps.utils.llm import validation as v\n"
+        "m = np.random.rand(1000, 1000)\n"
+        "print(v.in_child(lambda: float((m @ m).sum()) > 0, 30, None))\n"
+        "def slow():\n"
+        "    m @ m\n"
+        "    time.sleep(60)\n"
+        "start = time.monotonic()\n"
+        "try:\n"
+        "    v.in_child(slow, 1, None)\n"
+        "except v.QueryTimeout:\n"
+        "    print('stopped', time.monotonic() - start < 10)\n"
+    )
+    env = {k: v for k, v in os.environ.items()
+           if k != "VECLIB_MAXIMUM_THREADS"}
+    run = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True,
+        env=env, timeout=50,
+    )
+    assert run.stdout.split() == ["True", "stopped", "True"], run.stderr

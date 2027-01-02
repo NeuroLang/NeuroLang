@@ -7,6 +7,7 @@ from pytest import fixture, mark, raises, skip
 
 from nl_expr import expression_walker as ew
 from nl_expr import expressions
+from nl_expr.config import config
 from nl_expr.exceptions import WrongArgumentsInPredicateError
 from ..basic_representation import DatalogProgram
 from ..chase import (ChaseGeneral, ChaseMGUMixin, ChaseNaive,
@@ -859,22 +860,22 @@ def test_nested_function_application(chase_class):
 def test_rule_substitutions_keep_only_the_variables_of_the_head():
     """
     A rule's substitutions are projected on the variables of its head
-    before the rows already computed are removed: the variables of the
-    body alone (``x`` here) would make them as many as the combinations
-    of the body, tens of millions for the voxels of a Euclidean bound,
-    for a head of a few rows.
+    before its rows are built and the rows already computed are removed:
+    the variables of the body alone (``x`` here) would make them as many
+    as the combinations of the body, tens of millions for the voxels of a
+    Euclidean bound, for a head of a few rows.
     """
     class Chase(ChaseNonRecursive, ChaseNamedRelationalAlgebraMixin,
                 ChaseGeneral):
         compared = []
 
-        def eliminate_already_computed(self, consequent, instance,
-                                       substitutions):
+        def compute_result_set(self, rule, substitutions, instance,
+                               restriction_instance=None):
             Chase.compared.append(
                 (len(substitutions), set(substitutions.columns))
             )
-            return super().eliminate_already_computed(
-                consequent, instance, substitutions
+            return super().compute_result_set(
+                rule, substitutions, instance, restriction_instance
             )
 
     big, other, marker = S_('big'), S_('other'), S_('marker')
@@ -907,7 +908,10 @@ def test_symbol_table_merges_the_deltas_the_rule_uses_only():
     every rule, cost as much as the relations (minutes and tens of GB on a
     tractogram).
     """
-    from nl_expr.logic import Negation
+    from types import SimpleNamespace
+
+    from nl_expr.logic import Conjunction, Negation
+    from ..chase.relational_algebra import ExtractRelationalAtoms
     from ..wrapped_collections import WrappedRelationalAlgebraSet
 
     def relation(*rows):
@@ -920,15 +924,22 @@ def test_symbol_table_merges_the_deltas_the_rule_uses_only():
                             r: relation((5,))})
     delta = MapInstance({p: relation((3,)), q: relation((2,)),
                          r: relation((6,))})
+    chase = SimpleNamespace(
+        datalog_program=SimpleNamespace(symbol_table={}),
+        _relational_atoms=lambda predicates: tuple(
+            ExtractRelationalAtoms().walk(Conjunction(predicates))
+        ),
+    )
     table = ChaseNamedRelationalAlgebraMixin.ra_symbol_table(
-        (p(x), Negation(q(x))), instance, delta
+        chase, (p(x), Negation(q(x))), instance, delta
     )
     assert set(table[p].value) == {(3,)}
     assert set(table[q].value) == {(1,), (2,)}
     assert set(table[r].value) == {(5,)}
 
 
-def test_aggregation_rules_keep_the_variables_they_aggregate():
+@mark.parametrize('step_class', (ChaseNonRecursive, ChaseNaive))
+def test_aggregation_rules_keep_the_variables_they_aggregate(step_class):
     from ..aggregation import (
         AggregationApplication, BuiltinAggregationMixin,
         ChaseAggregationMixin, DatalogWithAggregationMixin,
@@ -941,21 +952,25 @@ def test_aggregation_rules_keep_the_variables_they_aggregate():
     ):
         pass
 
-    class Chase(ChaseAggregationMixin, ChaseNonRecursive,
+    class Chase(ChaseAggregationMixin, step_class,
                 ChaseNamedRelationalAlgebraMixin, ChaseGeneral):
         pass
 
-    pair = S_('pair')
+    pair, other = S_('pair'), S_('other')
     datalog = AggregationDatalog()
     datalog.add_extensional_predicate_from_tuples(
         pair, {(1, 'a'), (1, 'b'), (2, 'a')}
     )
-    datalog.walk(Imp_(
-        Q(y, AggregationApplication(S_('count'), (x,))),
-        Conjunction((pair(y, x),)),
-    ))
+    datalog.add_extensional_predicate_from_tuples(other, {(3, 7)})
+    datalog.walk(Eb_((
+        Imp_(Q(y, z), other(y, z)),
+        Imp_(
+            Q(y, AggregationApplication(S_('count'), (x,))),
+            Conjunction((pair(y, x),)),
+        ),
+    )))
     solution = Chase(datalog).build_chase_solution()
-    assert set(solution[Q].value) == {(1, 2), (2, 1)}
+    assert set(solution[Q].value) == {(1, 2), (2, 1), (3, 7)}
 
 
 E, F, P, R = S_('E'), S_('F'), S_('P'), S_('R')
@@ -968,6 +983,12 @@ SEMI_NAIVE_PROGRAMS = {
         Imp_(P(x, y), E(x, y)),
         Imp_(Q(x, y), P(x, z) & E(z, y)),
         Imp_(P(x, y), Q(x, z) & E(z, y)),
+    ),
+    # two rules of the same head read it, each with its delta
+    'two recursive rules': (
+        Imp_(P(x, y), E(x, y)),
+        Imp_(P(x, y), P(x, z) & E(z, y)),
+        Imp_(P(x, y), E(x, z) & P(z, y)),
     ),
     # R(0, 5) joins P(0, 4), derived late, with Q(4, 5), derived early,
     # while Q still grows: binding both atoms to their deltas would lose it.
@@ -1141,3 +1162,288 @@ def test_empty_relation_is_not_checked_for_its_arity(named_ra_chase_class):
     chase = named_ra_chase_class(dl)
 
     assert len(chase.chase_step(instance, datalog_program.formulas[-1])) == 0
+
+
+def test_a_relation_read_on_demand_is_bound_to_the_rows_of_its_atoms(
+    named_ra_chase_class
+):
+    """The constant of the program holding an OnDemandRelationalAlgebraSet
+    gives the rows for the atoms of a body, asked once by the chase; a
+    derived predicate, a union, is not one."""
+    from ..wrapped_collections import (
+        OnDemandRelationalAlgebraSet, WrappedRelationalAlgebraSet,
+    )
+
+    asked = []
+
+    class Source(OnDemandRelationalAlgebraSet):
+        def rows(self, atoms):
+            asked.append([atom.args for atom in atoms])
+            return C_[AbstractSet](
+                WrappedRelationalAlgebraSet([(1, 2), (2, 3)]),
+                verify_type=False,
+            )
+
+    P = S_('P')
+    datalog_program = DT.walk(Eb_((
+        Imp_(S(x), P(x, y)),
+        Imp_(T(x), S(x) & P(x, y)),
+    )))
+    dl = Datalog()
+    dl.walk(datalog_program)
+    dl.symbol_table[P] = C_[AbstractSet[Tuple[int, int]]](
+        Source(), verify_type=False
+    )
+    chase = named_ra_chase_class(dl)
+    instance = MapInstance(dl.extensional_database())
+    update = chase.chase_step(instance, datalog_program.formulas[0])
+    assert update == MapInstance({S: C_({C_((C_(1),)), C_((C_(2),))})})
+    chase.chase_step(instance, datalog_program.formulas[0])
+    assert len(asked) == 1  # the same atoms: kept by the chase
+    instance = MapInstance({
+        **dl.extensional_database(),
+        S: C_({C_((C_(1),))}),
+    })
+    update = chase.chase_step(instance, datalog_program.formulas[1])
+    assert update == MapInstance({T: C_({C_((C_(1),))})})
+
+
+def test_a_join_of_relations_of_one_source_is_asked_of_it(
+    named_ra_chase_class
+):
+    """The atoms of on-demand relations of one source are asked together,
+    their join (rows_of_plan); a source that refuses it gives each
+    relation's rows instead."""
+    from ...utils.relational_algebra_set import (
+        NamedRelationalAlgebraFrozenSet,
+    )
+    from ..wrapped_collections import (
+        OnDemandRelationalAlgebraSet, WrappedRelationalAlgebraSet,
+    )
+
+    asked = []
+
+    class Source(OnDemandRelationalAlgebraSet):
+        source = "the source"
+        answers = True
+
+        def rows(self, atoms):
+            asked.append("rows")
+            return C_[AbstractSet](
+                WrappedRelationalAlgebraSet([(1, 2), (2, 3)]),
+                verify_type=False,
+            )
+
+        def rows_of_plan(self, plan, relations, atoms):
+            asked.append(set(relations))
+            if not self.answers:
+                return plan
+            return C_[AbstractSet[Tuple[int, int, int]]](
+                NamedRelationalAlgebraFrozenSet(("x", "y", "z"), [(1, 2, 3)]),
+                verify_type=False,
+            )
+
+    P = S_('P')
+    rule = Imp_(T(x, z), P(x, y) & Q(y, z))
+    for answers in (True, False):
+        asked.clear()
+        Source.answers = answers
+        program = DT.walk(Eb_((rule,)))
+        dl = Datalog()
+        dl.walk(program)
+        for symbol in (P, Q):
+            dl.symbol_table[symbol] = C_[AbstractSet[Tuple[int, int]]](
+                Source(), verify_type=False
+            )
+        chase = named_ra_chase_class(dl)
+        update = chase.chase_step(
+            MapInstance(dl.extensional_database()), program.formulas[0]
+        )
+        assert update == MapInstance({T: C_({C_((C_(1), C_(3)))})})
+        assert asked[0] == {P, Q}
+        assert asked[1:] == ([] if answers else ["rows", "rows"])
+
+
+def test_a_refused_plan_stays_refused_on_a_cache_hit():
+    from nl_core.datalog.chase.relational_algebra import PushToSources
+    from nl_core.datalog.wrapped_collections import (
+        OnDemandRelationalAlgebraSet,
+    )
+    from nl_core.relational_algebra import (
+        NameColumns, NaturalJoin, str2columnstr_constant as column,
+    )
+
+    class Refusing(OnDemandRelationalAlgebraSet):
+        source = "refusing"
+
+        def rows_of_plan(self, plan, relations, atoms):
+            return plan
+
+    def named(symbol, *names):
+        return NameColumns(symbol, tuple(column(n) for n in names))
+
+    p, q, r = S_("P"), S_("Q"), S_("R")
+    plan = NaturalJoin(
+        NaturalJoin(named(p, "x", "y"), named(q, "y", "z")),
+        named(r, "z", "w"),
+    )
+    relations, cache = {p: Refusing(), q: Refusing()}, {}
+    first = PushToSources(relations, cache, ()).walk(plan)
+    second = PushToSources(relations, cache, ()).walk(plan)
+    assert first is plan
+    assert second is plan
+
+
+def test_arity_is_checked_before_a_rule_reading_no_rows_is_skipped(
+    named_ra_chase_class
+):
+    """A rule skipped for an atom reading no rows still raises for a
+    predicate used with the wrong number of arguments."""
+    P = S_('P')
+    datalog_program = DT.walk(Eb_((
+        F_(Q(C_(1))),
+        Imp_(S(x), Q(x) & P(x, x, y) & Q(x, y)),
+    )))
+    dl = Datalog()
+    dl.walk(datalog_program)
+    instance = MapInstance(dl.extensional_database())
+    chase = named_ra_chase_class(dl)
+
+    with raises(WrongArgumentsInPredicateError):
+        chase.chase_step(instance, datalog_program.formulas[-1])
+
+
+def test_strata_share_the_batches_asked_of_a_source(monkeypatch):
+    """The rows of a source are asked of it once for all the strata."""
+    monkeypatch.setitem(config["CHASE"], "bind_rows", "0")  # no bind join
+    from ..wrapped_collections import (
+        OnDemandRelationalAlgebraSet, WrappedRelationalAlgebraSet,
+    )
+    from ..chase import ChaseNamedStratified
+
+    asked = []
+
+    class Source(OnDemandRelationalAlgebraSet):
+        source = "source"
+
+        def rows(self, atoms):
+            raise AssertionError("asked for the rows of an atom")
+
+        def rows_of_source(self, relations):
+            asked.append(relations)
+            return {
+                s: C_[AbstractSet](
+                    WrappedRelationalAlgebraSet([(1,)]), verify_type=False
+                ) for s in relations
+            }
+
+    A, B, R1, R2 = S_('A'), S_('B'), S_('R1'), S_('R2')
+    datalog_program = DT.walk(Eb_((
+        F_(Q(C_(1))),
+        Imp_(R1(x), Q(x) & A(x)),
+        Imp_(R2(x), R1(x) & B(x)),
+    )))
+    dl = Datalog()
+    dl.walk(datalog_program)
+    for symbol in (A, B):
+        dl.symbol_table[symbol] = C_[AbstractSet[Tuple[int]]](
+            Source(), verify_type=False
+        )
+    ChaseNamedStratified(dl).build_chase_solution()
+    assert len(asked) == 1
+
+
+def test_a_relation_on_demand_is_asked_for_the_values_another_atom_binds():
+    """A bind join: the source of A is asked for the values of Q only."""
+    from ..wrapped_collections import (
+        OnDemandRelationalAlgebraSet, WrappedRelationalAlgebraSet,
+    )
+    from ..chase import ChaseNamedStratified
+
+    asked = []
+
+    class Source(OnDemandRelationalAlgebraSet):
+        source = "source"
+
+        def rows(self, atoms):
+            asked.append({atom.args[0].value for atom in atoms})
+            return C_[AbstractSet](
+                WrappedRelationalAlgebraSet([(1, 'a'), (2, 'b')]),
+                verify_type=False,
+            )
+
+    A, R = S_('A'), S_('R')
+    datalog_program = DT.walk(Eb_((
+        F_(Q(C_(1))), F_(Q(C_(2))),
+        Imp_(R(x, y), Q(x) & A(x, y)),
+    )))
+    dl = Datalog()
+    dl.walk(datalog_program)
+    dl.symbol_table[A] = C_[AbstractSet[Tuple[int, str]]](
+        Source(), verify_type=False
+    )
+    solution = ChaseNamedStratified(dl).build_chase_solution()
+    assert asked == [{1, 2}]
+    assert set(solution[R].value.unwrap()) == {(1, 'a'), (2, 'b')}
+
+
+def test_repeated_head_variable_keeps_the_rows_of_the_other_rules(
+    chase_class
+):
+    """
+    Q(x, x) is derived for x = 1 although Q(1, 2), of another rule, is
+    already computed: the rows already computed are those of the head, not
+    those of its first column.
+    """
+    R_ = S_('R')
+    dl = Datalog()
+    dl.add_extensional_predicate_from_tuples(R_, {(1, 2)})
+    dl.add_extensional_predicate_from_tuples(S, {(1,)})
+    dl.walk(Eb_((
+        Imp_(Q(x, y), R_(x, y)),
+        Imp_(Q(x, x), S(x)),
+    )))
+    solution = chase_class(dl).build_chase_solution()
+    assert set(solution[Q].value) == {(1, 2), (1, 1)}
+
+
+@mark.parametrize('step_class', (ChaseNaive, ChaseSemiNaive))
+@mark.parametrize(
+    'edges, others, expected',
+    [
+        (
+            {(1., null), (null, 3.), (3., 1.)}, {(3., 1.)},
+            set(product((1., None, 3.), repeat=2))
+        )
+        for null in (None, float('nan'))
+    ] + [
+        # a delta of nulls only, held as objects beside floats
+        (
+            {(None, None)}, {(None, None), (5., None), (1., 7.)},
+            {(None, None), (5., None), (1., 7.)}
+        )
+    ]
+)
+def test_a_recursive_predicate_over_nulls_converges(
+    step_class, edges, others, expected
+):
+    class Chase(step_class, ChaseNamedRelationalAlgebraMixin, ChaseGeneral):
+        pass
+
+    dl = Datalog()
+    dl.add_extensional_predicate_from_tuples(E, edges)
+    dl.add_extensional_predicate_from_tuples(F, others)
+    dl.walk(Eb_((
+        Imp_(P(x, y), E(x, y)),
+        Imp_(P(x, y), F(x, y)),
+        Imp_(P(x, y), P(x, z) & E(z, y)),
+    )))
+    chase = Chase(dl)
+    # each iteration but the last derives a new row: fail early if not
+    chase.max_iterations = len(expected) + 1
+    solution = chase.build_chase_solution()
+    # NaN, unlike None, is not equal to itself
+    assert {
+        tuple(None if v != v else v for v in row)
+        for row in solution[P].value.unwrap()
+    } == expected

@@ -6,9 +6,11 @@ from fractions import Fraction
 from random import Random
 
 import pytest
+from nl_expr.config import config
 from nl_expr.exceptions import NonLiftableException
 from nl_expr.expressions import Symbol
 from nl_expr.logic import Conjunction, Disjunction, Implication, Negation
+from nl_expr.logic.expression_processing import extract_logic_atoms
 
 from .. import dalvi_suciu_lift
 from .test_lifted_negation import Q1, S2, T1, check, exists
@@ -66,6 +68,31 @@ def test_weights_of_equivalent_disjunctions():
     }
 
 
+@pytest.mark.parametrize("liftable, calls", [(True, 5), (False, 1)])
+def test_only_terms_of_the_plan_are_lifted(monkeypatch, liftable, calls):
+    """Of the three clauses of the query, A(x) ∨ B(x), of coefficient 0, is
+    not lifted; the smallest term is lifted first, and no term after one
+    that cannot be."""
+    lifted = []
+
+    def lift(formula, _):
+        lifted.append(formula)
+        return formula if liftable else dalvi_suciu_lift.NonLiftable(formula)
+
+    monkeypatch.setattr(dalvi_suciu_lift, "dalvi_suciu_lift", lift)
+    plan = dalvi_suciu_lift.inclusion_exclusion_conjunction(
+        Conjunction((
+            Conjunction((D(x), Disjunction((A(x), B(x))))),
+            A(x),
+            B(x),
+        )), {}
+    )
+    assert dalvi_suciu_lift.is_pure_lifted_plan(plan) == liftable
+    assert len(lifted) == calls
+    assert len(extract_logic_atoms(lifted[0])) == 1
+    assert {A(x), B(x)} not in map(extract_logic_atoms, lifted)
+
+
 def test_containments_found_later_are_closed_transitively(monkeypatch):
     """Z ≼ Y ≼ X, where the containment test finds Z ≼ Y, at the pair of
     indices (1, 2), but not Z ≼ X: the order must still have Z ≼ X,
@@ -86,6 +113,26 @@ def test_containments_found_later_are_closed_transitively(monkeypatch):
     assert order[sets[X]] == {sets[Y], sets[Z]}
     assert_is_a_transitive_order(order)
     assert weights == {sets[Z]: 1, sets[Y]: 0, sets[X]: 0}
+
+
+def test_containment_is_tested_on_single_clauses(monkeypatch):
+    """The containment test is only asked about single clauses:
+    n (2^(n-1) - 1) times for n clauses."""
+    clauses = (A(x), B(x), D(x))
+    tested = []
+
+    def is_contained(_, clause):
+        tested.append(extract_logic_atoms(clause))
+        return False
+
+    monkeypatch.setattr(dalvi_suciu_lift, "is_contained", is_contained)
+    monkeypatch.setattr(
+        dalvi_suciu_lift, "dalvi_suciu_lift", lambda formula, _: formula
+    )
+    dalvi_suciu_lift.inclusion_exclusion_conjunction(Conjunction(clauses), {})
+
+    assert len(tested) == 9
+    assert all(tested.count({clause}) == 3 for clause in clauses)
 
 
 @pytest.mark.parametrize("clauses", (2, 3, 4))
@@ -143,7 +190,11 @@ def test_weights_with_any_sound_containment_test(monkeypatch, clauses):
 def test_inclusion_exclusion_of_three_clauses(monkeypatch):
     """∃y (S(x, y) ∧ Q(y)) ∧ ∃t (S(x, t) ∧ T(t)) ∧ ∃u (S(x, u) ∧ U(u)) has
     no separator variable: it is lifted by inclusion-exclusion on its
-    three clauses, with seven terms."""
+    three clauses, with seven terms, when the rows of S they share are not
+    tried first."""
+    monkeypatch.setitem(
+        config["PROBABILISTIC_SOLVER"], "max_events_sharing_rows", "1"
+    )
     lifted = []
     inclusion_exclusion = dalvi_suciu_lift.inclusion_exclusion_conjunction
 

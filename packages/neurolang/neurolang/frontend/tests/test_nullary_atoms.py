@@ -32,13 +32,13 @@ PROGRAMS = [
         "event() :- item('a')\nq(p) :- PROB[event()] = p",
     ),
     (
-        "ev :- item('a')\nq(p) :- PROB[ev | flag('c')] = p",
-        "ev() :- item('a')\nq(p) :- PROB[ev() | flag('c')] = p",
+        "ev :- item('a')\nq(p) :- PROB[(ev | flag('c'))] = p",
+        "ev() :- item('a')\nq(p) :- PROB[(ev() | flag('c'))] = p",
     ),
     (
-        "ev :- item('a')\nlow :- flag('c')\nq(p) :- PROB[ev | low] = p",
+        "ev :- item('a')\nlow :- flag('c')\nq(p) :- PROB[(ev | low)] = p",
         "ev() :- item('a')\nlow() :- flag('c')\n"
-        "q(p) :- PROB[ev() | low()] = p",
+        "q(p) :- PROB[(ev() | low())] = p",
     ),
     (
         "ev :- item('a')\nq(p) :- PROB[flag('a'), ~ev] = p",
@@ -77,7 +77,7 @@ def test_the_probability_of_a_bare_event():
 
 def test_the_probability_of_a_disjunction_of_bare_events():
     [(p,)] = _solve(
-        "e1 :- item('a')\ne2 :- item('b')\nq(p) :- PROB[e1 | e2] = p"
+        "e1 :- item('a')\ne2 :- item('b')\nq(p) :- PROB[(e1 | e2)] = p"
     )
     assert p == pytest.approx(1 - 0.7 * 0.4)
 

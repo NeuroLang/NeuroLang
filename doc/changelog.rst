@@ -17,7 +17,902 @@ format below, then move it to the appropriate version section when releasing.
 Unreleased
 ----------
 
+**Security fixes (neurolang-repl-serve):**
+
+- ``.load NAME`` and ``.image NAME`` read only a file the session
+  uploaded, by its name: a path (``.image /etc/passwd``,
+  ``.load ../8/theirs.csv``) read the server's files, and other sessions'
+  uploads, with the server's rights.
+- On a server, ``.llm provider`` and ``.llm reload`` are refused: they
+  replaced the user's assistant with one of the server's configuration,
+  at the server's cost (its keys, or a command it runs).
+- The page after an ORCID sign-in (``next=``) is one of the site, read as
+  a browser reads it, and a header with a line break is refused: one
+  could redirect to another site, or set a cookie of the attacker's.
+- A string constant ending in a backslash (``x != 'z\'``) stays a string
+  in the expression the backend evaluates, its backslashes escaped.
+- A confined ``.load_atlas`` or ``.load_tractogram`` downloads nothing and
+  writes nothing outside the confined data.
+
+**Restored (merged before, but never reached master):**
+
+- AI assistant: a query already run in the same ask is not run again for
+  the final answer.
+- AI assistant: a query timing out in a thread reads as a timeout, not as
+  an internal error.
+- AI assistant, macOS 15 and later: a query is stopped at its time limit
+  where numpy loaded before ``neurolang_apps``, as in a script or notebook.
+- AI assistant, meta-analysis examples: graphs of concepts of the Cognitive
+  Atlas, by text similarity, co-activation and its ontology.
+- ``neurolang-repl-serve --service-user``: a service of the system which
+  binds port 443 without running as root.
+- ``neurolang-repl-serve``: *Update and restart* finds uv where the PATH of
+  the service lacks it.
+- ``hcp_connectivity voxel-functional --atlas schaefer400_tian``: Tian's
+  subcortical regions, as voxels and parcels.
+
+**Breaking changes:**
+
+- A variable cannot be named like a function, of the engine or registered
+  with ``add_symbol``, as ``count``, ``sum`` or ``exp``: a Datalog program,
+  or an imported module, with such a rule, query or constraint is refused,
+  naming the variable to rename. A deterministic rule with such a variable
+  failed with a *TypeError*; some probabilistic rules read it as a variable.
+- A rule or query cannot use one name for both a predicate and a variable, as
+  ``b`` in ``exists(b; b(b))`` or ``study`` in ``ans(study) :- study(study)``:
+  a Datalog program with such a rule is refused, naming the variable to rename.
+  Such a program could fail with *Symbol not found*, or return no rows or wrong
+  ones.
+  The WMQL translator names a query ``x``, ``h``, ``o`` or ``e``, variables of
+  its rules, ``wmql_x``...
+- A constraint, ``(p(x)) -: c(x)`` or an axiom of an ontology, only has
+  deterministic predicates: with probabilistic facts, a choice, or a rule that
+  depends on them for one of its predicates, every query is refused. The result
+  of ``PROB`` is deterministic. Write the rule ``c(x) :- p(x)`` instead, or give
+  the probabilistic facts another name than that of the class.
+- The result of ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM`` or
+  ``REL_RISK`` in the body of a rule or query is no longer added to the
+  head: the answer has exactly the variables of the head, and equal rows
+  merge. A program that reads the result must list it in the head. An aggregate
+  in a head no longer also groups by the result. With the Python builder,
+  a result read by another event is now grouped on.
+- A tuple of a probabilistic relation with several probabilities, as
+  ``0.9::p('a')`` and ``0.8::p('a')``, a repeated outcome of a choice, or a
+  rule as ``h(x) :: w :- b(x, w)`` where ``b`` has several ``w`` for an ``x``,
+  raises a *RepeatedTuplesInProbabilisticRelationError* naming the tuple; the
+  probabilities were added up, as 1.7. Write ``h(x) :: max(w)`` or a mean of
+  the repeated rows. The default of ``check_qbased_pfact_tuple_unicity`` of
+  ``NeurolangPDL``, which checks the rules, is now ``True``; ``False`` turns
+  the check off for rules only.
+- A disjunction inside the brackets of ``PROB``, ``MARG``, ``EXPECT``,
+  ``EXPECT_NORM`` or ``REL_RISK``, on either side of ``//``, goes in
+  parentheses: ``PROB[(a(x) | b(x))] = p``. ``PROB[a(x) | b(x)]``, which
+  could be read as a condition, is refused; a condition is written
+  ``PROB[a(x) // b(x)]``.
+- ``//`` inside the brackets of the probabilistic constructs always means
+  *given*. The event of an expected value follows a semicolon, and ``COUNT``
+  holds the event it counts, as ``exists(x; a(x))`` does:
+  ``EXPECT[f; a // c]``, ``EXPECT_NORM[f; a // c]``,
+  ``EXPECT[COUNT(x; a) // c]`` and ``PROB[COUNT(x; a) >= k // c]``. The
+  ``|`` that 0.1a25 and earlier wrote before the event is refused, and so is
+  ``//`` there, with an error that gives the new form.
+- ``**`` binds tighter than a minus before it and groups to the right, as in
+  Python: ``-x ** 2`` is ``-(x ** 2)``, not ``(-x) ** 2``, and ``x ** 3 ** 2``
+  is ``x ** (3 ** 2)``. A minus may precede parentheses and functions, as in
+  ``-(x + 1)``.
+- ``MARG[h(x)] :- p(x)``, ``SUCC[h(x)] :- p(x)`` and
+  ``PROB[h(x) // q(x)] :- p(x)`` are refused: the first failed with an
+  ``AttributeError``, the second was ignored and the last ignored its body.
+  Write ``PROB[h(x)] :- p(x)`` or ``PROB[h(x)] :- p(x) // q(x)``. So is the
+  ``PROB`` of anything but one atom, as ``PROB[~h(x)] :- p(x)``, which failed
+  with an ``AttributeError``; ``PROB[(h(x))] :- p(x)`` is accepted.
+
+**Changes:**
+
+- The polars backend is experimental: for now it is neither tested nor
+  benchmarked. Its tests run with ``pytest --runpolars``.
+
+**Improvements:**
+
+- A rule or query that uses the name of an ``exists`` outside of it, as ``r``
+  in ``PROB[exists(r; a(s, r)), b(r)]``, warns that the two are different
+  variables, and shows the rule as it is read:
+  ``PROB[exists(r1; a(s, r1)) ∧ b(r)]``.
+- The warnings that a program may not mean what it looks like are of one
+  class, ``nl_expr.exceptions.NeuroLangWarning``, to filter them or make them
+  errors.
+- Loading an ontology with ``owl:sameAs`` warns that equal individuals are not
+  applied, and gives the name of the relation of its triples, to join with.
+
+**Bug fixes:**
+
+- ``neurolang-repl-serve --dashboard`` waits until Datasette takes connections:
+  a request just after the start could fail with *Connection refused*.
+- The lifted solvers answer a probability conditioned on exactly one of
+  several events when the query asserts one of them, as
+  ``PROB[a, ~b // ((a, ~b) | (~a, b))]``. They kept the whole condition
+  beside what the query asserts: with three events of two atoms each, that
+  unfolds into 48 conjunctions, and the lifted solvers alone ended in a
+  *RecursionError*. A ground atom the query asserts is now replaced by
+  *true* in the rest, and one it negates by *false*.
+- A module sees the values that the program importing it names below the
+  import: with ``h(x) :- d(x), (x == w)`` in a module, ``.import("m.dl")``
+  followed by ``w := 2`` gave all of ``d``.  A variable of the module with
+  the name of such a value is now the value, as it was with the ``:=`` above
+  the import.
+- A fact written again after a query counts once: with ``em(9)`` written
+  twice, a query between them, ``sum(x)`` gave 18.
+- A fact written in ``with nl.scope:`` goes with the scope: added to a
+  relation that existed before the block, it stayed after it.
+- An aggregate inside a tuple of a head is that of a group:
+  ``ans((n, count(k))) :- pet(n, k)`` counted the letters of each ``k``. In
+  the body of a rule, as ``(count(k) > 2)``, it is refused, with the
+  ``AGGREGATE`` form to write.
+- A constant of the session in the head of a rule is its value also beside an
+  aggregate or ``PROB``: with ``one`` = 1, ``ans(one, PROB) :- p(one)`` listed
+  every row of ``p``. A rule or query of a program with such a name in its
+  head and in its body gives a warning: it is no variable.
+- The name that an aggregate is applied to is a variable, also if it is that of
+  a constant of the session, in ``percentile(one, 50)`` and in the probability
+  ``h(x) :: max(one)`` as in ``max(one)``: with ``one`` = 1, both read only
+  the rows with the value 1.
+- A stored rule keeps its variables when the session gives a value to the name
+  of one later: with ``h(w, y) :- d2(w, y), d2(w, z)`` and then ``w := 2``,
+  ``ans(v) :- h(1, v)`` had no row.
+- The functions of the engines, as ``ucase`` and ``strlen``, are applied to
+  each value in the head of a rule, not to the column of a group.
+- A Python function annotated with single values, as ``inc(x: int) -> int``, is
+  applied to each value in the head of a rule: ``ans(g, inc(x)) :- d2(g, x)``
+  had an array in a cell. In ``AGGREGATE`` it is refused, and so is a function
+  without annotations that gives several values for a group.
+- The negation of a class or property in the body of a constraint
+  follows the option ``negation="open"`` of its ontology, as in a rule; it
+  was read as ``closed``.
+- A query with the negation of an atom that two constraints derive from each
+  other ends: ``ans(y) :- b(x), r(x, y), ~a(x)`` with ``(b(x)) -: a(x)`` and
+  ``(a(x), c(x)) -: b(x)`` did not, nor with ``~(a(x), c(x))``.
+- A constraint rewrites an atom of a query also when another atom of the same
+  predicate cannot be: with ``(d(x)) -: r(x, z)``, the query
+  ``ans(x) :- r(x, y), r(v, 8)`` lacked the rows of ``d``.
+- Two atoms of a query that share an unnamed value are rewritten as one also
+  beside another atom of their predicate, as in
+  ``ans(x, u) :- r(x, y), r(u, y), r(v, 8)``, which lacked the rows of ``d``.
+- A query with an atom that it does not need, as the ``m(x)`` of
+  ``ans(y) :- c(y), m(x), m(u)``, or that a constraint makes so, has all its
+  rows: with ``(d(x)) -: k(x, v)`` and ``(k(x, y)) -: m(y)`` it lacked them.
+- A constraint with a repeated unnamed value, ``(d(x)) -: t(x, z, z)``,
+  gives the rows of ``t(x, y, y)``; it gave none.
+- A rule with a tuple in its head, ``q((1, x)) :- r(z, y), d(x)``, reads
+  the predicates of constraints; it gave no row.
+- Several probabilistic facts of a predicate that has a relation are refused,
+  as a single one is: ``0.4::p(2)`` and ``0.3::p(3)`` replaced the facts ``p``
+  had from an earlier program. They add to a single fact written before.
+- A constraint gives all its rows to a query with a variable named as one that
+  the rewriting makes, as the ``x2`` of ``r(u, y), r(v, w), e(x2)`` with
+  ``(d(x)) -: r(x, z)``, and so does one with such a pair of variables, as
+  ``(t(x, x1)) -: g(x, x1, z)``, which gave none.
+- ``.ontology`` prints the warnings of each load, as of an axiom that is not
+  read, as notes, as those of a program; only the first load gave them.
+- In the REPL, the probabilistic facts given with a query are local to it, as
+  its rules are: ``0.5::p(1)`` and ``0.4::p(2)`` with a query left a relation
+  ``p`` of two columns.  After ``.drop p``, for a ``p`` with probabilistic
+  facts, every query failed.
+- With ``(r(x, y)) -: a(y)`` and ``(a(y), s(x)) -: r(w, v)``, and no facts of
+  ``r`` or ``a``, a query of ``a`` has no row; it raised a
+  *ForbiddenRecursivityError*.
+- A constraint of a predicate that also has a rule is applied: with
+  ``(d(x)) -: c(x)`` and ``c(x) :- e(x)``, a query of ``c`` gave the rows of
+  the rule only.
+- So is one of a predicate that is the result of a ``PROB``: with
+  ``w(x, PROB) :- p(x)`` and ``(e(x, v)) -: w(x, v)``, a query of ``w`` was
+  refused, and ``solve_all`` lacked the rows that a rule reads in it.
+- A constraint that reads the relation of another constraint is applied, as
+  ``(has(x, z)) -: g(x)`` after ``(d(x)) -: has(x, z)``; it gave no row.
+- An aggregate over a predicate of a constraint reads a value once per
+  binding of the body, as over one of a rule: ``sum(x)`` took equal values
+  once.
+- A predicate with a rule whose head has a constant, as ``r(x, k) :- d(x),
+  (k == 'a')``, and others is queried with all its rules; one with a negated
+  atom of ``k`` was refused.
+- An aggregate without a variable in a condition, ``x > count()``, or in
+  ``EXPECT[count(); ...]``, is refused with a message that names it; it
+  counted 0.
+- An aggregate of an expression, ``sum(x * two)``, ``max(inc(y))``, reads the
+  constants of the session, the functions added from Python and the equalities
+  of the body; it gave wrong sums or an error.
+- A computed value or comparison, ``(y + u > 2)``, over a predicate of a
+  constraint is read also when the constraint leaves one of its variables
+  without a value; it gave an ``UnboundVariablesError``.
+- The probability of a negated predicate whose rule has a negation, ``~v(1)``
+  with ``v(x) :- d(x), ~exists(z; p(z))``, is that of the union of the events,
+  not their sum: it could be too high, above 1 too.
+- ``PROB`` of a conjunction of six negated conjunctions, as
+  ``~b('x', 'd1'), ..., ~b('y', 'd3')`` with ``b(g, d) :- te(d, g), rel(d)``,
+  raised a *RecursionError*: it is lifted, as 1 minus the probability of their
+  union. A lifted solver that recurses too deep on a query leaves it to the
+  next solver.
+- ``PROB[a(1), ~v()]`` with ``v() :- ~exists(x; q(x), c(x))`` and two rules of
+  ``c`` over two outcomes of a choice gave no row, also behind more negations:
+  the outcomes were taken as true together.
+- ``PROB`` of an exclusive or of two events on its own,
+  ``PROB[((a() & ~b()) | (~a() & b()))]``, is lifted, as the sum of the
+  probabilities of the two sides: model counting solved it, in time and
+  memory exponential in the facts.
+- Model counting builds its decision diagram over the facts of the lineage of
+  the query only, facts conjoined in it next to each other: a query over two
+  events sharing facts, as their exclusive or, took time and memory
+  exponential in the facts.
+- An event that asserts an atom and its negation, ``PROB[v(), ~s(1)]`` with
+  ``v() :- s(1), ...``, has no row at once; a lifted solver could take long, or
+  decline it. A query that cannot be lifted is declined sooner.
+- ``PROB[~clear() // contact('ann')]`` with ``clear() :- ~exists(x; ill(x),
+  staff(x))`` and a rule of ``ill`` per outcome of a choice, as ``ill(x) :-
+  virus('flu'), contact(x)``, is lifted as a sum over the outcomes. It took
+  several seconds with two outcomes, and from three on was left to weighted
+  model counting.
+- The search for the variables that separate a query stops when there is none,
+  before it rewrites the query. ``PROB[nc(), u()]``, with ``u()`` a union of
+  three facts, ``nc() :- ~exists(z; c(z), r(z))`` and two rules of ``c`` over
+  two outcomes of a choice, took 94 s to be left to weighted model counting,
+  and now takes 2 s.
+- A recursive predicate with a rule whose condition is only a negated
+  probabilistic event, ``~exists(z; s(z), p('a'))``, has its rows; it gave
+  none.
+- A function on the columns of a deterministic relation, as a text filter,
+  inside a counted or a negated event is lifted; the query was declined.
+- ``rdf:type(x, k)`` with a class named by its label has the instances of
+  the subclasses also when another atom reads the class, as
+  ``rdfs:label(k, l)``.
+- A count in ``PROB[...]`` over a relation with more than
+  ``max_copy_variables`` other columns is lifted; it was declined.
+- A count in ``PROB[...]`` of an event with a condition on none of the
+  counted values, ``COUNT(x; a(x), exists(t; b(t))) >= 2``, is lifted; it was
+  declined.
+- Several named queries, ``ans[a](x)`` and ``ans[b](x)``, and ``solve_all``
+  read the instances that the files and ``rdf:type`` give a class, as a query
+  does; they had none. A class without instances that is given in a query,
+  ``p(x) // ex:Dean(x)``, has no row; it was an unknown symbol.
+- A count in ``PROB[...]`` of an event with a disjunction in a rule body, or
+  of a predicate with two rules, is lifted from one copy of the event; it was
+  declined. A ``|`` written inline in the counted event is not covered.
+- ``rdf:type(x, k), rdfs:label(k, l), (l == 'work')`` has the instances of the
+  subclasses, as with ``rdfs:label(k, 'work')``; it had only the types stated.
+  So has a class named in a module that ``.import`` reads.
+- In one of several queries, the variable of ``exists(k; r(x, k))`` is not the
+  constant of the session of its name.
+- A class named in ``rdf:type(x, k)`` by its label, or by its IRI in the atom,
+  ``rdf:type(x, <http://ex.org/Dean>)``, has the instances of the subclasses
+  also with several such atoms, in ``PROB[...]`` and the other brackets, on
+  each side of ``//``, in ``|`` and in ``~``. It had only the types stated.
+- ``rdf:type(x, <http://ex.org/Dean>) :- w(x, v)`` gives the class its
+  instances also when ``w`` is the result of a ``PROB``; it gave none. With
+  a ``w`` that nothing defines, it is an unknown symbol, as in any rule.
+- A class that a query, a rule or a constraint written in Python names by its
+  label has the instances of its subclasses, as in the text of a program.
+- ``why`` explains a row of a predicate with an aggregate and other rules
+  by a rule that gives this row, not by the aggregate when it does not.
+- ``exists`` in the body of a rule with a computed probability,
+  ``h(x) :: max(w) :- exists(g; ...)``, is solved, it was an internal error;
+  a probability computed by ``PROB[...]`` as that of a rule is refused with a
+  message.
+- A comparison of two constants in a query, ``~p(1) // (2 > 1)``, is a
+  condition; it was an internal error.
+- A negation of several atoms of which one has no variable, beside a
+  disjunction, as ``(d(x) | e(x)), ~(f(x) & g('a'))``, is computed; it was
+  refused with *the variable x of the head does not occur in the body*.
+- The probability of a rule where only an equality is left under an ``exists``,
+  as a rule ``s(z, 1) :- b(z)`` leaves in ``s(x, y), s(1, w)``, is computed; it
+  was an *AttributeError*.
+- ``EXPECT[...]`` can stand beside ``rdf:type(x, k)`` in a body, as
+  ``PROB[...]`` does; it was refused with *No match for EXPECT*.
+- ``contains(roi, v)`` with a region of the session can be used in a rule with
+  a probability or an aggregate; it was an internal error.
+- Constraints, facts, probabilistic facts, choices and ``:=`` are printed as
+  program text, not as expressions (in ``.datalog`` for example), and a ``\``
+  in a text is printed once, as it is written.
+- ``PROB[COUNT(...) == k]`` over a body with an ``|`` ends; ordering its
+  joins could go on without end.
+- ``ans(PROB) :- phi // psi`` with ``phi`` impossible has no row; it could be
+  an internal error.
+- A relation without rows can stand in a ``|`` of ``PROB[...]``, or with its
+  variables in both orders, ``v(x, y), v(y, x)``; it was an internal error.
+- ``add_probabilistic_facts_from_tuples([])`` and
+  ``add_probabilistic_choice_from_tuples([])`` add an empty relation, which a
+  query can use; they were an internal error.
+- A probabilistic choice whose rule has no row chooses nothing:
+  ``em(x) ^ 0.5 :- d(x), (x > 5)`` made ``~em(x)`` false.
+- ``solve_all()`` gives the predicates of the constraints that the rules
+  read; it failed with *Predicate not found*.
+- ``why`` explains a row built through a tuple; it failed with a
+  ``RecursionError``.
+- The probability of the value of an aggregate over a probabilistic relation is
+  refused with a message that names ``PROB[COUNT(...) == k]`` and
+  ``EXPECT[...]``; it gave no row, or the probability 1 to its negation.
+- An answer of probability 0 has no row, whichever solver answers: weighted
+  model counting gave a row of probability 0, as for ``ans(PROB) :- ~q('a')``
+  where ``q('a')`` has probability 1 or in recursive programs, that rules,
+  counts and means over the answer then used.
+- The rules of a program can be in any order. A rule over a predicate defined
+  on a later line, as ``ans(n) :- AGGREGATE[](q(x) @ count(x)) = n`` before the
+  rule of ``q``, warned that ``q`` is not defined, and the assistant refused
+  the program.
+- In ``PROB[exists(x; a(x)) // b(x)]``, and with the ``exists`` as what is
+  known, the ``x`` outside of the ``exists`` was taken for the one inside, so
+  the probability was that of ``exists(x; a(x), b(x))``. They are two variables.
+- The error for a probabilistic atom outside ``PROB[...]`` writes each query to
+  use instead once, also when the atom is inside ``PROB[...]`` too.
+- A probabilistic query over only deterministic atoms that hold, as
+  ``PROB[d('a')] = p`` or a condition ``p(x) // exists(z; d(z))``, failed with
+  *unhashable type*.
+- A constant of the session, as ``nl.add_symbol(1, name="one")``, is its value
+  inside ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM`` and ``REL_RISK`` too,
+  under ``|``, ``~`` and ``~exists``, in the body of a constraint, and in a
+  query of one atom of ``NeurolangPDL``, also where the head names it.
+  ``ans(u, one) :- PROB[p(one)] = u`` listed every row of ``p``,
+  ``EXPECT[COUNT(x; p(x, one))]`` counted all of them, and
+  ``PROB[COUNT(x; p(x)) >= one]``, ``d(x), ~exists(y; e(x, y), (y > one))``
+  and the query ``ans(x, one) :- d(x)`` were refused.
+- ``w := 0.3`` gives ``w`` its value, as ``add_symbol`` does, in the whole
+  program and the later ones, and ``f(x) := x + 1`` its function: they were
+  read and ignored, so that ``w := 3`` with ``ans(x) :- d(x), (x == w)`` listed
+  all of ``d``. A constant of the session can be the probability of a fact or a
+  choice, ``w::p('a')``.
+- Rules printed back as Datalog keep the parentheses of their arithmetic
+  (``x * (x - 1)`` was printed as ``x × x − 1``), and write ``**`` and
+  tuples as such, not as ``⟨pow⟩`` and ``⟨tuple_literal⟩``.
+- The Datalog printer writes ``PROB``, ``PROB[COUNT(x; ...) >= k]`` and
+  ``REL_RISK`` of a rule body as Datalog, and ``COUNT`` of an ``EXPECT``:
+  it wrote their internal representation.
+- A variable that ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM`` or
+  ``REL_RISK`` shares with a disjunction, an ``exists``, a negation or an
+  expression of the body, as in ``ans(w) :- PROB[p(x)] = w, (m(x) | k(x))``,
+  now groups; it was projected, which gave a wrong value or an error.
+- ``PROB[COUNT(x; a(x)) θ k]`` without a group variable gave no row when
+  ``a`` had no possible row; the count is then 0.
+- Weighted model counting failed with a ``ZeroDivisionError`` on a choice
+  whose last options have a probability of 0, or a very small one.
+- ``PROB[2 <= COUNT(x; a(x))]`` is ``PROB[COUNT(x; a(x)) >= 2]``, for
+  any comparison: it failed with a *NeuroLangPatternMatchingNoMatch*. The
+  aggregate ``count`` in its place, which failed with a ``TypeError``, is
+  refused with an error that says to write ``COUNT``.
+- ``PROB[COUNT(x; a(g, x)) θ k]`` has no row for a group of probability 0,
+  as ``PROB``; it had one for ``<``, ``<=``, ``==`` and ``!=``, not for
+  ``>=`` and ``>``.
+- A count without its event inside the event of ``PROB``,
+  ``PROB[(COUNT(x) >= 2) // a(x)]`` or ``PROB[a(x), COUNT(x) >= 2 // b]``, is
+  refused when read, with the form to write, ``PROB[COUNT(x; a(x)) >= 2]``: it passed the check of the query and
+  failed with an internal error when solved.
+- A query with an aggregate in its head and ``PROB`` in its body, as
+  ``ans(count(x)) :- PROB[a(x)] = p``, failed with
+  *WrongArgumentsInPredicateError*.
+- A probabilistic query over a disjunction of an equality and a
+  comparison, as ``(g == 'A' | g > 'B')``, failed with an empty
+  ``NotImplementedError``.
+- ``PROB[COUNT(y; ...) >= k]`` over a disjunction guarded by an atom with
+  a variable of its own, as ``rs(y, u), (y == 'a' | y > 'a')``, failed with
+  a ``KeyError``: that variable is now renamed apart in each copy.
+- Memory no longer grows with every query: the compiled Python function of
+  an expression was stored in a module, which kept alive all it used, such
+  as the whole weighted model counting solver and its diagrams.
+- With the polars backend, ordinary weighted model counting queries failed,
+  at first with *'RelationalAlgebraFrozenSet' object has no attribute
+  'rename_columns'*: the columns of an unnamed set are now positions, as with
+  pandas, and the union and the null replacement of columns of objects work.
+  Queries over empty or recursive predicates can still fail with polars.
+- A constant before a repeated variable, as ``e('a', x, x)``, compared the
+  wrong columns and could give wrong rows.
+- A power of a negative number or of a negated variable, as ``(-2) ** x``,
+  lost its parentheses and was computed as ``-(2 ** x)``.
+- The error of a value computed from the ``PROB`` of a head, as in
+  ``ans(PROB * 2) :- p(x)``, says to compute it in the body,
+  ``ans(v) :- PROB[p(x)] = u, (v == u * 2)``, not that the variable ``PROB``
+  is missing from it.
+- A repeated variable around a constant, as ``e(x, 'a', x)``, raised a
+  ``RecursionError``.
+- A probabilistic query over a rule with a disjunct that is always false,
+  as with ``~exists(y; p(y))`` for a non-empty ``p``, could fail with
+  *Symbol should be a free variable on the predicate*.
+- A query that simplifies away the variable of a quantifier in an
+  inequality or a ``forall`` could fail with *Symbol should be a free
+  variable on the predicate*.
+- The body of ``exists`` reads as that of a rule: a disjunction needs no
+  parentheses, ``exists(z; a(z), b(z) | c(z))``, and ``&`` is accepted; both
+  were syntax errors.
+- Error messages name what was written: an unknown aggregate by its name, an
+  unsafe formula as Datalog text, and a predicate lost by a rewriting of the
+  engine is reported as an internal error (``LostPredicateError``), not as an
+  undefined symbol of the program.
+- A name that is not a function, applied in an expression, as ``g`` in
+  ``(z == g(x))``, raises an error that names it, also if it is a relation. It
+  was a ``TypeError`` or another internal error, and the comparison was
+  ignored when nothing used ``z``.
+  Only the rules a query uses are checked, or all of them with
+  ``solve_all``.
+- A syntax error shows what the program has at that place and what may stand
+  there, *a name*, *a number*, ``')'``, not the terminals of the grammar
+  (``Token('SUCC_INNER', 'st) ')``, ``CMD_IDENTIFIER``).
+- ``st``, ``ans``, ``exists`` or ``AGGREGATE`` used as a name, as in
+  ``st(x) :- d(x)``, is said to be a reserved word by the syntax error.
+- With the pandas backend, the union, the intersection and the equality of
+  two relations failed with a ``ValueError`` when a column held text in one
+  and nulls only in the other; the null stays a null.
+- A program may give a predicate both facts and rules, as
+  ``under('c1'). under(c) :- sub(c, p), under(p).``, which failed with *has
+  been previously defined as Fact*.  Facts and rules in separate programs are
+  still refused; this error and the ones of different numbers of arguments
+  now name the predicate and say what to write.
+
+- A probabilistic query on a recursive program fails at once with a
+  ``RecursiveProgramError`` (an ``UnsupportedProgramError``) naming the
+  recursive predicates, instead of after walking the rules down to the
+  recursion limit.
+
+- A rule was refused as *not safe range* when a variable not in its head was
+  in one disjunct only, as ``y`` in ``r(x) | e(x, y)``; it is existentially
+  quantified in that disjunct.  A rule with an aggregate in its head is still
+  refused.
+- A quantified name used again outside its quantifier could give wrong
+  rows, and ``~exists`` over a non-empty relation was ignored in ``PROB``
+  rules.
+- ``AGGREGATE[g](body @ f(x)) = n`` groups by ``g`` also when the head does
+  not have it, and a constant result, as ``= 3``, selects the groups; both
+  were ignored. A variable of the brackets that the body does not bind is
+  refused, as is one of the head that is neither in the brackets nor the
+  result, which was added to the groups, and a computed result, as
+  ``= n + 1``.
+- An aggregate over a body with an ``exists``, as
+  ``ans(sum(x)) :- exists(g; d(g, x))``, read ``x`` once per ``g``: it reads
+  each ``x`` once.
+- A predicate defined with a repeated head variable, as ``p(y, y)``, beside
+  another rule could lose rows.
+- The body of a constraint was not read as the body of a rule. A comparison,
+  as in ``(d(x), (x > 1)) -: c(x)``, or an ``exists`` or a negation in it
+  made the constraint be ignored or raised an error. A body that is not only
+  atoms is now a rule and a constraint of one atom, and a query on a
+  probabilistic predicate outside ``PROB`` no longer raises an
+  ``AttributeError`` when a rule or constraint it uses has a comparison.
+- ``NeurolangDL`` refuses a constraint, which it ignored; ``NeurolangPDL``
+  applies them.
+- A tuple of constants was compared element by element with the rows of a
+  relation, so that ``(y == ('z', 'w'))`` could keep every row of ``y``, and
+  was refused or gave wrong values in other queries.
+- A constraint with an expression inside an atom, as ``n(x, x + 1)``, raised
+  ``KeyError``: it is now refused with a message.
+- A tuple holding variables, as ``x == (y, 'b')`` or ``t((y, 'b'))``, never
+  matched, or raised.
+- An expression inside an atom, as ``n(x, x + 1)``, raised errors or gave
+  wrong rows: it is now rewritten to ``n(x, w), w == x + 1``.
+- A probabilistic query with such an expression in one disjunct only, as
+  ``q(x), (r(1, x + 1) | q(1))``, was refused.
+- A negated formula whose variables an equality binds, as in
+  ``~bad(x), (x == 1)``, was refused, also with ``PROB``, and so was a
+  negated group of negations, as ``i(x), ~(~a(x), ~b(x))``.
+- ``count()`` in the head of a rule or a query, which gave 0 for each group,
+  is refused, as are ``sum()``, ``max()``, ``min()``, ``mean()``, ``avg()``
+  and ``std()``: write ``count(x)``.
+- ``PROB`` of a rule with ``contains`` failed.
+- Lifted inference could give wrong probabilities for a negation with a
+  variable bound outside of it, as ``t(x), k(s), ~n(s, x)``.
+- The probability of a fact or a choice may be an integer or constant
+  arithmetic: ``1::p('a')`` failed unless another fact of the predicate had a
+  decimal one, and ``1/3::p('a')`` always. So may, in tuples given from
+  Python, the integers and the floats of numpy. A choice may have a single
+  fact, ``1 ^ p('a')``.
+- A fact without a probability, as ``p(0.5, 'b')``, added to a probabilistic
+  relation or a choice given by several facts or from Python is refused; it
+  was taken as a row, ``p('b')`` of probability 0.5.
+- A variable that only occurs in negated formulas, as ``y`` in
+  ``v(x), ~t(x, y)``, is now refused when the rule is written, not when it
+  is solved, and also with ``PROB``, that gave an answer.
+- A conditional probability ``PROB[a // b]`` gave ``nan``, ``inf`` or a
+  value where ``b`` is impossible: it now has no row.  When ``b`` has a
+  negation, it is impossible up to a probability of
+  ``min_condition_probability`` in ``[PROBABILISTIC_SOLVER]``.
+- A probability outside of [0, 1], or a NaN, in a probabilistic fact, rule or
+  choice, as ``1.5::p('a')`` or ``h(x) :: 2 * w :- b(x, w)`` for a ``w`` of
+  0.8, raises a *MalformedProbabilisticTupleError* naming the predicate and
+  the value; it was used as it was, or its tuple dropped.
+- A query with a negation alone as a disjunct, as ``~r('a') | r('b')``,
+  failed with an ``AttributeError``.
+- A probabilistic query with a negated subquery of many disjuncts could
+  never finish in the lifted solvers, which now decline it, so that model
+  counting answers it.
+- A session symbol in the body of a rule with aggregates or ``PROB`` is now
+  replaced by its value, where ``(x == k)`` was silently ignored.
+
+- A condition on ``log(x, 2)`` was computed as one on ``log(x)``, and one on a
+  text with a new line failed.
+- A ``%`` in a name in backticks, as ```a%b`(1)``, was read as the start of
+  a comment, and the program did not parse. The terminal, the REPL page and
+  the documentation no longer colour it, nor one in an IRI, as a comment.
+
+- Equalities between variables, two equalities of one variable and false
+  conditions such as ``(1 == 2)`` could be ignored or drop a relation.
+- With the pandas backend, since 0.1a22, a natural join on a unique key
+  was slower, and held copies of both relations, when the column it added
+  was of text or of another type that is not a NumPy one.
+- A constant in the head of a query, as ``ans('found', x) :- d('a', x)``,
+  failed with an ``AttributeError``: the answer has a column with it.
+- A constant beside ``PROB`` in the head of a rule or a query, as
+  ``ans('a', PROB) :- p('a')``, was refused.
+- A variable repeated in a head beside ``PROB`` or an aggregate, as
+  ``ans(x, x, PROB) :- p(x)``, or in a query over a rule, failed with a
+  ``ValueError``.
+- An ``AGGREGATE`` whose result is read by an aggregation of the head, as
+  ``q(n, count(g)) :- AGGREGATE[g](d(g, x) @ sum(x)) = n``, gave wrong rows.
+- A probabilistic query true in every possible world, as
+  ``ans(PROB) :- kn(1)`` over a deterministic ``kn``, failed.
+
+**Performance:**
+
+- ``[PROBABILISTIC_SOLVER] max_cycle_breaking_states`` (0, off, by
+  default) breaks the cycles of a recursive component of linear rules that
+  exactly one formula refers to, as one pair of the paths of a cyclic graph,
+  as ProbLog does, rather than taking every atom of the component to its
+  least fixpoint, if it has at most that many states. It is much faster on
+  dense graphs (solve time of one pair of the complete graph of 8 nodes: 3 s
+  instead of 38 to 43 s) and slower on others (solve time of every atom of a
+  grid of 4 by 4 nodes with its edges both ways: 2.0 to 2.3 s instead of
+  0.18 to 0.34 s; times measured on a loaded machine); see
+  :ref:`recursive-predicates`.
+
 **New features:**
+
+- A bracket is compared directly: ``PROB[a(x)] > 0.3`` is
+  ``PROB[a(x)] = p, p > 0.3``, with any comparison, on either side and
+  between two brackets, for ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM``
+  and ``REL_RISK``. An ``x`` that cannot happen has no probability, and no
+  row in ``PROB[a(x)] < 0.3``. A variable cannot be named as a bracket on the
+  right of a comparison, ``x > PROB``, as it could not on the left.
+- ``AGGREGATE`` is joined with the other conjuncts of a rule, and compared
+  directly: ``ans(g) :- r(g), AGGREGATE[g](d(g, x) @ sum(x)) > 3``; it was
+  the whole body. A variable inside its parentheses, not in its brackets,
+  that is used elsewhere in the rule is refused.
+- A body of negations only, as ``ans(PROB) :- ~q('a')`` or
+  ``~exists(x; q(x), p(x))``, is lifted when it is non-repeating and
+  hierarchical; it was left to weighted model counting (see
+  :ref:`probabilistic-lifting`, *Planning non-repeating queries*).
+- A variable that several ``PROB``, ``MARG``, ``EXPECT`` or ``REL_RISK`` of one
+  rule project, each its own, and that the rule has nowhere else, is warned
+  of, as ``x`` in ``ans(u, v) :- PROB[p(x)] = u, PROB[q(x)] = v``; the answer
+  is the same. Statistics of one event, as those of a variance, are not.
+- ``PROB[COUNT(x; a(x)) θ k // COUNT(x; a(x)) θ' k']``: the probability
+  of a count knowing a comparison of the count of the same event.
+- A comparison in a rule body needs no parentheses: ``a(x, y), x - y > 1``.
+  They are still needed after ``~`` and on a side of the ``//`` of a rule.
+- Tuple patterns: ``t((y, z))``, and ``x == (y, z)`` with ``x`` bound, give
+  ``y`` and ``z`` the elements of the pairs; other values do not match. With
+  its variables bound, a tuple is built, also in the head of a rule. In a
+  constraint it is refused, as is, in the query builder, one with a variable
+  local to ``|`` or ``exists``. With the polars backend, which stores tuples
+  as lists, they are neither taken apart nor compared.
+- ``PROB[COUNT(x; ...) >= k]`` of values listed in the program, as one rule
+  per value (``v('a') :- ...``, ``v('b') :- ...``) or a disjunction
+  (``g == 'a' | g == 'b'``), is lifted; a disjunction of values is no longer
+  bounded by ``max_unlifted_count`` (see :ref:`probabilistic-lifting`,
+  *Rules which differ by a constant*).
+- A tuple on the left of ``==`` or ``!=`` may start with a variable, as in
+  ``((y, 'b') == x)``, which the parser rejected.
+- The documentation has a :doc:`benchmarks` page with the history of the
+  timings of ``master``, which now include probabilistic queries solved by
+  lifted inference and by weighted model counting.
+- Probabilistic queries on recursive predicates, as the paths of a graph of
+  probabilistic edges, are solved by weighted model counting, as ProbLog does:
+  ground once, then solve each strongly connected component of the ground
+  program by its least fixpoint on the diagrams (see
+  :ref:`recursive-predicates`).
+
+- Live SPARQL endpoints: a request is asked again as a GET after a status of
+  ``get_statuses`` (405, 415), for an endpoint that does not read the form
+  POST.
+
+- Live SPARQL endpoints: an ``ontologies`` entry may define relations with
+  ``templates``, a name and a SPARQL graph pattern of ``?v0``, ``?v1``...
+  (the columns), for what is no single class or property: Wikidata's entity
+  search (a ``SERVICE wikibase:mwapi``) gives the items a text names in one
+  request, so that an assistant need not guess a ``Q`` identifier.  A
+  template is asked with its constants in ``VALUES``, alone or as a group
+  joined with the other live atoms in one ``SELECT`` (its ``iris`` columns
+  count as IRIs for the join; never batched, closed or pushed in a
+  negation), its ``required`` columns must be bound (else it is asked alone
+  and the error says what to bind), and its variables count as bound for a
+  closure once they are.  Only a trusted entry has templates: an engine's
+  ``ontologies``, or the preset of the server's admin console for the
+  endpoint's address; the REPL's ``.ontology`` has no option for them.  The
+  assistant's ``describe`` says the text of a search is a constant to give,
+  ``search_values`` on a template searches its required columns, and a
+  refusal shows the endpoint's own error.  A *Wikidata* preset (twelve
+  ``wdt:`` properties and ``wikidata_search(text, entity)``) joins the Bgee,
+  Uberon and MeSH ones; the documentation of a live property takes the
+  labels of the triples of its CONSTRUCT first.
+
+- Live SPARQL endpoints: the transitive closure of a live property of IRIs
+  defined by the two rules ``T(x, y) :- p(x, y)`` and ``T(x, z) :- p(x, y),
+  T(y, z)`` (or ``T(x, y), p(y, z)``) is asked as the property path
+  ``?x <p>+ ?y``, in one request: a recursive class hierarchy (Wikidata's
+  ``wdt:P279``, ``rdfs:subClassOf``, MeSH's ``broaderDescriptor``) is no
+  longer read whole nor round by round.  A closure with neither end bound is
+  an error that says to bind one (``path_unbound: allow`` asks it anyway);
+  ``paths: false`` leaves the rules alone.
+
+- Live SPARQL endpoints, etiquette towards public ones (Wikidata, DBpedia):
+  a reply with as many rows as the endpoint's cap (``row_cap_header``,
+  ``X-SPARQL-MaxRows``) is an error, no longer a truncated answer taken for
+  whole; the ``User-Agent`` (``user_agent``) names NeuroLang and the entry
+  may change it; a 429 or 503 with a ``Retry-After`` is waited for
+  (``retry_after_max``) and asked again (``retries``); a join falls back to
+  its atoms only if the endpoint refuses it (an HTTP status of
+  ``refused_statuses``: 400, 413, 414, 422, 500, as Virtuoso and Blazegraph
+  reject a heavy query), or answers more than ``max_rows``, not on a timeout,
+  a dropped connection or a 429 or 503, which would spend its budget again.
+  A refused query of ``fetch_triples`` (400...) is now a ``QueryRefused``,
+  a ``ValueError``, instead of an ``HTTPError``.  A ``Retry-After`` that is
+  a date, negative or not finite is not waited for.
+
+- Exact test of a term corrected over the whole brain, in the
+  ``coordinate_meta_analysis`` engines: the builtin
+  ``hypergeometric_pvalue(x, total, successes, draws)`` is Fisher's one-sided
+  p-value, the null of the label permutations in closed form, with no floor
+  (``fdr_adjust`` for the false discovery rate, the default as in
+  Neurosynth; Bonferroni for the stricter family-wise error).  It rounds
+  its counts and takes columns, with no per-row call.  The permutation
+  option is the minP of Westfall and Young (1993): the statistic is
+  ``-log`` of that p-value, and ``gpd_fit`` and ``gpd_pvalue`` fit a
+  generalized Pareto tail of the maxima (the facts ``gpd_tail_fraction``
+  and ``gpd_min_exceedances``, the 250 of permApprox, so ``B`` of 2500 or
+  more; the empirical p-value is kept below) so that p-values go under
+  ``1 / (B + 1)`` (Knijnenburg et al., 2009; Winkler et al., 2016; Peschel et
+  al., 2026).  The rules are in ``doc/tutorial_neurosynth_tests.rst``.
+
+- Query assistant: the syntax reference says how to ask about the element a
+  probabilistic choice picks: name it with the choice, and write what is known
+  of it after ``//``, not in the event. The reference is now of the language
+  alone, the same for every dataset: its examples have no neuroscience, and
+  what is particular to a dataset is in the ``assistant_guidance`` of its
+  engine.
+- A condition after ``//`` without any probabilistic atom, which changes no
+  probability, is warned of, and so is a variable that ``EXPECT`` sums and that
+  its condition has too, which conditions each term on its own value.
+- ``PROB[COUNT(x; a(s, x)) >= 2 // chosen(s), c(s)]`` and the ``EXPECT`` of
+  a count accept a projected variable that the event shares with what is
+  known: it is the same ``s`` in both, as in ``PROB``.  It was refused.
+- Query assistant: corrected maps of a term.  The ``neurosynth`` bank has two
+  examples, a map controlling the false discovery rate (the default) and one
+  corrected for the family-wise error (Bonferroni, when asked), by the exact
+  test ``hypergeometric_pvalue``, and the guidance asks for these rather than
+  a permutation test.
+
+- ``pvalue_zscore(p)``, the z-score of a one-sided p-value (the normal quantile
+  of ``1 - p``, exact in the far tail), in the ``coordinate_meta_analysis``
+  engines, so that a query does not write an approximation of it; the
+  ``neurosynth`` bank has a corrected map of a concept by its definition
+  that returns the z-score, and the guidance asks for the text carried as
+  the first argument ``q`` of the probabilistic rules, with the condition
+  ``similar_study(q, s) & selected_study(s)`` inline (several times faster
+  than conditioning on a rule of the query).
+
+- Benjamini-Hochberg adjusted p-values in the ``coordinate_meta_analysis``
+  engines: the aggregation ``fdr_adjust(p)`` and the columnwise
+  ``fdr_adjusted(table, p)`` give each voxel its adjusted p-value
+  (Benjamini and Hochberg, 1995), at most alpha for the voxels that
+  ``fdr_threshold(p, alpha)`` keeps; the false discovery rate block of the
+  exact-test tutorial returns it, and so does the ``neurosynth`` example of
+  the query assistant (``p_fdr``), whose guidance says so.
+
+- Permutation (minP statistic) maps of a term, corrected for the family-wise
+  error over the whole brain: the ``coordinate_meta_analysis`` engines
+  declare the template ``perm_studies`` (100 replicates of
+  ``selected_study``) and the tie tolerance
+  ``fwe_tie_tolerance``, and ``RESAMPLE[perm_studies, n_T](p_a(i, j, k, x)) =
+  b`` gives the label-permutation null of ``p_a_given_t`` for a term of
+  ``n_T`` studies (Nichols and Holmes, 2002).  The cost
+  and the rules are in ``doc/tutorial_neurosynth_tests.rst``.
+
+- ``RESAMPLE[name, size](pred(x)) = b`` writes the size of a subsample in the
+  query: an engine declares the template ``add_resampling(name, choice,
+  scheme="subsample")``, and each size used, such as the number of studies of
+  a term, draws its replicates once, kept for the next query of that size.
+  ``resampling_options`` keeps the options of every resampling.
+
+- ``add_resampling(..., scheme="subsample", size=k)`` draws replicates that
+  keep ``k`` outcomes of the choice, without replacement, and weight the
+  others 0: with the uniform choice of a study and ``k`` the number of
+  studies of a term, ``RESAMPLE`` computes the label-permutation null of
+  ``P(hit | term)`` (Nichols and Holmes, 2002).  Subsets of different sizes
+  drawn with the same seed are nested: each size is a valid null for its own
+  set, but the replicates of two sizes joined on ``b`` are not the
+  permutation null of a contrast.  ``RESAMPLE`` over a choice of one
+  column, such as ``selected_study``, is about 40% faster.
+
+- Ontologies: ``owl:equivalentClass`` (both directions for ELI class
+  expressions), ``owl:intersectionOf`` with any members in any order and
+  ``owl:propertyChainAxiom`` are read, as are ``rdfs:subClassOf`` axioms
+  whose left side is an ELI class expression, as ``∃S.T ⊑ U``.
+
+- Live SPARQL endpoints: a text is bound in ``VALUES`` as an ``xsd:string``
+  and a literal of each of ``text_languages``, no longer also as a plain
+  literal (the same term in RDF 1.1): the NLM's MeSH endpoint answered a
+  ``VALUES`` with both after 30 s, empty.  ``graphs`` (the ``FROM`` of the
+  query of the entry, if it gives none) names the graphs the live queries
+  read; the *MeSH* preset reads its current release, ``<http://id.nlm.nih.gov/mesh>``,
+  not one copy of every descriptor per year.
+
+- The REPL page's *SPARQL endpoint* form has a *Recent endpoints* menu: the
+  endpoints loaded without error, each with its query, records and file name
+  (none for a live load), description and *Live* box, kept in the browser (``history.endpoints`` of
+  ``settings.yaml``); choosing one refills the form, for *Load* to load it
+  again, and *Forget* removes it.  The form shows its default query in the
+  box; with *Live* checked the query is required and *Records* is hidden (the
+  server's ``max_rows`` caps a live relation's rows).
+- The REPL page's *SPARQL endpoint* form has a *Preset* menu, filled from
+  ``sparql.presets`` of ``settings.yaml``: choosing one fills the endpoint,
+  query, description and *Live* box, as a recent endpoint does.  Three are
+  given: Bgee (gene expression), Uberon (Ubergraph, with the BFO relations)
+  and MeSH (NLM medical subject headings), all loaded live.  A REPL server's
+  admin console lists them in its *SPARQL endpoints* section, where the
+  admins edit the presets (label, address, query, description, live); the
+  page's menu shows that list, and the address of a preset is an endpoint
+  that the sessions of a confined server may ask.  An endpoint that answers
+  RDF/XML as ``text/plain`` (MeSH's) is read as RDF/XML (``xml_starts`` of
+  ``sparql_endpoint.yaml``).
+- ``.ontology … --description TEXT`` tells the query assistant what an
+  ontology is about: the text, on one line and cut at
+  ``ontology.description_chars`` characters, ends the ontology's line of the
+  schema the assistant reads. The SPARQL endpoint form has a *Description for
+  the assistant* field that adds it to the statement it runs.
+- Live SPARQL endpoints: the IRIs and texts of a rule body are bound in
+  ``VALUES`` (a text as a plain literal, an ``xsd:string`` and a literal of
+  each of ``text_languages``), which the endpoint finds by index.  Each
+  query is logged (``log_level``), and the REPL shows it in the log of its
+  query: endpoint, rows or refusal, time and text (at most
+  ``log_characters``).  The live relations the rules read without
+  constants are asked together, ``batch_iris`` IRIs in a ``VALUES`` per
+  query (``rows_of_source``), not one query each.  The chase skips a rule
+  one of whose positive atoms reads a relation with no rows (Ubergraph:
+  the label query of Uberon from 321 s to 12 s, a class with 727
+  subclasses from 245 s to 2.6 s).
+- Live SPARQL endpoints: the live atoms of a rule body that read one
+  endpoint are asked in one ``SELECT DISTINCT`` of their join, on the
+  variables that are IRIs in both atoms they join (a subject, or the
+  value of a property declared ``owl:ObjectProperty``; never a literal),
+  instead of one query each joined here
+  (``OnDemandRelationalAlgebraSet.rows_of_plan``, ``PushToSources`` in the
+  chase).  A comparison with a constant is in that query too, as a
+  ``FILTER`` of the literals SPARQL compares as NeuroLang does, and a
+  negated atom, as a ``MINUS`` (of its join with the body, or of itself if
+  it has the body's variables, all IRIs).  A join that the endpoint
+  rejects or does not answer in time is asked atom by atom; the log of the
+  query says why a part of a body is not asked in one query.  The constant
+  of each atom is bound in ``VALUES`` (a text as the literals of
+  ``text_languages``), so that an entity named by its label is found by
+  index: ``label(t, 'temporal lobe'), part_of(c, t), label(c, l)`` on
+  Ubergraph in 0.6 s.
+- Live SPARQL endpoints: the text functions of the engines are in the query
+  too, as a ``FILTER`` of the text of an IRI or of a literal that is a text
+  (``STR``): ``str_contains``, ``strstarts``, ``strends`` and ``regex`` of
+  a column and a text, and ``strlen`` of a column compared with a number
+  (only ``>`` and ``>=``, as an endpoint's length is never less than
+  Python's), alone on an atom or in a join; ``lcase`` and ``ucase`` are
+  in the query as a pre-filter, as listed in ``loose_text_functions`` of
+  ``sparql_endpoint.yaml`` (an endpoint may map the case of some letters
+  otherwise than Python: ``[]`` pushes none), their rows filtered here too; the rows the endpoint
+  cannot judge are kept and filtered here, so that the answers are those of
+  Python.  A ``regex`` is asked only if Python and the endpoints read it
+  alike (characters, flat classes, groups, ``|``, repetitions and ``^``: no
+  ``.``, ``$``, flags or escapes).  A comparison of two
+  columns is a ``FILTER`` too, for two integers.  The genes of an anatomical
+  class named by its label, those whose IRI contains a text, on Bgee in
+  0.7 s.
+- Live SPARQL endpoints: a bind join.  A live atom without constants
+  whose variable another atom of the body binds to at most
+  ``[CHASE] bind_rows`` values (1000, a disjunction of constants, facts,
+  a derived relation, a live atom with a constant, asked first) is asked
+  for those values only, in ``VALUES``: ten gyri by label on Bgee in 0.7 s,
+  instead of every label refused at ``max_rows``; the genes expressed in a
+  gyrus named by its label, under a condition of a function, in 1 s.
+  Magic sets no longer takes a relation read on demand, which holds no rows
+  until it is asked, for a small relation binding the query's variables:
+  the query answered nothing without asking.  An aggregation rule is
+  evaluated as a ``GroupByAggregation`` of the plan of its body; a ``count``
+  of live relations of one endpoint is asked as a ``GROUP BY`` of the text
+  of the terms, when all are IRIs or texts (else the rows are asked and
+  counted here).
+- Documentation: *Live SPARQL: how a rule body becomes a query*
+  (``sparql_pushdown``) explains how ``PushToSources`` and ``SparqlPattern``
+  translate a plan of live relations to one query, what is refused, and
+  why the answers equal NeuroLang's.
+- The query assistant is told once to write the label of a live relation in
+  a comment on the line of its atom (with an example), not at every query
+  that reads it, and the label of an IRI of a query is asked of an endpoint
+  once for a live relation, not at each query.
+- Live SPARQL endpoints and the assistant: a live relation is listed with
+  its columns, of kind ``live`` (not as a relation of no column and no
+  rows), described as one whose query gives some arguments, and
+  ``search_values`` on it asks its endpoint for the facts with that exact
+  value (a whole text or an IRI, also between ``<`` and ``>``)
+  in a column, so that the assistant finds a class by its label
+  (``rdf-schema:label``).
+  A query naming an entity of a live label relation by its IRI gets the
+  note that names it by its label, asked of the endpoint by its full IRI.
+  A live relation with an opaque name (``BFO_0000050``) is documented
+  with its label and IRI (``part of (http://purl.obolibrary.org/obo/BFO_0000050)``),
+  asked of the endpoint once for all the new ones: the assistant's schema
+  and the note of a query reading it say what it is.
+- A live ontology names its predicates by their labels by default
+  (``names: label`` in ``sparql_endpoint.yaml``); ``--names local`` gives
+  the names of the IRIs back; add ``--names local`` to replay older
+  transcripts that load a live ontology.
+- ``.ontology --names label`` (``names: label`` of an engine's ontology,
+  ``labels`` of ``load_ontology``) names a class or property
+  ``<prefix>_<label>`` in lowercase (``bfo_part_of`` for BFO_0000050
+  labelled "part of", ``uberon_temporal_lobe``), from its labels in the
+  file, those of the endpoint for an endpoint, so that a query reads as
+  its labels: ``rdfs_label(t, "temporal lobe") & bfo_part_of(c, t)``
+  (the terms of rdf, rdfs and owl are ``<prefix>_<local name>``, labelled
+  or not).  The endpoint is asked only for the labels the file lacks.
+  An entity with no prefix or label, with a name that is not an
+  identifier or that another entity of the file or of the session has
+  (``load_ontology`` of a second file), keeps its local name.
+- Open-world negation of an ontology's predicates: an ontology loaded with
+  ``negation="open"`` (``.ontology … --negation open`` in the REPL,
+  ``negation: open`` in an engine's ``ontologies``) makes ``~C(x)``, for
+  its classes and properties, hold when its disjointness axioms
+  (``disjointWith``, ``AllDisjointClasses``, ``complementOf`` of a named
+  class, ``propertyDisjointWith``, ``AllDisjointProperties``) entail that
+  ``x`` is not a ``C``; without such an axiom it holds of nothing.  A
+  disjoint class with probabilistic facts makes the negation probabilistic,
+  and the negation of a formula on such a predicate, as ``~p(x, _)``, is
+  refused.  The default, ``closed``, keeps negation as failure; the other
+  negations of a body stay closed world (see
+  :ref:`ontologies-open-negation`, which gives the rewriting and the
+  references).
+- The MCP server's ``inspect`` tool tells, for each rule of a query, the
+  rows it gives and, for a rule giving none, the first atom that empties
+  its body, with the rows of the atoms before it and the variables they
+  share. Its limits are ``inspect_probes`` and ``probe_budget``, in the
+  ``mcp:`` section of ``llm/defaults.yaml``.
+- ``execute_datalog_program`` takes the expression of a program, as the
+  parser gives it (``nl.datalog_parser(text)``), as well as its text.
+- The MCP server's ``why`` tool gives the derivation of one row of a
+  query's result as an indented tree of rules, facts and comparisons; that
+  of an ``AGGREGATE`` is told as the aggregate of a head.
+- The limits of the MCP server (rows, cells, answer rows and images,
+  probes…) are written in the ``mcp:`` section of ``llm/defaults.yaml``,
+  not in the code, and ``mcp.yaml`` may override each. A new one,
+  ``max_output_chars`` (80,000), cuts the text of a ``repl`` or tool result
+  that is longer, saying how to narrow it.
+- The MCP server's tools have a title, annotations (read-only, open-world
+  if the session may reach the network) and described parameters, and the
+  server tells its version.
+- The REPL login page: a request of an account may give an e-mail address,
+  optional and seen by the admins only, in the console's *Account requests*
+  and in the mail of each request, so that they can write to the person
+  (it goes with the request when it is approved or declined).
+- The REPL page's *SPARQL endpoint* form has a *Live* box: it runs
+  ``.ontology ENDPOINT --query '…' --live``, so that the session asks the
+  endpoint at each query, instead of uploading a copy.  The admin console's
+  *SPARQL endpoints* section sets the rows a live relation asks at most
+  (``NEUROLANG_SPARQL_MAX_ROWS`` in the sessions, over ``max_rows`` of
+  ``sparql_endpoint.yaml``).
+- The query assistant notes a query naming an entity by its identifier
+  or IRI when the entity has a stored label, and asks for the label
+  instead, so that the reader can check the query
+  (``assistant.label_predicates`` of ``llm.yaml``).
+- The REPL server: the assistant of a user or a group (``llm``) has a
+  ``timeout``, the seconds a request to its model may take (60 by default),
+  for a model that thinks at length.
+- The REPL page: *SPARQL endpoint* loads the triples of a ``CONSTRUCT`` query
+  (by default the object properties and the class hierarchy) asked by the browser to an endpoint as an
+  ontology file, for ``.ontology NAME``; its formats and time limit are the
+  ``sparql`` entries of ``settings.yaml``.  The visitor chooses the records
+  asked, up to a maximum; the default and the maximum are set in the admin
+  console.
+
+- The REPL server: with ``--guests --orcid``, a guest who has asked
+  ``--guest-questions`` questions of the assistant is asked to sign in with
+  ORCID and ask for an account; ``--notify-email`` mails the admins each
+  request of an account (``--smtp-host``, ``--smtp-port``); the activity
+  page filters by group, so that the guests' activity is followed.
 
 - The REPL: ``.rename OLD NEW`` renames a relation loaded from a file
   (``.load``, ``.image``), keeping its rows and its description; the query
@@ -26,9 +921,10 @@ Unreleased
 - The REPL page: a result with regions, voxels or a network of regions opens
   in the brain viewer by itself, unless it is empty or has more than
   ``viewer.auto_max_rows`` rows (``settings.yaml``); the *More* menu's *Show
-  such results in the brain* turns it off, and the Brain tab still views any
-  result. Each table of a reply says whether the brain can show it
-  (``viewable``).
+  such results in the brain* turns it off, and the Brain tab views any
+  result the brain can show, streamlines included (greyed, with the
+  reason, for one it cannot). Each table of a reply says whether the brain
+  can show it (``viewable``).
 
 - The REPL server: the effort of the assistant is a select in the REPL
   page's own-key form (it was only in the console and the account page), and
@@ -52,7 +948,8 @@ Unreleased
   when an admin sets one (the console's *Guests* section), with no key to
   bring and none of the server's but that one; its *Budgets* cap each
   guest. The same section edits a welcome message that the login page
-  shows above its form (``welcome`` of the group ``guest``).
+  shows above its form (``welcome`` of the group ``guest``).  A guest who
+  logs out ends their sessions.
 
 - The REPL page: a predicate of the query box under the pointer shows its
   documentation in a balloon (what it holds, its columns, where it comes
@@ -77,9 +974,13 @@ Unreleased
   provider tells them, else by the price) and the assistant that paid;
   the admin console shows the spend of the month by key, model and user,
   the account page a user's own.  An admin may set a monthly budget, in
-  dollars and tokens, for a user or a group: once spent, their ``.ask`` is
-  refused.  The REPL tells the tokens and dollars of each answer; the
-  Anthropic models have their list prices in the assistant's defaults.
+  dollars, tokens and LLM calls (each request to the model, logged with
+  the answer), for a user or a group: once spent, their ``.ask`` is
+  refused.  An assistant may limit the calls to its model, by question
+  (``max_calls``, also a setting of ``llm.yaml``'s assistant) and by month
+  of each user (``monthly_calls``).  The REPL tells the tokens and dollars
+  of each answer; the Anthropic models have their list prices in the
+  assistant's defaults.
 - When the budget of the normal forms declines a query whose body asserts
   a tuple :math:`C(a)` of a probabilistic choice (or of an intermediate
   predicate planned as one), the Dalvi–Suciu solver solves it again on the
@@ -112,7 +1013,7 @@ Unreleased
 - The Dalvi–Suciu solver lifts a union whose disjuncts select different
   tuples of a probabilistic choice, which exclude each other, as the sum
   of the probabilities of the groups of disjuncts that do not
-  (``_exclusive_disjuncts_plan``): ``PROB[c('F') | c('T')]`` and the marginal
+  (``_exclusive_disjuncts_plan``): ``PROB[(c('F') | c('T'))]`` and the marginal
   of a node of a Bayesian network written with one choice per row of each
   probability table, as :math:`\sum_v P[\mathrm{parent} = v \land
   \mathrm{node}]`, were declined. On the 900 questions of the BLInD
@@ -125,7 +1026,7 @@ Unreleased
   with no negation, since :math:`P(a \land \lnot b) = P(a) - P(a \land
   b)`, and a rule that combines them. It is solved by the lifted solvers
   exactly when the three ``PROB`` rules are, where the hand-written
-  ``PROB[a // ~b]``, a negated existential, is declined. A group where
+  ``PROB[a // ~b]`` can be declined. A group where
   :math:`P(b)` is 0 or 1 or :math:`P(a \land \lnot b)` is 0 has no row; a
   variable shared by the two events and projected in both is refused. The
   query assistant's syntax reference describes it, and the highlighting,
@@ -178,6 +1079,10 @@ Unreleased
   960 by 340 px whatever the page; the options of the display start
   folded under *Display*, the image close to the threshold; the colour
   and the width of the crosshair are named for screen readers.
+
+- Brain viewer: a button above the image, *Show in 3D*, shows the result
+  in the 3D render and, as *Show slices*, brings back the view it left;
+  the view was only a list in the folded *Display* section.
 
 - ``neurolang-query --mcp`` and the REPL server's ``/mcp``: an answer's
   rows are shown by their value, highest first; its glass brain is a file
@@ -350,6 +1255,14 @@ Unreleased
   The reply is kept in the engine's data directory. The 727 regional parts
   of the brain of UBERON, from Ubergraph, load in about 15 s.
 
+- Live SPARQL endpoints: an ``ontologies`` entry with ``endpoint`` and
+  ``live: true``, or ``.ontology ENDPOINT --classes-under IRI --live``,
+  loads the ontology and makes each of its classes and properties a relation
+  that the endpoint answers at each query, with the constants of the rule
+  in the query (``neurolang_apps.utils.sparql_endpoint``). A confined
+  server asks the endpoints listed in the admin console only
+  (``NEUROLANG_CONFINE_ENDPOINTS``).
+
 - REPL: ``.ontology URL|PATH|UPLOADED`` loads an OWL or RDF ontology into
   the session, as the ``ontologies`` of an engine are (the same loader,
   ``engine_registry.load_ontology_entry``), with ``--individuals``,
@@ -406,7 +1319,245 @@ Unreleased
   ``RESAMPLE[...]`` and the head of a probabilistic rule keep their
   parentheses.
 
+**Bug fixes:**
+
+- The lifted solvers of probabilistic queries (``dalvi_suciu_lift`` and
+  ``small_dichotomy_theorem_based_solver``) give the empty result, not an
+  ``IndexError``, for a selection with a repeated variable or a constant over
+  a predicate without tuples, undefined or empty, as ``ans(x) :- p(x, x)`` or
+  ``ans(x) :- P(x), p(x, 'a')``. This is reached through the solver API
+  only; the weighted model counting solver still raises an ``IndexError`` for
+  a conjunction with such a selection.
+- ``dalvi_suciu_lift`` no longer raises ``ValueError: Duplicated column
+  names`` for a repeated variable and a constant selected on a deterministic
+  relation that has tuples, as ``ans(x) :- q(x, x, 'a')``.
+- ``selection`` and ``selection_columns`` of an empty relational algebra set
+  keep its arity (pandas and polars backends): a selection on an empty unnamed
+  set used to give a set of arity 0.
+- ``copy`` of an empty unnamed relational algebra set (pandas backend) keeps
+  its arity, as the polars backend does: the difference of an empty set and
+  another set, and the union or intersection of an empty set with itself, used
+  to give a set of arity 0 there.
+- The difference of unnamed relational algebra sets that empties the left
+  operand keeps its arity (pandas and polars backends): it used to give a set
+  of arity 0 when it went through the generic ``Set.__sub__``.
+- Relational algebra: moving a computed column out of a join left the column
+  it is computed from in the result, so that a union with another relation
+  of the same columns failed.
+
+- Expressions: building a ``Projection`` no longer adds the free symbols of
+  its item to those of its collection.
+- Unions of rules with equalities to constants, and several comparisons of
+  one variable to constants, gave wrong probabilities, errors or no answer.
+  Contradictory equalities now give no row. A union of a deterministic
+  branch with an equality and a probabilistic one now raises.
+
+- A query comparing two constants once its equalities are unified, as
+  ``(x == 'a'), (x != 'b')``, raised an ``AttributeError``.
+
+- Live SPARQL endpoints fail loudly instead of silently: the query assistant's
+  preview tells the warnings of the run (a rewriting cut at
+  ``max_rewritings``); a ``CONSTRUCT`` reply with as many triples as
+  ``row_cap_header`` is an error, an empty reply warns and is not cached,
+  and a reply that rdflib does not parse (RDF 1.2 syntax) is an
+  ``EndpointError``; a 200 reply with ``partial_header`` equal to
+  ``partial_value`` (Virtuoso's ``X-SQL-State: S1TAT``, an "anytime" partial
+  result) is refused; a column converted to text, a text constant of no row
+  (the ``text_languages`` searched are named), a literal where an IRI was
+  declared (the join is then evaluated here), a ``FROM`` found by text
+  (possibly incomplete) in a query rdflib does not parse and malformed
+  ``NEUROLANG_SPARQL_TEMPLATES`` warn; a triple term of a results JSON is
+  written ``<<( s p o )>>``, not as a dict; the test of an aggregation for
+  terms that are not their text is true of a triple term, which was counted
+  wrongly, and ``rdf:dirLangString`` is a text.
+
+- A head that computes a term over a rule's predicate
+  (``ans(count(x)) :- leads(x)``) applies the ontology's constraints as
+  ``ans(x) :- leads(x)`` does.
+- The rule of a class, or the constraints of a predicate, that a query
+  reaches only through the constraints of a predicate with facts are no
+  longer left out of the rewriting.
+- ``solve_all()`` has what the constraints chased on the facts of a
+  predicate derive into it (``headOf rdfs:domain Manager``), with or without
+  facts of its own.  What a subclass gives it through the rewriting
+  (``Dept ⊑ Unit``) is still only in a query on it.
+- A rule of the program of a query, or of a rule, that names classes with
+  ``rdf:type`` (``term(c, n) :- rdfs:label(c, n)`` for ``rdf:type(l, k),
+  term(k, 'lobe')``) is run before their types are resolved, as when
+  written in an earlier call (#1668).
+- The ontology rewriter no longer misses answers when a query, or one of its
+  rewritings, repeats an atom, as ``r(x, y), r(x, y)`` with ``C1 ⊑ ∃r.C2``,
+  or equates two variables, as ``headOf(x, y), Unit(z), (y == z)`` with
+  ``Dean ⊑ ∃headOf.Dept``: the repeated atom or the equality made ``y``
+  shared, so the existential constraint did not rewrite its atom.
+- Ontology parser, silent wrong answers:
+
+  - the name of a labelled class was an instance of the class, of its
+    superclasses and of the classes of the same label, in any load (the rule
+    of the connector symbol read the class's own row);
+  - with ``names="local"`` or ``"label"``, IRIs named as predicates (classes
+    and properties) with the same local name, in the files or in an
+    ontology loaded before, were one predicate, and now are named by their
+    full IRI, with a warning; so ``dc:title`` and ``dcterms:title`` of an
+    ontology, which were both ``title``, are named by their full IRI.  An
+    IRI keeps the name an earlier load gave it;
+  - a triple ``C p v`` of a class was a constraint for an object or datatype
+    property (an assertion on the individual ``C``), and the ``rdfs:domain``
+    and ``rdfs:range`` of an annotation property were applied; both give
+    none now;
+  - with ``individuals=True`` the individual of ``owl:hasValue`` was named by
+    its local name, not its IRI, and a literal was its string, not its value
+    in the type of the column of the property; in a class ontology a literal
+    is also its value now (``age(x, 30)``, not ``age(x, '30')``), so facts of
+    a numeric-literal property must be loaded as numbers; a boolean stays
+    its lexical form (``'true'``);
+  - a datatype filler of ``someValuesFrom`` was read as a class;
+  - ``owl:hasKey`` raised an error with no message in a class ontology and
+    was dropped with none in an individuals one, and is now dropped with a
+    warning.
+
+- The ontology rewriter only chases, on named values, a full constraint
+  whose body has an atom of its head's predicate with a variable out of
+  the head, as ``∃S.U ⊑ U``, ``C ⊑ ∀p.C`` or ``hasParent ∘ hasAncestor ⊑
+  hasAncestor``.  The queries over them that ran until ``max_rewritings``
+  now end in well under a second, but answers through unnamed values are
+  not found.
+
+- A rewriting with the ontologies cut at ``max_rewritings`` warns at every
+  query that reads a predicate the constraints derive, not only the first
+  one: the cached rewriting kept no trace of the cut.  Its answers may be
+  incomplete, and a count or a probability over it is not exact.  A query
+  that negates, under the closed world, a predicate that depends on it,
+  whose answers would be unsound and not only incomplete, raises an
+  ``UnsupportedQueryError``; ``negation="open"`` stays sound.
+- Probabilistic queries: the weighted model counting solver projects the
+  unions nested in a query, under conjunctions, negations and
+  existentials, and for the negation of a predicate defined by several
+  rules, so the exact fallback no longer fails with "All
+  non-provenance columns must be the same", as for an ontology rewriting
+  that makes a safe query the #P-hard H1.
+- Probabilistic queries: the weighted model counting solver gives its answers
+  to a query over relations without any tuple, as an empty or an undefined
+  predicate (none, also for a marginal query whose condition has no tuple;
+  probability 1 for a negation such as ``ans(PROB) :- ~E('a')``), instead of
+  aborting the process (``manager must have at least one
+  variable``, from pysdd). A frontend configured with the weighted model
+  counting solver alone was affected.
+- The assistant's check of arities accepts a rule defined with ``PROB``
+  used with its probability as a last column, as in
+  ``RESAMPLE[boot](term_probability(t, p))`` (it was rejected).
+- The builtins ``log`` and ``exp`` work in a rule, as in ``y == log(x)``
+  (they raised ``TypeError`` on a column).
+- Declaring a resampling again, with another seed or scheme, outside
+  ``nl.scope`` draws its replicates again (the query reused the old ones).
+- Live SPARQL endpoints: a failed request (HTTP status, timeout, a reply that
+  is not SPARQL results) is an ``EndpointFailure`` naming the relation, the
+  host and the seconds, and the query assistant is advised not to repeat the
+  query (``agent_advice`` of ``sparql_endpoint.yaml``); a query it ran that
+  was stopped for its time names the live relations it reads and whether
+  each has a constant.
+- Ontologies: a ``unionOf`` in the filler of a restriction was read as an
+  intersection, it is now dropped with a warning; an ``owl:cardinality``
+  restriction is dropped with a warning too, it raised; and a class's triple
+  of rdf, rdfs or owl that is no annotation (``owl:disjointWith``) is a
+  structural fact, no longer a constraint on its instances.
+- Ontologies: XRewrite stops after ``[ONTOLOGIES] max_rewritings`` queries
+  (default 5000, 0 for no limit) with a warning, and drops a rewriting
+  contained in one already found.
+- Ontologies: unknown restrictions (``hasSelf``) are dropped with a warning
+  instead of raising.
+- Live SPARQL endpoints: a class with a label loads live (it failed with
+  "is bound already": the load made a rule of it, which the live relation
+  replaces), and a live class with a subclass no longer crashes the REPL
+  (``'Constant' object has no attribute 'formulas'``).
+- Ontologies from an endpoint: ``classes_under`` also loads the object
+  properties of the classes (``part of``, with its label), which it
+  left out, so that ``bfo_part_of`` was no predicate of an Ubergraph
+  ontology.
+- The quick start of ``neurolang-query -i --engine neurosynth`` and the
+  neurostore engine no longer fail on NITRC's anti-bot page (#1646): the
+  Harvard-Oxford cortical atlas is downloaded from the URL and md5 of
+  ``python_init_options.cortical_atlas`` of ``coordinate_meta_analysis``
+  (``engines.yaml``), and the Destrieux 2009 atlas from the ``url`` of the
+  ``destrieux`` atlas entries (NeuroLang's release ``engine-data``).
+- The connectivity tables, the Destrieux atlas and the 7 T tractogram of the
+  engines are downloaded from the ``engine-data`` release of NeuroLang on
+  GitHub: ``gitlab.inria.fr``, where their dataset is published, now answers
+  programs with a page for humans.
+- Live SPARQL endpoints: a live relation shared by name with another live
+  endpoint (``rdfs_label``) answers from all of them, as the union of one
+  relation per endpoint, named by the second-level domain of its address
+  (``nih_rdfs_label``; a later endpoint of the same domain is named by its
+  whole address, and so is the earlier one if the later moves it), not
+  silently the first's. The shared name keeps the
+  documentation of the first endpoint's relation, which is documented under
+  its own name too. A join of two atoms that both read a shared name is not
+  pushed down as one ``SELECT``: each endpoint is asked per atom.
+
+- Symbol table: a symbol whose value changed type after it was stored can be
+  deleted, and assigning it again no longer leaves the old value in the index
+  by type.
+
+- Expressions: evaluating ``b: float = a`` no longer changes the type of
+  ``a``'s value, and resolving the types of a rule builds a new rule instead
+  of changing the class of its head.  ``cast`` keeps the optional arguments
+  of the constructor, as a function application's ``kwargs``.  A
+  parametrised class (``Constant[int]``) is kept only while it is used, its
+  cache having been unbounded, and parametrising it again no longer wraps it
+  once more, which failed with a recursion error after 999 times.
+- The small dichotomy solver declines a union of rules which shattering its
+  constants makes too large, instead of expanding it for a very long time.
+
 **Performance:**
+
+- A comparison pandas computes, as ``(x < 100)``, is no longer computed row by
+  row when another condition of the rule calls a Python function, which is now
+  called only for the rows left: 8.5 s to 0.02 s on a million rows.
+- Two relations related by a value computed from each, as in ``p(a), q(b),
+  (x == f(a)), (x == g(b))``, are joined on it, where their product was made
+  first and could exhaust the memory.
+
+- The lifted solvers plan the probability that all, or at least ``k``, of
+  the events that share uncertain rows hold, as the genes with evidence in
+  a dataset whose reliability is uncertain (``PROB[ev('g1'), ..., ev('gn')]``,
+  ``PROB[COUNT(g; chosen(g), ev(g)) >= k]``), by conditioning on these rows:
+  8 of 16 genes takes 3 s, where model counting did not finish in 40 s with 4
+  genes. For at most ``max_events_sharing_rows`` events (16), see
+  :ref:`events sharing rows <shared-rows>`.
+
+- The probability that all of ``n`` events sharing uncertain rows hold is now
+  planned by conditioning on these rows before inclusion–exclusion, whose
+  :math:`2^n - 1` terms are slower: 1.1 s rather than 42 s for 6 events and
+  100,000 answers. Many shared rows of few events, at most
+  ``[PROBABILISTIC_SOLVER] max_events_merged_by_pairs``, are merged by array
+  operations. The probabilities are the same. With the Polars backend,
+  ``PROB[COUNT(g; a) >= k]`` on such events no longer raises a ``TypeError``.
+
+- Weighted model counting can minimise the sentential decision diagram while
+  it compiles it (``[PROBABILISTIC_SOLVER] sdd_minimization``, off by
+  default): a Boolean query that cannot be lifted on a few dozen tuples then
+  takes a second rather than minutes, with the same probabilities.
+
+- The probabilistic solvers are tried by query, not by stratum: a query a
+  solver declines no longer makes the queries it solved be solved again.
+  ``compute_probabilistic_solution`` takes the (SUCC, MARG) solver pairs, and
+  show-ra shows the solver of each query.
+
+- The chase of a recursive program is 1.8 to 2.7 times faster, with the same
+  answers and no more memory (transitive closure of a random graph of 2000
+  nodes and 6000 edges: 21 s and 2.3 GB, now 8 s and 1.5 GB): a rule step
+  subtracts the rows already computed once, from the rows of its head, not
+  also from its substitutions, and the union of two unnamed sets of the
+  pandas backend concatenates their rows, dropping the duplicates when the
+  set is read, not merging all their columns at each iteration of the chase.
+
+- The difference of two unnamed sets of the pandas backend removes a row
+  with a null also from a small set, as from a large one.
+
+- XRewrite tests a new rewriting for containment (#1642) only against the
+  queries found whose predicates all occur in it, looked up by predicate:
+  the first Cognitive Atlas query of :ref:`ontologies-open-closed` has taken
+  200 s since #1642, 4 s before, and takes 5 s, with the same rewritings.
 
 - The lifted solvers decline a query whose conversion to a normal form, or
   whose inclusion–exclusion, would make more than ``max_expansion_terms``
@@ -628,8 +1779,59 @@ Unreleased
 - The contributing guide has a *Code Rules* section (smallest change, reuse,
   walkers, minimal patterns, no private imports, bugs fixed with brute-force
   tests, lifting documented, defaults in configuration).
-  
+- The documentation has two tracks, *Using NeuroLang* and *Developing
+  NeuroLang*, each with its own page and menu entry. New pages: *Architecture*
+  (the packages and the path of a query) and *The Expression System and its
+  Walkers*. The REPL server's checkout section moved from the contributing
+  guide to *Serving the REPL*. A page for guests of the online server
+  (*Using NeuroLang online*) is new, and the install page now sets up the
+  query assistant.
+
+- Expressions: the hash of an expression is computed once and is not pickled;
+  an expression does not cache the hash when it holds a relation that facts
+  are added to. A subclass check of a parametrised class, as in
+  ``isinstance(x, Constant[AbstractSet])``, is kept in that class, rather than
+  in a cache of 128 entries shared by all classes.
+  ``ReplaceFreeSymbolWalker`` returns a new quantifier instead of changing
+  the one walked. Discarding from a pandas relational algebra set no longer
+  changes the sets sharing its rows.
+
+- A query no longer inspects the signatures of the builtin functions again
+  (42 inspections, and 0.8 s of type checks in 100 small probabilistic
+  queries): the constants of a solver's ``function_`` attributes are made once
+  per solver (those of its ``constant_`` attributes are not re-read by
+  queries), a constant's type is verified once rather than twice, and reading
+  the probabilistic predicates builds no constant.
+
 **Changes:**
+
+- The rows of the result of a recursive predicate, and of any union of two
+  unnamed sets of the pandas backend, are no longer listed in sorted order: a
+  set has no order, and the union keeps that of its operands.
+
+- The union of two sets of the pandas backend with text in a column of one
+  and numbers in the same column of the other, as where the rules of a
+  predicate give an argument ``'A'`` and ``1``, raises an
+  ``IncompatibleUnionColumnsError``, as their join raises an
+  ``IncompatibleJoinColumnsError``: the union of named sets turned the
+  numbers into text and that of unnamed sets raised a ``ValueError``.
+
+- The REPL no longer runs in the browser, on Pyodide: the Python of a server
+  answers the page, as ``neurolang-repl-serve --local`` did, and the public
+  server, https://neurolang.inria.fr, is where the README and the
+  documentation (the buttons *Run in the browser REPL* too) send.  CI no
+  longer builds the page's bundle (the check *REPL bundle* is gone), and
+  ``neurolang-repl-serve`` has no ``--rebuild``, ``--clear``, ``--pr``,
+  ``--run-id`` nor ``--repo`` (a configuration file naming them is
+  refused); ``--local``, ``--embeddings`` and ``--downloads`` are accepted
+  and do nothing.  The ``tractogram`` key of the engines' configuration, read
+  by the bundle only, is removed.  The login page keeps the ``#`` part of
+  the address it was opened at, so that a button's query reaches the page.
+  The page's *Engine and version* form, with ``?ref=`` and ``?repo=``, is
+  gone, and ``?engine=full`` falls back to the default engine.  A bare
+  ``neurolang-repl-serve`` needs ``--extra tui --extra llm`` (without them it
+  exits with a message naming them, and a service started before this change
+  needs its environment synced with them to restart).
 
 - **Breaking:** the SQUALL controlled English is deprecated and removed, with
   its grammar and parser (``neurolang.frontend.datalog.squall``,
@@ -735,6 +1937,34 @@ Unreleased
   changes). Before pandas 3, the copies are deep as before.
 
 **Bug fixes:**
+
+- The REPL page: a failed query is headed by the error's own title, not by
+  "Running query...", its log is shown whole, and the caret goes to the place
+  that a parse error gives. The Brain tab and button stay, greyed
+  (``aria-disabled``, with the reason for screen readers), for a result with
+  nothing to show in the brain, and a failed view leaves them as they were.
+  *Ask* without an API key opens the key field (the error named a panel that
+  has no such name), *Run* on an empty box says so, and the buttons that put
+  a query in the box (*Use in a query*, *Map the studies*) bring it into
+  view and say that *Run* runs it.
+- The MCP server's ``final_answer`` whose query fails to run is an error and
+  keeps no answer: it wrote the rows and images of the query run before as
+  its own. The page of the answers links every file of an answer with
+  several results.
+- The MCP server reports a failure as a tool error (``isError``), so that the
+  client shows it to its model: a ``repl`` that fails, a ``final_answer``
+  that is rejected, and a ``check_query`` or ``run_query`` that fails.
+  A failed ``check_query``, or a ``run_query`` whose query fails the check,
+  also gives the problems it found, with their line and column when known,
+  as structured content (``problems``).
+
+- The MCP server's ``ask`` no longer depends on earlier calls: it returns
+  the whole prompt unless given ``brief=true`` (it replaces ``full``), and
+  ``final_answer`` takes the ``question`` it answers.  A new conversation of
+  a client no longer gets a prompt without the syntax.
+
+- The MCP server returns the text of a tool's result once: it no longer adds
+  it as structured content, which some clients show escaped.
 
 - In the terminal REPL, ``.refine`` puts the last answer's query in the
   prompt, and ``.rate`` keeps the rating in ``ratings.jsonl`` beside the
@@ -1051,6 +2281,23 @@ Unreleased
   they had unknown units, qform code 0 and sform code 2 (aligned), and
   ``viewer.yaml`` names them (``nifti_space``).
 
+- A condition ``f(x) == value`` in a body failed (*Could not resolve
+  equality*), and ``f(x) == g(y)`` kept every row, also between functions of
+  probabilistic variables: they now keep the rows where it holds, as ``!=``
+  does.
+
+- A false condition was ignored in a body without atoms: ``ans(x) :-
+  (x == 'b'), ('a' == 'b')`` now gives no row.
+
+- Expressions: ``==`` no longer compares types, which made it not
+  transitive: ``Constant[int](1)`` and ``Constant[Decimal](1)`` were both
+  equal to an untyped ``1`` but not to each other.  The lifted solvers now
+  solve some queries they declined, where a ``!=`` with a text separates the
+  tuples of an atom from those of the others.
+
+
+- The free variables of an expression are computed once for each expression
+  object: loading a program asked for them several times for each rule.
 
 v0.1a23 (2026-11-15)
 --------------------

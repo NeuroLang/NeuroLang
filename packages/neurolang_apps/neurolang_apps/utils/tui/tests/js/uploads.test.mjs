@@ -26,8 +26,10 @@ test("each upload is a row: name, kind, size, what it was loaded as", () => {
   ]);
   const tracts = { files: [{ name: "AF_L.trk", size: 820, age: 3, loaded: ["af_l"] }] };
   assert.deepEqual(uploadRows(tracts), [["AF_L.trk", "tractogram", "820 B", "af_l"]]);
-  const ontology = { files: [{ name: "staff.ttl", size: 820, age: 3, loaded: ["ontology"] }] };
-  assert.deepEqual(uploadRows(ontology), [["staff.ttl", "ontology", "820 B", "ontology"]]);
+  const ontology = (predicates) => ({ files: [{ name: "staff.ttl", size: 820, age: 3, loaded: [], ontology: predicates }] });
+  assert.deepEqual(uploadRows(ontology(2)), [["staff.ttl", "ontology", "820 B", "ontology: 2 predicates"]]);
+  assert.deepEqual(uploadRows(ontology(1))[0][3], "ontology: 1 predicate");
+  assert.deepEqual(uploadRows(ontology(0))[0][3], "ontology: 0 predicates");
 });
 
 test("the engine's tractogram is a row, but no upload", () => {

@@ -1,14 +1,12 @@
 """
 The REPL of the browser's page, run by this machine's Python.
 
-The page (``doc/_static/repl``) runs NeuroLang in its worker, on Pyodide,
-within the memory a tab is given. When its ``bundle.json`` says
-``"backend": "local"``, as ``neurolang-repl-serve --local`` writes it, the
-page starts ``local_worker.js`` instead, which sends what the page asks to
-the server, and so to a :class:`LocalBackend`: the engine is built by this
-machine's Python from its data directory, with all of its analyses, and the
-REPL is the page's own, :class:`~.web.WebRepl`, whose replies the page
-shows as it does those of Pyodide.
+The page (``doc/_static/repl``) starts ``local_worker.js``, which sends
+what the page asks to the server (its ``bundle.json`` says ``"backend":
+"local"``, as ``neurolang-repl-serve`` writes it), and so to a
+:class:`LocalBackend`: the engine is built by this machine's Python from its
+data directory, with all of its analyses, and the REPL is the page's own,
+:class:`~.web.WebRepl`, whose replies the page shows.
 
 What the REPL tells while it works (the steps of a build, of the AI
 assistant) goes to every page listening (:meth:`LocalBackend.listen`), the
@@ -31,7 +29,7 @@ from neurolang_apps.utils.tui.interrupt import _raise_in_thread
 
 
 def reply_payload(reply: web.Reply) -> dict:
-    """Return *reply* as the page takes it, as ``worker.js`` gives it."""
+    """Return *reply* as the page takes it, as ``local_worker.js`` gives it."""
     return {
         "html": reply.html, "viewers": reply.viewers,
         "failed": reply.failed, "tables": reply.tables,
@@ -64,15 +62,6 @@ RATING_NOTE = (
 )
 
 
-def _is_initialize(body: bytes) -> bool:
-    """Whether the JSON-RPC *body* of an MCP client starts a session."""
-    try:
-        message = json.loads(body)
-    except ValueError:
-        return False
-    return isinstance(message, dict) and message.get("method") == "initialize"
-
-
 def apply_env(env: dict) -> None:
     """Put the variables *env* in this process's environment; one whose
     value is None is taken out (a key of the server, from a guest's)."""
@@ -100,7 +89,7 @@ class LocalBackend:
     The engine and the REPL of the page, in this process.
 
     The engines are built from *data_dir* at *resolution*, with all their
-    analyses unless *light* (those a tab can hold, as in the browser).
+    analyses unless *light* (those that need the most memory).
     *feedback*, ``(url, doc)``, is where a rated answer goes (see
     :meth:`~.web.WebRepl.set_feedback`), or ``{"path": ..., "user": ...,
     "groups": ...}`` the database of this machine where it is stored,
@@ -326,7 +315,7 @@ class LocalBackend:
         with the MCP server on the REPL (see
         :mod:`~neurolang_apps.utils.mcp_server`), made at the first: the
         files of its answers in a folder of *results_dir*, linked under
-        *base_url*. A client's ``initialize`` starts a conversation.
+        *base_url*.
         """
         from neurolang_apps.utils import mcp_server
 
@@ -341,8 +330,6 @@ class LocalBackend:
             self._mcp = (repl, session, bridge)
         _, session, bridge = self._mcp
         session.store.base_url = base_url
-        if _is_initialize(body):
-            session.new_conversation()
         return bridge.call(verb, path, headers, body)
 
     def _repl(self) -> web.WebRepl:
@@ -376,6 +363,11 @@ class LocalBackend:
                 "viewers": [], "tables": [],
             }
         return self._working(work, watched=True)
+
+    def page_key(self) -> bool:
+        """Whether the page gave the assistant's key: its calls are the
+        user's own, not counted in the limits of the month."""
+        return self._page_key
 
     def _whose(self, tokens: dict) -> None:
         """Tell in *tokens* whose key answered (``key``): the page's, the
@@ -471,7 +463,8 @@ class LocalBackend:
             repl.set_llm(settings["provider"], settings.get("key", ""),
                          settings.get("model", ""),
                          settings.get("base_url", ""),
-                         settings.get("price"), settings.get("effort", ""))
+                         settings.get("price"), settings.get("effort", ""),
+                         settings.get("timeout"), settings.get("max_calls"))
             return
         state = repl.app.assistant
         state.provider = None

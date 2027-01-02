@@ -1,11 +1,16 @@
+import operator
 from typing import AbstractSet, Tuple
+import numpy
+import pandas as pd
 import pytest
 
 from nl_expr.exceptions import (
-    IncompatibleJoinColumnsError, RelationalAlgebraError,
+    IncompatibleJoinColumnsError, IncompatibleUnionColumnsError,
+    RelationalAlgebraError,
 )
 
 from ..relational_algebra_set import (
+    GroupsFunction,
     RelationalAlgebraColumnInt,
     RelationalAlgebraColumnStr,
     pandas,
@@ -39,6 +44,20 @@ def test_relational_algebra_set_semantics_empty(ra_module):
     assert (0, 1) in ras
     assert len(ras) == 1
     assert ras.arity == 2
+
+
+@pytest.mark.parametrize("rows", [
+    [("a", 1), ("b", 2)], [((1, 2), 1)], [(float("nan"), 1)], [()],
+])
+def test_a_row_added_again_after_a_read_counts_once(ra_module, rows):
+    ras = ra_module.RelationalAlgebraSet(rows)
+    assert len(ras) == len(rows)
+    ras.add(rows[0])
+    assert len(list(ras)) == len(ras) == len(rows)
+    if ras.arity:
+        ras.add((rows[0][0], 3))
+        ras.add((rows[0][0], 3))
+        assert len(list(ras)) == len(rows) + 1
 
 
 def test_rows_of_an_empty_set(ra_module):
@@ -119,6 +138,15 @@ def test_as_numpy_array(ra_module):
     assert set(tuple(r) for r in ras_array) == a
 
 
+def test_contains_takes_elements_as_values():
+    functions = pandas.RelationalAlgebraFrozenSet([(len,), (max,)])
+    letters = pandas.RelationalAlgebraFrozenSet([("a",), ("b",)])
+
+    assert (len,) in functions
+    assert (min,) not in functions
+    assert (("a", "b"),) not in letters
+
+
 def test_relational_algebra_ra_projection(ra_module):
     a = [(i % 2, i, i * 2) for i in range(5)]
     ras = ra_module.RelationalAlgebraSet(a)
@@ -163,6 +191,81 @@ def test_relational_algebra_ra_selection(ra_module):
     )
 
     assert ra_module.RelationalAlgebraSet.dum().selection({0: 1}).is_empty()
+
+
+def empty_ternary_set(ra_module):
+    return ra_module.RelationalAlgebraSet([(0, 1, 2)]).selection({0: 1})
+
+
+def test_selection_of_an_empty_set_keeps_its_arity(ra_module):
+    ras = empty_ternary_set(ra_module)
+    assert ras.arity == 3
+    assert ras.selection({0: 1}).arity == 3
+    assert ras.selection_columns({0: 1}).arity == 3
+
+
+@pytest.mark.parametrize("method", ("selection", "selection_columns"))
+def test_selection_of_an_empty_set_is_not_the_set(ra_module, method):
+    source = empty_ternary_set(ra_module)
+    selected = getattr(source, method)({0: 1})
+    selected.add((5, 5, 5))
+    assert source.is_empty()
+    assert source.arity == 3
+
+    source = empty_ternary_set(ra_module)
+    selected = getattr(source, method)({0: 1})
+    source.add((5, 5, 5))
+    assert selected.is_empty()
+    assert selected.arity == 3
+
+
+def test_copy_of_an_empty_set_keeps_its_arity(ra_module):
+    ras = empty_ternary_set(ra_module)
+    assert ras.copy().arity == 3
+
+
+@pytest.mark.parametrize(
+    "operation", (operator.and_, operator.or_, operator.sub),
+    ids=("intersection", "union", "difference")
+)
+def test_operations_with_an_empty_set_keep_its_arity(ra_module, operation):
+    full = ra_module.RelationalAlgebraSet([(3, 4, 5)])
+    same = empty_ternary_set(ra_module)
+    assert operation(same, same).arity == 3
+    other = empty_ternary_set(ra_module)
+    assert operation(empty_ternary_set(ra_module), other).arity == 3
+    assert operation(empty_ternary_set(ra_module), full).arity == 3
+    assert operation(full, empty_ternary_set(ra_module)).arity == 3
+
+
+@pytest.mark.parametrize("size", (1, 2000), ids=("small", "large"))
+def test_difference_emptying_a_set_keeps_its_arity(ra_module, size):
+    rows = [(i, i + 1, i + 2) for i in range(size)]
+    frozen = ra_module.RelationalAlgebraFrozenSet(rows)
+    # a plain Python set, as handed over by the wrapped set operators, always
+    # goes through the generic difference, whatever the size
+    assert (frozen - set(rows)).arity == 3
+    assert (frozen - ra_module.RelationalAlgebraFrozenSet(rows)).arity == 3
+
+    mutable = ra_module.RelationalAlgebraSet(rows)
+    mutable -= ra_module.RelationalAlgebraSet(rows + [(-1, -1, -1)])
+    assert mutable.is_empty()
+    assert mutable.arity == 3
+
+
+@pytest.mark.parametrize("operand", (5, None))
+def test_difference_with_a_non_iterable_is_a_type_error(ra_module, operand):
+    frozen = ra_module.RelationalAlgebraFrozenSet([(3, 4, 5)])
+    with pytest.raises(TypeError):
+        frozen - operand
+
+
+def test_difference_keeps_the_dee_and_dum_arity(ra_module):
+    dee = ra_module.RelationalAlgebraSet.dee()
+    dum = ra_module.RelationalAlgebraSet.dum()
+    assert (dee - dee).is_dum()
+    assert (dum - dee).is_dum()
+    assert (dee - dum).is_dee()
 
 
 def test_relational_algebra_ra_selection_columns(ra_module):
@@ -306,6 +409,78 @@ def test_relational_algebra_ra_union(ra_module):
     assert first | set() == first
 
 
+def test_union_of_sets_with_a_common_row_has_it_once(ra_module):
+    first = ra_module.RelationalAlgebraFrozenSet([(7, 8), (9, 2)])
+    second = ra_module.RelationalAlgebraFrozenSet([(9, 2), (42, 0)])
+    union = first | second
+    assert len(union) == 3
+    assert sorted(union) == [(7, 8), (9, 2), (42, 0)]
+
+
+def test_union_of_numeric_columns_of_different_types(ra_module):
+    """An integer and a float in a column are floats: the union does not
+    truncate the floats."""
+    integers = ra_module.RelationalAlgebraFrozenSet([(1, "a"), (2, "b")])
+    floats = ra_module.RelationalAlgebraFrozenSet([(2.5, "c"), (2.0, "b")])
+    for union in (integers | floats, floats | integers):
+        assert sorted(union) == [(1, "a"), (2, "b"), (2.5, "c")]
+        assert len(union) == 3
+
+
+def test_union_keeps_the_nullable_type_of_a_column():
+    nullable = pandas.RelationalAlgebraFrozenSet(
+        pd.DataFrame({0: pd.array([1, 2], dtype="Int64")})
+    )
+    plain = pandas.RelationalAlgebraFrozenSet([(3,)])
+    for union in (nullable | plain, plain | nullable):
+        assert union.as_pandas_dataframe()[0].dtype == "Int64"
+        assert sorted(union) == [(1,), (2,), (3,)]
+
+
+@pytest.mark.parametrize(
+    "first, second, expected",
+    [
+        (
+            pd.array(["a"], dtype="string"), pd.array([1, "z"], dtype=object),
+            [("a",), ("z",), (1,)],
+        ),
+        (
+            pd.array(["a"], dtype="category"),
+            pd.array(["b"], dtype="string"), [("a",), ("b",)],
+        ),
+        (
+            pd.array([True], dtype=bool), pd.array(["q", 2], dtype=object),
+            [(True,), ("q",), (2,)],
+        ),
+        (
+            pd.array([1], dtype="int64"), pd.array([None, 3], dtype=object),
+            [(1,), (3,), (None,)],
+        ),
+    ],
+)
+def test_union_of_columns_of_other_types_keeps_every_value(
+    first, second, expected
+):
+    """The values and their Python types are those of the operands, not
+    those of the first."""
+    sets = [
+        pandas.RelationalAlgebraFrozenSet(pd.DataFrame({0: values}))
+        for values in (first, second)
+    ]
+    for left, right in (sets, sets[::-1]):
+        assert sorted(map(repr, left | right)) == sorted(map(repr, expected))
+
+
+def test_union_of_text_and_numbers_is_an_error():
+    text = pandas.RelationalAlgebraFrozenSet(
+        pd.DataFrame({0: pd.array(["1"], dtype="string")})
+    )
+    numbers = pandas.RelationalAlgebraFrozenSet([(1,)])
+    for first, second in ((text, numbers), (numbers, text)):
+        with pytest.raises(IncompatibleUnionColumnsError, match="unite"):
+            first | second
+
+
 def test_relational_algebra_ra_intersection(ra_module):
     first = ra_module.RelationalAlgebraFrozenSet([(7, 8), (9, 2)])
     second = ra_module.RelationalAlgebraFrozenSet([(9, 2), (42, 0)])
@@ -318,6 +493,124 @@ def test_relational_algebra_ra_intersection(ra_module):
     assert first & empty & second == empty
 
     assert first & set() == empty
+
+
+def a_column_of_text_and_a_column_of_nulls_only():
+    """
+    Two sets of the same columns, the second column being text in the first
+    and nulls only in the second, which pandas holds as floats. Only pandas:
+    polars holds a null as a null of the type of its column, and refuses
+    floats beside text.
+    """
+    import numpy as np
+    import pandas as pd
+
+    text = pandas.RelationalAlgebraFrozenSet(
+        pd.DataFrame({0: ["a", "b"], 1: ["b", np.nan]})
+    )
+    nulls = pandas.RelationalAlgebraFrozenSet(
+        pd.DataFrame({0: ["b", "c"], 1: [np.nan, np.nan]})
+    )
+    assert nulls.as_pandas_dataframe()[1].dtype.kind == "f"
+    return text, nulls
+
+
+def rows_with_none(rows):
+    import pandas as pd
+
+    return {tuple(None if pd.isna(v) else v for v in row) for row in rows}
+
+
+@pytest.mark.parametrize(
+    "operation, expected",
+    (
+        (operator.or_, {("a", "b"), ("b", None), ("c", None)}),
+        (operator.and_, {("b", None)}),
+    ),
+    ids=("union", "intersection"),
+)
+def test_a_column_of_text_and_a_column_of_nulls_only(operation, expected):
+    text, nulls = a_column_of_text_and_a_column_of_nulls_only()
+    assert rows_with_none(operation(text, nulls)) == expected
+    assert not text == nulls
+
+
+def test_a_column_of_nulls_only_beside_text_the_other_way_round():
+    text, nulls = a_column_of_text_and_a_column_of_nulls_only()
+    assert rows_with_none(nulls | text) == {
+        ("a", "b"), ("b", None), ("c", None)
+    }
+    assert rows_with_none(nulls & text) == {("b", None)}
+    assert not nulls == text
+
+
+def test_update_with_a_column_of_nulls_only_beside_text():
+    text, nulls = a_column_of_text_and_a_column_of_nulls_only()
+    united = pandas.RelationalAlgebraSet(text)
+    united |= pandas.RelationalAlgebraSet(nulls)
+    assert rows_with_none(united) == {("a", "b"), ("b", None), ("c", None)}
+    remaining = pandas.RelationalAlgebraSet(text)
+    remaining -= pandas.RelationalAlgebraSet(nulls)
+    assert rows_with_none(remaining) == {("a", "b")}
+
+
+def test_named_intersection_with_a_column_of_nulls_only_beside_text():
+    text, nulls = (
+        pandas.NamedRelationalAlgebraFrozenSet(
+            ("x", "y"), unnamed.as_pandas_dataframe()
+        )
+        for unnamed in a_column_of_text_and_a_column_of_nulls_only()
+    )
+    assert rows_with_none(text & nulls) == {("b", None)}
+    assert rows_with_none(nulls & text) == {("b", None)}
+    assert text != nulls
+
+
+def test_an_empty_set_does_not_change_the_type_of_a_column_of_nulls():
+    import numpy as np
+    import pandas as pd
+
+    empty = pandas.RelationalAlgebraSet(
+        pd.DataFrame({0: ["x"], 1: ["y"]}).iloc[:0]
+    )
+    nulls = pandas.RelationalAlgebraSet(
+        pd.DataFrame({0: ["k"] * 30, 1: [np.nan] * 30})
+    )
+    assert len((empty | nulls) - nulls) == 0
+
+
+def test_named_intersection_of_nulls_with_an_empty_set_of_datetimes():
+    import numpy as np
+    import pandas as pd
+
+    nulls = pandas.NamedRelationalAlgebraFrozenSet(
+        ("x", "y"), pd.DataFrame({"x": ["b"], "y": [np.nan]})
+    )
+    dates = pandas.NamedRelationalAlgebraFrozenSet(
+        ("x", "y"),
+        pd.DataFrame(
+            {"x": ["b"], "y": pd.to_datetime(["2020-01-01"])}
+        ).iloc[:0],
+    )
+    assert len(nulls & dates) == 0
+    assert len(dates & nulls) == 0
+
+
+def test_a_column_of_nulls_beside_a_column_of_categories():
+    import numpy as np
+    import pandas as pd
+
+    categories = pandas.RelationalAlgebraFrozenSet(
+        pd.DataFrame({0: ["a"], 1: pd.Categorical(["u"])})
+    )
+    nulls = pandas.RelationalAlgebraFrozenSet(
+        pd.DataFrame({0: ["b"], 1: [np.nan]})
+    )
+    united = categories | nulls
+    assert rows_with_none(united) == {("a", "u"), ("b", None)}
+    assert not isinstance(
+        united.as_pandas_dataframe()[1].dtype, pd.CategoricalDtype
+    )
 
 
 def test_relational_algebra_ra_union_update(ra_module):
@@ -958,6 +1251,34 @@ def test_aggregate(ra_module):
     assert new_set == expected_op3
 
 
+def test_aggregate_by_a_function_of_the_groups(ra_module):
+    """The function is called once, and the numbers of the groups are in
+    the order of the result's rows, here not the sorted one."""
+    ras = ra_module.NamedRelationalAlgebraFrozenSet(
+        ("x", "y", "z"), [("c", 1, 2), ("a", 3, 4), ("c", 5, 6), ("b", 0, 9)]
+    )
+    calls = []
+
+    def dot_of_groups(rows, groups):
+        calls.append(groups)
+        return numpy.bincount(
+            numpy.broadcast_to(groups, len(rows["y"])),
+            numpy.multiply(rows["y"], rows["z"])
+        )
+
+    dot = GroupsFunction(dot_of_groups)
+    assert ras.aggregate(["x"], [("p", ("y", "z"), dot)]) == (
+        ra_module.NamedRelationalAlgebraFrozenSet(
+            ("x", "p"), [("c", 32.), ("a", 12.), ("b", 0.)]
+        )
+    )
+    assert len(calls) == 1
+    assert ras.aggregate([], [("p", ("y", "z"), dot)]) == (
+        ra_module.NamedRelationalAlgebraFrozenSet(("p",), [(44.,)])
+    )
+    assert len(calls) == 2
+
+
 def test_aggregate_with_duplicates(ra_module):
     initial_set = ra_module.NamedRelationalAlgebraFrozenSet(
         ("x", "y", "z"), [(7, 8, 1), (7, 8, 9), (7, 8, 1)]
@@ -1426,11 +1747,13 @@ def test_naturaljoin_on_a_unique_key_keeps_the_column_types(ra_module):
     assert frame["p"].dtype.kind == "f" and frame["name"].iloc[0] in "ab"
 
 
-def test_naturaljoin_on_a_unique_key_takes_little_memory():
+@pytest.mark.parametrize("value", [1e-3, "a study"])
+def test_naturaljoin_on_a_unique_key_takes_little_memory(value):
     """
     Joining a relation with one unique on the common column, e.g. pairs
     with the probabilities of a choice, is a look-up: it holds little more
-    than the column it adds, not copies of the larger relation.
+    than the column it adds, not copies of the larger relation, also when
+    that column is of pandas' strings, not of a NumPy type.
     """
     import tracemalloc
 
@@ -1445,7 +1768,7 @@ def test_naturaljoin_on_a_unique_key_takes_little_memory():
     }).drop_duplicates()
     left = pandas.NamedRelationalAlgebraFrozenSet(("i", "j", "s"), frame)
     right = pandas.NamedRelationalAlgebraFrozenSet(
-        ("s", "p"), pd.DataFrame({"s": np.arange(1000), "p": 1e-3})
+        ("s", "p"), pd.DataFrame({"s": np.arange(1000), "p": value})
     )
     len(left), len(right)
     tracemalloc.start()
@@ -1486,6 +1809,23 @@ def test_naturaljoin_on_a_unique_string_key(small_first):
         joined = large.naturaljoin(small)
         expected = {(k, n, p[k]) for k, n in large_rows if k in p}
     assert set(joined.to_unnamed()) == expected
+
+
+def test_naturaljoin_on_a_unique_key_keeps_nan_apart_from_na():
+    import numpy as np
+    import pandas as pd
+
+    # A NaN that is a value, not a missing one, then a missing one
+    p = pd.arrays.FloatingArray(
+        np.array([np.nan, 1.0, 2.0]), np.array([False, True, False])
+    )
+    small = pd.DataFrame({"s": [0, 1, 2], "p": p})
+    large = pd.DataFrame({"s": [0, 1, 2, 0], "n": range(4)})
+    joined = pandas.NamedRelationalAlgebraFrozenSet(("s", "n"), large) \
+        .naturaljoin(pandas.NamedRelationalAlgebraFrozenSet(("s", "p"), small))
+    result = joined.as_pandas_dataframe()["p"]
+    expected = large.merge(small)["p"]
+    assert list(map(str, result)) == list(map(str, expected))
 
 
 def test_aggregate_sum_of_floats_is_python_sum(ra_module):
@@ -1599,20 +1939,25 @@ def _peak(function):
         tracemalloc.stop()
 
 
+@pytest.mark.parametrize("dtype", ["float64", "str"])
 def test_a_look_up_join_holds_little_more_than_the_column_it_adds(
-    monkeypatch
+    monkeypatch, dtype
 ):
     """The rows are looked up a chunk at a time: the index of the rows
     matched, as long as the relation, is never whole."""
     monkeypatch.setattr(pandas, "_CHUNK_ROWS", 100_000)
     frame, choice = _left_and_choice(1_000_000)
+    choice = choice.astype({"p": dtype})
     left = pandas.NamedRelationalAlgebraFrozenSet(("i", "j", "k", "s"), frame)
     right = pandas.NamedRelationalAlgebraFrozenSet(("s", "p"), choice)
     len(left), len(right)
     joined, peak = _peak(lambda: left.naturaljoin(right))
     added = 8 * len(frame)  # the float64 column of p
-    assert peak < added + 0.25 * frame.memory_usage(index=False).sum()
-    assert set(joined.as_pandas_dataframe().itertuples(index=False)) == set(
+    if dtype == "float64":
+        assert peak < added + 0.25 * frame.memory_usage(index=False).sum()
+    result = joined.as_pandas_dataframe()
+    assert result["p"].dtype == choice["p"].dtype
+    assert set(result.itertuples(index=False)) == set(
         frame.merge(choice).itertuples(index=False)
     )
 
@@ -1946,3 +2291,26 @@ def test_left_join_without_common_columns_does_not_write_through(ra_module):
     assert joined.columns == ("x", "y")
     assert left.columns == ("x",)
     assert set(left) == {(1,), (2,)}
+
+
+def test_relation_without_columns_contains_the_empty_tuple(ra_module):
+    for cls in (
+        ra_module.RelationalAlgebraFrozenSet,
+        ra_module.NamedRelationalAlgebraFrozenSet,
+    ):
+        assert () in cls.dee()
+        assert ("a",) not in cls.dee()
+        assert () not in cls.dum()
+
+
+def test_discard_does_not_change_a_frozen_copy(ra_module):
+    mutable = ra_module.RelationalAlgebraSet([(1, 2), (3, 4)])
+    # Deduplicate first: otherwise hashing the copy gives it a new frame.
+    len(mutable)
+    frozen = ra_module.RelationalAlgebraFrozenSet(mutable)
+    before = hash(frozen)
+
+    mutable.discard((1, 2))
+
+    assert len(frozen) == 2
+    assert hash(frozen) == before

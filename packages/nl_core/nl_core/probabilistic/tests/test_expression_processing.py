@@ -24,6 +24,7 @@ from ...utils.relational_algebra_set import pandas as pandas_ras
 from ..cplogic.program import CPLogicProgram
 from ..exceptions import DistributionDoesNotSumToOneError
 from ..expression_processing import (
+    MergeRulesOfConstants,
     NegatedChoicesAsOtherTuples,
     UnifyChoicesInNegations,
     add_to_union,
@@ -127,6 +128,8 @@ def test_choice_atoms_with_constants():
         Conjunction((C(a, a), C(a, b), R(a))),
         Conjunction((C(x, x), C(a, b), R(x))),
         Conjunction((C(x, x), C(a, z), C(w, b), R(x))),
+        # unifying x with b leaves the comparison of a with b
+        Conjunction((C(x, a), C(b, b), R(x))),
     ):
         assert (
             lift_optimization_for_choice_predicates(conjunction, program)
@@ -369,3 +372,53 @@ def test_contains_expectation_does_not_read_constants():
     assert contains_expectation(Negation(held))
     assert contains_expectation(Conjunction((roll(x), Negation(held))))
     assert not contains_expectation(event)
+
+
+def test_rules_which_differ_by_a_constant_are_merged():
+    x, y, v, p, q = (Symbol(name) for name in ("x", "y", "v", "p", "q"))
+    a, b = Constant("a"), Constant("b")
+    merger = MergeRulesOfConstants()
+    merged = merger.walk(Union((
+        Implication(v(a), p(x, a)), Implication(v(b), p(y, b))
+    )))
+    ((constants, relation),) = merger.relations.items()
+    assert constants == {a, b}
+    (rule,) = merged.formulas
+    (variable,) = rule.consequent.args
+    assert rule.antecedent == Conjunction((p(x, variable), relation(variable)))
+
+
+@pytest.mark.parametrize("second", [
+    lambda v, p, q, x, a, b: Implication(v(b), q(x, b)),
+    lambda v, p, q, x, a, b: Implication(v(b), p(x, a)),
+    lambda v, p, q, x, a, b: Implication(v(x), p(x, x)),
+])
+def test_rules_which_differ_in_more_than_a_constant_are_kept(second):
+    x, v, p, q = (Symbol(name) for name in ("x", "v", "p", "q"))
+    a, b = Constant("a"), Constant("b")
+    union = Union((
+        Implication(v(a), p(x, a)), second(v, p, q, x, a, b)
+    ))
+    assert MergeRulesOfConstants().walk(union) is union
+
+
+def test_rules_with_two_constant_head_positions_are_one_rule():
+    x, v, p = (Symbol(name) for name in ("x", "v", "p"))
+    c_, d_ = Constant("c"), Constant("d")
+    union = Union(tuple(
+        Implication(v(c, d), p(x, c, d)) for c in (a, b) for d in (c_, d_)
+    ))
+    merger = MergeRulesOfConstants()
+    (rule,) = merger.walk(union).formulas
+    assert not any(isinstance(arg, Constant) for arg in rule.consequent.args)
+    assert set(merger.relations) == {frozenset({a, b}), frozenset({c_, d_})}
+
+
+def test_only_some_rules_are_merged():
+    x, v, p, q = (Symbol(name) for name in ("x", "v", "p", "q"))
+    apart = Implication(v(Constant("c")), q(x))
+    merged = MergeRulesOfConstants().walk(Union((
+        Implication(v(a), p(x, a)), apart, Implication(v(b), p(x, b))
+    )))
+    assert len(merged.formulas) == 2
+    assert apart in merged.formulas

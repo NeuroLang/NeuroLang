@@ -4,17 +4,25 @@ Query Builder Datalog
 Complements QueryBuilderBase with query capabilities,
 as well as Region and Neurosynth capabilities
 """
+import re
 import warnings
 from collections import defaultdict
 from nl_core.datalog.constant_restriction import restrict_to_constants_used
-from nl_core.datalog.magic_sets import magic_rewrite
+from nl_core.datalog.magic_sets import (
+    magic_rewrite,
+    order_rules_definitions_first,
+)
+from nl_core.datalog.transitive_closure import on_demand_closures
 from nl_expr.config import config
 from nl_core.datalog.range_restriction import (
     check_range_restriction,
+    resolve_function,
     unbound_head_variables_error,
 )
 from nl_expr.exceptions import (
     ForbiddenDisjunctionError,
+    ForbiddenExpressionError,
+    NeuroLangWarning,
     UnsupportedProgramError,
 )
 from nl_expr.exceptions import UnboundVariablesError
@@ -29,13 +37,20 @@ from typing import (
     Type,
     Union,
 )
+from reprlib import repr as short_repr
 from uuid import uuid1
 
 import pandas as pd
 
-from nl_expr.logic.expression_processing import extract_logic_atoms
+from nl_expr import expression_walker as ew
+from nl_expr.logic.expression_processing import (
+    extract_conjuncts,
+    extract_logic_atoms,
+    extract_logic_free_variables,
+)
 
 from nl_core import datalog
+from nl_core.datalog.aggregation import computes_a_value
 from nl_expr import expressions as ir
 from nl_expr import logic
 from nl_core.datalog.chase import Chase
@@ -47,6 +62,7 @@ from nl_core.datalog.exceptions import (
 )
 from nl_core.datalog.expression_processing import (
     remove_conjunction_duplicates,
+    session_values,
     stratify,
     TranslateToDatalogSemantics,
     reachable_code,
@@ -59,7 +75,9 @@ from nl_core.utils.relational_algebra_set import (
     RelationalAlgebraFrozenSet,
 )
 from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
+from nl_core.probabilistic.expressions import PROB, ProbabilisticPredicate
 from .resampling import uses_resampling
+from .datalog.quantified_names import warn_reused_quantified_names
 from .datalog.standard_syntax import (
     documentation_command,
     parser as datalog_parser,
@@ -67,11 +85,16 @@ from .datalog.standard_syntax import (
 )
 from .query_resolution import NeuroSynthMixin, QueryBuilderBase, RegionMixin
 from nl_core.datalog import DatalogProgram
+from nl_core.probabilistic.expressions import Condition
 from nl_core.datalog.wrapped_collections import (
     WrappedRelationalAlgebraFrozenSet,
 )
 from . import query_resolution_expressions as fe
-from .datalog.syntax_preprocessing import rule_to_datalog
+from .datalog.sugar import Aggregate
+from .datalog.sugar.tuples import DesugarTuples, computed_terms
+from .datalog.syntax_preprocessing import (
+    probabilities_as_rules, rule_to_datalog,
+)
 from .show_ra import (
     generated_query_symbol,
     print_deterministic_ra_plan,
@@ -79,6 +102,112 @@ from .show_ra import (
 )
 
 __all__ = ["QueryBuilderDatalog"]
+
+
+class NamesOfRules(ew.ExpressionWalker):
+    """
+    Collect the names that the rule walked uses for predicates, those of
+    its atoms, and for variables, its other symbols.
+    """
+
+    def __init__(self):
+        self.predicates = set()
+        self.variables = set()
+        self._in_term = False
+
+    @ew.add_match(ir.FunctionApplication)
+    def application(self, expression):
+        in_term, self._in_term = self._in_term, True
+        if not isinstance(expression.functor, ir.Symbol):
+            self.walk(expression.functor)
+        elif not in_term:
+            self.predicates.add(expression.functor.name)
+        for argument in expression.args:
+            self.walk(argument)
+        self._in_term = in_term
+        return expression
+
+    @ew.add_match(ir.Symbol)
+    def symbol(self, expression):
+        self.variables.add(expression.name)
+        return expression
+
+
+def check_variable_names(formulas, program):
+    """
+    Refuse a rule or query of *formulas* that uses one name for both a
+    predicate and a variable, or names a variable like a function of the
+    engine or one registered in *program*.
+    """
+    for formula in formulas:
+        if not isinstance(
+            formula, (logic.Implication, ir.Query, RightImplication)
+        ):
+            continue
+        names = NamesOfRules()
+        names.walk(formula)
+        clashes = sorted(names.variables & names.predicates)
+        if clashes:
+            raise ForbiddenExpressionError(
+                "A rule cannot use a name for both a predicate and a "
+                f"variable: rename the variable {', '.join(clashes)}."
+            )
+        # by its value: a function can have no Callable type
+        clashes = sorted(
+            name for name in names.variables
+            if resolve_function(ir.Symbol(name), program.symbol_table)
+            is not None
+        )
+        if clashes:
+            raise ForbiddenExpressionError(
+                "A variable cannot be named like a function: rename the "
+                f"variable {', '.join(clashes)}."
+            )
+
+
+def warn_session_constants(rules, symbol_table):
+    """
+    Warn of each rule or query of *rules*, as they are written, with a name
+    in its head and in its body that is a constant of *symbol_table*: it is
+    no variable, but for the ``y`` of the ``count(y)`` of a head.
+    """
+    written = {}
+    for rule in rules:
+        if (
+            not isinstance(rule, (logic.Implication, ir.Query))
+            or isinstance(rule, datalog.Fact)
+        ):
+            continue
+        head, body = rule.unapply()
+        if isinstance(head, ProbabilisticPredicate):  # h(x) :: p as h(x, p)
+            head = head.body.functor(*head.body.args, head.probability)
+        if head.functor.is_fresh:  # of the query after it, with an EXPECT
+            written[head.functor] = head, body
+            continue
+        name = head.functor.name
+        for functor in body._symbols & written.keys():
+            head, body = written[functor]
+        values = session_values(logic.Conjunction(tuple(
+            logic.Conjunction((f.atom, f.rule.antecedent))
+            if isinstance(f, Aggregate) else f for f in extract_conjuncts(body)
+        )), symbol_table)
+        if not values:
+            continue
+        named = extract_logic_free_variables(head) - set().union(*(
+            term.args[:1] for term in computed_terms(head, symbol_table)
+            if term.functor != PROB
+            and not computes_a_value(term.functor, symbol_table)
+        ))
+        constants = ", ".join(sorted(
+            f"`{constant.name}` is the constant {short_repr(value.value)}"
+            for constant, value in values.items() if constant in named
+        ))
+        if constants:
+            warnings.warn(
+                f"{constants} in the rule for {name}, not a "
+                "variable: use another name for a variable.",
+                NeuroLangWarning, stacklevel=3,
+            )
 
 
 class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
@@ -280,7 +409,9 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         antecedent = self.translate_expression_to_datalog.walk(
             antecedent.expression
         )
-        rule = datalog.Implication(consequent, antecedent)
+        rule = DesugarTuples(self.symbol_table).walk(
+            datalog.Implication(consequent, antecedent)
+        )
         self.program_ir.walk(rule)
         return rule
 
@@ -324,13 +455,15 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         antecedent = self.translate_expression_to_datalog.walk(
             antecedent.expression
         )
-        rule = RightImplication(antecedent, consequent)
+        rule = warn_reused_quantified_names(
+            RightImplication(antecedent, consequent)
+        )
         self.program_ir.walk(rule)
         return rule
 
     def execute_datalog_program(
-        self, code: str, show_rewritten: bool = False, dry_run: bool = False,
-        show_ra=False,
+        self, code: Union[str, ir.Expression], show_rewritten: bool = False,
+        dry_run: bool = False, show_ra=False,
     ) -> Union[None, bool, RelationalAlgebraFrozenSet]:
         """
         Execute a Datalog program in classical syntax.
@@ -343,8 +476,9 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
 
         Parameters
         ----------
-        code : string
-            Datalog program.
+        code : string or Expression
+            Datalog program, or the expression of a program (as the parser
+            gives it).
         show_rewritten : bool
             If True, print the Datalog program after magic-sets rewriting.
         dry_run : bool
@@ -371,51 +505,77 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         >>> q
         ... q: typing.AbstractSet[typing.Tuple[int]] = [(2,)]
         """
-        intermediate_representation = self.datalog_parser(code)
+        intermediate_representation = (
+            code if isinstance(code, ir.Expression)
+            else self.datalog_parser(code)
+        )
+        counts = self._rule_counts()
+        # the names that a program, or a module it imports, gives a value
+        # hold in all of it: they are defined before it is translated
+        first = (ir.Statement, ir.Command)
+        formulas = intermediate_representation.formulas
+        commands = [f for f in formulas if isinstance(f, first)]
+        if commands:
+            # a module may read what the program defines, not yet there
+            defined = NamesOfRules()
+            for rule in formulas:
+                if isinstance(rule, (logic.Implication, RightImplication)):
+                    defined.walk(rule.consequent)
+            names = "|".join(map(re.escape, defined.predicates))
+            with warnings.catch_warnings():
+                warnings.filterwarnings(
+                    "ignore", f"Symbol (?-i:{names}) used in rule body"
+                )
+                self._walk_program(commands)
+        warn_session_constants(formulas, self.symbol_table)
+        intermediate_representation = probabilities_as_rules(
+            logic.Union(tuple(
+                f for f in formulas if not isinstance(f, first)
+            )), self.symbol_table
+        )
+        check_variable_names(
+            intermediate_representation.formulas, self.program_ir
+        )
         queries = [
             rule
             for rule in intermediate_representation.formulas
             if isinstance(rule, ir.Query)
         ]
         if len(queries) == 0:
-            self._walk_program(
-                self._typed_rules(intermediate_representation.formulas)
-            )
+            self._walk_program(intermediate_representation.formulas)
             return
         elif len(queries) == 1:
             # The query in Datalog, as the other rules: an exists(...) of
-            # its body becomes rules, which the program gets.
-            rule, helpers = rule_to_datalog(logic.Implication(
+            # its body becomes rules, which the program gets. One that reads
+            # rdf:type is added to the program as a rule.
+            rule, helpers = logic.Implication(
                 queries[0].head, queries[0].body
-            ), self.symbol_table)
-            rule, types = self._resolve_types(rule)
-            helpers = helpers + types
-            query = ir.Query(rule.consequent, rule.antecedent)
-            counts = self._rule_counts()
-            self._walk_program(self._typed_rules([
+            ), ()
+            if not self._reads_types(rule):
+                rule, helpers = rule_to_datalog(rule, self.symbol_table)
+            self._walk_program([
                 rule
                 for rule in intermediate_representation.formulas
                 if not isinstance(rule, ir.Query)
-            ]) + helpers)
+            ])
+            query = ir.Query(rule.consequent, rule.antecedent)
+            self._walk_program(helpers)
             self._warn_added_rules(counts)
-            query = self.frontend_translator.walk(
-                self._expand_resamplings(query)
-            )
-            return self.query(
-                query.head.arguments, query.body,
+            return self._answer(
+                *self._head_and_body(query),
                 show_rewritten=show_rewritten, dry_run=dry_run,
                 show_ra=show_ra,
-            )
+            )[0]
         else:
             return self._execute_named_queries(
-                intermediate_representation, queries,
+                intermediate_representation, queries, counts,
                 show_rewritten=show_rewritten, dry_run=dry_run,
                 show_ra=show_ra,
             )
 
     def _execute_named_queries(
-        self, intermediate_representation, queries, show_rewritten=False,
-        dry_run=False, show_ra=False,
+        self, intermediate_representation, queries, counts,
+        show_rewritten=False, dry_run=False, show_ra=False,
     ):
         """
         Execute the several queries of a program, ``ans[name](...) :-
@@ -434,7 +594,6 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
                     )
                 )
             )
-        counts = self._rule_counts()
         self._walk_program(
             [
                 rule
@@ -443,11 +602,10 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             ]
         )
         self._warn_added_rules(counts)
-        queries = [
-            self.frontend_translator.walk(self._expand_resamplings(q))
-            for q in queries
+        heads_and_bodies = [
+            (self._head_terms(head), body)
+            for head, body in map(self._head_and_body, queries)
         ]
-        heads_and_bodies = [(q.head.arguments, q.body) for q in queries]
         for head, body in heads_and_bodies:
             self._check_query_head(head, body)
         if show_ra:
@@ -455,10 +613,10 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             answers = []
             for name, (head, body) in zip(names, heads_and_bodies):
                 print(f"── {name} ──")
-                answers.append(self.query(
+                answers.append(self._answer(
                     head, body, show_rewritten=show_rewritten,
                     dry_run=dry_run, show_ra=show_ra,
-                ))
+                )[0])
         else:
             answers = self._solve_queries(
                 heads_and_bodies, show_rewritten=show_rewritten,
@@ -467,6 +625,20 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         if answers is None:
             return None
         return dict(zip(names, answers))
+
+    def _reads_types(self, expression):
+        """Whether *expression* has the ``rdf:type`` of the ontologies."""
+        return getattr(self, "_type_predicate", None) in expression._symbols
+
+    def _head_and_body(self, query):
+        """The arguments of the head of *query*, and its body, as front-end
+        expressions: one that reads rdf:type, which is solved as a rule, as
+        it is written."""
+        query = self._expand_resamplings(query)
+        walked = self.frontend_translator.walk(query)
+        if self._reads_types(query.body):
+            return walked.head.arguments, fe.Expression(self, query.body)
+        return walked.head.arguments, walked.body
 
     def _solve_queries(self, queries, show_rewritten=False, dry_run=False):
         """
@@ -559,16 +731,6 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             for symbol, rules in self.program_ir.intensional_database().items()
         }
 
-    def _resolve_types(self, rule):
-        """The rule of a query and the rules it needs, with the classes its
-        ``rdf:type`` atoms name, in a frontend with ontologies."""
-        return rule, []
-
-    def _typed_rules(self, rules):
-        """The rules of a program, those with ``rdf:type`` atoms with the
-        classes they name, in a frontend with ontologies."""
-        return list(rules)
-
     def _warn_added_rules(self, counts):
         """
         Warn that a query's rules were added to predicates that had
@@ -585,7 +747,7 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
                 f"{', '.join(added)} already defined: the rules of the "
                 "query are added to the earlier ones, not replacing them; "
                 "rename them, or run the queries in `with nl.scope:` to "
-                "keep their rules local.", stacklevel=3,
+                "keep their rules local.", NeuroLangWarning, stacklevel=3,
             )
 
     def _walk_program(self, rules):
@@ -594,6 +756,17 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         others, as they rewrite the rules they depend on, and the rules
         over theirs last.
         """
+        # the types of a rule, and of the body of a constraint, are inferred
+        # from the predicates of the body
+        implications = (logic.Implication, RightImplication)
+        rules = [
+            *order_rules_definitions_first(
+                (r for r in rules if isinstance(r, implications)),
+                # the rules of what names its class are all there
+                last=self._reads_types,
+            ),
+            *(r for r in rules if not isinstance(r, implications)),
+        ]
         later = {id(r) for r in rules if uses_resampling(r)}
         heads = set()
         while later:
@@ -665,7 +838,11 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         """
         # All the following code before return is mandatory to retrieve
         # the query symbols without actually running the query
-        intermediate_representation = self.datalog_parser(code)
+        # the rules are only looked at: their run warns of them
+        with warnings.catch_warnings(action="ignore"):
+            intermediate_representation = probabilities_as_rules(
+                self.datalog_parser(code), self.symbol_table
+            )
         queries = [
             rule
             for rule in intermediate_representation.formulas
@@ -745,21 +922,45 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
                 head = (head,)
         else:
             raise ValueError("query takes 1 or 2 arguments")
-        self._check_query_head(head, predicate)
+        if isinstance(predicate, fe.Expression):
+            atom = (
+                head if isinstance(head, fe.Expression)
+                else self.new_symbol()(*head)
+            )
+            warn_reused_quantified_names(logic.Implication(
+                *self.translate_expression_to_datalog.walk(
+                    (atom.expression, predicate.expression)
+                )
+            ))
+        answer, functor_orig = self._answer(
+            head, predicate, show_rewritten=show_rewritten,
+            dry_run=dry_run, show_ra=show_ra,
+        )
+        if isinstance(head, tuple):
+            return answer
+        out_symbol = ir.Symbol[answer.type](functor_orig.name)
+        self.add_tuple_set(answer.value, name=functor_orig.name)
+        return fe.Symbol(self, out_symbol.name)
 
-        solution_set, functor_orig = self._execute_query(
+    def _answer(self, head, predicate, show_rewritten, dry_run, show_ra):
+        """The answer of :meth:`query`, a boolean for an empty *head*, and
+        the predicate that *head* names if it is no tuple."""
+        if isinstance(head, tuple):
+            head = self._head_terms(head)
+        self._check_query_head(head, predicate)
+        answer, functor_orig = self._execute_query(
             head, predicate, show_rewritten=show_rewritten, dry_run=dry_run,
             show_ra=show_ra,
         )
+        if isinstance(head, tuple) and len(head) == 0:
+            answer = not (dry_run or show_ra) and len(answer) > 0
+        return answer, functor_orig
 
-        if not isinstance(head, tuple):
-            out_symbol = ir.Symbol[solution_set.type](functor_orig.name)
-            self.add_tuple_set(solution_set.value, name=functor_orig.name)
-            return fe.Symbol(self, out_symbol.name)
-        elif len(head) == 0:
-            return not (dry_run or show_ra) and len(solution_set) > 0
-        else:
-            return solution_set
+    def _head_terms(self, head):
+        """Return the terms of the *head* of a query, a tuple, as front-end
+        expressions, its constants, as ``'a'``, among them."""
+        atom = self.new_symbol()(*head)
+        return tuple(fe.Expression(self, t) for t in atom.expression.args)
 
     @staticmethod
     def _check_query_head(head, predicate) -> None:
@@ -796,6 +997,26 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             raise error.located(query=True) from None
         return query_expression
 
+    @staticmethod
+    def _query_bodies(predicate):
+        """The body of a query, in a tuple, or the two sides of that of a
+        conditional one."""
+        if isinstance(predicate, Condition):
+            return tuple(side.expression for side in predicate.unapply())
+        return (predicate.expression,)
+
+    def _close_on_demand_paths(self, bodies=(), closures=None):
+        """Make, in the current scope, each predicate that is the transitive
+        closure of an on-demand relation that relation, read from its
+        source (see :mod:`~nl_core.datalog.transitive_closure`), before
+        the query of the *bodies* is rewritten and solved. The *closures*
+        are those :func:`~nl_core.datalog.transitive_closure.
+        on_demand_closures` gives, if already computed."""
+        if closures is None:
+            closures = on_demand_closures(self.program_ir, bodies)
+        for symbol, closure in closures.items():
+            self.program_ir.symbol_table[symbol.cast(closure.type)] = closure
+
     def _magic_sets_rewrite_query(
         self,
         head: Union[fe.Symbol, Tuple[fe.Expression, ...]],
@@ -831,6 +1052,7 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             new_head = self.new_symbol()(*head)
         else:
             raise ValueError("Wrong head syntax")
+        self._close_on_demand_paths(self._query_bodies(predicate))
         query_expression = self._declare_query(new_head, predicate)
 
         try:

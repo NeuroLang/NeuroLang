@@ -44,7 +44,7 @@ jobs:
             - 'packages/neurolang/**'
           neurolang_apps:
             - 'packages/neurolang_apps/**'
-            # The REPL's page and bundle are tested with the applications,
+            # The REPL's page is tested with the applications,
             # and so are the documentation's examples and Python page.
             - 'doc/_static/repl/**'
             - 'doc/make_repl_bundle.py'

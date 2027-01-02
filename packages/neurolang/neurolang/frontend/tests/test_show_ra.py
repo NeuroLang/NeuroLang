@@ -383,24 +383,46 @@ def test_wmc_plans_are_lineage_plans(capsys):
     assert "person(x) ‹2 rows›" in out
 
 
-def test_probabilistic_stratum_is_solved_by_one_solver(capsys):
-    """
-    Check that all queries of a stratum show the solver solving them all.
-
-    As in the evaluation, a query the small dichotomy solver can solve
-    is solved, with the others of its stratum, by the first solver that
-    solves them all (here WMC).
-    """
-    program = (
-        KNOWING
-        + "picking(x, PROB) :- chosen(x), person(x).\n"
-        + "both(x, q, r) :- knowing(x, q), picking(x, r).\n"
-        + "ans(x, q, r) :- both(x, q, r)."
+def test_recursive_wmc_plan_keeps_the_recursive_predicates(capsys):
+    """The plan of a query on a recursive predicate, which the weighted
+    model counting solver grounds once, shows the predicate as an atom."""
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, "a", "b"), (0.6, "b", "c")], name="edge"
     )
-    out = show_ra_output(capsys, program, engine=knows_engine())
-    assert out.count("[solver: weighted model counting") == 2
-    assert "small dichotomy" not in out
-    res = knows_engine().execute_datalog_program(program)
+    out = show_ra_output(
+        capsys,
+        "path(x, y) :- edge(x, y).\n"
+        "path(x, y) :- edge(x, z), path(z, y).\n"
+        "ans(x, y, PROB(x, y)) :- path(x, y).",
+        engine=nl,
+    )
+    assert (
+        "[solver: weighted model counting (knowledge compilation)]" in out
+    )
+    assert "lineage plan" in out
+    assert out.endswith("path(x, y)\n")
+
+
+MIXED_SOLVERS = (
+    KNOWING
+    + "picking(x, PROB) :- chosen(x), person(x).\n"
+    + "both(x, q, r) :- knowing(x, q), picking(x, r).\n"
+    + "ans(x, q, r) :- both(x, q, r)."
+)
+
+
+def test_probabilistic_queries_show_the_solver_solving_each(capsys):
+    """
+    Check that each query of a stratum shows the solver solving it.
+
+    As in the evaluation, a query the small dichotomy solver can solve is
+    solved by it, whatever the others of its stratum need (here WMC).
+    """
+    out = show_ra_output(capsys, MIXED_SOLVERS, engine=knows_engine())
+    assert out.count("[solver: weighted model counting") == 1
+    assert out.count("[solver: small dichotomy theorem") == 1
+    res = knows_engine().execute_datalog_program(MIXED_SOLVERS)
     assert len(res) == 1
 
 
@@ -667,6 +689,16 @@ def test_analyze_probabilistic_rows_match_evaluation(program, capsys):
     ]
     assert final[-1].endswith(f"‹{expected} rows›")
     assert "σ[p > 0.0] ‹" in out
+
+
+def test_analyze_mixed_solvers_rows_match_evaluation(capsys):
+    """Check analyzing queries of different solvers evaluates them all."""
+    out = show_ra_output(
+        capsys, MIXED_SOLVERS, show_ra=ANALYZE, engine=knows_engine()
+    )
+    assert out.count("[solver: small dichotomy theorem") == 1
+    assert out.count("[solver: weighted model counting") == 1
+    assert out.endswith("‹1 row›\n")
 
 
 def test_analyze_conditional_parts_rows(capsys):

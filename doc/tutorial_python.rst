@@ -144,6 +144,19 @@ does:
     >>> 0 < low < 2 / 3 < high < 1
     True
 
+The ``"subsample"`` scheme keeps ``size`` studies of each replicate, the
+permutation null of a set of that many studies.  Declared without a size, it
+is a template, and the size is written in the query:
+
+    >>> _ = nl.add_resampling(
+    ...     "perm_studies", choice="selected_study", n=200, scheme="subsample"
+    ... )
+    >>> result = nl.execute_datalog_program(
+    ...     "ans(b, p) :- RESAMPLE[perm_studies, 2](p_a(p)) = b"
+    ... )
+    >>> sorted({round(float(p), 6) for _, p in result.as_pandas_dataframe().itertuples(index=False)})
+    [0.5, 1.0]
+
 ``add_probabilistic_facts_from_tuples`` and
 ``add_probabilistic_choice_from_tuples`` add probabilistic facts and choices
 with probabilities of their own, the first column holding the probability.
@@ -206,20 +219,14 @@ and queried:
 
     >>> with nl.environment as e:
     ...     res = nl.query((e.x, e.y), e.reachable(e.x, e.y))
-    >>> print(res)
-       x  y
-    0  0  1
-    1  0  2
-    2  0  3
-    3  1  2
-    4  1  3
-    5  2  3
+    >>> sorted(res.as_pandas_dataframe().itertuples(index=False, name=None))
+    [(0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)]
 
 ``&`` is a conjunction, ``|`` a disjunction and ``~`` a negation, as in the
 text syntax; ``with nl.scope as e:`` writes rules that are forgotten at the
 end of the block.
 
-``nl.expect(f, event, result)`` is the ``EXPECT[f | event] = result`` of the
+``nl.expect(f, event, result)`` is the ``EXPECT[f; event] = result`` of the
 text syntax (:doc:`tutorial_datalog`, 5.5), a conjunct of a rule's body, with
 ``known=`` for ``//`` and ``normalised=True`` for ``EXPECT_NORM``. The head
 of the rule is the one you write:
@@ -236,7 +243,7 @@ of the rule is the one you write:
 
 In the same way ``nl.prob(event, result)`` is ``PROB[event] = result``
 (``known=`` for ``//``), ``nl.prob_count(x, ">=", k, event, result)`` is
-``PROB[COUNT(x) >= k | event] = result`` and ``nl.rel_risk(event, given,
+``PROB[COUNT(x; event) >= k] = result`` and ``nl.rel_risk(event, given,
 result)`` is ``REL_RISK[event // given] = result``; they build the nodes
 the parser builds from the text:
 
@@ -258,7 +265,10 @@ Functions of your own
 .....................
 
 A Python function added with ``add_symbol`` is a function of the language,
-or an aggregation when it takes an iterable:
+or an aggregation when it takes an iterable. The annotations of its
+parameters say which: ``inc(x: int)`` gives a value for each row, also in the
+head of a rule, and cannot be in ``AGGREGATE``. In a head, a function without
+them is an aggregation:
 
     >>> from typing import Iterable
     >>> nl = NeurolangDL()
@@ -293,10 +303,14 @@ quantified. Every person has a parent, even if the data does not name it,
     ...     _ = nl.add_constraint(e.person[e.x], e.parent[e.y, e.x])
     ...     e.has_parent[e.x] = e.person[e.x] & e.parent[e.y, e.x]
     ...     res = nl.query((e.x,), e.has_parent(e.x))
-    >>> print(res)
-           x
-    0    Pat
-    1  Chris
+    >>> sorted(res.as_pandas_dataframe()["x"])
+    ['Chris', 'Pat']
+
+The antecedent is read as the body of a rule: it may have comparisons,
+negations and ``exists``:
+``nl.add_constraint(e.age[e.x, e.y] & (e.y >= 18), e.adult[e.x])``.
+Constraints need ``NeurolangPDL``, and only have deterministic predicates: with
+a probabilistic one, write a rule.
 
 
 The REPL's commands in Python

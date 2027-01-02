@@ -29,6 +29,9 @@ history:
   questions: 100        # the past questions kept
   questions_shown: 50   # those listed
   question_width: 58    # characters of a past question's query on a line
+  endpoints: 20         # the SPARQL endpoints loaded that the form's Recent endpoints menu keeps
+  endpoint_width: 60    # characters of such an endpoint's address, and of its query, on a line of the menu
+  endpoint_live: live   # the word marking a live endpoint on a line of the menu
 
 guide:
   relations_shown: 200  # the relations listed, before the filter
@@ -45,3 +48,47 @@ editor:
 undo:                   # the history of the question and query boxes
   pause_ms: 1000        # typing paused longer than this starts a new step
   steps: 200            # the steps kept
+
+sparql:                 # the triples of a SPARQL endpoint, loaded as an ontology
+  timeout_s: 120        # seconds the endpoint has to answer
+  records: 10000        # the solutions a load asks by default (its LIMIT), which the visitor may change...
+  max_records: 100000   # ...up to these; the admin console of a server sets both
+  q_step: 0.1           # the weight each accepted format loses to the one before it
+  default_query: "CONSTRUCT { ?c <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#Class> ; <http://www.w3.org/2000/01/rdf-schema#subClassOf> ?d . ?p <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#ObjectProperty> ; <http://www.w3.org/2000/01/rdf-schema#label> ?l } WHERE { { ?p <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2002/07/owl#ObjectProperty> . OPTIONAL { ?p <http://www.w3.org/2000/01/rdf-schema#label> ?l } } UNION { ?c <http://www.w3.org/2000/01/rdf-schema#subClassOf> ?d . FILTER(isIRI(?d)) } }"   # asked when the page gives only the address: the object properties, then the class hierarchy, up to the records asked
+  presets:              # the endpoints the form's Preset menu fills in: its fields, by name (the description is cut at ontology.description_chars of llm/defaults.yaml)
+    bgee:
+      label: "Bgee (gene expression), live"
+      url: "https://www.bgee.org/sparql/"
+      live: true
+      query: 'PREFIX genex: <http://purl.org/genex#> PREFIX orth: <http://purl.org/net/orth#> PREFIX owl: <http://www.w3.org/2002/07/owl#> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> CONSTRUCT { genex:isExpressedIn a owl:ObjectProperty . orth:organism a owl:ObjectProperty . rdfs:label a owl:DatatypeProperty } WHERE {}'
+      description: "Bgee, gene expression in anatomical entities (Uberon). isExpressedIn(gene, entity): gene expressed in entity; organism(gene, species): species of a gene, human is <https://bgee.org/species/9606>. Unless the question names another species, restrict to human with organism(gene, <https://bgee.org/species/9606>), and say so; if there is no human data say that. rdfs_label(entity, text): English label (several endpoints: bgee_rdfs_label only here; search it with str_contains(lcase(text), \"word\"))."
+    uberon:
+      label: "Uberon (Ubergraph), live"
+      url: "https://ubergraph.apps.renci.org/sparql"
+      live: true
+      query: 'PREFIX obo: <http://purl.obolibrary.org/obo/> PREFIX owl: <http://www.w3.org/2002/07/owl#> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> CONSTRUCT { ?p a owl:ObjectProperty . rdfs:label a owl:DatatypeProperty } WHERE { ?p a owl:ObjectProperty . FILTER(STRSTARTS(STR(?p), "http://purl.obolibrary.org/obo/BFO_") || STRSTARTS(STR(?p), "http://purl.obolibrary.org/obo/RO_")) }'
+      description: "Ubergraph: the Uberon anatomy ontology and the OBO relations (the predicates are named by their labels, e.g. bfo_part_of(part, whole), ro_...). rdfs_label(entity, text) is the English label of an entity (when several live endpoints are loaded, renci_rdfs_label: only here); name an anatomical entity by its label, e.g. rdfs_label(whole, 'temporal lobe'), bfo_part_of(part, whole), rdfs_label(part, name). Ubergraph's part_of is already transitive."
+    mesh:
+      label: "MeSH (NLM medical subject headings), live"
+      url: "https://id.nlm.nih.gov/mesh/sparql"
+      live: true
+      query: 'PREFIX meshv: <http://id.nlm.nih.gov/mesh/vocab#> PREFIX owl: <http://www.w3.org/2002/07/owl#> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> CONSTRUCT { meshv:broaderDescriptor a owl:ObjectProperty . meshv:treeNumber a owl:ObjectProperty . meshv:parentTreeNumber a owl:ObjectProperty . rdfs:label a owl:DatatypeProperty } FROM <http://id.nlm.nih.gov/mesh> WHERE {}'
+      description: "MeSH, the NLM medical subject headings. vocab:broaderDescriptor(descriptor, broader): the direct parent of a descriptor; vocab:treeNumber(descriptor, tree) and vocab:parentTreeNumber(tree, parent): its places in the tree. rdfs_label(x, text): label of a descriptor or tree number (several endpoints: nih_rdfs_label only here). Name a descriptor by its label, e.g. rdfs_label(d, 'Hippocampus'), vocab:broaderDescriptor(d, b), rdfs_label(b, name). Select labels, not IRIs. Only the current release."
+    wikidata:
+      label: "Wikidata (entities and statements), live"
+      url: "https://query.wikidata.org/sparql"
+      live: true
+      query: 'PREFIX wd: <http://www.wikidata.org/entity/> PREFIX wikibase: <http://wikiba.se/ontology#> PREFIX owl: <http://www.w3.org/2002/07/owl#> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> CONSTRUCT { ?wdt a owl:ObjectProperty . ?wdt rdfs:label ?l . rdfs:label a owl:DatatypeProperty } WHERE { VALUES ?p { wd:P31 wd:P279 wd:P361 wd:P527 wd:P17 wd:P106 wd:P27 wd:P50 wd:P131 wd:P171 wd:P2175 wd:P1050 } ?p wikibase:directClaim ?wdt . ?p rdfs:label ?l . FILTER(lang(?l) = "en") }'
+      description: "Wikidata, whose entities are Q-ids (<http://www.wikidata.org/entity/Q74363>); name one by its label with wikidata_search(text, entity), e.g. wikidata_search('hippocampus', e), P31(e, c) (text must be a constant). Properties are named by their P-id: P31 instance of, P279 subclass of, P361 part of, P527 has part, P17 country... Close one with two recursive rules, e.g. T(x, y) :- P279(x, y); T(x, z) :- P279(x, y), T(y, z), asked with one end bound."
+      templates:          # trusted relations of this address (the admin's: a statement cannot give them), as an engine's ontologies entry has them
+        wikidata_search:
+          doc: "Wikidata entities whose label or alias matches the text (the search of Wikidata, in English): wikidata_search(text, entity); the text is a constant."
+          required: [0]
+          iris: [1]
+          sparql: 'SERVICE wikibase:mwapi { bd:serviceParam wikibase:endpoint "www.wikidata.org" ; wikibase:api "EntitySearch" ; mwapi:search ?v0 ; mwapi:language "en" . ?v1 wikibase:apiOutputItem mwapi:item . }'
+  formats:              # the RDF replies accepted, in order, and the extension of the file of each (those of sparql_endpoint.py)
+    application/n-triples: .nt
+    text/turtle: .ttl
+    application/rdf+xml: .rdf
+    text/plain: .nt
+    application/x-turtle: .ttl

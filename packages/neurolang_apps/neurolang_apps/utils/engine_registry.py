@@ -108,6 +108,7 @@ import functools
 import re
 import sys
 import warnings
+from dataclasses import dataclass
 from pathlib import Path
 from typing import (
     TYPE_CHECKING, Any, Callable, Dict, Iterable, List, NamedTuple, Optional,
@@ -134,7 +135,7 @@ if TYPE_CHECKING:
     from neurolang.frontend import NeurolangPDL
 
 _ENGINES_DIR = Path(__file__).parent / "engines"
-_ENGINES_YAML = _ENGINES_DIR / "engines.yaml"
+ENGINES_YAML = _ENGINES_DIR / "engines.yaml"
 
 
 def _builtin_startswith(prefix: str, s: str) -> bool:
@@ -142,37 +143,37 @@ def _builtin_startswith(prefix: str, s: str) -> bool:
     return s.startswith(prefix)
 
 
-def _builtin_lcase(s) -> str:
+def _builtin_lcase(s: Any) -> str:
     """Return *s* in lower case, as SPARQL's ``LCASE``."""
     return str(s).lower()
 
 
-def _builtin_ucase(s) -> str:
+def _builtin_ucase(s: Any) -> str:
     """Return *s* in upper case, as SPARQL's ``UCASE``."""
     return str(s).upper()
 
 
-def _builtin_strlen(s) -> int:
+def _builtin_strlen(s: Any) -> int:
     """Return the number of characters of *s*, as SPARQL's ``STRLEN``."""
     return len(str(s))
 
 
-def _builtin_strstarts(s, prefix) -> bool:
+def _builtin_strstarts(s: Any, prefix: Any) -> bool:
     """Return True if *s* starts with *prefix*, as SPARQL's ``STRSTARTS``."""
     return str(s).startswith(str(prefix))
 
 
-def _builtin_strends(s, suffix) -> bool:
+def _builtin_strends(s: Any, suffix: Any) -> bool:
     """Return True if *s* ends with *suffix*, as SPARQL's ``STRENDS``."""
     return str(s).endswith(str(suffix))
 
 
-def _builtin_str_contains(s, part) -> bool:
+def _builtin_str_contains(s: Any, part: Any) -> bool:
     """Return True if *part* is in *s*, as SPARQL's ``CONTAINS``."""
     return str(part) in str(s)
 
 
-def _builtin_regex(s, pattern) -> bool:
+def _builtin_regex(s: Any, pattern: Any) -> bool:
     """
     Return True if *pattern* matches in *s*, as SPARQL's ``REGEX``.
 
@@ -181,28 +182,38 @@ def _builtin_regex(s, pattern) -> bool:
     return re.search(str(pattern), str(s)) is not None
 
 
-def _builtin_round(x) -> float:
+def _builtin_round(x: Any) -> float:
     """Return *x* rounded to an integer, halves away from 0, as ``ROUND``."""
     x = float(x)
     return float(np.sign(x) * np.floor(abs(x) + 0.5))
 
 
-def _builtin_int(x) -> int:
+def _builtin_floor(x: Any) -> float:
+    """Return the largest integer not above *x*, as SPARQL's ``FLOOR``."""
+    return float(np.floor(float(x)))
+
+
+def _builtin_ceil(x: Any) -> float:
+    """Return the smallest integer not below *x*, as SPARQL's ``CEIL``."""
+    return float(np.ceil(float(x)))
+
+
+def _builtin_int(x: Any) -> int:
     """Return *x* as an integer, as SPARQL's ``xsd:integer`` cast."""
     return int(float(x))
 
 
-def _builtin_float(x) -> float:
+def _builtin_float(x: Any) -> float:
     """Return *x* as a float, as SPARQL's ``xsd:double`` cast."""
     return float(x)
 
 
-def _builtin_str(x) -> str:
+def _builtin_str(x: Any) -> str:
     """Return *x* as a string, as SPARQL's ``STR``."""
     return str(x)
 
 
-def _builtin_t_pvalue(t, df) -> float:
+def _builtin_t_pvalue(t: Any, df: Any) -> float:
     """Return the two-sided p-value of the statistic *t* of Student's t
     distribution with *df* degrees of freedom (a t-test's, e.g. Student's,
     of n1 + n2 - 2)."""
@@ -222,11 +233,208 @@ def _builtin_fdr_threshold(p_values: Iterable, alpha: float) -> float:
     return float(p[passing].max()) if passing.any() else 0.0
 
 
-_BUILTIN_SYMBOLS: Dict[str, object] = {
-    "exp": np.exp,
+@dataclass(frozen=True, eq=False)
+class _AdjustedTable:
+    """The p-values of a group and their adjusted p-values, as
+    ``fdr_adjust`` returns them.  It is compared and hashed by identity:
+    a column of it, as in the body of a rule, is hashed row by row, and
+    its arrays are not hashable."""
+
+    p_values: np.ndarray
+    adjusted: np.ndarray
+
+
+def _builtin_fdr_adjust(p_values: Iterable):
+    """Return the Benjamini-Hochberg adjusted p-values of *p_values*, the
+    m p-values of a group, as a table of the distinct p-values and their
+    adjusted p-values, both sorted: the adjusted p-value min over j >= i
+    of min(1, m p(j) / j) of the sorted p(i) (Benjamini and Hochberg,
+    1995, doi:10.1111/j.2517-6161.1995.tb02031.x), where tied p-values
+    have the largest rank among them (an aggregation: in the head of a
+    rule, over a group's p-values; ``fdr_adjusted`` looks a p-value up in
+    it)."""
+    p = np.sort(np.asarray(list(p_values), dtype=float))
+    distinct, first = np.unique(p, return_index=True)
+    ranks = np.append(first[1:], len(p))
+    adjusted = np.minimum.accumulate(
+        np.minimum(1.0, len(p) * distinct / ranks)[::-1])[::-1]
+    return _AdjustedTable(distinct, adjusted)
+
+
+def _builtin_fdr_adjusted(table: Any, p: Any):
+    """Return the adjusted p-value of *p*, a number or a column
+    (``columnwise``), in *table*, the table of ``fdr_adjust`` of the group
+    that contains it: on a column, each row is looked up in its own
+    table.  A test is significant at the false discovery rate alpha when
+    this is at most alpha, as when ``fdr_threshold`` keeps it."""
+    import pandas as pd
+
+    p = np.asarray(p, dtype=float)
+    tables = table if isinstance(table, pd.Series) else pd.Series([table])
+    codes, uniques = pd.factorize(tables.map(id))
+    flat = np.broadcast_to(p, codes.shape)
+    q = np.empty(codes.shape)
+    for code in range(len(uniques)):
+        rows = codes == code
+        group = tables[rows].iloc[0]
+        i = np.searchsorted(group.p_values, flat[rows])
+        found = i < len(group.p_values)
+        if not found.all() or (group.p_values[i] != flat[rows]).any():
+            raise ValueError(
+                "fdr_adjusted: a p-value is not one of its group's")
+        q[rows] = group.adjusted[i]
+    return q.reshape(p.shape) if p.shape else float(q[0])
+
+
+_builtin_fdr_adjusted.columnwise = True
+
+
+def _builtin_hypergeometric_pvalue(
+    x: Any, total: Any, successes: Any, draws: Any
+):
+    """Return the one-sided p-value P(X >= *x*) of the hypergeometric
+    distribution of the number X of the *draws* studies, drawn without
+    replacement out of *total*, that are among the *successes*: the
+    exact test of Fisher, the null of a permutation test of labels.
+
+    The counts are rounded to the nearest integer, so that a product of
+    a proportion and a number of studies can be passed as is.  The
+    arguments may be columns (``columnwise``): the distribution is
+    evaluated once for each distinct tuple of counts."""
+    import pandas as pd
+    from scipy.stats import hypergeom
+
+    counts = np.broadcast_arrays(*(
+        np.rint(np.asarray(c, dtype=float)).astype(np.int64)
+        for c in (x, total, successes, draws)))
+    shape = counts[0].shape
+    counts = [c.ravel() for c in counts]
+    key = np.zeros(len(counts[0]), dtype=np.int64)
+    for c in counts:
+        codes, uniques = pd.factorize(c)
+        key = key * len(uniques) + codes
+    codes, uniques = pd.factorize(key)
+    first = np.empty(len(uniques), dtype=np.intp)
+    first[codes[::-1]] = np.arange(len(codes))[::-1]
+    p = hypergeom.sf(counts[0][first] - 1, *(c[first] for c in counts[1:]))
+    p = p[codes].reshape(shape)
+    return p if shape else float(p)
+
+
+_builtin_hypergeometric_pvalue.columnwise = True
+
+
+def _builtin_pvalue_zscore(p: Any):
+    """Return the z-score of the one-sided p-value *p*, a number or a
+    column (``columnwise``): the normal quantile of 1 - p, exact in the
+    far tail (infinite for a p-value that underflowed to 0, -inf for
+    p = 1, NaN for a value outside [0, 1])."""
+    from scipy.special import ndtri
+
+    z = -ndtri(np.asarray(p, dtype=float))
+    return z if z.shape else float(z)
+
+
+_builtin_pvalue_zscore.columnwise = True
+
+
+def _columnwise_ufunc(ufunc):
+    """Return *ufunc* as a plain function that takes a number or a column
+    (NeuroLang does not call a ufunc such as ``np.log`` in a rule)."""
+
+    def call(x: Any):
+        return ufunc(x)
+
+    call.columnwise = True
+    call.__name__, call.__doc__ = ufunc.__name__, ufunc.__doc__
+    return call
+
+
+def _constant(column, name):
+    """Return the value of *name*, which arrives as a column in the body
+    of a rule, and is the same on all its rows."""
+    values = np.unique(np.ravel(column))
+    if len(values) != 1:
+        raise ValueError(f"{name} must be constant, got {values}")
+    return float(values[0])
+
+
+def _builtin_gpd_fit(maxima: Iterable, fraction: float, largest: float,
+                     min_exceedances: float):
+    """Return (u, sigma, xi, rate) of the generalized Pareto tail of
+    *maxima*, the statistics of a permutation test: u is their 1 -
+    *fraction* quantile, and sigma and xi are fitted by maximum likelihood
+    to the excesses over u, with rate the fraction of the maxima above it
+    (an aggregation: in the head of a rule, over the maxima).  When the
+    support of the fit ends before *largest*, the largest statistic of the
+    data, it is fitted again with a support that ends beyond it, so that
+    no p-value is 0 (the constraint of Peschel et al., 2026, with a simple
+    scale-free margin, not their rule): on the boundary the problem has a
+    single parameter, xi.  With fewer than *min_exceedances* excesses
+    the tail is not fitted: u is infinite, and ``gpd_pvalue`` gives the
+    empirical p-value, as it does when a maximum is not finite.  An
+    infinite *largest* (a p-value that underflowed) is left out of the
+    fit."""
+    from scipy.optimize import minimize
+    from scipy.stats import genpareto
+
+    m = np.asarray(list(maxima), dtype=float)
+    fraction, largest, min_exceedances = (
+        _constant(a, n) for a, n in (
+            (fraction, "fraction"), (largest, "largest"),
+            (min_exceedances, "min_exceedances")))
+    u = float(np.quantile(m, 1 - fraction))
+    y = m[m > u] - u
+    unfitted = (float("inf"), 1.0, 0.0, 0.0)
+    if not np.isfinite(m).all() or len(y) < min_exceedances:
+        return unfitted
+    rate = len(y) / len(m)
+    xi, _, sigma = genpareto.fit(y, floc=0)
+    top = max(largest if np.isfinite(largest) else m.max(), m.max()) - u
+    reach = top * (1 + 1 / len(y))
+    if xi < 0 and -sigma / xi <= reach:
+        # sigma = -xi reach, xi = -exp(t): the end of the support is reach.
+        best = minimize(
+            lambda t: -genpareto.logpdf(
+                y, -np.exp(t[0]), scale=np.exp(t[0]) * reach).sum(),
+            [np.log(-xi)], method="Nelder-Mead")
+        if not best.success:
+            return unfitted
+        xi = -float(np.exp(best.x[0]))
+        sigma = -xi * reach
+    return u, float(sigma), float(xi), rate
+
+
+def _builtin_gpd_pvalue(fit: Any, statistic: Any, p_emp: Any) -> float:
+    """Return the p-value of *statistic* by the hybrid of Winkler et al.
+    (2016): the generalized Pareto tail *fit*, the (u, sigma, xi, rate) of
+    ``gpd_fit``, gives rate times the survival of the excess
+    statistic - u when the statistic is above u, and *p_emp*, the
+    empirical p-value, is kept elsewhere and when the tail was not fitted
+    (u infinite).  The statistic is -log of the p-value of a voxel, and the
+    maximum over the voxels is at least as likely to reach it as the voxel
+    itself, so the p-value is not below exp(-statistic), and never 0: it
+    is at least the smallest normal float, for an infinite statistic."""
+    from scipy.stats import genpareto
+
+    u, sigma, xi, rate = fit
+    if float(statistic) <= u:
+        return float(p_emp)
+    p = rate * genpareto.sf(float(statistic) - u, xi, scale=sigma)
+    return float(max(p, np.exp(-float(statistic)), np.finfo(float).tiny))
+
+
+BUILTIN_SYMBOLS: Dict[str, object] = {
+    "exp": _columnwise_ufunc(np.exp),
     "t_pvalue": _builtin_t_pvalue,
     "fdr_threshold": _builtin_fdr_threshold,
-    "log": np.log,
+    "fdr_adjust": _builtin_fdr_adjust,
+    "fdr_adjusted": _builtin_fdr_adjusted,
+    "hypergeometric_pvalue": _builtin_hypergeometric_pvalue,
+    "pvalue_zscore": _builtin_pvalue_zscore,
+    "gpd_fit": _builtin_gpd_fit,
+    "gpd_pvalue": _builtin_gpd_pvalue,
+    "log": _columnwise_ufunc(np.log),
     "startswith": _builtin_startswith,
     # String and numeric functions of SPARQL, e.g. for RDF engines.
     "lcase": _builtin_lcase,
@@ -237,9 +445,9 @@ _BUILTIN_SYMBOLS: Dict[str, object] = {
     "str_contains": _builtin_str_contains,
     "regex": _builtin_regex,
     "round": _builtin_round,
-    "abs": abs,
-    "floor": lambda x: float(np.floor(float(x))),
-    "ceil": lambda x: float(np.ceil(float(x))),
+    "abs": _columnwise_ufunc(np.abs),
+    "floor": _builtin_floor,
+    "ceil": _builtin_ceil,
     "int": _builtin_int,
     "float": _builtin_float,
     "str": _builtin_str,
@@ -288,7 +496,7 @@ def _load_yaml_config(yaml_path: Optional[Path] = None) -> dict:
         with open(yaml_path) as f:
             return yaml.safe_load(f)
     return OmegaConf.to_container(
-        _composed_config(_ENGINES_YAML), resolve=True
+        _composed_config(ENGINES_YAML), resolve=True
     )
 
 
@@ -546,7 +754,7 @@ def get_engine_config(
             f"Engine {name!r} is abstract and can only be extended"
         )
     if yaml_path is None:
-        return copy.deepcopy(_resolved_config(_ENGINES_YAML, name))
+        return copy.deepcopy(_resolved_config(ENGINES_YAML, name))
     return resolve_engine_config(engines, name)
 
 
@@ -1752,7 +1960,7 @@ def _resolve_mask(
 
 def _phase_builtins(nl, cfg):
     for sym_name in cfg.get("builtins", []):
-        func = _BUILTIN_SYMBOLS.get(sym_name)
+        func = BUILTIN_SYMBOLS.get(sym_name)
         if func is not None:
             nl.add_symbol(func, name=sym_name)
 
@@ -2118,7 +2326,9 @@ def _phase_sparse_views(nl, cfg):
     )
 
 
-_ONTOLOGY_OPTIONS = ("format", "individuals", "names", "prefixes")
+_ONTOLOGY_OPTIONS = (
+    "format", "individuals", "names", "prefixes", "negation",
+)
 
 
 def _ontology_file(source: str, engine_name, data_dir, base_dir) -> str:
@@ -2147,12 +2357,26 @@ def load_ontology_entry(nl, entry, data_dir, engine_name, base_dir=None):
     or several, loaded together, with ``urls``, or the triples of a SPARQL
     endpoint with ``endpoint`` and ``query``, ``graph`` or
     ``classes_under`` (see :mod:`~neurolang_apps.utils.sparql_endpoint`).
-    ``format``, ``individuals``, ``names`` and ``prefixes`` are passed to
-    :meth:`~neurolang.frontend.NeurolangPDL.load_ontology`.
+    ``format``, ``individuals``, ``names``, ``prefixes`` and ``negation``
+    are passed to :meth:`~neurolang.frontend.NeurolangPDL.load_ontology`;
+    with ``names: label`` the labels of the classes and properties of the
+    triples of an endpoint that the file has none for are asked of it,
+    in batches.  A ``live`` load also adds the engine's ``live_builtins``
+    (the text functions), those whose name is not bound already.  It
+    returns the names of the predicates the ontology adds.
     """
-    if entry.get("endpoint"):
-        from . import sparql_endpoint
+    from nl_expr.expressions import Symbol
 
+    from . import sparql_endpoint
+
+    options = {key: entry[key] for key in _ONTOLOGY_OPTIONS if key in entry}
+    live = entry.get("live")
+    if live:
+        options.setdefault("names", sparql_endpoint.DEFAULTS["names"])
+        sparql_endpoint.check_live(entry, options)
+        before = nl.ontology_names
+        bound_before = set(nl.program_ir.symbol_table)
+    if entry.get("endpoint"):
         sources = [str(sparql_endpoint.fetch_triples(
             entry, Path(data_dir) / engine_name / "sparql"
         ))]
@@ -2163,8 +2387,25 @@ def load_ontology_entry(nl, entry, data_dir, engine_name, base_dir=None):
         if isinstance(source, str) else source
         for source in sources
     ]
-    options = {key: entry[key] for key in _ONTOLOGY_OPTIONS if key in entry}
-    nl.load_ontology(paths if len(paths) > 1 else paths[0], **options)
+    labels = None
+    if entry.get("endpoint") and options.get("names") == "label":
+        labels = sparql_endpoint.label_fetcher(entry)
+    known = set(getattr(nl, "ontology_predicates", ()))
+    nl.load_ontology(
+        paths if len(paths) > 1 else paths[0], labels=labels, **options
+    )
+    if live:
+        sparql_endpoint.register_live_relations(
+            nl, entry, before, bound_before, labels,
+            sources if entry.get("endpoint") else ()
+        )
+        symbol_table = nl.program_ir.symbol_table
+        _phase_builtins(nl, {"builtins": [  # the text functions its labels
+            name for name in sparql_endpoint.limits_of(entry)[
+                "live_builtins"
+            ] if Symbol(name) not in symbol_table  # are searched with
+        ]})
+    return sorted(set(nl.ontology_predicates) - known)
 
 
 def ontology_sources(entries) -> List[str]:
@@ -2193,9 +2434,15 @@ def engine_ontology_sources(engine_name: str) -> List[str]:
 
 
 def _phase_ontologies(nl, cfg, data_dir, engine_name, base_dir=None):
-    """Load the engine's ``ontologies`` (see :func:`load_ontology_entry`)."""
-    for entry in cfg.get("ontologies", []):
-        load_ontology_entry(nl, entry, data_dir, engine_name, base_dir)
+    """Load the engine's ``ontologies`` (see :func:`load_ontology_entry`);
+    ``nl.engine_ontologies`` tells the predicates each one defines, by
+    source."""
+    nl.engine_ontologies = {
+        ", ".join(ontology_sources([entry])): load_ontology_entry(
+            nl, entry, data_dir, engine_name, base_dir
+        )
+        for entry in cfg.get("ontologies", [])
+    }
 
 
 def _phase_text_embeddings(
@@ -2341,12 +2588,12 @@ def build_engine(
         ontologies``…), e.g. for a page to show; only the steps the engine
         has are told.
     map_tables :
-        With *use_cache*, and not in a browser, whether the large tables of
+        With *use_cache*, whether the large tables of
         the build, those its rules derive and its source tables, are kept
         in ``DATA_DIR/derived_tables`` as Arrow files and read from there
         memory-mapped (see
         :class:`~neurolang_apps.utils.engine_cache.DerivedTables`). The
-        build of the browser's bundle, which does not read them, builds
+        ``prebuild`` of ``engine_cache``, which does not read them, builds
         without.
 
     Returns

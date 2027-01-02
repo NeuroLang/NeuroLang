@@ -1,7 +1,10 @@
 import io
 from typing import AbstractSet, Tuple
 
+import pytest
+
 from nl_expr import expression_walker as ew
+from nl_expr.config import config
 from nl_expr.expression_walker import ReplaceExpressionWalker
 from nl_expr.expressions import Constant, ExpressionBlock, Symbol
 from nl_expr.logic import (
@@ -9,6 +12,7 @@ from nl_expr.logic import (
     ExistentialPredicate,
     FunctionApplication,
     Implication,
+    Negation,
     Union,
 )
 from nl_expr.logic.transformations import CollapseConjunctions
@@ -17,10 +21,14 @@ from ..expressions import TranslateToLogic
 from ..ontologies_parser import OntologyParser, RightImplication
 from ..expression_processing import extract_logic_atoms
 from ..wrapped_collections import WrappedRelationalAlgebraSet
+from .. import ontologies_rewriter
 from ..ontologies_rewriter import (
     OntologyRewriter,
+    RewriteOpenWorldNegation,
     chase_rules,
     constraints_that_can_hold,
+    open_world_partners,
+    rewrite_open_world_negations,
 )
 
 S_ = Symbol
@@ -533,7 +541,7 @@ def test_chase_rules():
         RI_(Dean(x), aux(x, y)), RI_(aux(x, y), Dept(y)),
         RI_(Dept(x), Unit(x)),
     ])
-    rules = chase_rules(
+    rules, copies = chase_rules(
         constraints, {Dept, Unit}, [I_(q(x), Unit(x)), I_(q(x), aux(x, y))],
         {Unit, Dept},
     )
@@ -544,6 +552,7 @@ def test_chase_rules():
     assert chased.antecedent.functor == Dept
     assert copy.consequent.functor == unit
     assert copy.antecedent.functor == Unit
+    assert copies["Unit"] == unit
 
 
 def valued(rewritings):
@@ -724,3 +733,287 @@ def test_rewriting_a_rule_with_a_constant_relation():
         and project(b, y) in r.antecedent.formulas
         for r in rewrite
     )
+
+
+def _negative(p, q, arity=1):
+    return arity, (p.name, q.name)
+
+
+def _constraints(*sigmas):
+    """The constraints ``sigmas`` indexed as ``get_constraints`` does."""
+    indexed = {}
+    for sigma in sigmas:
+        indexed.setdefault(sigma.consequent.functor.name, set()).add(sigma)
+    return indexed
+
+
+def _rewrite(open_world, constraints, negatives, negation):
+    """The disjoint atoms ``negation`` is rewritten into."""
+    rewritten = RewriteOpenWorldNegation(
+        open_world, open_world_partners(constraints, negatives)
+    ).walk(negation)
+    if rewritten == C_(False):
+        return set()
+    return set(getattr(rewritten, "formulas", (rewritten,)))
+
+
+def test_open_world_negation_of_a_class_through_its_superclasses():
+    """¬A(x) ≡ B(x) ∨ D(x) for A open: A is disjoint with B, and A ⊑ C
+    with C disjoint with D; E, disjoint with D only, gives nothing; the
+    negation of a predicate that is not open is left as it is."""
+    A, B, C, D, E = (S_(name) for name in "ABCDE")
+    x, y = S_("x"), S_("y")
+    negatives = [_negative(A, B), _negative(D, C), _negative(E, D)]
+    constraints = _constraints(RI_(A(y), C(y)))
+    assert _rewrite({A: 1}, constraints, negatives, Negation(A(x))) == {
+        B(x), D(x)
+    }
+    assert _rewrite({A: 1}, {}, negatives, Negation(E(x))) == {
+        Negation(E(x))
+    }
+
+
+def test_open_world_negation_of_a_property():
+    """p ⊑ q⁻ and dom(p) = D, with q disjoint with r and D with E:
+    ¬p(x, a) ≡ r(a, x) ∨ E(x); ¬p(x, x) ≡ r(x, x) ∨ E(x)."""
+    p, q, r, D, E = (S_(name) for name in ("p", "q", "r", "D", "E"))
+    x, u, v, a = S_("x"), S_("u"), S_("v"), C_("a")
+    constraints = _constraints(RI_(p(u, v), q(v, u)), RI_(p(u, v), D(u)))
+    negatives = [_negative(r, q, 2), _negative(D, E)]
+    assert _rewrite({p: 2}, constraints, negatives, Negation(p(x, a))) == {
+        r(a, x), E(x)
+    }
+    assert _rewrite({p: 2}, constraints, negatives, Negation(p(x, x))) == {
+        r(x, x), E(x)
+    }
+
+
+def test_open_world_negation_through_an_existential():
+    """A ⊑ ∃y.p(x, y) and dom(p) = D, D disjoint with E: ¬A(x) ≡ E(x),
+    as ¬p(x, w); ¬E(x) ≡ D(x), whose rewriting gives A and p. Disjoint
+    with p, B gives nothing to ¬A(x): A(x) gives p(x, y) for an unknown
+    y only."""
+    A, D, E, p, B = S_("A"), S_("D"), S_("E"), S_("p"), S_("B")
+    x, y, z, w = S_("x"), S_("y"), S_("z"), S_("w")
+    constraints = _constraints(RI_(A(y), p(y, z)), RI_(p(y, z), D(y)))
+    open_world = {A: 1, E: 1, p: 2}
+    for negation, expected in (
+        (Negation(A(x)), {E(x)}), (Negation(p(x, w)), {E(x)}),
+        (Negation(E(x)), {D(x)}),
+    ):
+        assert _rewrite(
+            open_world, constraints, [_negative(D, E)], negation
+        ) == expected
+    assert _rewrite(
+        open_world, constraints, [_negative(p, B, 2)], Negation(A(x))
+    ) == set()
+
+
+def test_rewrite_open_world_negations_in_rules():
+    """With one disjoint atom, the rule is one conjunction; with more, or
+    none, it reads an auxiliary predicate of the variables of its head,
+    with a rule for each disjoint atom; a closed-world negation in the
+    same body stays; a variable only in the negation is refused, as in a
+    negation, and so are the negation of a formula and a wrong arity."""
+    import pytest
+    from nl_expr.exceptions import (
+        NegativeFormulaNotSafeRangeException,
+        NeuroLangException,
+    )
+
+    A, B, D, P, Q, R, p = (S_(name) for name in "ABDPQRp")
+    x, y = S_("x"), S_("y")
+    open_world = {A: 1, B: 1, D: 1, p: 2}
+    partners = open_world_partners(
+        _constraints(RI_(p(x, y), A(y))), [_negative(A, B), _negative(A, D)]
+    )
+    rule = I_(Q(x), Conjunction((P(x), Negation(R(x)), Negation(A(x)))))
+    rewritten, rules, aux = rewrite_open_world_negations(
+        rule, open_world, partners
+    )
+    assert rewritten == I_(Q(x), aux) and aux.args == (x,)
+    assert {r.antecedent for r in rules} == {
+        Conjunction((P(x), Negation(R(x)), B(x))),
+        Conjunction((P(x), Negation(R(x)), D(x))),
+    }
+    assert all(r.consequent == aux for r in rules)
+    assert rewrite_open_world_negations(
+        I_(Q(x), Conjunction((P(x), Negation(B(x))))), open_world, partners
+    ) == (I_(Q(x), Conjunction((P(x), A(x)))), (), None)
+    rewritten, rules, aux = rewrite_open_world_negations(
+        I_(Q(x, y), Conjunction((P(x, y), Negation(p(x, y))))),
+        open_world, partners,
+    )
+    assert rewritten == I_(Q(x, y), aux) and {
+        r.antecedent for r in rules
+    } == {Conjunction((P(x, y), B(y))), Conjunction((P(x, y), D(y)))}
+    rewritten, rules, aux = rewrite_open_world_negations(
+        I_(Q(x), Conjunction((P(x), Negation(A(x))))), open_world, ()
+    )
+    assert rewritten == I_(Q(x), aux) and rules == ()
+    unsafe = I_(Q(x), Conjunction((P(x), Negation(p(x, y)))))
+    with pytest.raises(NegativeFormulaNotSafeRangeException):
+        rewrite_open_world_negations(unsafe, open_world, partners)
+    formula = I_(Q(x), Conjunction((P(x), Negation(EP_(y, p(x, y))))))
+    with pytest.raises(NeuroLangException, match="applies to an atom"):
+        rewrite_open_world_negations(formula, open_world, partners)
+    arity = I_(Q(x), Conjunction((P(x), Negation(A(x, x)))))
+    with pytest.raises(NeuroLangException, match="has 1 arguments"):
+        rewrite_open_world_negations(arity, open_world, partners)
+
+
+def test_a_rewriting_that_does_not_end_is_cut():
+    """``A(x) ← p(x, y) ∧ A(y)`` rewrites ``A(w)`` into ever longer chains
+    of ``p``: past ``max_rewritings`` the rewriting stops with a warning,
+    and the queries found are returned, all sound."""
+    A, p, r, ans = S_("A"), S_("p"), S_("r"), S_("ans")
+    x, y, z, w = S_("x"), S_("y"), S_("z"), S_("w")
+    sigma = RI_(Conjunction((p(x, y), A(y))), A(x))
+    query = I_(ans(z), Conjunction((r(z, w), A(w))))
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setitem(config["ONTOLOGIES"], "max_rewritings", "20")
+        with pytest.warns(UserWarning, match="incomplete"):
+            rewritings = OntologyRewriter(
+                Union((query,)), _categorize_constraints([sigma])
+            ).Xrewrite()
+    assert query in rewritings
+    assert 20 <= len(rewritings) < 100
+    assert any(
+        len(getattr(q.antecedent, "formulas", ())) > 4 for q in rewritings
+    )
+
+
+@pytest.mark.parametrize("negated", [
+    lambda a, b, c: a,
+    lambda a, b, c: Conjunction((a, c)),
+    lambda a, b, c: Conjunction((b, a)),
+])
+def test_the_atoms_repeated_within_a_negation_are_removed(negated):
+    """``a(x) ∧ c(x) → b(x)`` gives ``a(x)`` beside ``¬a(x)``: the step on
+    it with ``b(x) → a(x)`` is made in the negation too, and ended only
+    without the repeated atoms there."""
+    a, b, c, r, ans = S_("a"), S_("b"), S_("c"), S_("r"), S_("ans")
+    x, y = S_("x"), S_("y")
+    negation = Negation(negated(a(x), b(x), c(x)))
+    query = I_(ans(y), Conjunction((b(x), r(x, y), negation)))
+    constraints = _categorize_constraints([
+        RI_(Conjunction((a(x), c(x))), b(x)), RI_(b(x), a(x))
+    ])
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setitem(config["ONTOLOGIES"], "max_rewritings", "20")
+        rewriter = OntologyRewriter(Union((query,)), constraints)
+        rewriter.Xrewrite()
+    assert rewriter.cut_warning is None
+
+
+def test_a_recursive_constraint_does_not_rewrite_one_atom_of_several():
+    """Its rewritings do not end, and ``r(x, x)`` cannot be rewritten."""
+    r, t, ans = S_("r"), S_("t"), S_("ans")
+    x, y, z, v = S_("x"), S_("y"), S_("z"), S_("v")
+    query = I_(ans(x), Conjunction((r(x, x), r(y, 1))))
+    constraints = _categorize_constraints([
+        RI_(Conjunction((r(y, x), t(z, x))), r(v, z))
+    ])
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setitem(config["ONTOLOGIES"], "max_rewritings", "20")
+        rewritings = OntologyRewriter(Union((query,)), constraints).Xrewrite()
+    assert rewritings == {query}
+
+
+def test_a_repeated_atom_is_rewritten_by_an_existential_constraint():
+    """``C1 ⊑ ∃r.C2`` rewrites ``r(x, y) ∧ r(x, y)``, the same query as
+    ``r(x, y)``: a repeated atom does not make ``y`` shared."""
+    C1, r, ans = S_("C1"), S_("r"), S_("ans")
+    x, y, z = S_("x"), S_("y"), S_("z")
+    sigma = RI_(C1(z), r(z, y))
+    query = I_(ans(x), Conjunction((r(x, y), r(x, y))))
+    rewritings = OntologyRewriter(
+        Union((query,)), _categorize_constraints([sigma])
+    ).Xrewrite()
+    assert any(
+        {atom.functor for atom in extract_logic_atoms(q.antecedent)} == {C1}
+        for q in rewritings
+    )
+
+
+@pytest.mark.parametrize("pruned", [False, True])
+@pytest.mark.parametrize(
+    "unnamed, expected", [(("z", "z"), [["d"], ["t"]]), (("z", "w"), [["t"]])]
+)
+def test_rewriting_of_a_repeated_existential(unnamed, expected, pruned):
+    """``d(x) → ∃z t(x, z, z)`` rewrites ``t(x, y, y)``, as ``y`` stands
+    for the one unnamed value; ``d(x) → ∃z,w t(x, z, w)`` does not."""
+    d, t, q = S_("d"), S_("t"), S_("q")
+    x, y = S_("x"), S_("y")
+    constraints = _categorize_constraints([RI_(d(x), t(x, *map(S_, unnamed)))])
+    query = Union((I_(q(x), Conjunction((t(x, y, y),))),))
+    options = {}
+    if pruned:
+        options = dict(chased=True, holds=frozenset({d}))
+        constraints = constraints_that_can_hold(constraints, {d})
+    rewritings = OntologyRewriter(query, constraints, **options).Xrewrite()
+    assert sorted(sorted(
+        a.functor.name for a in extract_logic_atoms(r.antecedent)
+    ) for r in rewritings) == expected
+
+
+def test_a_repeated_atom_a_rewriting_step_creates_is_rewritten():
+    """``s ⊑ r`` rewrites ``r(x, y) ∧ s(x, y)`` into ``s(x, y) ∧ s(x, y)``,
+    which ``C1 ⊑ ∃s.C2`` rewrites: the repeated atom does not make ``y``
+    shared."""
+    C1, r, s, ans = S_("C1"), S_("r"), S_("s"), S_("ans")
+    a, b, x, y, z = S_("a"), S_("b"), S_("x"), S_("y"), S_("z")
+    constraints = _categorize_constraints([
+        RI_(s(a, b), r(a, b)), RI_(C1(z), s(z, y))
+    ])
+    query = I_(ans(x), Conjunction((r(x, y), s(x, y))))
+    rewritings = OntologyRewriter(Union((query,)), constraints).Xrewrite()
+    assert any(
+        {atom.functor for atom in extract_logic_atoms(q.antecedent)} == {C1}
+        for q in rewritings
+    )
+
+
+def test_containment_is_tested_only_between_queries_of_the_same_predicates(
+    monkeypatch
+):
+    """A homomorphism from ``q`` into a new rewriting maps each atom of ``q``
+    to one of its atoms, so the test of containment is run only on a pair
+    where the new rewriting has every predicate of ``q``: with ``K_i ⊑
+    ∃m.W_i`` and ``W_i ⊑ CC``, ``m(s, c) ∧ W_i(c)`` is never tested against
+    ``m(s, c) ∧ W_j(c)``."""
+    ttl = """
+    @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+    @prefix owl: <http://www.w3.org/2002/07/owl#> .
+    @prefix : <http://ex.org/> .
+    :CC a owl:Class .
+    """ + "".join(
+        f"""
+    :K{i} a owl:Class ; rdfs:subClassOf [
+        a owl:Restriction ; owl:onProperty :m ; owl:someValuesFrom :W{i}
+    ] .
+    :W{i} a owl:Class ; rdfs:subClassOf :CC .
+    """ for i in range(4)
+    )
+    onto = OntologyParser(io.StringIO(ttl), load_format="turtle")
+    constraints, _, _ = onto.parse_ontology()
+    s, c, q = Symbol("s"), Symbol("c"), Symbol("q")
+    body = Conjunction((Symbol("m")(s, c), Symbol("CC")(c)))
+    query = Union((I_(q(s), body),))
+
+    def functors(rule):
+        atoms = extract_logic_atoms(rule.antecedent)
+        return {atom.functor for atom in atoms}
+
+    tested = []
+    contained = ontologies_rewriter.is_contained_rule
+
+    def spy(q1, q2):
+        tested.append((functors(q1), functors(q2)))
+        return contained(q1, q2)
+
+    rewritings = OntologyRewriter(query, constraints).Xrewrite()
+    monkeypatch.setattr(ontologies_rewriter, "is_contained_rule", spy)
+    assert OntologyRewriter(query, constraints).Xrewrite() == rewritings
+    assert tested
+    assert all(found <= new for found, new in tested)

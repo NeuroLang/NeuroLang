@@ -531,11 +531,13 @@ def _sources(name: str, nodes: dict, edges: list) -> list:
 
 
 def _head_text(head) -> str:
-    """Return the head *head* as shown: ``PROB`` without its arguments."""
+    """Return the head *head* as shown: ``PROB`` without its arguments, a
+    predicate the parser named, as for an ``AGGREGATE``, without its name."""
+    name = "…" if _is_fresh(head.functor.name) else head.functor.name
     args = ", ".join(
         "PROB" if _is_prob(arg) else _text(arg) for arg in head.args
     )
-    return f"{head.functor.name}({args})"
+    return f"{name}({args})"
 
 
 def _combination(head, body, positive: list, probability: bool) -> list:
@@ -611,10 +613,15 @@ def _probability_text(rule) -> str:
     """Return ``PROB[body // condition]`` of a rule asking a probability."""
     body = rule.antecedent
     if isinstance(body, Condition):
-        return (
-            f"PROB[{_text(body.conditioned)} // {_text(body.conditioning)}]"
-        )
-    return f"PROB[{_text(body)}]"
+        return f"PROB[{_event(body.conditioned)} // " \
+            f"{_event(body.conditioning)}]"
+    return f"PROB[{_event(body)}]"
+
+
+def _event(formula) -> str:
+    """Return the text of *formula* in the brackets of a ``PROB``, where a
+    disjunction is in parentheses, as in a conjunction."""
+    return _text(Conjunction(_conjuncts(formula)))
 
 
 def _probabilistic(nodes: dict, edges: list) -> dict:
@@ -1456,8 +1463,10 @@ def graph_page(graph: QueryGraph, title: str, frame=None) -> str:
     )
     return (
         "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">"
+        '<meta name="viewport" content="width=device-width, '
+        'initial-scale=1">'
         f"<title>{html.escape(title)}</title><style>{_STYLE}</style>"
-        f"</head><body><h1>{html.escape(title)}</h1>"
+        f"</head><body><main><h1>{html.escape(title)}</h1>"
         '<p class="lead">Data on the left, the answer on the right. Click a '
         "node to see what it depends on.</p>"
         '<details class="how"><summary>How to read this</summary>'
@@ -1487,7 +1496,7 @@ def graph_page(graph: QueryGraph, title: str, frame=None) -> str:
         "</svg></div>"
         f'<pre id="detail"></pre>{_chips(graph)}'
         f'<script type="application/json" id="nodes">{data}</script>'
-        f"<script>{frame_hooks()}</script><script>{_SCRIPT}</script>"
+        f"</main><script>{frame_hooks()}</script><script>{_SCRIPT}</script>"
         "</body></html>"
     )
 

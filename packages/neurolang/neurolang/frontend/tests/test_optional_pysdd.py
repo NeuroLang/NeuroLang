@@ -31,13 +31,13 @@ def test_deterministic_and_lifted_queries_run_without_pysdd():
         )
         print(sorted(nl.execute_datalog_program('ans(x) :- r(x, "a")')))
         print(sorted(nl.execute_datalog_program(
-            'p(t, PROB) :- r(s, t) & selected(s)\\nans(t, p) :- p(t, p)'
+            'p(t, PROB) :- r(s, t) & selected(s)\\nans(t, v) :- p(t, v)'
         )))
         """
     )
     assert result.returncode == 0, result.stderr
     assert "tuple(x='a')" not in result.stdout
-    assert "p=0.5" in result.stdout
+    assert "v=0.5" in result.stdout
 
 
 def test_weighted_model_counting_without_pysdd_says_what_is_missing():

@@ -46,6 +46,8 @@ extensions = [
 templates_path = ["_templates"]
 source_suffix = ".rst"
 master_doc = "index"
+# The REPL page the buttons *Run in the browser REPL* open.
+repl_page = "https://neurolang.inria.fr/_static/repl/index.html"
 exclude_patterns = ["_build"]
 pygments_style = "friendly"
 

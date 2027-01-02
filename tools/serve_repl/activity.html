@@ -199,6 +199,7 @@
     </div>
   </div>
   <label class="field"><span class="label">User</span><select id="user"><option value="">All users</option></select></label>
+  <label class="field"><span class="label">Group</span><select id="group"><option value="">All groups</option></select></label>
   <label class="field"><span class="label">Engine</span><select id="engine"><option value="">All engines</option></select></label>
   <button type="button" class="link" id="clear" hidden>Clear filters</button>
   <p class="note zone" id="zone"></p>
@@ -269,7 +270,7 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-const state = Object.assign({ days: "7", user: "", engine: "", sort: "latest", q: "", failed: "" },
+const state = Object.assign({ days: "7", user: "", group: "", engine: "", sort: "latest", q: "", failed: "" },
   Object.fromEntries(new URLSearchParams(location.search)));
 let report = null;
 let charts = [];
@@ -305,13 +306,13 @@ function el(tag, attributes = {}, ...children) {
 
 // -- The filters: in the address, so that a view can be kept and shared -----
 function query(extra = {}) {
-  const params = new URLSearchParams({ days: state.days, user: state.user, engine: state.engine, tz: ZONE, ...extra });
+  const params = new URLSearchParams({ days: state.days, user: state.user, group: state.group, engine: state.engine, tz: ZONE, ...extra });
   for (const [key, value] of [...params]) if (value === "") params.delete(key);
   return params;
 }
 function remember() {
   const params = new URLSearchParams();
-  for (const key of ["days", "user", "engine", "sort", "q", "failed"]) if (state[key]) params.set(key, state[key]);
+  for (const key of ["days", "user", "group", "engine", "sort", "q", "failed"]) if (state[key]) params.set(key, state[key]);
   if (state.days === "") params.set("days", "");
   history.replaceState(null, "", params.size ? `?${params}` : location.pathname);
 }
@@ -332,7 +333,7 @@ async function load() {
   pressed("sort", "sort", state.sort);
   $("search").value = state.q;
   $("failed").checked = state.failed === "1";
-  $("clear").hidden = !(state.user || state.engine);
+  $("clear").hidden = !(state.user || state.group || state.engine);
   $("zone").textContent = `Times in ${ZONE}`;
   $("content").classList.add("busy");
   try {
@@ -357,6 +358,7 @@ function options(select, values, all) {
 
 function render() {
   options($("user"), report.names, "All users");
+  options($("group"), report.groups, "All groups");
   options($("engine"), report.engines, "All engines");
   renderFigures();
   renderUptime();
@@ -614,8 +616,9 @@ function choose(changes) {
 }
 $("period").addEventListener("click", (event) => { const b = event.target.closest("button"); if (b) choose({ days: b.dataset.days }); });
 $("user").addEventListener("change", (event) => choose({ user: event.target.value }));
+$("group").addEventListener("change", (event) => choose({ group: event.target.value }));
 $("engine").addEventListener("change", (event) => choose({ engine: event.target.value }));
-$("clear").addEventListener("click", () => choose({ user: "", engine: "" }));
+$("clear").addEventListener("click", () => choose({ user: "", group: "", engine: "" }));
 $("sort").addEventListener("click", (event) => {
   const b = event.target.closest("button");
   if (!b) return;

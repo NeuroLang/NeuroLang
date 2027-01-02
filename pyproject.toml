@@ -56,7 +56,7 @@ doc = [
 ]
 
 # The command serving the REPL in the browser on this machine, from the
-# checkout: ``uv run --extra apps neurolang-repl-serve``.
+# checkout: ``uv run --extra apps --extra tui --extra llm neurolang-repl-serve``.
 [project.scripts]
 neurolang-repl-serve = "serve_repl:main"
 

@@ -5,7 +5,9 @@ import pytest
 from nl_expr.exceptions import InvalidCommandExpression
 from neurolang.commands import DatalogModuleError
 from neurolang.confine import (
+    ANY_ADDRESS_ENV,
     CONFINE_ENV,
+    ENDPOINTS_ENV,
     ConfinedError,
     check_read,
     check_write,
@@ -63,8 +65,11 @@ def test_the_commands_of_a_confined_program(confined, tmp_path):
         (f'.import("{tmp_path / "secret.dl"}")', DatalogModuleError),
         (f'.load_atlas(a, "{tmp_path / "secret.nii"}", "{tmp_path / "l.csv"}")',
          InvalidCommandExpression),
+        ('.load_atlas(a, kind="nilearn", fetcher="craddock_2012", '
+         'url="http://127.0.0.1:9/x")', InvalidCommandExpression),
+        ('.load_atlas(a, kind="destrieux")', InvalidCommandExpression),
     ):
-        with pytest.raises(error, match="reads no|fetches no"):
+        with pytest.raises(error, match="reads no|fetches no|downloads no"):
             nl.execute_datalog_program(statement)
 
 
@@ -104,3 +109,38 @@ def test_what_the_server_runs_is_not_confined(confined, tmp_path):
     assert seen
     with pytest.raises(ConfinedError):
         check_read(tmp_path / "engine.tck")
+
+
+def test_an_admins_session_fetches_any_address_but_no_file(
+    confined, monkeypatch
+):
+    with pytest.raises(ConfinedError, match="fetches no address"):
+        check_read("https://example.org/ontology.owl", "ontology")
+    monkeypatch.setenv(ANY_ADDRESS_ENV, "1")
+    check_read("https://example.org/ontology.owl", "ontology")
+    check_read("https://other.org/sparql", "endpoint")
+    # the files stay confined, those of file: and the other schemes too
+    for address in ("file:///etc/passwd", "s3://bucket/key", "ftp://h/f"):
+        with pytest.raises(ConfinedError, match="fetches no address"):
+            check_read(address, "ontology")
+    with pytest.raises(ConfinedError, match="reads no file"):
+        check_read("/etc/passwd")
+    with pytest.raises(ConfinedError, match="writes no"):
+        check_write("/tmp/out.csv")
+
+
+def test_a_confined_session_asks_the_endpoints_allowed(confined, monkeypatch):
+    allowed = "https://example.org/sparql"
+    with pytest.raises(ConfinedError, match="fetches no address"):
+        check_read(allowed, "endpoint")
+    monkeypatch.setenv(ENDPOINTS_ENV, f"{allowed}\nhttps://other.org/a b")
+    check_read(allowed, "endpoint")
+    check_read("https://other.org/a", "endpoint")
+    # whole addresses: another path, or a longer address, is not allowed
+    for address in (allowed + "/more", "https://example.org/",
+                    "https://example.org/sparq", "https://other.org/b"):
+        with pytest.raises(ConfinedError, match="fetches no address"):
+            check_read(address, "endpoint")
+    # it opens no file
+    with pytest.raises(ConfinedError, match="reads no file"):
+        check_read("/etc/passwd")

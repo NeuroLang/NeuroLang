@@ -16,7 +16,7 @@ the helpers used outside of this package, are importable from here.
 """
 
 from nl_expr import expression_walker as ew
-from .columns import _ra_columns
+from .columns import ra_columns
 from .join_ordering import (
     DegenerateNaturalJoinToProduct,
     FlattenAndReorderJoins,
@@ -61,7 +61,7 @@ __all__ = [
     "SimplifyExtendedProjectionsWithConstants",
     "join_in_chunks",
     "_estimated_size",
-    "_ra_columns",
+    "ra_columns",
     "_sort_join_operands",
 ]
 

@@ -18,6 +18,7 @@ from neurolang_apps.utils.tui.web import (  # noqa: E402
 )
 from neurolang_apps.utils.tui.tests import test_nifti  # noqa: E402
 
+tracts = test_nifti.tracts  # the tiny engine with streamlines
 tiny = test_nifti.tiny  # the REPL on the tiny engine, with its template
 
 
@@ -98,7 +99,7 @@ def test_view_pages_are_returned_not_opened(repl, monkeypatch, tmp_path):
         nifti, "last_result_images", lambda app, block, save: [("layer", Path("a"))]
     )
     monkeypatch.setattr(
-        nifti, "_viewer_page", lambda *args, **kwargs: "<html>page</html>"
+        nifti, "viewer_page", lambda *args, **kwargs: "<html>page</html>"
     )
 
     def forbidden(*args, **kwargs):
@@ -125,7 +126,7 @@ def test_a_page_of_another_worker_is_left_alone(repl, monkeypatch, tmp_path):
         other.append(nifti._html_file("<html>of another worker</html>"))
         return "<html>page</html>"
 
-    monkeypatch.setattr(nifti, "_viewer_page", page)
+    monkeypatch.setattr(nifti, "viewer_page", page)
     reply = repl.submit(".view")
     assert reply.viewers == ["<html>page</html>"]
     assert other[0].read_text(encoding="utf-8") == (
@@ -238,6 +239,12 @@ class TestDownloads:
         assert voxels["viewable"] and mask["viewable"]
         assert not other["viewable"]
 
+    def test_a_result_of_streamlines_is_viewable(self, tracts):
+        """.view draws it, though no image holds it."""
+        web = WebRepl(tracts._nl, engine_name="tiny")
+        [table] = web.submit('ans(x) :- uncinate(x, "left")').tables
+        assert table["nifti"] is None and table["viewable"]
+
     def test_the_image_is_the_one_save_writes(self, web, tmp_path):
         web.submit("ans(i, j, k, w) :- weight(i, j, k, w)")
         name, mime, data = web.download(0, "nifti", "w")
@@ -323,7 +330,7 @@ def test_the_providers_of_the_page_are_listed_for_its_form():
 def test_ask_without_a_key_tells_to_add_it_in_the_page(repl):
     reply = repl.submit(".ask Who is there?")
     assert reply.failed
-    assert "API key" in reply.html and "AI assistant" in reply.html
+    assert "API key" in reply.html and "button of this page" in reply.html
     assert "environment variable" not in reply.html
 
 
@@ -563,7 +570,7 @@ def test_the_predicates_the_engine_leaves_out_are_named(repl):
 
 def test_the_full_engine_leaves_out_nothing():
     """The rules of the analyses define them in the engine of the
-    terminal, or of ``?engine=full``."""
+    terminal."""
     from unittest.mock import patch
 
     from neurolang_apps.utils.tests import test_engines
@@ -590,7 +597,7 @@ def test_the_examples_leave_out_the_missing_predicates(repl):
 def test_the_banner_says_what_the_engine_leaves_out(repl):
     banner = _text(repl.banner())
     missing = next(
-        line for line in banner.splitlines() if "not in the browser" in line
+        line for line in banner.splitlines() if "left out (--light)" in line
     )
     assert "activated" in missing and "uniformity_llm" in missing
     assert "  uniformity(" not in banner and "  activated(" not in banner
@@ -601,7 +608,7 @@ def test_a_missing_predicate_is_not_available_rather_than_unknown(repl):
     reply = repl.submit("ans(i, j, k, u) :- uniformity('pain', i, j, k, u)")
     text = _text(reply.html)
     assert reply.failed
-    assert "uniformity is not available in the browser" in text
+    assert "uniformity is not available" in text
     assert "Undefined symbol" not in text
     reply = repl.submit("ans(x) :- nobody(x)")
     assert "predicate nobody has no facts or rules" in _text(reply.html)
@@ -928,6 +935,40 @@ def test_the_page_uploads_an_ontology_that_ontology_loads(repl):
     }
 
 
+def test_the_reply_tells_the_predicates_of_an_uploaded_ontology(repl):
+    """The list of the uploads says the file is an ontology, not what
+    relations were loaded from it, which .rename and .drop work on."""
+    repl.upload("staff.ttl", b"""
+        @prefix ex: <http://example.org/> .
+        @prefix owl: <http://www.w3.org/2002/07/owl#> .
+        @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+        ex:Employee a owl:Class .
+        ex:Manager a owl:Class ; rdfs:subClassOf ex:Employee .""")
+    assert "ontology" not in repl.uploads()["files"][0]
+    reply = repl.submit(".ontology staff.ttl")
+    assert not reply.failed
+    file, = reply.uploads["files"]
+    assert file["loaded"] == []
+    assert file["ontology"] == 2
+    # the Guide groups the predicates of an ontology under its source
+    grouped = {p["name"] for p in reply.predicates
+               if p.get("ontology") == "staff.ttl"}
+    assert grouped and grouped <= set(repl.app.loaded_ontologies["staff.ttl"])
+    assert not any("ontology" in p for p in reply.predicates
+                   if p["name"] == "person")
+
+
+def test_the_guide_groups_the_predicates_of_an_engine_ontology(repl):
+    """The predicates an engine's ontologies define carry their source, as
+    those of an ontology loaded in the session do."""
+    repl.app._nl.engine_ontologies = {"cogat.owl": ["person"]}
+    named = {p["name"]: p for p in repl.predicates()}
+    assert named["person"]["ontology"] == "cogat.owl"
+    repl.app.loaded_ontologies["mine.owl"] = ["person"]
+    assert {p["name"]: p for p in repl.predicates()}["person"][
+        "ontology"] == "mine.owl"
+
+
 def test_the_page_uploads_an_image_that_image_loads(repl):
     """A NIfTI image the page uploads is loaded by .image, replacing the
     image of the session; an engine that cannot decode it gives no query."""
@@ -1047,7 +1088,7 @@ def test_a_server_loads_shows_and_tells_an_uploaded_image(
 
     monkeypatch.setenv(CONFINE_ENV, str(tmp_path / "data"))
     monkeypatch.setattr(
-        nifti, "_viewer_page", lambda *args, **kwargs: "<html>page</html>"
+        nifti, "viewer_page", lambda *args, **kwargs: "<html>page</html>"
     )
     repl.app._nl.template = nib.Nifti1Image(
         np.ones((4, 4, 4), dtype=np.uint8), np.eye(4)
@@ -1150,7 +1191,7 @@ def test_the_colours_of_the_output_are_legible_on_its_panel(repl, panel):
         "[red]failed[/red] [dim]a note[/dim] [green]saved[/green] "
         "[magenta]a path[/magenta] [cyan]1[/cyan] [yellow]warned[/yellow]"
     )
-    colours = re.findall(r"color: (#[0-9a-f]{6})", repl._output())
+    colours = re.findall(r"color: (#[0-9a-f]{6})", repl.output())
     assert len(colours) >= 6
     for colour in colours:
         bright, dark = sorted(

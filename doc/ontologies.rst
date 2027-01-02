@@ -8,7 +8,10 @@ says what must exist beyond them?  The classical answer, a rewriting of the
 query into a union of conjunctive queries, is finite only for restricted
 ontology languages and can be exponential even there.  NeuroLang chases the
 axioms that create no value as Datalog rules, and rewrites the query with
-the others by XRewrite [Gottlob2014]_.
+the others by XRewrite [Gottlob2014]_ (the *query rewriting* of the
+ontology: a conjunctive query :math:`q` and constraints :math:`\Sigma` give a
+union of conjunctive queries :math:`q'` with :math:`\Sigma, D \models q`
+iff :math:`D \models q'` for every set of facts :math:`D`).
 
 This page states what that procedure computes, why it is split in two, for
 which ontologies its answers are complete, and what negation, aggregation
@@ -115,11 +118,24 @@ axioms of each class ``C`` and each property ``p`` as follows, where ``x``,
    * - ``C ⊑ ∀p.D`` (``allValuesFrom``)
      - ``C(x) ∧ p(x, y) → D(y)``
    * - ``C ⊑ ∃p.{v}`` (``hasValue``)
-     - ``C(x) → p(x, v)``
-   * - ``C ⊑ B ⊓ ∃p.D`` (``intersectionOf``)
-     - ``C(x) → B(x)`` and the ``someValuesFrom`` constraints
-   * - annotation ``C p v``, as ``rdfs:label``
-     - ``C(x) → p(x, v)``
+     - ``C(x) → p(x, v)``, ``v`` named as the individuals are (their full
+       IRI with ``individuals=True``) and a literal as its Python value
+   * - ``C ⊑ B ⊓ ∃p.D ⊓ …`` (``intersectionOf`` of any number of classes
+       and restrictions, in any order)
+     - ``C(x) → B(x)`` for each class, and the constraints of each
+       restriction, each with its own ``aux``
+   * - ``C ≡ E`` (``equivalentClass``), E a named class
+     - ``C(x) → E(x)``, ``E(x) → C(x)``
+   * - ``C ≡ E``, E an ELI expression (below)
+     - the constraints of ``C ⊑ E``, and ``body(E)(x) → C(x)``, as
+       ``B(x) ∧ p(x, y) ∧ D(y) → C(x)`` for ``E = B ⊓ ∃p.D``
+   * - ``E ⊑ C``, E an ELI expression (a blank node)
+     - ``body(E)(x) → C(x)``
+   * - annotation ``C p v``, an annotation property of OWL 2 (as
+       ``rdfs:label``) or a property outside rdf, rdfs and owl that is not
+       declared an object or datatype property
+     - ``C(x) → p(x, v)``; ``rdfs:domain`` and ``rdfs:range`` of an
+       annotation property give no constraint
    * - ``p rdfs:subPropertyOf q``
      - ``p(x, y) → q(x, y)``
    * - ``p owl:equivalentProperty q``
@@ -134,16 +150,58 @@ axioms of each class ``C`` and each property ``p`` as follows, where ``x``,
      - ``p(x, y) → p(y, x)``
    * - ``p a owl:TransitiveProperty``
      - ``p(x, y) ∧ p(y, z) → p(x, z)``
+   * - ``q owl:propertyChainAxiom (p1 … pn)``
+     - ``p1(x, y1) ∧ … ∧ pn(y(n-1), z) → q(x, z)``; ``q ⊑ p1`` for
+       ``n = 1``
+   * - ``C owl:disjointWith D``, ``C ⊑ ¬D`` (``complementOf``), each
+       pair of an ``owl:AllDisjointClasses``
+     - ``C(x) ∧ D(x) → ⊥``, read for :ref:`ontologies-open-negation`
+       only
+   * - ``p owl:propertyDisjointWith q``, each pair of an
+       ``owl:AllDisjointProperties``
+     - ``p(x, y) ∧ q(x, y) → ⊥``, likewise
+
+An *ELI class expression* is a named class, an ``intersectionOf`` of ELI
+expressions, ``∃p.E`` or ``∃p.{v}`` (after DaRLing, arXiv:2008.02232); its
+``body(E)(x)`` is the atoms that hold of its instances, as ``Person(x) ∧
+hasChild(x, y) ∧ Person(y)`` for ``Person ⊓ ∃hasChild.Person``.
+
+A triple ``C p v`` of a class with ``p`` declared an object or datatype
+property (or one of a type that makes it so, as ``owl:FunctionalProperty``)
+is an assertion on the individual ``C`` (punning), not on the
+instances of ``C``: it gives a fact about ``C`` (``neurolang:p('C', 'v')``,
+or with ``individuals=True`` ``p('<IRI of C>', '<IRI of v>')``), and no
+constraint.  With ``names="local"`` or ``"label"``, the classes and
+properties of the files, or of an ontology loaded before, with the same local
+name are named by their full IRI, with a warning; an IRI keeps the name an
+earlier load gave it.
+The name of a class is never an instance of it: the facts of the connector
+symbol ``connector('C', 'label')`` are the labels of the classes, and the
+rule ``C(x) :- connector(x, 'label'), ¬neurolang:class_label(x, 'label')``
+excludes the classes of that label, in any load.  An entity of your own
+whose identifier is the name of a class of that label is excluded as well.
 
 Furthermore, the structure of the TBox is kept as facts on class names,
 ``neurolang:subClassOf('C', 'D')`` and ``neurolang:label('C', 'v')``, so a
-query can walk the hierarchy itself.  ``unionOf``, ``complementOf``,
-``equivalentClass``, enumerated classes and cardinality restrictions are
-read with a warning and dropped, as is a property axiom on a class
-expression, such as the range ``A ⊔ B`` or the anonymous inverse
-``[ owl:inverseOf p ]``.  A datatype range, as ``xsd:integer``, gives no
-constraint, and property chains, functional and reflexive properties are
-not read.  Dropping
+query can walk the hierarchy itself; so is every other triple of a class
+whose property is of rdf, rdfs or owl (``neurolang:disjointWith('C', 'D')``),
+which gives no constraint on the instances of ``C``.  ``unionOf``,
+``complementOf`` of a class expression, disjointness of a class expression,
+enumerated classes, ``owl:hasKey`` and cardinality restrictions are read
+with a warning and dropped, as is ``E ⊑ C`` of ``C ≡ E`` with ``E`` not
+ELI, as is a subclass axiom whose left side is not ELI or whose two sides
+are class expressions, as is a property axiom on a class expression, such
+as the range ``A ⊔ B`` or the anonymous inverse ``[ owl:inverseOf p ]``.
+The filler of a restriction is a named class or an
+``intersectionOf`` (one constraint per named member); a ``unionOf`` filler is
+read as no class.  A datatype range, as ``xsd:integer``, gives no
+constraint, and a datatype filler of ``someValuesFrom`` is read, with a
+warning, as no filler (``C ⊑ ∃d`` for ``C ⊑ ∃d.xsd:integer``), and
+functional and reflexive properties are not read; a property chain with an
+anonymous property is dropped with a warning.  Equal individuals,
+``owl:sameAs``, are not applied, with a warning: with ``individuals=True``
+the triples stay a relation to join with, in the one direction of the files.
+Dropping
 an axiom removes answers, never adds one.  Hence the constraints NeuroLang
 uses are a subset of the ontology's, and every answer is entailed by the
 ontology.
@@ -189,7 +247,8 @@ Two mechanisms
 
 A constraint is *full* if every variable of its head is in its body; it is
 *existential* otherwise.  Subclass, ``allValuesFrom``, ``hasValue``,
-annotation, property and ``aux(x, y) → p(x, y)`` constraints are full;
+annotation, property, property chain, ELI rules and ``aux(x, y) → p(x, y)``
+constraints are full;
 ``C(x) → ∃y aux(x, y)`` is existential.
 
 **The chase of full constraints.**  A full constraint is a Datalog rule:
@@ -204,10 +263,16 @@ does not let a rule derive into a relation of facts.
 **The rewriting of existential constraints.**  XRewrite [Gottlob2011]_
 [Gottlob2014]_ replaces a query atom by the body of a constraint whose head
 unifies with it.  An existential constraint applies only if the variable in
-its ``∃`` position is a variable of the query that occurs nowhere else and is
-not in the head.  A *factorisation* step first unifies atoms that share that
-variable.  On (I), the rewriting of the query is the union of eight
-rules, among which
+its ``∃`` position is a variable of the query that occurs nowhere else than
+in the positions of the same existential, as ``y`` of ``t(x, y, y)`` for
+``d(x) → t(x, z, z)``, and is not in the head.  Each atom is tested alone:
+``r(v, 8)`` in ``r(x, y), r(v, 8)`` does not prevent the step on the other
+one, except with a constraint whose rewritings never end.  A *factorisation*
+step first unifies atoms that share that variable.  A step whose query is
+contained in one found before, and so is left out, goes on with the same
+constraint, without which answers can be lost [Konig2013]_: ``a(x) → m(x)``
+rewrites one atom of ``m(x), m(u)``, then the other.  On (I), the rewriting
+of the query is the union of eight rules, among which
 
 .. code-block:: neurolang
 
@@ -224,6 +289,17 @@ into ``aux(x, y)``, where ``y`` occurs once; finally, the existential
 constraint rewrites ``aux(x, y)`` into ``Dean(x)``.  The rules over
 ``aux``, which has no values, are dropped before evaluation.
 
+**Contained rewritings.**  A rewriting can contain one found before it, and a
+factorisation is contained in the query it comes from.  If a homomorphism maps
+the body of a rule ``p``, a negated atom or a comparison to the same one, to
+atoms of the body of ``q``, and the head of ``p`` to that of ``q``, each row of
+``q`` is one of ``p`` [Chandra1977]_, in every possible world too: without ``q``
+no answer and no probability changes.  When a rule of the program reads a
+probabilistic predicate, the rewritings that another rule contains are dropped,
+and one of each group of equivalent ones is kept: the time of a probability can
+grow fast with the rules of its event.  The rules of the program stay, so that
+their errors are still raised.
+
 **Dead rewritings.**  Some rewritings are dropped as soon as they appear,
 with all those they would give.  Let ``P`` be a predicate without facts or
 rules whose constraints are all existential in a position ``i``, as
@@ -237,7 +313,8 @@ existential one applies to ``t`` in its existential position only if ``t``
 occurs once.  Hence ``t`` leaves the other atoms only by becoming the term
 in position ``i`` of an atom over ``P`` that is factorised with this one.
 NeuroLang follows, for each occurrence of ``t``, the predicates and
-positions the rewriting steps that keep it can move it to; if one
+positions the rewriting steps that keep it can move it to, a position of the
+same existential in a constraint counting as position ``i``; if one
 occurrence cannot reach position ``i`` of ``P``, every rewriting of the
 query has an atom over ``P``, which has no values, and none is evaluated.
 On (III) these are the rewritings ``aux_i(s, c), aux_j(z, c)`` of
@@ -302,9 +379,12 @@ never creates.  NeuroLang rewrites such a constraint as the rule
 out of the head, and adds its rewritings, among which ``Manager(x) :-
 Dean(x)``, to the chased rules.  Hence ``Manager('Juan')`` is a named fact
 of the chase, and every full constraint applies to it.  Secondly,
-transitivity, ``p(x, y) ∧ p(y, z) → p(x, z)``, is applied by the chase
-only.  A rewriting step with it replaces ``p(x, y)`` by ``p(x, w) ∧ p(w,
-y)``, whose two atoms it rewrites again, without end.
+a constraint whose body has an atom of its head's predicate with a
+variable out of the head is applied by the chase only, as transitivity,
+``p(x, y) ∧ p(y, z) → p(x, z)``, or ``A(x) ∧ p(x, y) → A(y)`` of (II).  A
+rewriting step with it renews such an atom: with transitivity it replaces
+``p(x, y)`` by ``p(x, w) ∧ p(w, y)``, whose two atoms it rewrites again,
+without end.
 
 Why split
 ---------
@@ -371,7 +451,8 @@ When the answers are complete
 -----------------------------
 
 The answers are always sound: a chased rule and a rewriting step each derive
-only what the ontology entails, and dropping a step only loses answers.
+only what the ontology entails, and dropping a step, or cutting the rewriting
+(below), only loses answers.
 They are the certain answers under three assumptions.
 
 Firstly, the constraints are Horn: one atom in each head, no disjunction.
@@ -391,7 +472,7 @@ that only re-derive named facts, and XRewrite's completeness argument
 [Gottlob2014]_ goes through with the remaining steps.  An
 ``intersectionOf``, once read as ``aux(x, y) → B(x)``, is now read as
 ``C(x) → B(x)``.  The constraints of the parser satisfy the assumption,
-with two exceptions.  The first is an
+with three exceptions.  The first is an
 ``allValuesFrom`` on a property that leads from an unnamed value to a named
 one: a property to which a ``hasValue`` restriction or an annotation gives
 a constant, the inverse of a property in a ``someValuesFrom``, or a
@@ -401,13 +482,21 @@ On (I), with ``headedBy`` the inverse of ``headOf`` and ``Dept ⊑
 ∀headedBy.Boss``, Juan is a ``Boss``, and is not returned.  The second is
 transitivity, which the rewriting never applies.  With a symmetric and
 transitive ``headOf``, ``headOf('Juan', n1)`` and ``headOf(n1, 'Juan')``
-give ``headOf('Juan', 'Juan')``, which NeuroLang does not find.  Moreover,
+give ``headOf('Juan', 'Juan')``, which NeuroLang does not find.  The third
+is the rule of an ELI expression, as ``Adult(x) ∧ hasChild(x, y) ∧ Child(y)
+→ Parent(x)``, a subclass axiom as ``∃S.T ⊑ U``, or of a property chain:
+with ``Dean ≡ Adult ⊓ ∃hasChild.Child``, a Dean is a Parent through the
+unnamed child it has, and is not returned.  Moreover,
 a chain through unnamed values is lost too: with ``A ⊑ ∃p.B``, ``B ⊑
 ∃p.C`` and a transitive ``p``, ``ans(x) :- p(x, y), C(y)`` misses the
 instances of ``A``.  In general, a transitive property makes a certain
 answer a question of reachability, which no union of conjunctive queries
 expresses, as (II) shows; OWL 2 QL, the profile designed for such
-rewritings, has no transitive properties.
+rewritings, has no transitive properties.  A full constraint whose body
+has an atom of its head's predicate with a variable out of the head, as
+``A ⊑ ∀p.A``, ``hasParent ∘ hasAncestor ⊑ hasAncestor`` or ``∃S.U ⊑ U``,
+is only chased, on named values.  With ``A ⊑ ∀p.A`` and ``A ⊑ ∃p.B``,
+``ans(x) :- p(x, y), B(y), A(y)`` misses the instances of A.
 
 Finally, the rewriting ends.  It does on (I) and on (III), with 333
 rewritings for ``ro:has_part`` and 615 for ``ro:part_of``.  The rewritings
@@ -424,7 +513,14 @@ than 5 minutes, alone: its two atoms over variables out of the head,
 alternatives multiply.  The rewriting need not end at all when recursive
 ``allValuesFrom`` constraints apply to a variable out of the head, as
 ``C1 ⊑ ∀p.C2``, ``C2 ⊑ C1`` and ``C1 ⊑ ∃p.C3`` with the query
-``ans(y) :- C3(z), p(z, y)``.
+``ans(y) :- C3(z), p(z, y)``.  A rewriting is cut after ``[ONTOLOGIES]
+max_rewritings`` queries (5000, 0 for no limit), with a warning, at every
+query that reads a predicate the constraints derive, that the answers are
+sound for queries without negation, aggregation or probabilities, but may be
+incomplete: a count or a probability over a cut rewriting is not exact.  A
+query that negates, under the closed world, a predicate that depends on a
+cut rewriting raises an ``UnsupportedQueryError``.  With ``negation="open"`` the negations
+are rewritten beforehand and stay sound.
 
 The same multiplication sets the time on (III).  With one instance of the
 contrast ``cogat:CAO_01210`` (N-back 2-back, which measures some working
@@ -466,9 +562,7 @@ One more limit concerns rules.  XRewrite rewrites each rule of the program
 on its own, so an unnamed value does not pass from one rule to another:
 with ``heads(x, y) :- headOf(x, y)``, ``ans(x) :- heads(x, y)`` returns Ana
 and not Juan, as ``y`` is in the head of ``heads``.  ``heads(x) :- headOf(x,
-y)`` returns both.  A class defined by a rule over a probabilistic
-predicate, as ``Dean(x) :- p(x)`` with ``p`` a probabilistic fact, gives no
-instance to the constraints of a deterministic query.  These assumptions
+y)`` returns both.  These assumptions
 delimit the guarantee: complete answers for Horn ontologies in which
 ``allValuesFrom`` reaches no named value from an unnamed one and no
 existential value meets a transitive property, for queries whose rewriting
@@ -497,25 +591,134 @@ Juan.  ``ans(x, count(y)) :- headOf(x, y)`` gives ``('Ana', 1)`` and no row
 for Juan, whose department is unnamed: a count over an ontology predicate
 is a lower bound on the count in any world of the ontology.
 
+``sum(x)`` reads a value once per binding of the body, as in a rule.  The
+rewritings hold the other variables of the body in their head, but the
+steps treat them as variables out of it, so the same steps apply.  A
+rewriting that a constant of a constraint enters has it in their place.  One
+that an existential constraint made has no value for its variable, which is
+then left out of all the rewritings: the bindings that differ by it only are
+one.  ``max``, ``min`` and ``count`` ignore repeated values: their rewritings
+hold the variables of the head only.
+
+.. _ontologies-open-negation:
+
+Open-world negation
+~~~~~~~~~~~~~~~~~~~
+
+An ontology loaded with ``--negation open`` (``negation="open"`` from
+Python, ``negation: open`` in an engine's ``ontologies``) changes what
+``~`` means for its classes and properties, those it declares and those
+its axioms name, and for them only: ``~C(x)`` holds when the ontology and
+the facts *entail* that ``x`` is not a ``C``, not when ``C(x)`` is merely
+missing.  The default, ``closed``, keeps the negation as failure above, so
+that existing programs do not change.  NeuroLang reads only the
+disjointness axioms for this, those that entail a negative fact on a named
+class.  For each axiom ``D ⊓ E ⊑ ⊥``,
+NeuroLang rewrites the query ``q(x) :- D(x)`` with the constraints whose
+body is one atom; each atom ``C(x)`` of a rewriting entails ``D(x)``, so
+that ``E(x)`` and ``C(x)`` cannot hold together.  ``~C(x)`` is then the
+disjunction of these atoms ``E(x)``, the classes disjoint with ``C``, with
+one of its superclasses, or with the domain of a property that ``C``
+makes its members have (``C ⊑ ∃p.B``), and likewise for a property
+through its superproperties, inverses, domains and ranges.  Each ``E(x)``
+is answered with the ontology as any atom, so the subclasses of ``E``
+count.  Every answer is certain, if the ontology is consistent: a world of
+the ontology in which ``x`` is an ``E`` cannot make it a ``C``.  An
+inconsistent ontology entails everything, which NeuroLang does not check.  The answers are all the certain ones when
+the constraints have a body of one atom, as in DL-Lite, and ``C`` is
+satisfiable: if the facts make ``x`` no such ``E``, a world adds ``C(x)``
+without contradiction.  An exclusion reached through a constraint whose
+body has several atoms, as ``allValuesFrom`` (``C ⊑ ∀p.B``, with ``B``
+disjoint with ``E`` and ``p(x, y) ∧ E(y)`` known) or a transitive
+property, is not used, which loses answers, never adds one.  So is the
+emptiness of an unsatisfiable class, as one disjoint with itself or with
+``owl:Thing``: its negation holds of what the facts make its disjoint
+classes, not of everything.
+
+Written out, with :math:`\mathcal{T}` the constraints of the ontology: the
+disjointness axiom is the negative inclusion :math:`D \sqcap E \sqsubseteq
+\bot`, that is, :math:`D \sqsubseteq \neg E`, as in DL-Lite
+[Calvanese2007]_ [Artale2009]_.  For a class :math:`C`, let
+:math:`\mathrm{rew}_{\mathcal{T}}(D(x))` be the union of conjunctive queries
+that XRewrite [Gottlob2014]_ makes of :math:`D(x)` (the atoms that entail it);
+then
+
+.. math::
+
+   \neg C(x) \;\Leftarrow\; \bigvee_{D \sqcap E \sqsubseteq \bot \,\in\, \mathcal{T}}
+   \bigl[\, C(x) \in \mathrm{rew}_{\mathcal{T}}(D(x)) \,\bigr]\; E(x)
+
+with the symmetric reading of each axiom, and :math:`E(x)` answered with the
+ontology as any atom.  The definition is written for classes: the
+disjointness of properties is not covered by this equation.  The rewriting
+makes it *sound*: each answer is a certain one, :math:`\neg C(x)` entailed
+by the ontology and the facts; it is *complete* in the DL-Lite-like case
+above, constraints with a body of one atom and :math:`C` satisfiable, and
+not an equivalence with entailment in general (the exclusions reached
+through a constraint of several atoms are lost).  This is a *strong*
+(classical) negation of an atomic concept, as in the queries with negated
+atoms, :math:`\mathrm{UCQ}^{\neg}`, rewritten under existential rules in
+[MatosAlfonso2023]_.  It differs from the negation as failure ``~`` of the
+default ``closed`` mode, where :math:`\mathord{\sim}C(x)` holds when
+:math:`C(x)` is not derived: for a consistent ontology and facts,
+:math:`\neg C(x)` implies :math:`\mathord{\sim}C(x)`, not the converse.
+In ``open`` mode ``~C(x)`` of a rule, or of the body of a constraint, is
+answered by this :math:`\neg C(x)`.
+
+The rewriting is done before the program is stratified: a rule with
+``~C(x)`` reads the disjoint atoms as any rule.  With one disjoint atom the
+rule reads it in place of the negation; with several, its head reads an
+auxiliary predicate with a rule for each, so that an aggregation, or a
+probability, of the head is over their union.  With ``staff.ttl`` stating
+``:Staff owl:disjointWith :Student``, ``:Professor rdfs:subClassOf
+:Staff``, ``:Staff`` and ``:Student`` subclasses of ``:Person``, and the
+individuals ``:ann a :Staff``, ``:bob a :Professor``, ``:cid a :Student``
+and ``:dan a :Person``:
+
+.. nl-repl::
+    :norun:
+
+    .ontology staff.ttl --individuals --negation open
+    ans(x) :- Person(x), ~Student(x)
+
+returns ``http://ex.org/ann`` and ``http://ex.org/bob``, those the facts
+make Staff, and not ``http://ex.org/dan``, whom the facts say nothing of
+and ``closed`` would return.  In the same body, the negation of a stored
+relation, of a rule, even one reading the ontology, or of a class of an
+ontology loaded ``closed`` stays negation as failure; the disjointness
+axioms of every ontology loaded are read.  As any negation, every variable
+of ``~C(x)`` must occur in a positive atom of the body.  It negates an
+atom, of the arity of ``C``: the negation of a formula, such as
+``~p(x, _)`` with its anonymous variable, is refused.
+
+A class or property with no disjointness axiom on it, or on what it
+entails, gives *no row*: in an open world nothing entails that ``x`` is
+not a ``C``.  Most real ontologies state few disjointness axioms (the
+Cognitive Atlas states none), so ``open`` mostly answers nothing; it is
+meant for ontologies that state what their classes exclude.  For data
+that list every member of a class, a closed world, keep ``closed``.
+
 Ontologies and probabilities
 ----------------------------
 
-The constraints apply to the deterministic rules of a program, solved
-before its probabilistic ones.  A probabilistic rule reads an ontology
-predicate through a deterministic rule that queries it.  On (I), with the
-probabilistic fact ``funded`` holding Juan with probability 0.5 and Ana with
-0.2,
+The constraints apply to the rules of a program, probabilistic ones also.  On
+(I), with the probabilistic fact ``funded`` holding Juan with probability 0.5
+and Ana with 0.2,
 
 .. code-block:: neurolang
 
-   leads(x) :- headOf(x, y), Unit(y)
-   ans(x, PROB(x)) :- funded(x), leads(x)
+   ans(x, PROB(x)) :- funded(x), headOf(x, y), Unit(y)
 
-gives Juan 0.5 and Ana 0.2.  Written directly, ``ans(x, PROB(x)) :-
-funded(x), headOf(x, y)`` gives only Ana, because the body of a
-probabilistic rule is not rewritten.  The ontology thus acts as certain
-knowledge: it defines deterministic relations, and the probabilistic layer
-of [Zanitti2023]_ reasons on top of them.
+gives Juan 0.5 and Ana 0.2.  The ontology thus acts as certain knowledge: it
+defines deterministic relations, and the probabilistic layer of
+[Zanitti2023]_ reasons on top of them.
+
+A constraint, of an ontology or written with ``-:``, only has deterministic
+predicates: with probabilistic facts or a choice for one of them, or a rule
+that depends on these, every query is refused.  The result of ``PROB`` is
+deterministic.  Write a rule instead, ``c(x) :- p(x)`` for ``(p(x)) -: c(x)``,
+or give the probabilistic facts another name than that of the class and join
+both in the query, as above.
 
 .. _ontologies-open-closed:
 
@@ -869,10 +1072,12 @@ the instances they make.
 In a question, ``rdf:type(c, k)``, with ``k`` fixed by atoms without ``c``
 and with no other variable, as ``cogat_term(k, 'response inhibition')``,
 is the atom of the class they name, ``cogat:CAO_00487(c)``, which the
-constraints apply to an unnamed ``c`` too.  NeuroLang finds the class
-before rewriting, in the query's rule and in the rules of the program; a
-label of several classes gives a rule for each, and a label of none gives
-no answer.  ``rdf:type(e, t)`` with ``t`` free reads the types stated,
+constraints apply to an unnamed ``c`` too, and so is ``rdf:type(c, C)``
+with the IRI of the class.  NeuroLang finds the class before rewriting, in
+the queries and the rules of the program, wherever the atom and those that
+fix ``k`` stand side by side: within ``exists``, ``|``, ``~`` and brackets
+too.  A label of several classes gives a case for each, and a label of none
+gives no answer.  ``rdf:type(e, t)`` with ``t`` free reads the types stated,
 those of the files and of the rules; with ``k`` fixed, the instances of
 the class include those of its subclasses.
 
@@ -899,22 +1104,27 @@ What would confirm and what limits this
 The completeness claim rests on an argument and on 2,265 random queries,
 not on a mechanised proof.  The W3C OWL test cases [OWLTest2004]_ check
 the reading of OWL itself: of the 84 tests of the approved and proposed
-archives, the 8 entailment and non-entailment tests whose premises are in
+archives, the 10 entailment and non-entailment tests whose premises are in
 the fragment NeuroLang reads and whose conclusion is a set of facts on
 individuals (on ``allValuesFrom``, ``someValuesFrom``, ``inverseOf``,
-``SymmetricProperty``, ``TransitiveProperty`` and an unread
-``owl:imports``) pass, as ``test_w3c_owl_tests.py``.  The 76 others are
-skipped, each with its reason in
+``SymmetricProperty``, ``TransitiveProperty``, an unread ``owl:imports``,
+and ``disjointWith``, whose ``owl:differentFrom`` conclusion is checked
+with the open-world negation) pass, as ``test_w3c_owl_tests.py``.  The 74
+others are skipped, each with its reason in
 ``frontend/tests/w3c_owl_tests/skipped.tsv``: 13 consistency and
 inconsistency tests (NeuroLang does not check consistency), 7 on
-``owl:imports``, 5 not about an OWL feature, 44 whose premises use what
+``owl:imports``, 5 not about an OWL feature, 41 whose premises use what
 NeuroLang does not read (functional and inverse functional properties,
 ``owl:samePropertyAs``, cardinalities, equality of individuals and
-classes, ``unionOf``, ``complementOf``, ``oneOf``, ``disjointWith``,
-``intersectionOf`` other than as a superclass, a class expression as a
-subclass) and 7 whose conclusion is an axiom on classes or properties
-rather than a query.  The OWL 2 test repository no longer
-resolves.  A cross-check against an OWL reasoner, such as
+classes, ``unionOf``, ``oneOf``, ``intersectionOf`` other than as a
+superclass, a class expression as a subclass) and 8 whose conclusion is
+an axiom on classes or properties rather than a query.  The OWL 2 test
+repository no longer resolves: ``AllDisjointClasses``,
+``propertyDisjointWith``, ``AllDisjointProperties`` and the
+``complementOf`` of a named class, which no test of the two archives
+concludes on individuals from, are checked by NeuroLang's own tests only,
+as is that two classes without a disjointness axiom entail no negation.
+A cross-check against an OWL reasoner, such as
 HermiT or Konclude, on ontologies with instances of the Cognitive Atlas,
 would test it at scale.  The termination of the rewriting on recursive
 ``allValuesFrom`` is not guaranteed.  A Datalog rewriting of the anonymous
@@ -952,18 +1162,40 @@ ends.
    Artificial Intelligence, 195, 335–360, 2013.
    doi:10.1016/j.artint.2012.10.003
 
+.. [Chandra1977] A. K. Chandra and P. M. Merlin. *Optimal implementation of
+   conjunctive queries in relational data bases*. STOC, 77–90, 1977.
+   doi:10.1145/800105.803397
+
 .. [Fagin2005] R. Fagin, P. G. Kolaitis, R. J. Miller and L. Popa. *Data
    exchange: semantics and query answering*. Theoretical Computer Science,
    336(1), 89–124, 2005. doi:10.1016/j.tcs.2004.10.033
+
+.. [Artale2009] A. Artale, D. Calvanese, R. Kontchakov and
+   M. Zakharyaschev. *The DL-Lite family and relations*. Journal of
+   Artificial Intelligence Research, 36, 1–69, 2009.
+   doi:10.1613/jair.2820 (role and concept disjointness, negative
+   inclusions)
+
+.. [MatosAlfonso2023] E. Matos Alfonso and G. Stamou. *Connected components
+   and disjunctive existential rules*, 2023 (query rewriting of
+   :math:`\mathrm{UCQ}^{\neg}` with universally quantified negation, under
+   existential and disjunctive existential rules).
+   https://arxiv.org/abs/2310.12884 (https://www.alphaxiv.org/abs/2310.12884)
 
 .. [Gottlob2011] G. Gottlob, G. Orsi and A. Pieris. *Ontological queries:
    Rewriting and optimization*. In Proceedings of the 27th IEEE
    International Conference on Data Engineering (ICDE), 2–13, 2011.
    doi:10.1109/ICDE.2011.5767965
+   https://arxiv.org/abs/1112.0343 (https://www.alphaxiv.org/abs/1112.0343)
 
 .. [Gottlob2014] G. Gottlob, G. Orsi and A. Pieris. *Query rewriting and
    optimization for ontological databases*. ACM Transactions on Database
    Systems, 39(3), 1–46, 2014. doi:10.1145/2638546
+   https://arxiv.org/abs/1405.2848 (https://www.alphaxiv.org/abs/1405.2848)
+
+.. [Konig2013] M. König, M. Leclère, M.-L. Mugnier and M. Thomazo. *Sound,
+   complete and minimal UCQ-rewriting for existential rules*. 2013.
+   https://arxiv.org/abs/1311.3198
 
 .. [Kontchakov2011] R. Kontchakov, C. Lutz, D. Toman, F. Wolter and
    M. Zakharyaschev. *The combined approach to ontology-based data access*.

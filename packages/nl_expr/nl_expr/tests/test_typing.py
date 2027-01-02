@@ -3,6 +3,8 @@ import pytest
 import typing
 
 from .. import expressions
+from ..type_system import Unknown
+from ..typed_symbol_table import TypedSymbolTable
 
 C_ = expressions.Constant
 S_ = expressions.Symbol
@@ -136,6 +138,14 @@ def test_TypedSymbolTable():
         stb[S_('s6')] = 5
 
 
+def test_a_key_stored_as_none_can_be_deleted():
+    table = TypedSymbolTable()
+    symbol = S_("a")
+    table[symbol] = None
+    del table[symbol]
+    assert symbol not in table
+
+
 def test_free_variable_wrapping():
     def f(a: int) -> float:
         return 2. * int(a)
@@ -184,3 +194,54 @@ def test_symbols_by_type_kept_until_a_table_changes(monkeypatch):
     assert S_('e') in inner.symbols_by_type(int)
     del inner[S_('b')]
     assert S_('b') not in inner.symbols_by_type(int)
+
+
+def test_a_symbol_set_again_is_in_the_index_of_its_new_type_only():
+    """The index of the symbols by type forgets what a symbol was when its
+    value is replaced by one of another type: the relations of a type
+    listed the old value too, the one that was kept depending on the hash
+    seed."""
+    table = TypedSymbolTable()
+    first = expressions.Constant[typing.AbstractSet[typing.Tuple[Unknown]]](
+        frozenset(), auto_infer_type=False, verify_type=False
+    )
+    second = expressions.Constant[typing.AbstractSet[typing.Tuple[str]]](
+        frozenset({("a",)}), auto_infer_type=False, verify_type=False
+    )
+    symbol = expressions.Symbol("p")
+    table[symbol] = first
+    table[symbol] = second
+    assert first.type not in table.types()  # no empty bucket left
+    assert table.symbols_by_type(first.type, False) == {}
+    assert dict(table.symbols_by_type(typing.AbstractSet)) == {symbol: second}
+    assert table[symbol] is second
+
+
+@pytest.mark.parametrize("delete", [True, False])
+def test_a_value_retyped_in_place_leaves_the_index_of_the_table(delete):
+    """The index by type keeps the type a key was indexed under: a value
+    whose type changed afterwards, as the evaluator of ``b: float = a``
+    does to the value of ``a``, could not be deleted, and stayed listed
+    when its key was assigned again."""
+    table = TypedSymbolTable()
+    symbol = S_("a")
+    value = expressions.Constant(3)
+    table[symbol] = value
+    value.change_type(float)
+    if delete:
+        del table[symbol]
+        assert symbol not in table
+    else:
+        table[symbol] = expressions.Constant("text")
+    assert symbol not in table.symbols_by_type(int)
+    assert int not in table.types()
+
+
+def test_a_symbol_bound_in_a_scope_shadows_its_type_in_the_enclosing_one():
+    outer = TypedSymbolTable()
+    outer[S_("a")] = expressions.Constant(1)
+    inner = outer.create_scope()
+    inner[S_("a")] = expressions.Constant("text")
+    assert S_("a") in outer.symbols_by_type(int)
+    assert S_("a") not in inner.symbols_by_type(int)
+    assert S_("a") in inner.symbols_by_type(str)

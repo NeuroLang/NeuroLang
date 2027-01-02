@@ -55,7 +55,7 @@ import time
 import urllib.request
 import warnings
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 import nibabel as nib
 import numpy as np
@@ -177,8 +177,7 @@ def fetch_neurostore_dir(data_dir: Path, release_listing_ttl_hours=0) -> Path:
 
     The network is asked only for a listing older than
     *release_listing_ttl_hours* (see the module documentation), and, without
-    it, the newest downloaded release matching the request is used. In a
-    browser (Pyodide) the release is the one that came with the page.
+    it, the newest downloaded release matching the request is used.
     """
     version = os.environ.get(RELEASE_ENV_VAR, "latest")
     root = Path(data_dir) / "neurostore"
@@ -229,9 +228,8 @@ def study_identifiers(
     thousand (700 MB, a few minutes): the rows of the studies of the release
     are kept in the data directory (``neurostore/RELEASE-studies.parquet``)
     and read by the next builds. Without the network, the table is empty
-    with a warning, and asked for at the next build; in a browser, it is
-    the one that came with the page. *fetch*, which returns the JSON of a
-    URL, replaces the requests (in tests).
+    with a warning, and asked for at the next build. *fetch*, which returns
+    the JSON of a URL, replaces the requests (in tests).
     """
     path = Path(data_dir) / "neurostore" / f"{release}-studies.parquet"
     columns = ["study_id", "pmid", "doi", "year"]
@@ -416,7 +414,8 @@ def _annotation_columns(path) -> List[str]:
 def init_engine(
     nl: NeurolangPDL, mask: nib.Nifti1Image, data_dir: Path,
     unknown_space: str = "mni", cache_dir=None,
-    release_listing_ttl_hours: float = 0
+    release_listing_ttl_hours: float = 0,
+    cortical_atlas: Optional[dict] = None,
 ) -> None:
     """Populate a fresh engine with NeuroStore data.
 
@@ -438,6 +437,11 @@ def init_engine(
         How long the kept listing of the releases is used before the
         network is asked again (see :func:`fetch_neurostore_dir`); the
         engine's ``python_init_options``.
+    cortical_atlas :
+        The ``url`` and ``md5`` of the cortical atlas (see
+        :func:`~neurolang_apps.utils.engines.neurosynth.init.fetch_cortical_atlas`);
+        the engine's ``python_init_options``.  None only for callers that do
+        not fetch the atlas (tests).
 
     """
     release_dir = fetch_neurostore_dir(data_dir, release_listing_ttl_hours)
@@ -464,7 +468,7 @@ def init_engine(
     )
     register_tables(
         nl, mask, data_dir, peak_data,
-        tfidf[["study_id", "term", "tfidf"]],
+        tfidf[["study_id", "term", "tfidf"]], cortical_atlas,
     )
 
     for name, column, values in (

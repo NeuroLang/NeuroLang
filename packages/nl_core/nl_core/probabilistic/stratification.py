@@ -5,15 +5,15 @@ import numpy as np
 from scipy.sparse.csgraph import connected_components
 
 from ..datalog.expression_processing import (
+    defining_rules,
     dependency_matrix,
     extract_logic_atoms,
 )
 from ..datalog.constraints_representation import (
-    RightImplication,
     get_list_of_intensional_rules,
-    iter_implications,
     reachable_code,
 )
+from ..datalog.range_restriction import check_functions
 from nl_expr.exceptions import (
     ForbiddenRecursivityError,
     UnsupportedProgramError,
@@ -44,15 +44,9 @@ def reachable_code_from_query(query, program):
             extract_logic_atoms(q.antecedent)
         )
     ]
-    # The code reachable from a rule is that of all the rules of its
-    # predicate: one rule of each predicate starts a single search.
-    idb = program.intensional_database()
-    starts = {}
-    for pred in predicates:
-        for rule in iter_implications(idb.get(pred.functor, None)):
-            if not isinstance(rule, RightImplication):
-                starts.setdefault(rule.consequent.functor, rule)
-    reachable = set(reachable_code(list(starts.values()), program).formulas)
+    reachable = set(reachable_code(defining_rules(
+        [predicate.functor for predicate in predicates], program
+    ), program).formulas)
     return Union(tuple(reachable))
 
 
@@ -86,6 +80,7 @@ def stratify_program(query, program):
 
     """
     idb = list(reachable_code_from_query(query, program).formulas)
+    check_functions(idb, program.symbol_table)
     idb_symbs, dep_mat = dependency_matrix(program, idb)
     wlq_symbs = set(program.within_language_prob_queries()).intersection(
         idb_symbs
@@ -150,7 +145,11 @@ def _get_program_deterministic_symbols(program):
             for atom in extract_logic_atoms(formula.antecedent)
             if atom.functor not in program.symbol_table
         )
-    return det_symbs
+    # one with rules or probabilistic facts is typed by them
+    return det_symbs - program.probabilistic_predicate_symbols - {
+        rule.consequent.functor
+        for rule in get_list_of_intensional_rules(program)
+    }
 
 
 def _get_idb_type_already_classified(pred_symb, grpd_symbs):

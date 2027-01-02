@@ -75,7 +75,7 @@ def tiny(monkeypatch, tmp_path):
     """Return a REPL on the tiny engine of two atlases."""
     path = tmp_path / "engines.yaml"
     path.write_text(ENGINE)
-    monkeypatch.setattr(engine_registry, "_ENGINES_YAML", path)
+    monkeypatch.setattr(engine_registry, "ENGINES_YAML", path)
     nl = NeurolangPDL()
     nl.template = nib.Nifti1Image(
         np.ones((8, 8, 8), dtype=np.uint8), TEMPLATE_AFFINE

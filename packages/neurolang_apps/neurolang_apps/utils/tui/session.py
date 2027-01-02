@@ -34,9 +34,11 @@ from rich.table import Table
 from nl_core.datalog import Union as DatalogUnion
 from nl_core.datalog.basic_representation import UnionOfConjunctiveQueries
 from nl_core.datalog.expressions import AdornedSymbol
+from nl_core.datalog.ontologies_parser import NAMING_STYLES
 from nl_core.datalog.wrapped_collections import WrappedRelationalAlgebraSet
 from nl_expr.expressions import Command, Query, Symbol
 from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
+from neurolang.frontend.datalog.sugar import AggregatesAsRules
 from neurolang.frontend.datalog.standard_syntax import (
     DOCUMENT_COMMAND,
     documentation_command,
@@ -46,6 +48,7 @@ from neurolang_apps.utils.cli import (
     _execute_program,
     _declared_columns,
     _list_sets,
+    parse_to_look,
 )
 
 from .commands import _switch, command
@@ -272,6 +275,7 @@ def drop(app, name: str, number=None) -> None:
         app.console.print(
             f"removed relation {name}", style="green", markup=False
         )
+    app._nl.program_ir.forget_removed_predicates()
 
 
 def _rule_number(text: str):
@@ -388,6 +392,7 @@ def cmd_clear(app, arg: str) -> None:
     open_session_scope(app._nl)
     app.loaded_relations.clear()
     app.loaded_ontologies.clear()
+    app.ontology_descriptions.clear()
     for line in lines or ["nothing to clear"]:
         app.console.print(line, style="green", markup=False)
 
@@ -565,6 +570,8 @@ class Uploads:
         """Return the bytes of the file *name*, or None."""
         if self.directory is None:
             return self._memory.get(name)
+        if name not in self:  # a file of the folder, never a path
+            return None
         try:
             return (self.directory / name).read_bytes()
         except OSError:  # never uploaded, or erased
@@ -747,10 +754,13 @@ def cmd_load(app, arg: str) -> None:
         app.uploads.loaded(words[0], name)
 
 
+ONTOLOGY_NAMES = "|".join(NAMING_STYLES)
 ONTOLOGY_USAGE = (
-    ".ontology URL|PATH|UPLOADED [--individuals] [--names local|prefixed] "
-    "[--format FORMAT] | .ontology ENDPOINT --query CONSTRUCT|--graph IRI|"
-    "--classes-under IRI [--individuals] [--names local|prefixed]"
+    f".ontology URL|PATH|UPLOADED [--individuals] [--names {ONTOLOGY_NAMES}] "
+    "[--format FORMAT] [--negation closed|open] [--description 'TEXT'] | "
+    ".ontology ENDPOINT --query CONSTRUCT|--graph IRI|--classes-under IRI "
+    f"[--live] [--individuals] [--names {ONTOLOGY_NAMES}] "
+    "[--negation closed|open] [--description 'TEXT']"
 )
 
 # The options of .ontology reading a SPARQL endpoint, by the key of its
@@ -773,43 +783,59 @@ def cmd_ontology(app, arg: str) -> None:
     which fetches no address and reads none of its files for a statement
     (neurolang.confine), an uploaded one only. With ``--query``,
     ``--graph`` or ``--classes-under``, the address is that of a SPARQL
-    endpoint (:mod:`~neurolang_apps.utils.sparql_endpoint`). ``.clear``
-    removes it."""
+    endpoint (:mod:`~neurolang_apps.utils.sparql_endpoint`), whose classes
+    and properties the queries ask for at each query with ``--live``.
+    ``--description`` tells the assistant what the ontology is about.
+    ``.clear`` removes it."""
     from .nifti import SaveError, split_args
     from .. import sparql_endpoint
 
     try:
         words, options = split_args(
-            arg, {"--individuals": 0, "--names": 1, "--format": 1,
+            arg, {"--individuals": 0, "--live": 0, "--names": 1,
+                  "--format": 1, "--negation": 1, "--description": 1,
                   **dict.fromkeys(_ENDPOINT_OPTIONS, 1)},
             ONTOLOGY_USAGE,
         )
     except SaveError as exc:
         _load_failed(app, str(exc))
         return
-    names = options.get("--names", ["local"])[0]
-    if len(words) != 1 or names not in ("local", "prefixed"):
+    names = options.get("--names", [None])[0]
+    if len(words) != 1 or names not in NAMING_STYLES + (None,):
         _load_failed(app, f"Usage: {ONTOLOGY_USAGE}")
         return
-    entry = {"url": words[0], "names": names,
-             "individuals": "--individuals" in options}
-    if "--format" in options:
-        entry["format"] = options["--format"][0]
+    entry = {"url": words[0], "individuals": "--individuals" in options}
+    if names is not None:  # else the default, label for a live ontology
+        entry["names"] = names
+    for option in ("--format", "--negation"):
+        if option in options:
+            entry[option[2:]] = options[option][0]
     for option, key in _ENDPOINT_OPTIONS.items():
         if option in options:
             entry[key] = options[option][0]
     if any(key in entry for key in _ENDPOINT_OPTIONS.values()):
         entry["endpoint"] = entry.pop("url")
+        if "--live" in options:
+            entry["live"] = True
+            # no option gives templates: only the server's admin does, for
+            # the address of a preset it trusts
+            entry["templates"] = sparql_endpoint.trusted_templates(
+                entry["endpoint"]
+            )
         source = sparql_endpoint.describe(entry)
+    elif "--live" in options:
+        _load_failed(app, f"--live asks a SPARQL endpoint: Usage: "
+                     f"{ONTOLOGY_USAGE}")
+        return
     else:
         source = words[0]
     if source in app.loaded_ontologies or source in _engine_ontologies(app):
         _load_failed(app, f"The ontology {source} is already loaded"
-                     + ("." if source in app.loaded_ontologies else
+                     + (": .clear unloads the ontologies of the session."
+                        if source in app.loaded_ontologies else
                         ", by the engine."))
         return
-    data = None if "endpoint" in entry else \
-        app._read_upload(source, "ontology")
+    data = None if "endpoint" in entry else app.uploads.get(source)
     if data is not None:
         from rdflib.util import guess_format
 
@@ -819,20 +845,37 @@ def cmd_ontology(app, arg: str) -> None:
         try:
             check_read(words[0], "ontology")
         except ConfinedError as exc:
-            _load_failed(app, f"{exc}; upload the ontology (Upload data), "
-                         "then .ontology NAME loads it")
+            _load_failed(app, f"{exc}; " + (
+                "ask an admin to allow the endpoint (admin console, SPARQL "
+                "endpoints), or load a copy without --live"
+                if "endpoint" in entry else
+                "upload the ontology (Upload data), then .ontology NAME "
+                "loads it"))
             return
     known = set(getattr(app._nl, "ontology_predicates", ()))
+    live = sparql_endpoint.live_relations(app._nl)
     data_dir = Path(app.settings.data_dir or Path.home() / "neurolang_data")
     try:
-        engine_registry.load_ontology_entry(
-            app._nl, entry, data_dir, "ontologies", base_dir=Path.cwd()
-        )
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            # those of rdflib on itself
+            warnings.simplefilter("ignore", DeprecationWarning)
+            engine_registry.load_ontology_entry(
+                app._nl, entry, data_dir, "ontologies", base_dir=Path.cwd()
+            )
     except Exception as exc:
         _load_failed(app, f"Cannot load the ontology {source}: {exc}", exc)
         return
-    added = sorted(set(app._nl.ontology_predicates) - known)
+    finally:
+        app._print_notes(caught)
+    added = sorted(
+        (set(app._nl.ontology_predicates) - known)
+        | (sparql_endpoint.live_relations(app._nl) - live)
+    )
     app.loaded_ontologies[source] = added
+    app.ontology_descriptions[source] = " ".join(
+        options.get("--description", [""])[0].split()
+    )
     shown = ", ".join(added[:8]) + (", ..." if len(added) > 8 else "")
     app.console.print(
         f"loaded the ontology {source}: {_plural(len(added), 'predicate')}"
@@ -851,8 +894,9 @@ UPLOADS_USAGE = ".uploads [remove NAME | restore NAME]"
 
 @command(
     ".uploads", "List the files the page uploaded in this session (Upload "
-    "data): their kind, size, age and the relations loaded from them; "
-    "remove NAME deletes one, restore NAME brings back the one removed last",
+    "data): their kind, size, age and the relations or ontologies loaded "
+    "from them; remove NAME deletes one, restore NAME brings back the one "
+    "removed last",
     UPLOADS_USAGE,
 )
 def cmd_uploads(app, arg: str) -> None:
@@ -893,9 +937,10 @@ def cmd_uploads(app, arg: str) -> None:
         table.add_row(
             upload["name"],
             "tractogram" if is_tractogram(upload["name"])
-            else "image" if is_image(upload["name"]) else "table",
+            else "image" if is_image(upload["name"])
+            else "ontology" if is_ontology(upload["name"]) else "table",
             _megabytes(upload["size"]), _ago(upload["age"]),
-            ", ".join(upload["loaded"]) or "not loaded",
+            _loaded_as(app, upload),
         )
     app.console.print(table)
     app.console.print(
@@ -905,9 +950,29 @@ def cmd_uploads(app, arg: str) -> None:
     )
 
 
+def ontology_predicates(app, name: str):
+    """Return the number of predicates of the ontology loaded from the
+    file *name*, or None if none was."""
+    ontology = app.loaded_ontologies.get(name)
+    return None if ontology is None else len(ontology)
+
+
+def _loaded_as(app, upload: dict) -> str:
+    """Return what the file *upload* was loaded as: its relations, or the
+    predicates of the ontology it is (``.ontology``)."""
+    predicates = ontology_predicates(app, upload["name"])
+    if predicates is not None:
+        return f"ontology: {_plural(predicates, 'predicate')}"
+    return ", ".join(upload["loaded"]) or "not loaded"
+
+
 def _remove_upload(app, name: str) -> None:
     """Delete the uploaded file *name* from the session, telling which
-    relations loaded from it stay."""
+    relations loaded from it stay; not the one loaded as an ontology."""
+    if name in app.uploads and ontology_predicates(app, name) is not None:
+        _load_failed(app, f"{name} is the ontology loaded in this "
+                          "session: .clear unloads it.")
+        return
     listing = {upload["name"]: upload for upload in app.uploads.listing()}
     if not app.uploads.remove(name):
         _warn(app, f"No file {name} was uploaded in this session: "
@@ -1180,7 +1245,9 @@ def _print_datalog_of(app, name: str) -> None:
 def _print_datalog_program(app, program: str) -> None:
     """Print the rules and the query of the Datalog *program*."""
     printer = DatalogPrettyPrinter()
-    parsed = app._nl.datalog_parser(program)
+    parsed = AggregatesAsRules(app._nl.symbol_table).walk(
+        parse_to_look(app._nl.datalog_parser, program)
+    )
     for formula in getattr(parsed, "formulas", (parsed,)):
         label = (
             "query" if isinstance(formula, Query)

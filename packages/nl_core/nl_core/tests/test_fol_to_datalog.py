@@ -956,6 +956,36 @@ def test_convert_srnf2horn_with_probabilistic_query_head():
     assert len(clause.head.args) == 2
 
 
+@pytest.mark.parametrize("second, shared", [
+    (("b", "a"), True),
+    (("a", "c"), False),
+])
+def test_equal_finite_sets_share_their_auxiliary_predicate(second, shared):
+    x, y, Ans, P = (Symbol(name) for name in ("x", "y", "Ans", "P"))
+
+    def among(variable, values):
+        return Disjunction(tuple(
+            Constant(operator.eq)(variable, Constant(v)) for v in values
+        ))
+
+    program = fol_query_to_datalog_program(Ans(x, y), Conjunction(
+        (P(x, y), among(x, ("a", "b")), among(y, second))
+    ))
+    predicates = {
+        rule.consequent.functor for rule in program.expressions
+    } - {Ans}
+    assert len(predicates) == (1 if shared else 2)
+    assert len(program.expressions) == (3 if shared else 5)
+
+
+def test_other_disjunctions_have_their_own_auxiliary_predicates():
+    x, y, Ans, P, Q = (Symbol(name) for name in ("x", "y", "Ans", "P", "Q"))
+    program = fol_query_to_datalog_program(Ans(x, y), Conjunction((
+        Disjunction((P(x), Q(x))), Disjunction((P(y), Q(y)))
+    )))
+    assert len(program.expressions) == 5
+
+
 class Datalog(
     TranslateToLogic, DatalogProgramNegation, ExpressionBasicEvaluator
 ):

@@ -1,3 +1,5 @@
+import gc
+import weakref
 from collections import defaultdict
 from pytest import raises
 
@@ -84,6 +86,7 @@ def test_symbol_table_scopes():
     solver.push_scope()
     assert len(solver.symbol_table) == 0
     assert solver.symbol_table[s] == c
+    assert symbol_table.is_own(s) and not solver.symbol_table.is_own(s)
     solver.pop_scope()
     assert solver.symbol_table[s] is c
     with raises(expressions.NeuroLangException):
@@ -195,6 +198,24 @@ def test_convert_to_lambda():
     assert args == {'x'}
 
 
+def test_convert_to_lambda_keeps_nothing_alive():
+    class Owner:
+        def identity(self, x):
+            return x
+
+    owner = Owner()
+    reference = weakref.ref(owner)
+    func = C_(owner.identity)(S_('x'))
+    fa2pl = expression_walker.FunctionApplicationToPythonLambda()
+    lambda_, _ = fa2pl.walk(func)
+    assert lambda_(x=3) == 3
+
+    del owner, func, lambda_, _
+    gc.collect()
+
+    assert reference() is None
+
+
 def test_expression_walker_keep_fresh():
     s = S_.fresh()
     assert s.is_fresh
@@ -224,6 +245,14 @@ def test_replace_expression_with_tuple():
     assert result[1][1] is s2 and result[1][1].is_fresh
 
 
+def test_replace_expression_leaves_a_tuple_of_plain_values():
+    """As in the value of a region of the session."""
+    application = expressions.FunctionApplication(S_("f"), (1, 2))
+    replacer = expression_walker.ReplaceExpressionWalker({S_("s"): S_("t")})
+
+    assert replacer.walk(application) is application
+
+
 def test_resolve_symbol_mixin():
     class ResolveSymbols(
         expression_walker.ResolveSymbolMixin,
@@ -243,3 +272,35 @@ def test_resolve_symbol_mixin():
 
     assert rs.walk(S_('a')) == C_('a')
     assert rs.walk(S_('b')) == C_(0)
+
+
+def test_typed_statement_does_not_change_the_value_it_reads():
+    solver = expression_walker.TypedSymbolTableEvaluator()
+    solver.walk(expressions.Statement(S_('a'), C_[int](3)))
+    value = solver.symbol_table['a']
+
+    res = solver.walk(expressions.Statement[float](S_('b'), S_('a')))
+
+    assert res.lhs.type is float
+    assert solver.symbol_table['b'].type is float
+    assert value.type is int and solver.symbol_table['a'] is value
+    del solver.symbol_table['a']
+
+
+def test_replace_variables_keeps_the_predicate_of_an_atom():
+    b, y, R = S_('b'), S_('y'), S_('R')
+    replacer = expression_walker.ReplaceVariables({b: y})
+
+    assert replacer.walk(F_(b, (b,))) == F_(b, (y,))
+    assert replacer.walk(F_(R, (F_(b, (b,)),))) == F_(R, (F_(b, (y,)),))
+    atom = F_(b, (R,))
+    assert replacer.walk(atom) is atom
+
+
+def test_replace_symbols_by_constants_returns_what_it_did_not_change():
+    a, b = S_[int]('a'), S_[int]('b')
+    walker = expression_walker.ReplaceSymbolsByConstants({a: C_(1)})
+    for value in (C_((1, 2)), C_(frozenset({1, 2}))):
+        assert walker.walk(value) is value
+    assert walker.walk(C_[Tuple[int, int]]((a, b))) == C_((C_(1), b))
+    assert walker.walk(C_(frozenset({a}))) == C_(frozenset({C_(1)}))

@@ -1,4 +1,7 @@
+import pytest
+
 from nl_expr.expression_walker import ExpressionBasicEvaluator
+from nl_expr.exceptions import NeuroLangException
 from nl_expr.expressions import Constant, Symbol
 from nl_expr.logic import Union
 from ..constraints_representation import (
@@ -139,3 +142,12 @@ def test_added_existential_rules_add_up():
     dl.add_existential_rules({P: ["b"], Q: ["c"]})
     assert dl.existential_rules == {P: ("a", "b"), Q: ("c",)}
     assert Datalog().existential_rules == {}
+
+
+def test_predicate_terms_of_a_predicate_only_constraints_define():
+    dl = Datalog()
+    dl.walk(RightImplication(P(y, z), Q(y, z)))
+
+    assert dl.predicate_terms(Q) == (y, z)
+    with pytest.raises(NeuroLangException, match="not found"):
+        dl.predicate_terms(Symbol("R"))

@@ -56,6 +56,7 @@ import shlex
 import sys
 import time
 import traceback
+import warnings
 from pathlib import Path
 from typing import Optional
 
@@ -65,17 +66,20 @@ from lark.exceptions import LarkError
 
 from nl_core.datalog import WrappedRelationalAlgebraSet
 from nl_expr.exceptions import NeuroLangException
-from nl_expr.expressions import Command, Symbol
+from nl_expr.expressions import Command, Statement, Symbol
 from neurolang.frontend import NeurolangPDL
 from neurolang.frontend.datalog.standard_syntax import (
     DOCUMENT_COMMAND,
     parser as datalog_parser,
 )
 from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
+from neurolang.frontend.datalog.syntax_preprocessing import (
+    probabilities_as_rules,
+)
 from neurolang.frontend.error_formatting import print_formatted_error
 from neurolang.frontend.resampling import is_resample_marker
 from neurolang.frontend.show_ra import ShowRAOptions
-from nl_expr.logic import ExistentialPredicate
+from nl_expr.logic import ExistentialPredicate, Union
 from nl_core.probabilistic.expressions import Condition, EventStatistic
 from neurolang_apps.utils import engine_registry, query_highlight
 from neurolang_apps.utils.sort_hints import sort_notes
@@ -178,6 +182,24 @@ def _declared_columns(engine_name: str) -> dict:
         for name, info in engine_registry.get_predicates(engine_name).items()
         if info.get("columns")
     }
+
+
+def parse_to_look(parse, program: str, nl=None):
+    """The *program* parsed by *parse* only to look at it, not to run it:
+    the warnings of its rules are left to its run. With the session *nl*,
+    each ``PROB`` of a query is a rule of its own, before it, as in its
+    run, with the names that the session, the program or a module it
+    imports gives a value."""
+    with warnings.catch_warnings(action="ignore"):
+        parsed = parse(program)
+        if nl is None:
+            return parsed
+        with nl.scope:
+            nl.program_ir.walk(Union(tuple(
+                f for f in parsed.formulas
+                if isinstance(f, (Command, Statement))
+            )))
+            return probabilities_as_rules(parsed, nl.symbol_table)
 
 
 def _body_atoms(formula):
@@ -638,7 +660,10 @@ def _list_documented_predicates(program: str) -> None:
     document, with their arguments and description, if it has any.
     """
     try:
-        formulas = datalog_parser(program).formulas if program else ()
+        formulas = (
+            parse_to_look(datalog_parser, program).formulas
+            if program else ()
+        )
     except NeuroLangException:
         return
     documented = [
@@ -754,12 +779,12 @@ def left_out_symbol(nl, message: str) -> str:
 
 
 def not_available(name: str, command: str = "") -> str:
-    """Return that the predicate *name* is left out of the browser's
-    engine, and that the REPL of *command* has it."""
+    """Return that the predicate *name* is left out of the engine (started
+    with ``--light``), and that the REPL of *command* has it."""
     return (
-        f"{name} is not available in the browser, whose engine leaves out "
-        "the analyses that need gigabytes: run the REPL on your machine "
-        "for it" + (f" ({command})." if command else ".")
+        f"{name} is not available: this engine leaves out the analyses "
+        "that need the most memory (--light), run the REPL without it "
+        "for them" + (f" ({command})." if command else ".")
     )
 
 
@@ -1219,7 +1244,8 @@ MCP_RESOLUTION = 2.0
 # client starts it, which would build the engine anew there.
 MCP_DATA_DIR = Path("~/neurolang_data")
 # The file of its options (those of MCP_OPTIONS, named as the options, with
-# underscores), which those of the command line win over.
+# underscores), which those of the command line win over, and of the limits
+# of the mcp section of llm/defaults.yaml, which it overrides.
 MCP_CONFIG = Path("~/.config/neurolang/mcp.yaml")
 MCP_CONFIG_ENV = "NEUROLANG_MCP_CONFIG"
 MCP_OPTIONS = (
@@ -1230,8 +1256,8 @@ MCP_OPTIONS = (
 
 def _mcp_options(args) -> None:
     """Give *args* the options of the MCP server's file that the command
-    line does not (see MCP_CONFIG), its data directory, absolute, and its
-    grid."""
+    line does not (see MCP_CONFIG), its limits (``args.limits``, those of
+    the file only), its data directory, absolute, and its grid."""
     import yaml
 
     path = Path(os.environ.get(MCP_CONFIG_ENV) or MCP_CONFIG).expanduser()
@@ -1242,12 +1268,19 @@ def _mcp_options(args) -> None:
         except yaml.YAMLError as error:
             sys.exit(f"Error: {path} is not YAML: {error}")
         unknown = set(options) - set(MCP_OPTIONS)
+        if unknown:  # the other keys must be limits: the llm package's
+            from neurolang_apps.utils.llm.config import DEFAULTS
+
+            unknown -= set(DEFAULTS["mcp"])
         if not isinstance(options, dict) or unknown:
             sys.exit(f"Error: {path} has options of the MCP server only: "
-                     f"{', '.join(MCP_OPTIONS)}")
+                     f"{', '.join(MCP_OPTIONS)}, and its limits")
     defaults = _build_parser()
+    args.limits = {}
     for name, value in options.items():
-        if getattr(args, name) == defaults.get_default(name):
+        if name not in MCP_OPTIONS:
+            args.limits[name] = value
+        elif getattr(args, name) == defaults.get_default(name):
             setattr(args, name, value)
     if args.data_dir == defaults.get_default("data_dir"):
         args.data_dir = str(MCP_DATA_DIR)

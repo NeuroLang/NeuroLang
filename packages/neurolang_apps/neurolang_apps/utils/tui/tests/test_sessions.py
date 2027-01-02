@@ -1048,6 +1048,7 @@ def test_the_tokens_of_an_answer_are_logged(tmp_path):
                 if e["kind"] == "submit"]
     assert (answer["tokens_in"], answer["tokens_out"], answer["llm"],
             answer["llm_key"]) == (10, 3, "albert/m", "server")
+    assert answer["llm_calls"] == 1
 
 
 def test_the_text_embeddings_are_loaded_once_before_the_sessions_fork(
@@ -1112,7 +1113,7 @@ def test_an_mcp_client_has_a_session_in_plain_text(sessions, tmp_path):
     answer = _mcp(session, tmp_path, "tools/call", {
         "name": "final_answer", "arguments": {
             "query": "ans(x) :- person(x, 5)", "explanation": "Bob.",
-            "comments": ["the person of 5"],
+            "comments": ["the person of 5"], "question": "Who is 5?",
         },
     })
     links = answer["structuredContent"]["links"]

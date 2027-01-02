@@ -43,6 +43,20 @@ def test_description_without_signature():
     ]
 
 
+def test_description_of_a_name_in_backticks_with_a_percent():
+    assert docs("%% The numbers.\n`a%b`(x) :- q(x)") == [
+        ("a%b", "The numbers.", ())
+    ]
+
+
+def test_description_of_a_rule_with_an_aggregate():
+    """It is that of the rule, not of the one its AGGREGATE is computed by."""
+    assert docs(
+        "%% big(g: group)\n%% The big ones.\n"
+        "big(g) :- r(g), AGGREGATE[g](w(g, x) @ sum(x)) > 3"
+    ) == [("big", "The big ones.", (("g", "group"),))]
+
+
 def test_signature_without_sorts_or_description():
     assert docs("%% p(x, y: number)\np(x, y) :- q(x, y)") == [
         ("p", "", (("x", ""), ("y", "number")))

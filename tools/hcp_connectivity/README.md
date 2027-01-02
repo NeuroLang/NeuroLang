@@ -4,7 +4,8 @@ This package makes the dataset
 https://gitlab.inria.fr/dwasserm/neurolang-hcp-connectivity (see its
 README for what it holds and how to acknowledge it), whose tables the
 NeuroLang engines download (the `relations` of `structural_connectivity`
-and `functional_connectivity`, at a tag, with their md5):
+and `functional_connectivity`, from a copy in a release of NeuroLang, with
+their md5):
 
 - the **structural** connectivity: the high-resolution structural
   connectomes of Mansour et al. (2021), one 59,412 × 59,412 sparse matrix
@@ -150,6 +151,20 @@ which are on the atlas's 2 mm FSL MNI152 grid, and, from `HCP_DIR`,
    none below -0.031. The negative side of the other parcels, mirrored,
    puts the pairs above 0.01 that chance alone would give at about 1.7 %.
 
+### With Tian's subcortex
+
+`--atlas schaefer400_tian` (on `voxel-functional` and on `combine
+voxel-functional`) takes the 400 Schaefer parcels and the 32 regions of
+Tian's subcortex (scale 2, `Tian_Subcortex_S2_3T`, on the same 2 mm grid;
+Tian's label where both have one) as the 432 regions, and the voxels of
+all of them as the voxels: the partial correlation of each voxel,
+cortical or subcortical, with each region, controlling for the other 431
+(a Tian voxel's own region is the mean without it, like a cortical
+voxel's). The tables are
+`parquet/schaefer400_17_tian_voxel_partial_functional_{mean,connectivity}.parquet`
+(the parts, `PARTS`, are those of the atlas: use another folder than the
+Schaefer-only run's).
+
 ## Population tractogram (the subcortex, a stop-gap, superseded)
 
 Superseded in the engines by the subjects' own tractography (below,
@@ -283,6 +298,7 @@ rotated onto the left's (see its docstring);
 `python -m hcp_connectivity gradients WORK DATASET` makes them again from
 the matrices of a dataset.
 
-A new version of the dataset is a new tag there: the engines' URLs and
-md5s name it. The TSVs are gzipped without their time, so that a file
+A new version of the dataset is a new tag there. The engines download a
+copy of its files from a release of NeuroLang on GitHub, which their URLs
+and md5s name. The TSVs are gzipped without their time, so that a file
 made again from the same data is the same.
