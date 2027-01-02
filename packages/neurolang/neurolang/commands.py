@@ -1,3 +1,4 @@
+import importlib.util
 import re
 from collections import Counter
 from contextlib import contextmanager
@@ -547,7 +548,10 @@ class CommandsMixin(PatternWalker):
             try:
                 root = resources.files(package)
                 path = Path(str(root.joinpath(name)))
-                own = (str(root),)  # the modules of the package
+                # the modules of the package; a module of one file has
+                # none, its root being the directory it is in
+                spec = importlib.util.find_spec(package)
+                own = (str(root),) if spec.submodule_search_locations else ()
             except ModuleNotFoundError as e:
                 raise DatalogModuleError(
                     f"No Datalog module {name!r}: no package {package!r}"
