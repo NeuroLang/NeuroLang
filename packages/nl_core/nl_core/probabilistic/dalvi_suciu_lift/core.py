@@ -27,6 +27,7 @@ from nl_expr.logic import (
     Negation,
 )
 from nl_expr.logic.expression_processing import (
+    ExtractRelationalAtoms,
     extract_conjuncts,
     extract_logic_atoms,
     extract_logic_free_variables,
@@ -262,6 +263,8 @@ def _lift_flat_query(
             existential_variables_and_body(flat_query_body, nested=True)[1]
         ):
             return empty_succ_answer(query)
+        if not ExtractRelationalAtoms().walk(flat_query_body):
+            raise UnsupportedSolverError("Query without a relation")
         flat_query = Implication(query.consequent, flat_query_body)
         lift = partial(
             _normal_form_plan, cpl_program=cpl_program,

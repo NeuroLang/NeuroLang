@@ -126,6 +126,9 @@ Unreleased
 
 **Bug fixes:**
 
+- A query on an ontology with labels loaded without ``individuals=True`` no
+  longer computes the instances of each labelled class, only those of the
+  classes it reads: 0.05 s and not 2 s with 100 classes.
 - ``neurolang-repl-serve --dashboard`` waits until Datasette takes connections:
   a request just after the start could fail with *Connection refused*.
 - The lifted solvers answer a probability conditioned on exactly one of
@@ -152,6 +155,9 @@ Unreleased
   aggregate or ``PROB``: with ``one`` = 1, ``ans(one, PROB) :- p(one)`` listed
   every row of ``p``. A rule or query of a program with such a name in its
   head and in its body gives a warning: it is no variable.
+- A name without a value that a rule has only in equalities,
+  ``ans(x) :- q(x), (x == ww)``, gives a warning: it is a variable, and this
+  equality filters nothing.
 - The name that an aggregate is applied to is a variable, also if it is that of
   a constant of the session, in ``percentile(one, 50)`` and in the probability
   ``h(x) :: max(one)`` as in ``max(one)``: with ``one`` = 1, both read only
@@ -171,15 +177,25 @@ Unreleased
 - A query with the negation of an atom that two constraints derive from each
   other ends: ``ans(y) :- b(x), r(x, y), ~a(x)`` with ``(b(x)) -: a(x)`` and
   ``(a(x), c(x)) -: b(x)`` did not, nor with ``~(a(x), c(x))``.
+- A constraint on the values of its own predicate, ``(k(x, y)) -: k(y, v)``,
+  applies to an atom beside another of the predicate: ``ans(u) :- k(u, y),
+  k(y, w)`` lacked the rows of ``d`` with ``(d(x)) -: k(x, v)``.
 - A constraint rewrites an atom of a query also when another atom of the same
   predicate cannot be: with ``(d(x)) -: r(x, z)``, the query
   ``ans(x) :- r(x, y), r(v, 8)`` lacked the rows of ``d``.
+- A constraint that reads its own predicate, ``(k(x, y), e(v)) -: k(y, x)``,
+  applies to two atoms of a query at once: ``ans(x) :- k(u, x), k(w, x), d(x)``
+  lacked rows with ``(d(y)) -: k(y, v)``.
 - Two atoms of a query that share an unnamed value are rewritten as one also
   beside another atom of their predicate, as in
   ``ans(x, u) :- r(x, y), r(u, y), r(v, 8)``, which lacked the rows of ``d``.
 - A query with an atom that it does not need, as the ``m(x)`` of
   ``ans(y) :- c(y), m(x), m(u)``, or that a constraint makes so, has all its
   rows: with ``(d(x)) -: k(x, v)`` and ``(k(x, y)) -: m(y)`` it lacked them.
+- A constraint whose body has several atoms holds of an unnamed value too:
+  with ``(c(x)) -: k(v, x)`` and ``(k(y, x), c(x)) -: m(y)``, the query
+  ``ans(u) :- m(y), d(u)`` had no row. One of them may have no rows, which
+  was a *Symbol not found* error.
 - A constraint with a repeated unnamed value, ``(d(x)) -: t(x, z, z)``,
   gives the rows of ``t(x, y, y)``; it gave none.
 - A rule with a tuple in its head, ``q((1, x)) :- r(z, y), d(x)``, reads
@@ -289,6 +305,9 @@ Unreleased
   a ``w`` that nothing defines, it is an unknown symbol, as in any rule.
 - A class that a query, a rule or a constraint written in Python names by its
   label has the instances of its subclasses, as in the text of a program.
+- A rule beside one with ``PROB`` in its head, ``h(x, PROB) :- p(x)`` and then
+  ``h(x, y) :- t(x, y)``, is refused as in the other order; ``solve_all()`` lacked
+  its rows. ``h(x, w) :- PROB[p(x)] = w`` can be beside others.
 - ``why`` explains a row of a predicate with an aggregate and other rules
   by a rule that gives this row, not by the aggregate when it does not.
 - ``exists`` in the body of a rule with a computed probability,
@@ -297,6 +316,10 @@ Unreleased
   message.
 - A comparison of two constants in a query, ``~p(1) // (2 > 1)``, is a
   condition; it was an internal error.
+- A probability whose event or condition is made of equalities alone,
+  ``PROB[q(x) // x == 3]`` or ``PROB[x == 1]``, is computed, by model counting;
+  it was a *TypeError*, or an *IndexError* with ``PROB[e(3) // 1 == 1]`` and
+  ``e`` defined by a rule.
 - A negation of several atoms of which one has no variable, beside a
   disjunction, as ``(d(x) | e(x)), ~(f(x) & g('a'))``, is computed; it was
   refused with *the variable x of the head does not occur in the body*.
