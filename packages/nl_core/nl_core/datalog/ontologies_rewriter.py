@@ -12,6 +12,7 @@ from nl_expr.expression_walker import (
     ReplaceExpressionWalker,
     ReplaceSymbolWalker,
     add_match,
+    expression_iterator,
 )
 from nl_expr.expressions import FunctionApplication, Symbol
 from nl_expr.logic import (
@@ -222,6 +223,24 @@ def _repeated_functors(q):
         functor = getattr(f, "functor", None)
         (repeated if functor in seen else seen).add(functor)
     return repeated
+
+
+def _numbered(q):
+    """``q`` with its variables out of the head numbered along its atoms, in
+    the order of their predicates: the same for most queries that differ
+    only by the names of these variables."""
+    variables = extract_logic_free_variables(q)
+    unnamed = ReplaceSymbolWalker({v.name: Symbol("") for v in variables})
+    body = Conjunction(tuple(sorted(
+        getattr(q.antecedent, "formulas", (q.antecedent,)),
+        key=lambda formula: str(unnamed.walk(formula)),
+    )))
+    order = dict.fromkeys(
+        e for _, e in expression_iterator(body) if e in variables
+    )
+    return ReplaceSymbolWalker({
+        v.name: Symbol(str(i)) for i, v in enumerate(order)
+    }).walk(Implication(q.consequent, body))
 
 
 def _chased_only(sigma):
@@ -480,7 +499,8 @@ class OntologyRewriter:
                     head = sigma.consequent.functor
                     list_q0 = self.rewriting_step(q0, sigma, rename_count)
                     for new_q0 in list_q0:
-                        if (id(sigma), new_q0) in left_out:
+                        left = id(sigma), _numbered(new_q0)
+                        if left in left_out:
                             continue
                         if (
                             self._is_new_rewriting(
@@ -491,7 +511,7 @@ class OntologyRewriter:
                             Q_rew.add((new_q0, "r", "u"))
                             self._register(found, new_q0)
                             continue
-                        left_out.add((id(sigma), new_q0))
+                        left_out.add(left)
                         if (
                             head not in sigma.antecedent._symbols
                             or extract_logic_free_variables(sigma.antecedent)
