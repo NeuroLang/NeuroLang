@@ -607,6 +607,13 @@ class OntologyParser:
         """The name of each IRI named as a predicate, by its IRI."""
         return {str(iri): name for iri, name in self._names.items()}
 
+    def with_prefixed_names(self, names):
+        """*names*, by IRI, and by the name of the ``prefixed`` style."""
+        return {**{
+            self._prefixed_name(URIRef(iri)): name
+            for iri, name in names.items()
+        }, **names}
+
     def _is_annotation_property(self, iri):
         """Whether *iri* is an annotation property of OWL 2 or declared
         ``owl:AnnotationProperty``."""

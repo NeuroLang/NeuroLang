@@ -209,7 +209,7 @@ class LoadedOntologies(NamedTuple):
     connector: Optional[str] = None
     #: the predicate of rdf:type
     type_predicate: Optional[str] = None
-    #: the predicate of each class, by its IRI
+    #: the predicate of each class, by its IRI and its prefixed name
     class_names: Mapping[str, str] = MappingProxyType({})
     #: those of them that the files declare
     declared_classes: Mapping[str, str] = MappingProxyType({})
@@ -217,6 +217,10 @@ class LoadedOntologies(NamedTuple):
     property_names: Mapping[str, str] = MappingProxyType({})
     #: the predicate of each IRI they name, by its IRI
     iri_names: Mapping[str, str] = MappingProxyType({})
+    #: the same, also by the prefixed name of the IRI
+    term_names: Mapping[str, str] = MappingProxyType({})
+    #: the IRI of each prefixed name, and of itself
+    term_iris: Mapping[str, str] = MappingProxyType({})
     #: the IRIs of their properties declared owl:ObjectProperty
     object_properties: FrozenSet[str] = frozenset()
     #: the (individual, class IRI) of the rdf:type facts of the files
@@ -523,10 +527,9 @@ class NeurolangPDL(QueryBuilderDatalog):
                 self.program_ir.walk(e)
         self._set_loaded_ontologies(
             type_predicate=onto.type_name(),
-            class_names=MappingProxyType({
-                **self._class_names, **onto.class_axiom_names(),
-                **onto.class_names()
-            }),
+            class_names=MappingProxyType({**onto.with_prefixed_names({
+                **onto.class_axiom_names(), **onto.class_names()
+            }), **self._class_names}),
             declared_classes=MappingProxyType({
                 **self._loaded_ontologies.declared_classes,
                 **onto.class_names()
@@ -537,6 +540,15 @@ class NeurolangPDL(QueryBuilderDatalog):
             }),
             iri_names=MappingProxyType({
                 **self._loaded_ontologies.iri_names, **onto.iri_names()
+            }),
+            term_names=MappingProxyType({
+                **onto.with_prefixed_names(onto.iri_names()),
+                **self._loaded_ontologies.term_names
+            }),
+            term_iris=MappingProxyType({
+                **onto.with_prefixed_names(
+                    {iri: iri for iri in onto.iri_names()}
+                ), **self._loaded_ontologies.term_iris
             }),
             object_properties=self._loaded_ontologies.object_properties
             | onto.object_properties(),
@@ -652,9 +664,24 @@ class NeurolangPDL(QueryBuilderDatalog):
         """The predicate of rdf:type (see _type_bridges)."""
         return self._loaded_ontologies.type_predicate
 
+    def add_tuple_set(self, iterable, type_=ir.Unknown, name=None):
+        # the types are one relation, by any of its names
+        names = self._loaded_ontologies.term_names
+        if name in names and names[name] == self._type_predicate:
+            name = self._type_predicate
+        return super().add_tuple_set(iterable, type_, name)
+
+    add_tuple_set.__doc__ = QueryBuilderDatalog.add_tuple_set.__doc__
+
+    def _reads_types(self, expression):
+        return super()._reads_types(
+            self.program_ir.with_ontology_names(expression)
+        )
+
     @property
     def _class_names(self):
-        """The predicate of each class of the ontologies, by its IRI."""
+        """The predicate of each class of the ontologies, by its IRI and
+        its prefixed name."""
         return self._loaded_ontologies.class_names
 
     @property
@@ -1061,7 +1088,9 @@ class NeurolangPDL(QueryBuilderDatalog):
     def _bridged(self, bodies=()):
         """Within a scope with the instances of the classes for the queries
         of the *bodies*, or for the solution (see :meth:`_type_bridges`)."""
-        bridges = () if self._bridging else self._type_bridges(bodies)
+        bridges = () if self._bridging else self._type_bridges(
+            tuple(map(self.program_ir.with_ontology_names, bodies))
+        )
         if not bridges:
             yield
             return
