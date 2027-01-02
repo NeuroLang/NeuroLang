@@ -206,7 +206,8 @@ def _disjunct_implies(q2_, q1_):
     head_args = q1_.consequent.args
     if not set(head_args) <= set(q2_.consequent.args):
         return False
-    q2_ = Implication(q2_.consequent.functor(*head_args), q2_.antecedent)
+    if head_args != q2_.consequent.args:
+        q2_ = Implication(q2_.consequent.functor(*head_args), q2_.antecedent)
     return is_contained_rule(q1_, q2_)
 
 
