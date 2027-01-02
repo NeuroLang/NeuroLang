@@ -135,6 +135,9 @@ Unreleased
   unfolds into 48 conjunctions, and the lifted solvers alone ended in a
   *RecursionError*. A ground atom the query asserts is now replaced by
   *true* in the rest, and one it negates by *false*.
+- A query with ``PROB`` which is certain once its equalities are unified,
+  as ``ans(y, PROB) :- u(y)`` with ``u(2) :- d(2), (q(2) | d(2))``, is
+  answered by the lifted solvers: they failed with an internal error.
 - A module sees the values that the program importing it names below the
   import: with ``h(x) :- d(x), (x == w)`` in a module, ``.import("m.dl")``
   followed by ``w := 2`` gave all of ``d``.  A variable of the module with

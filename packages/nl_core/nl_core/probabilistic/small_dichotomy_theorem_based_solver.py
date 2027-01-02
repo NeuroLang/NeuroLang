@@ -195,6 +195,17 @@ def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
         unified_query = UnifyVariableEqualities().walk(flat_query)
         if unified_query.antecedent == FALSE:
             return empty_succ_answer(query)
+        if unified_query.antecedent == TRUE:
+            # only the head's constants remain to be added to the answer
+            certain = certain_succ_answer()
+            return generate_provenance_query_solver(
+                {}, run_relational_algebra_solver,
+                needed_projections=(
+                    compute_projections_needed_to_reintroduce_head_terms(
+                        certain, flat_query, unified_query
+                    )
+                ),
+            ).walk(certain)
         _verify_fact_and_choice_e_quantification(symbol_table, unified_query)
         _verify_deterministic_e_quantification(symbol_table, unified_query)
         original_symbols = set(symbol_table)
