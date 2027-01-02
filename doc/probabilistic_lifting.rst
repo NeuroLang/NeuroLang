@@ -2126,12 +2126,16 @@ Negation by subtraction
       P[A \land \lnot N] = P[A] - P[A \land N],
 
    computed with ``Subtraction`` when both :math:`A` and :math:`A \land N`
-   are liftable. It is also applied when :math:`N` is a conjunction sharing
-   no relation with :math:`A`, as the :math:`M(x) \land \exists t\,
-   B(x, t)` that magic sets make with a deterministic atom :math:`M(x)`.
-   The normal forms make of :math:`\lnot N` there the clause :math:`\lnot
-   M(x) \lor \lnot\exists t\, B(x, t)`, which is not safe range (see
-   `Clauses of the conjunctive normal form`_).
+   are liftable. When :math:`N` binds its variables and shares no
+   probabilistic relation with :math:`A`, the plan is instead
+   :math:`\mathrm{Difference}(A, N)`, :math:`N` being lifted on its own
+   (see *Independent negation* in `Correctness of the plans`_). Such an
+   :math:`N` reaches this rule when it is a conjunction, as the
+   :math:`M(x) \land \exists t\, B(x, t)` that magic sets make with a
+   deterministic atom :math:`M(x)`: the normal forms make of
+   :math:`\lnot N` the clause :math:`\lnot M(x) \lor \lnot\exists t\,
+   B(x, t)`, which is not safe range (see `Clauses of the conjunctive
+   normal form`_).
 
 Existential shattering
    For a positive existential conjunct :math:`A \land \exists t\,\psi(t)`

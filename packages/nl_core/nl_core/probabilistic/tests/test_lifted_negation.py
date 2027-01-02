@@ -5,7 +5,6 @@ computed by enumerating every possible world.
 """
 import itertools
 import operator
-from unittest.mock import patch
 
 import pytest
 
@@ -23,7 +22,6 @@ from nl_expr.logic import (
 from ...relational_algebra import Selection
 from ...relational_algebra_provenance import Difference, Subtraction
 from .. import dalvi_suciu_lift
-from ..dalvi_suciu_lift import dependent_negations
 from ..cplogic.program import CPLogicProgram
 
 ans = Symbol("ans")
@@ -788,8 +786,9 @@ def test_plan_uses_subtraction_for_dependent_negation():
     assert _contains(plan, Subtraction)
 
 
-def test_plan_for_a_negated_conjunction_with_a_certain_atom():
-    """A ∧ ¬(M(x) ∧ ∃t B(x, t)) with M certain and B not in A."""
+def test_plan_uses_difference_for_an_independent_negated_conjunction():
+    """A ∧ ¬(M(x) ∧ ∃t B(x, t)) with M certain and B not in A, planned
+    as P[A] (1 - P[N])."""
     cpl = CPLogicProgram()
     cpl.add_probabilistic_facts_from_tuples(R, R1)
     cpl.add_probabilistic_facts_from_tuples(S, S2)
@@ -803,25 +802,23 @@ def test_plan_for_a_negated_conjunction_with_a_certain_atom():
         query, cpl.symbol_table
     )
     assert dalvi_suciu_lift.is_pure_lifted_plan(plan)
-    assert _contains(plan, Subtraction)
+    assert _contains(plan, Difference)
+    assert not _contains(plan, Subtraction)
 
 
-def test_subtraction_stops_at_the_first_rule_not_lifted():
-    """A is not liftable, so A ∧ N is not lifted."""
+def test_negated_conjunction_not_binding_its_variables():
+    """N does not bind x, so it is not lifted on its own."""
     cpl = CPLogicProgram()
     cpl.add_probabilistic_facts_from_tuples(R, R1)
     cpl.add_probabilistic_facts_from_tuples(S, S2)
     cpl.add_probabilistic_facts_from_tuples(T, T1)
-    cpl.add_probabilistic_facts_from_tuples(W, R1)
-    with patch.object(
-        dependent_negations, "lift_with_dependent_negations",
-        wraps=dependent_negations.lift_with_dependent_negations
-    ) as lift:
-        plan = dalvi_suciu_lift.negation_subtraction_plan(
-            ans(), Conjunction((R(x), S(x, y), T(y))), W(z), cpl.symbol_table
-        )
-    assert plan is None
-    assert lift.call_count == 1
+    query = Implication(ans(x), Conjunction((R(x), Negation(Conjunction((
+        Negation(S(x, x)), Negation(T(x))
+    ))))))
+    plan = dalvi_suciu_lift.lift_with_dependent_negations(
+        query, cpl.symbol_table
+    )
+    assert dalvi_suciu_lift.is_pure_lifted_plan(plan)
 
 
 def _lifted_plan(query, cpl):
