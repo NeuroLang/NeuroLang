@@ -53,7 +53,8 @@ def only_the_first(given_c):
             LABEL[r] for (t, r), holds in zip(A, world) if holds and t == s
         }
         total += p * ((s, "x") in ABOUT and active == {"A"})
-    return total / (2 / 3 if given_c else 1)
+    known = sum((s, "x") in ABOUT for s in CHOSEN) / len(CHOSEN)
+    return total / (known if given_c else 1)
 
 
 FIRST = "exists(r; a(s, r), label(r, 'A'))"

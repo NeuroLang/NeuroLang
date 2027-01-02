@@ -80,20 +80,20 @@ def lift_with_dependent_negations(rule, symbol_table, check=False):
     """Lift a shattered rule whose negated conjuncts can share
     probabilistic symbols with the rest of the rule.
 
-    A negated conjunct `¬N` sharing no probabilistic symbol with the rest
-    `A` of the rule, `N` not being a conjunction, is left to
-    `dalvi_suciu_lift`, which lifts the query as P[A] (1 - P[N]), as `A`
-    and `N` are independent: the query is liftable when `A` and `N` are,
-    see Fink & Olteanu [1] for queries with negation without repeated
-    relations. Otherwise, if the shared relations, if any, are
-    tuple-independent, `free_variable_shattering_plan` and
-    `negation_subtraction_plan` are tried in turn. They are sound but not
-    known to be complete. Shared probabilistic choices are not
-    supported, as the queries these rules build would conjoin atoms of
-    the same choice relation, which the choice optimisations applied
-    before shattering expect to have unified. Comparisons are supported
-    within existential conjuncts, possibly negated, by
-    `comparison_conjunct_plan`.
+    A negated conjunct `¬N` sharing no probabilistic symbol with the
+    rest `A` of the rule, `N` not being a conjunction that binds its
+    variables, is left to `dalvi_suciu_lift`, which lifts the query as
+    P[A] (1 - P[N]), as `A` and `N` are independent: the query is
+    liftable when `A` and `N` are, see Fink & Olteanu [1] for queries
+    with negation without repeated relations. Otherwise, if the shared
+    relations, if any, are tuple-independent,
+    `free_variable_shattering_plan` and `negation_subtraction_plan` are
+    tried in turn. They are sound but not known to be complete. Shared
+    probabilistic choices are not supported, as the queries these rules
+    build would conjoin atoms of the same choice relation, which the
+    choice optimisations applied before shattering expect to have
+    unified. Comparisons are supported within existential conjuncts,
+    possibly negated, by `comparison_conjunct_plan`.
 
     [1] Fink, R. & Olteanu, D. Dichotomies for queries with negation in
     probabilistic databases. ACM TODS 41, 1–47 (2016).
@@ -758,8 +758,8 @@ def negation_subtraction_plan(
     consequent, remainder, negated_formula, symbol_table
 ):
     """Plan for `A ∧ ¬N` as P[A] - P[A ∧ N], which is sound for any `A`
-    and `N`, as `A ∧ N` implies `A`, or, if `N` binds its variables and
-    they share no probabilistic relation, as P[A] (1 - P[N]).
+    and `N`, as `A ∧ N` implies `A`, or, if they share no probabilistic
+    relation, as P[A] (1 - P[N]).
 
     Parameters
     ----------
@@ -769,7 +769,8 @@ def negation_subtraction_plan(
         the conjunction `A`.
     negated_formula : LogicExpression
         the formula `N`, whose free variables are those of `A` or a
-        subset.
+        subset, binding them if it shares no probabilistic relation
+        with `A`.
     symbol_table : Mapping of Symbol to Expression
         symbol table for the relational symbols
 
@@ -781,7 +782,7 @@ def negation_subtraction_plan(
     """
     if _shares_a_probabilistic_relation(
         negated_formula, remainder, symbol_table
-    ) or not binds_its_variables(negated_formula):
+    ):
         operation = rap.Subtraction
         subtracted = Implication(
             consequent,
@@ -1022,13 +1023,13 @@ def _lift_pure(rules, symbol_table):
     """Lift each rule, returning the plans if all of them are pure,
     None otherwise.
     """
-    plans = tuple(
-        lift_with_dependent_negations(rule, symbol_table, check=True)
-        for rule in rules
-    )
-    if all(_package.is_pure_lifted_plan(plan) for plan in plans):
-        return plans
-    return None
+    plans = ()
+    for rule in rules:
+        plan = lift_with_dependent_negations(rule, symbol_table, check=True)
+        if not _package.is_pure_lifted_plan(plan):
+            return None
+        plans += (plan,)
+    return plans
 
 
 def _split_comparison_conjunct(antecedent):
@@ -1069,8 +1070,9 @@ def _split_comparison_conjunct(antecedent):
 
 def _split_dependent_conjunct(antecedent, conjunct_class, symbol_table):
     """Find a conjunct of class `conjunct_class` sharing probabilistic
-    symbols with the rest of the conjunction, or negating a conjunction,
-    and whose free variables are among those of the rest.
+    symbols with the rest of the conjunction, or negating a conjunction
+    that binds its variables, and whose free variables are among those of the
+    rest.
 
     Returns
     -------
@@ -1093,10 +1095,11 @@ def _split_dependent_conjunct(antecedent, conjunct_class, symbol_table):
                 _shares_a_probabilistic_relation(
                     formula, remainder, symbol_table
                 ) or
-                # any ¬(N1 ∧ N2): the normal form ¬N1 ∨ ¬N2 of a magic
+                # ¬(N1 ∧ N2): the normal form ¬N1 ∨ ¬N2 of a magic
                 # sets guard is not safe range
                 isinstance(formula, Negation) and
-                isinstance(formula.formula, Conjunction)
+                isinstance(formula.formula, Conjunction) and
+                binds_its_variables(formula.formula)
             )
         ):
             return remainder, formula

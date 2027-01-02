@@ -2126,11 +2126,12 @@ Negation by subtraction
       P[A \land \lnot N] = P[A] - P[A \land N],
 
    computed with ``Subtraction`` when both :math:`A` and :math:`A \land N`
-   are liftable. When :math:`N` binds its variables and shares no
+   are liftable. When :math:`N` shares no
    probabilistic relation with :math:`A`, the plan is instead
    :math:`\mathrm{Difference}(A, N)`, :math:`N` being lifted on its own
    (see *Independent negation* in `Correctness of the plans`_). Such an
-   :math:`N` reaches this rule when it is a conjunction, as the
+   :math:`N` reaches this rule when it is a conjunction binding its
+   variables, as the
    :math:`M(x) \land \exists t\, B(x, t)` that magic sets make with a
    deterministic atom :math:`M(x)`: the normal forms make of
    :math:`\lnot N` the clause :math:`\lnot M(x) \lor \lnot\exists t\,

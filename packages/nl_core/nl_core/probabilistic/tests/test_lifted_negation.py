@@ -5,6 +5,7 @@ computed by enumerating every possible world.
 """
 import itertools
 import operator
+from unittest.mock import patch
 
 import pytest
 
@@ -22,6 +23,7 @@ from nl_expr.logic import (
 from ...relational_algebra import Selection
 from ...relational_algebra_provenance import Difference, Subtraction
 from .. import dalvi_suciu_lift
+from ..dalvi_suciu_lift import dependent_negations
 from ..cplogic.program import CPLogicProgram
 
 ans = Symbol("ans")
@@ -819,6 +821,24 @@ def test_negated_conjunction_not_binding_its_variables():
         query, cpl.symbol_table
     )
     assert dalvi_suciu_lift.is_pure_lifted_plan(plan)
+
+
+def test_subtraction_stops_at_the_first_rule_not_lifted():
+    """A is not liftable, so A ∧ N is not lifted."""
+    cpl = CPLogicProgram()
+    cpl.add_probabilistic_facts_from_tuples(R, R1)
+    cpl.add_probabilistic_facts_from_tuples(S, S2)
+    cpl.add_probabilistic_facts_from_tuples(T, T1)
+    cpl.add_probabilistic_facts_from_tuples(W, R1)
+    with patch.object(
+        dependent_negations, "lift_with_dependent_negations",
+        wraps=dependent_negations.lift_with_dependent_negations
+    ) as lift:
+        plan = dalvi_suciu_lift.negation_subtraction_plan(
+            ans(), Conjunction((R(x), S(x, y), T(y))), W(z), cpl.symbol_table
+        )
+    assert plan is None
+    assert lift.call_count == 1
 
 
 def _lifted_plan(query, cpl):
