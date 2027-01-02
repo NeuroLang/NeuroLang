@@ -1398,20 +1398,6 @@ def test_constraints_chained_through_an_existential_head():
     assert set(res) == {(1,), (2,)}
 
 
-def test_probabilistic_constraint_with_a_comparison():
-    nl = NeurolangPDL()
-    nl.add_probabilistic_facts_from_tuples([(0.5, 1), (0.4, 2)], name="p")
-    with nl.environment as e:
-        nl.add_constraint(e.p(e.x) & (e.x > 1), e.c(e.x))
-
-    res = nl.execute_datalog_program("ans(x, PROB) :- c(x)")
-
-    assert_almost_equal(res, {(2, 0.4)})
-    assert len(res) == 1
-    with pytest.raises(UnsupportedQueryError, match="p is probabilistic"):
-        nl.execute_datalog_program("ans(x) :- c(x)")
-
-
 def test_solve_marg_query():
     nl = NeurolangPDL()
     nl.add_tuple_set(

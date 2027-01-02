@@ -66,7 +66,8 @@ from nl_core.datalog.expression_processing import (
     is_symb_to_const_equality,
 )
 from nl_core.datalog.magic_sets import (
-    edb_with_prob_symbols, magic_rewrite, symbols_depending_on,
+    edb_with_prob_symbols, magic_rewrite, random_predicate_symbols,
+    symbols_depending_on,
 )
 from nl_core.datalog.transitive_closure import on_demand_closures
 from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
@@ -1111,6 +1112,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         the transitive closures of on-demand relations are those relations
         (see ``_close_on_demand_paths``) unless *close* is false, as for a
         solution, which has them: *bodies* are those of the queries."""
+        self._check_constraints()
         open_world = self._open_world_rules(query)
         closures = on_demand_closures(self.program_ir, bodies) if close else {}
         if not open_world and not closures:
@@ -1172,7 +1174,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         with the rules of the auxiliary predicates they read, and an empty
         relation for each one without rules. Done before the program is
         stratified and rewritten with magic sets, these see the predicates
-        the negations read, probabilistic ones among them.
+        the negations read.
         """
         open_world = self.program_ir.open_world_predicates
         symbol_table = self.program_ir.symbol_table
@@ -1376,6 +1378,7 @@ class NeurolangPDL(QueryBuilderDatalog):
             body for _, predicate in queries
             for body in self._query_bodies(predicate)
         ]), self.scope:
+            self._check_constraints()
             prepared = []
             for head, body in queries:
                 self._check_not_probabilistic(body.expression)
@@ -1901,6 +1904,36 @@ class NeurolangPDL(QueryBuilderDatalog):
                 }
                 if symbol.is_fresh
             ), copies
+
+    def _check_constraints(self):
+        """Refuse a constraint, written or read from an ontology, with a
+        probabilistic predicate."""
+        program = self.program_ir
+        constraints = _constraints_of(self)
+        if constraints is None or not (
+            program.pfact_pred_symbs or program.pchoice_pred_symbs
+        ):
+            return
+        constrained = {
+            atom.functor
+            for atom in constraints.computed_once(extract_logic_atoms)
+        } | {
+            Symbol(name) for _, names in program.disjointness for name in names
+        }
+        if self._type_predicate is not None:  # it gives those of the classes
+            constrained.add(Symbol(self._type_predicate))
+        found = constrained & random_predicate_symbols(program)
+        if found:
+            # a fresh one is a part of a body
+            names = sorted(s.name for s in found if not s.is_fresh)
+            raise UnsupportedProgramError(
+                "Constraints only have deterministic predicates, and these "
+                f"are probabilistic: {', '.join(names) or 'a part of a body'}."
+                " Write a rule instead of the constraint, as `c(x) :- p(x)`, "
+                "or give the probabilistic facts another name. In the REPL, "
+                ".drop forgets facts and rules, .clear also constraints and "
+                "ontologies."
+            )
 
     def _constraints_hold(self):
         """The predicates of the constraints that have facts or rules."""

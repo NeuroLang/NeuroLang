@@ -83,8 +83,10 @@ class CPLogicMixin(PatternWalker):
         return {
             pred_symb: union.formulas[0]
             for pred_symb, union in self.intensional_database().items()
-            if not isinstance(union, Constant) and len(union.formulas) == 1
+            if not isinstance(union, Constant)
             and is_within_language_prob_query(union.formulas[0])
+            # the others are the constraints read from an ontology
+            and not any(isinstance(f, Implication) for f in union.formulas[1:])
         }
 
     def probabilistic_facts(self):

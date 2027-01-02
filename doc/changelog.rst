@@ -48,6 +48,11 @@ Unreleased
   ones.
   The WMQL translator names a query ``x``, ``h``, ``o`` or ``e``, variables of
   its rules, ``wmql_x``...
+- A constraint, ``(p(x)) -: c(x)`` or an axiom of an ontology, only has
+  deterministic predicates: with probabilistic facts, a choice, or a rule that
+  depends on them for one of its predicates, every query is refused. The result
+  of ``PROB`` is deterministic. Write the rule ``c(x) :- p(x)`` instead, or give
+  the probabilistic facts another name than that of the class.
 - The result of ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM`` or
   ``REL_RISK`` in the body of a rule or query is no longer added to the
   head: the answer has exactly the variables of the head, and equal rows
