@@ -4,6 +4,7 @@ from contextlib import suppress
 from itertools import chain
 
 from ... import relational_algebra_provenance as rap
+from ...datalog.expression_processing import flatten_query
 from ...datalog.range_restriction import binds_its_variables, bound_variables
 from nl_expr.config import config
 from nl_expr.exceptions import (
@@ -18,6 +19,7 @@ from nl_expr.expression_walker import (
 from nl_expr.expressions import Constant, FunctionApplication, Symbol
 from nl_expr.logic import (
     Conjunction,
+    FALSE,
     Disjunction,
     ExistentialPredicate,
     Implication,
@@ -41,10 +43,16 @@ from nl_expr.logic.transformations import (
     existential_variables_and_body,
     is_negation,
 )
+from ..count_comparison import (
+    SplitCountComparison,
+    comparison_groups,
+    comparison_result,
+)
 from ..expression_processing import STRICT_COMPARISONS, is_comparison
 from ..probabilistic_ra_utils import (
     NonLiftable,
     extract_deterministic_symbols,
+    generate_probabilistic_symbol_table_for_query,
     is_atom_a_probabilistic_choice_relation,
 )
 from ..non_repeating_lift import select_comparisons
@@ -64,7 +72,11 @@ from .query_checks import (
     _verify_that_the_query_has_one_quantifier,
     _verify_that_the_query_is_unate,
 )
-from .separators import _is_separator_variable, _separates
+from .separators import (
+    is_separator_variable,
+    probabilistic_atoms,
+    separates,
+)
 
 
 # For an order comparison, the comparison `w ⊲ v` of `_extremum_conjunct`
@@ -366,7 +378,7 @@ def counted_disjunction_plan(query, lift):
     if not (
         plan is not None and _package.is_pure_lifted_plan(plan) and
         planned.consequent == copy.consequent and
-        _separates(x, event, symbol_table)
+        separates(x, event, symbol_table)
     ):
         return None
     columns = tuple(str2columnstr_constant(v.name) for v in head)
@@ -374,6 +386,77 @@ def counted_disjunction_plan(query, lift):
         rap.ThresholdProjection(plan, columns, len(xs)),
         symbol_table,
         Implication(query.consequent, planned.antecedent),
+    )
+
+
+def solve_independent_counts(query, cpl_program, succ_solver):
+    """
+    The probability of ``COUNT(x; a) θ COUNT(y; b)`` when all the events,
+    one for each value of ``x`` and of ``y``, are independent: ``x``
+    separates ``a`` and ``y`` separates ``b``, and no tuple is of both.
+    Each event is then lifted on its own, by ``succ_solver``, and the
+    distribution of the difference of the counts is the convolution of
+    those of the events. What else must hold, as the atoms of magic sets,
+    is deterministic: it gives the groups. Raises ``UnsupportedSolverError``
+    otherwise.
+    """
+    events, signs = SplitCountComparison().walk(query)
+    if not _events_are_independent(events, cpl_program):
+        raise NonLiftableException(
+            "The comparison of two counts is lifted only when the events "
+            "counted are independent, and what else is known certain"
+        )
+    rows = []
+    for event in events:
+        solution = succ_solver(event, cpl_program)
+        column = solution.provenance_column.value
+        frame = solution.relation.value.as_pandas_dataframe()
+        # a tuple of probability 0 does not exist: it gives no group
+        rows.append([
+            (row, row[column])
+            for row in frame.to_dict("records") if row[column] > 0
+        ])
+    groups = [
+        (values, [
+            # the differences 0 and 1 of an event of the first count, -1
+            # and 0 of one of the second
+            (min(sign, 0), (1 - p, p) if sign > 0 else (p, 1 - p))
+            for probabilities, sign in zip(of_events, signs[:2])
+            for p in probabilities
+        ])
+        for values, of_events in comparison_groups(query, events, rows)
+    ]
+    return comparison_result(query, groups)
+
+
+def _events_are_independent(events, cpl_program):
+    """Whether the rows of the two rules of *events* of the counts, the last
+    argument of each head being the counted value, are independent events:
+    those of one have tuples of their own for each value, and no two atoms
+    of a relation, one of each, can be the same tuple. Those of a third one
+    must be certain."""
+    tuples = []
+    for i, event in enumerate(events):
+        formula = flatten_query(event.antecedent, cpl_program)
+        if formula == FALSE:
+            tuples.append(())
+            continue
+        symbol_table = generate_probabilistic_symbol_table_for_query(
+            cpl_program, formula
+        )
+        if i < 2 and not separates(
+            event.consequent.args[-1], formula, symbol_table
+        ):
+            return False
+        tuples.append(probabilistic_atoms(formula, symbol_table))
+    first, second, *rest = tuples
+    return not any(rest) and all(
+        any(
+            isinstance(s, Constant) and isinstance(t, Constant)
+            and s.value != t.value
+            for s, t in zip(a.args, b.args)
+        )
+        for a in first for b in second if a.functor == b.functor
     )
 
 
@@ -598,7 +681,7 @@ def _split_separator_projection(antecedent, symbol_table, separators=None):
         quantified = Conjunction(inside)
         for other in sorted(others, key=lambda v: v.name):
             quantified = ExistentialPredicate(other, quantified)
-        if _separates(variable, quantified, symbol_table):
+        if separates(variable, quantified, symbol_table):
             return variable, others, inside, outside
     return None
 
@@ -673,7 +756,7 @@ def _extremum_conjunct(variable, variables, conjuncts, symbol_table):
     others = extract_logic_free_variables(group) & variables - {variable}
     if (
         others & extract_logic_free_variables(Conjunction(comparisons)) or
-        not _separates(
+        not separates(
             variable, add_existentials_except(
                 group, extract_logic_free_variables(group) - others
             ), symbol_table
@@ -838,7 +921,7 @@ def free_variable_shattering_plan(
     remainder_variables = extract_logic_free_variables(remainder)
     for t in extract_logic_free_variables(body) - free_variables:
         psi_t = add_existentials_except(body, free_variables | {t})
-        if not _is_separator_variable(t, psi_t, symbol_table):
+        if not is_separator_variable(t, psi_t, symbol_table):
             continue
         for x in sorted(remainder_variables, key=lambda v: v.name):
             psi_x = ReplaceVariables({t: x}).walk(psi_t)
@@ -921,7 +1004,7 @@ def comparison_conjunct_plan(consequent, remainder, conjunct, symbol_table):
             continue
         psi_t = add_existentials_except(psi_body, free_variables | {t})
         if not (
-            _is_separator_variable(t, psi_t, symbol_table) and
+            is_separator_variable(t, psi_t, symbol_table) and
             are_different_tuples_when_different(
                 psi_t, t, remainder,
                 _terms_different_from(t, comparisons), symbol_table

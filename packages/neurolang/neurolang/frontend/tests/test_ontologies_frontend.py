@@ -19,7 +19,10 @@ from nl_expr.exceptions import (
 from nl_core.datalog.ontologies_rewriter import CutRewritingWarning
 from nl_expr.config import config
 from nl_expr.expressions import Constant, Symbol
-from nl_core.probabilistic.exceptions import UnsupportedQueryError
+from nl_core.probabilistic.exceptions import (
+    ForbiddenConditionalQueryNoProb,
+    UnsupportedQueryError,
+)
 from nl_core.datalog.ontologies_parser import (
     NAME_COLLISION, NOT_IMPLEMENTED_DATATYPE_FILLER, NOT_IMPLEMENTED_HAS_KEY,
     NOT_IMPLEMENTED_SAME_AS,
@@ -4079,3 +4082,33 @@ def test_same_as_warns_only_when_in_the_files(triple, expected):
     ttl = ":Dean a owl:Class . :juan a :Dean . " + triple
     _, caught = _load_soundness(ttl, individuals=False)
     assert caught == expected
+
+
+TYPED_CONDITION = (
+    "staff(x, n) // rdf:type(x, <http://ex.org/Professor>)"
+)
+
+
+@pytest.mark.parametrize("program", [
+    f"ans(x) :- {TYPED_CONDITION}",
+    f"ans[a](x) :- {TYPED_CONDITION}\nans[b](x) :- staff(x, n)",
+])
+def test_a_conditional_query_on_rdf_type_without_prob_is_refused(program):
+    nl = _labelled_deans()
+    with pytest.raises(
+        ForbiddenConditionalQueryNoProb, match="PROB in the head"
+    ):
+        nl.execute_datalog_program(TYPED_BY_LABEL + program)
+
+
+def test_a_conditional_query_on_rdf_type_with_prob():
+    nl = _labelled_deans()
+    expected = {("Ana", 1.0), ("Luis", 1.0)}
+    alone = f"ans(x, PROB) :- {TYPED_CONDITION}"
+    assert _rows(nl, TYPED_BY_LABEL + alone) == expected
+    with nl.scope:
+        answers = nl.execute_datalog_program(
+            TYPED_BY_LABEL + f"ans[a](x, PROB) :- {TYPED_CONDITION}\n"
+            "ans[b](x) :- staff(x, n)"
+        )
+    assert set(answers["a"]) == expected
