@@ -2602,6 +2602,70 @@ def test_existential_variable_of_deterministic_relation_only(
     assert_almost_equal(sol, {(1, 0.5), (2, 0.5)})
 
 
+@pytest.mark.parametrize("solver", [
+    small_dichotomy_theorem_based_solver, dalvi_suciu_lift,
+])
+@pytest.mark.parametrize("rule", [
+    "u(y) :- d('g1', y), (qb('g1', y) | d('g1', y)), y == 2",
+    "u(2) :- d('g1', 2), (qb('g1', 2) | d('g1', 2))",
+])
+@pytest.mark.parametrize("query, expected", [
+    ("ans(y, PROB) :- u(y)", {(2, 1.0)}),
+    ("ans(y, y, PROB) :- u(y)", {(2, 2, 1.0)}),
+    ("ans(y, PROB) :- u(y) // u(y)", {(2, 1.0)}),
+])
+def test_a_query_certain_once_its_equalities_are_unified(
+    solver, rule, query, expected
+):
+    nl = NeurolangPDL(
+        probabilistic_solvers=(solver.solve_succ_query,),
+        probabilistic_marg_solvers=(solver.solve_marg_query,),
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, "g1", 2), (0.5, "g1", 3)], name="qb"
+    )
+    nl.add_tuple_set([("g1", 2)], name="d")
+
+    res = nl.execute_datalog_program(f"{rule}\n{query}")
+
+    assert_almost_equal(res, expected)
+    assert len(res) == len(expected)
+
+
+@pytest.mark.parametrize("query, expected", [
+    ("ans(y, z, PROB) :- u(y), z == 7", {(2, 7, 1.0)}),
+    ("ans(y, z, PROB) :- u(y), z == y + 1", {(2, 3, 1.0)}),
+    ("ans(y, PROB) :- y == 2", {(2, 1.0)}),
+])
+def test_a_query_reduced_to_comparisons(query, expected):
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, "g1", 2), (0.5, "g1", 3)], name="qb"
+    )
+    nl.add_tuple_set([("g1", 2)], name="d")
+    rule = "u(y) :- d('g1', y), (qb('g1', y) | d('g1', y)), y == 2"
+
+    res = nl.execute_datalog_program(f"{rule}\n{query}")
+
+    assert_almost_equal(res, expected)
+    assert len(res) == len(expected)
+
+
+@pytest.mark.parametrize("query, expected", [
+    ("ans(p) :- PROB[~exists(y; u(y))] = p", set()),
+    ("ans(y, z, PROB) :- q(z) // u(y)", {(2, 5, 0.25), (2, 6, 0.75)}),
+])
+def test_a_query_with_a_certain_condition_or_its_negation(query, expected):
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(0.25, 5), (0.75, 6)], name="q")
+    nl.add_tuple_set([(2,)], name="d")
+
+    res = nl.execute_datalog_program(f"u(2) :- d(2)\n{query}")
+
+    assert_almost_equal(res, expected)
+    assert len(res) == len(expected)
+
+
 @pytest.mark.parametrize("selected", ["facts", "choice"])
 def test_small_dichotomy_declines_existential_of_deterministic_relation(
     selected
@@ -5750,67 +5814,3 @@ def test_function_of_single_values_in_the_head_of_a_probabilistic_rule():
 
     assert_almost_equal(res, {(1, 2, 0.5), (2, 3, 0.4)})
     assert len(res) == 2
-
-
-@pytest.mark.parametrize("solver", [
-    small_dichotomy_theorem_based_solver, dalvi_suciu_lift,
-])
-@pytest.mark.parametrize("rule", [
-    "u(y) :- d('g1', y), (qb('g1', y) | d('g1', y)), y == 2",
-    "u(2) :- d('g1', 2), (qb('g1', 2) | d('g1', 2))",
-])
-@pytest.mark.parametrize("query, expected", [
-    ("ans(y, PROB) :- u(y)", {(2, 1.0)}),
-    ("ans(y, y, PROB) :- u(y)", {(2, 2, 1.0)}),
-    ("ans(y, PROB) :- u(y) // u(y)", {(2, 1.0)}),
-])
-def test_a_query_certain_once_its_equalities_are_unified(
-    solver, rule, query, expected
-):
-    nl = NeurolangPDL(
-        probabilistic_solvers=(solver.solve_succ_query,),
-        probabilistic_marg_solvers=(solver.solve_marg_query,),
-    )
-    nl.add_probabilistic_facts_from_tuples(
-        [(0.5, "g1", 2), (0.5, "g1", 3)], name="qb"
-    )
-    nl.add_tuple_set([("g1", 2)], name="d")
-
-    res = nl.execute_datalog_program(f"{rule}\n{query}")
-
-    assert_almost_equal(res, expected)
-    assert len(res) == len(expected)
-
-
-@pytest.mark.parametrize("query, expected", [
-    ("ans(y, z, PROB) :- u(y), z == 7", {(2, 7, 1.0)}),
-    ("ans(y, z, PROB) :- u(y), z == y + 1", {(2, 3, 1.0)}),
-    ("ans(y, PROB) :- y == 2", {(2, 1.0)}),
-])
-def test_a_query_reduced_to_comparisons(query, expected):
-    nl = NeurolangPDL()
-    nl.add_probabilistic_facts_from_tuples(
-        [(0.5, "g1", 2), (0.5, "g1", 3)], name="qb"
-    )
-    nl.add_tuple_set([("g1", 2)], name="d")
-    rule = "u(y) :- d('g1', y), (qb('g1', y) | d('g1', y)), y == 2"
-
-    res = nl.execute_datalog_program(f"{rule}\n{query}")
-
-    assert_almost_equal(res, expected)
-    assert len(res) == len(expected)
-
-
-@pytest.mark.parametrize("query, expected", [
-    ("ans(p) :- PROB[~exists(y; u(y))] = p", set()),
-    ("ans(y, z, PROB) :- q(z) // u(y)", {(2, 5, 0.25), (2, 6, 0.75)}),
-])
-def test_a_query_with_a_certain_condition_or_its_negation(query, expected):
-    nl = NeurolangPDL()
-    nl.add_probabilistic_facts_from_tuples([(0.25, 5), (0.75, 6)], name="q")
-    nl.add_tuple_set([(2,)], name="d")
-
-    res = nl.execute_datalog_program(f"u(2) :- d(2)\n{query}")
-
-    assert_almost_equal(res, expected)
-    assert len(res) == len(expected)
