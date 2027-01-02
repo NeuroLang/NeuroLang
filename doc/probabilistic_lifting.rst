@@ -3176,10 +3176,8 @@ Exclusive disjuncts
    random variables, so by Lemma 1 the probability of their conjunction is
    the product of theirs, which the join of their plans computes. A
    conjunct that does not bind its free variables has no plan alone: a
-   negation, a universal of a negation being one, and a union with a
-   disjunct that does not bind them (``_clauses_are_range_restricted``)
-   are not tried, the rules decline the others, and :math:`Q` is used
-   instead.
+   negation, a universal of a negation being one, is not tried, the rules
+   decline the others, and :math:`Q` is used instead.
 
    *Exclusivity.* Let :math:`Q_i` and :math:`Q_j` be exclusive: the body
    of :math:`Q_i`, below its existential prefix, has the conjunct

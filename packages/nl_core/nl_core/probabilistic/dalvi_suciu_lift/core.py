@@ -559,11 +559,7 @@ def dalvi_suciu_lift(rule, symbol_table):
                 parts = symbol_connected_components(
                     GC.walk(disjunction), ignore_symbols=deterministic_symbols
                 )
-                if (
-                    _clauses_are_range_restricted(disjunction)
-                    and len(parts) > 1
-                    and not any(map(is_negation, parts))
-                ):
+                if len(parts) > 1 and not any(map(is_negation, parts)):
                     parts_plan = components_plan(
                         parts, rap.NaturalJoin, symbol_table
                     )
@@ -580,7 +576,7 @@ def dalvi_suciu_lift(rule, symbol_table):
     # The clauses of the conjunctive normal form are lifted apart.
     cnf_is_usable = _clauses_are_range_restricted(rule_cnf)
     if cnf_is_usable and (
-        len(extract_logic_atoms(rule_cnf)) < len(extract_logic_atoms(rule))
+        len(extract_logic_atoms(rule_cnf)) < len(atoms)
     ):
         # Minimisation removed redundant atoms: the base cases
         # might apply to the minimised rule.
