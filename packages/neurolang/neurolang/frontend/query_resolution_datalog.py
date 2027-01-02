@@ -6,7 +6,7 @@ as well as Region and Neurosynth capabilities
 """
 import re
 import warnings
-from collections import defaultdict
+from collections import Counter, defaultdict
 from nl_core.datalog.constant_restriction import restrict_to_constants_used
 from nl_core.datalog.magic_sets import (
     magic_rewrite,
@@ -61,6 +61,8 @@ from nl_core.datalog.exceptions import (
     NoConstantPredicateFoundError,
 )
 from nl_core.datalog.expression_processing import (
+    EQ,
+    is_value,
     remove_conjunction_duplicates,
     session_values,
     stratify,
@@ -208,6 +210,45 @@ def warn_session_constants(rules, symbol_table):
                 "variable: use another name for a variable.",
                 NeuroLangWarning, stacklevel=3,
             )
+
+
+def warn_undefined_names(rules, symbol_table):
+    """
+    Warn of each name without a value that a rule or query of *rules* has
+    only in equalities, as ``x == ww``: a variable, which takes the value of
+    the other side.
+    """
+    for rule in rules:
+        if (
+            not isinstance(rule, (logic.Implication, ir.Query, RightImplication))
+            or isinstance(rule, datalog.Fact)
+        ):
+            continue
+        terms = [term for _, term in ew.expression_iterator(rule)]
+        uses = Counter(t for t in terms if isinstance(t, ir.Symbol))
+        compared = defaultdict(list)
+        for equality in terms:
+            if getattr(equality, "functor", None) == EQ:
+                for name in equality.args:
+                    compared[name].append(equality)
+        for name, equalities in compared.items():
+            computed = any(
+                isinstance(arg, ir.FunctionApplication)
+                for equality in equalities for arg in equality.args
+            )
+            if (
+                uses[name] == (1 if computed else len(equalities))
+                and not name.is_fresh
+                and not is_value(symbol_table.get(name))
+            ):
+                equality = DatalogPrettyPrinter().walk(equalities[0])
+                warnings.warn(
+                    f"{name.name} has no value and is only in equalities of "
+                    f"the rule, as `{equality}`: it is a variable. "
+                    "If a value is meant, define it, or write a text in "
+                    "quotes.",
+                    NeuroLangWarning, stacklevel=3,
+                )
 
 
 class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
@@ -528,6 +569,7 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
                 )
                 self._walk_program(commands)
         warn_session_constants(formulas, self.symbol_table)
+        warn_undefined_names(formulas, self.symbol_table)
         intermediate_representation = probabilities_as_rules(
             logic.Union(tuple(
                 f for f in formulas if not isinstance(f, first)
