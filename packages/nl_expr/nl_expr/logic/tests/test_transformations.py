@@ -1,3 +1,7 @@
+from unittest.mock import patch
+
+import pytest
+
 from ...expressions import Symbol
 from .. import (
     FALSE,
@@ -8,7 +12,7 @@ from .. import (
     Negation,
     UniversalPredicate
 )
-from ...expression_walker import ChainedWalker
+from ...expression_walker import ChainedWalker, PatternWalker
 from ..transformations import (
     AbsorbAssertedConjuncts,
     AbsorbAssertedConjunctsInNegations,
@@ -17,9 +21,12 @@ from ..transformations import (
     DesambiguateQuantifiedVariables,
     DistributeConjunctions,
     DistributeDisjunctions,
+    FreshenVariablesWhenQuantified,
     LogicExpressionWalker,
     PushExistentialsDown,
     PushUniversalsDown,
+    RemoveTrivialOperations,
+    ReplaceFreeSymbolWalker,
     SimplifyTruthValuesMixin,
     standardise_apart
 )
@@ -399,6 +406,14 @@ def test_simplify_truth_values():
     assert stv.walk(Conjunction((P(X), Q(Y)))) == Conjunction((P(X), Q(Y)))
 
 
+@pytest.mark.parametrize(
+    "quantifier", [ExistentialPredicate, UniversalPredicate]
+)
+def test_quantifier_of_a_variable_simplified_away(quantifier):
+    exp = quantifier(Y, Disjunction((P(X), Conjunction((Q(Y), FALSE)))))
+    assert SimplifyTruthValues().walk(exp) == Disjunction((P(X),))
+
+
 # A formula of this many conjuncts used to exceed the recursion limit
 MANY = 1000
 
@@ -445,6 +460,30 @@ def test_disjunction_of_many_formulas_distributed_on_a_conjunction():
     ))
 
 
+@pytest.mark.parametrize("walker, outer, inner", [
+    (CollapseDisjunctions, Disjunction, Disjunction),
+    (CollapseConjunctions, Conjunction, Conjunction),
+    (DistributeConjunctions, Conjunction, Disjunction),
+    (DistributeDisjunctions, Disjunction, Conjunction),
+])
+def test_a_prefix_of_quantifiers_is_walked_once(walker, outer, inner):
+    """The quantifiers of a prefix rebuilt on the rewritten matrix are not
+    walked again: the walks grow with the length of the prefix, not with
+    its square."""
+    def walks(length):
+        variables = tuple(Symbol(f"y{i}") for i in range(length))
+        formula = outer((P(*variables), inner((Q(X), R(X)))))
+        for variable in variables:
+            formula = ExistentialPredicate(variable, formula)
+        with patch.object(
+            walker, "walk", autospec=True, side_effect=PatternWalker.walk
+        ) as walk:
+            walker().walk(formula)
+        return walk.call_count
+
+    assert walks(40) <= 2 * walks(20)
+
+
 def test_grouped_runs_keep_the_order_of_the_distribution():
     """(a ∧ b) ∧ (c ∨ d) ∧ e ∧ (f ∨ g) as the formula folded on the right."""
     a, b, e = P(X), P(Y), P(Z)
@@ -482,3 +521,47 @@ def test_standardising_many_quantified_conjuncts():
     assert all(
         formula.body == P(formula.head) for formula in res.formulas
     )
+
+
+def test_replace_free_symbols_keeps_bound_ones():
+    a, b = Symbol("A"), Symbol("B")
+    exp = Conjunction((ExistentialPredicate(X, P(X, Y)), Q(X, Y)))
+
+    res = ReplaceFreeSymbolWalker({X: a}).walk(exp)
+    res = ReplaceFreeSymbolWalker({Y: b}).walk(res)
+
+    assert res == Conjunction((ExistentialPredicate(X, P(X, b)), Q(a, b)))
+    assert exp == Conjunction((ExistentialPredicate(X, P(X, Y)), Q(X, Y)))
+
+
+def test_freshen_variables_when_quantified():
+    walker = FreshenVariablesWhenQuantified({Z})
+    unchanged = ExistentialPredicate(X, ExistentialPredicate(Y, P(X, Y)))
+
+    assert walker.walk(unchanged) is unchanged
+
+    res = walker.walk(ExistentialPredicate(
+        X, Conjunction((P(X), ExistentialPredicate(X, Q(X))))
+    ))
+
+    outer, inner = res.body.formulas
+    assert (res.head, outer) == (X, P(X))
+    assert inner.head != X
+    assert inner.body == Q(inner.head)
+    assert walker.free_variables == {Z}
+
+
+def test_remove_empty_disjunctions():
+    """⊥ ∨ φ ≡ φ, the empty disjunction being false."""
+    walker = RemoveTrivialOperations()
+    empty = Disjunction(())
+    true = Conjunction(())
+
+    assert walker.walk(Disjunction((empty, P(X)))) == P(X)
+    assert walker.walk(
+        Disjunction((P(X), empty, Q(X)))
+    ) == Disjunction((P(X), Q(X)))
+    assert walker.walk(Disjunction((empty, Disjunction((empty,))))) == empty
+    assert walker.walk(
+        Disjunction((true, P(X)))
+    ) == Disjunction((true, P(X)))

@@ -1,11 +1,15 @@
 from pytest import raises
 
 from operator import eq
+from types import SimpleNamespace
 import typing
 
 import numpy as np
 
-from nl_expr.exceptions import SymbolNotFoundError
+from nl_expr.exceptions import LostPredicateError, SymbolNotFoundError
+from nl_expr.expression_pattern_matching import (
+    NeuroLangPatternMatchingNoMatch,
+)
 from nl_expr.expression_walker import (
     ExpressionBasicEvaluator,
     ExpressionWalker,
@@ -19,7 +23,14 @@ from nl_expr.logic import (
     TRUE,
     Union,
 )
+from nl_expr.logic.expression_processing import (
+    extract_logic_free_variables as logic_free_variables,
+)
 from .. import DatalogProgram, Fact
+from ..constraints_representation import (
+    DatalogConstraintsMixin,
+    RightImplication,
+)
 from ..expression_processing import (
     TranslateToDatalogSemantics,
     is_conjunctive_expression,
@@ -39,6 +50,7 @@ from ..expression_processing import (
     maybe_deconjunct_single_pred,
     is_to_be_sorted_equality,
     InlineEqualityConstantsMixin,
+    strongly_connected_components,
 )
 from ..instance import MapInstance
 
@@ -146,6 +158,32 @@ def test_extract_free_variables():
     assert extract_logic_free_variables(Q(x) | R(y)) == {x, y}
     assert extract_logic_free_variables(~(R(y))) == {y}
     assert extract_logic_free_variables(B_([Q(x), R(y)])) == {x, y}
+
+
+def test_extract_free_variables_returns_a_copy():
+    Q = S_('Q')  # noqa: N806
+    R = S_('R')  # noqa: N806
+    x = S_('x')
+    y = S_('y')
+    rule = Imp_(Q(x), R(x, y))
+
+    first = extract_logic_free_variables(rule)
+    first.add(S_('z'))
+    assert extract_logic_free_variables(rule) == {y}
+
+
+def test_logic_and_datalog_free_variables_are_kept_apart():
+    Q = S_('Q')  # noqa: N806
+    R = S_('R')  # noqa: N806
+    x = S_('x')
+    y = S_('y')
+    # only the Datalog function reads a block of expressions
+    block = B_([Q(x), R(y)])
+
+    assert extract_logic_free_variables(block) == {x, y}
+    with raises(NeuroLangPatternMatchingNoMatch):
+        logic_free_variables(block)
+    assert extract_logic_free_variables(block) == {x, y}
 
 
 def test_extract_datalog_predicates():
@@ -512,6 +550,24 @@ def test_dependency_matrix():
         dependency_matrix(datalog)
 
 
+def test_dependency_matrix_reports_a_lost_predicate():
+    x = S_("x")
+    P = S_("P")  # noqa: N806
+    R = S_("R")  # noqa: N806
+    lost = Symbol.fresh()
+    datalog = Datalog()
+    datalog.walk(DT.walk(B_([
+        Fact(P(C_("a"))), Imp_(R(x), Conjunction((P(x), lost(x)))),
+    ])))
+
+    with raises(LostPredicateError) as error:
+        dependency_matrix(datalog)
+
+    message = str(error.value)
+    assert "R(x) :-\n    P(x),\n    " in message
+    assert lost.name not in message
+
+
 def test_dependency_matrix_with_instance_update():
     Q = S_('Q')  # noqa: N806
     R = S_('R')  # noqa: N806
@@ -773,3 +829,107 @@ def test_inline_equality_constants_keeps_the_equalities_it_cannot_inline():
         Conjunction((q(y), EQ(x, a), Negation(q(x)))),
     ):
         assert walker.walk(Imp_(p(x), body)) == Imp_(p(x), body)
+
+
+class _Constraint:
+    """A constraint whose body tells when it is read."""
+
+    def __init__(self, consequent, antecedent, reads):
+        self.consequent = consequent
+        self._antecedent = antecedent
+        self._reads = reads
+
+    @property
+    def antecedent(self):
+        self._reads.append(self.consequent)
+        return self._antecedent
+
+
+def _program_with_constraints(rules, constraints):
+    """Return a Datalog program of *rules* and the *constraints*."""
+    datalog = Datalog()
+    datalog.walk(DT.walk(B_(rules)))
+
+    all_constraints = SimpleNamespace(formulas=tuple(constraints))
+    datalog.constraints = lambda: all_constraints
+    datalog.existential_rules = {}
+    return datalog
+
+
+def test_dependency_matrix_reads_the_constraints_only_when_needed():
+    """
+    The bodies of the constraints (the 10,399 axioms of the Cognitive
+    Atlas) are read only for a predicate found nowhere else, which only
+    a constraint's body mentions: it is an empty relation, not a symbol
+    not found.
+    """
+    Q, R, S, Z, P = (S_(n) for n in "QRSZP")  # noqa: N806
+    x = S_('x')
+    reads = []
+    constraint = _Constraint(P(x), Z(x), reads)
+    rules = [Fact(Q(C_(0))), Imp_(R(x), Q(x)), Imp_(S(x), R(x))]
+    datalog = _program_with_constraints(rules, [constraint])
+    idb_symbols, _ = dependency_matrix(datalog)
+    assert idb_symbols == (R, S)
+    assert reads == []
+
+    datalog = _program_with_constraints(
+        rules + [Imp_(S(x), Z(x))], [constraint]
+    )
+    idb_symbols, _ = dependency_matrix(datalog)
+    assert idb_symbols == (R, S)
+    assert reads == [P(x)]
+    dependency_matrix(datalog)
+    assert reads == [P(x)]
+
+    with raises(SymbolNotFoundError):
+        dependency_matrix(_program_with_constraints(
+            rules + [Imp_(S(x), S_('W')(x))], [constraint]
+        ))
+
+
+class DatalogWithConstraints(DatalogConstraintsMixin, Datalog):
+    pass
+
+
+def test_dependency_matrix_sees_the_constraints_added():
+    """
+    The predicates of the constraints, kept between the dependency
+    matrices of a program, are those of its constraints at each call:
+    one added since is known, in its head or only in its body, as is the
+    head of an existential rule added since.
+    """
+    Q, R, P, W, Z, V = (S_(n) for n in "QRPWZV")  # noqa: N806
+    x = S_('x')
+    datalog = DatalogWithConstraints()
+    datalog.add_existential_rules({})
+    datalog.walk(DT.walk(B_([Fact(Q(C_(0))), Imp_(R(x), Q(x))])))
+    datalog.walk(RightImplication(Q(x), P(x)))
+    assert dependency_matrix(datalog)[0] == (R,)
+
+    datalog.walk(DT.walk(B_([Imp_(R(x), W(x)), Imp_(R(x), Z(x))])))
+    with raises(SymbolNotFoundError):
+        dependency_matrix(datalog)
+
+    datalog.walk(RightImplication(Q(x), W(x)))
+    datalog.walk(RightImplication(Z(x), P(x)))
+    idb_symbols, matrix = dependency_matrix(datalog)
+    assert idb_symbols == (R,)
+    assert matrix.sum() == 0
+
+    datalog.walk(DT.walk(B_([Imp_(R(x), V(x))])))
+    with raises(SymbolNotFoundError):
+        dependency_matrix(datalog)
+    datalog.add_existential_rules({V(x): []})
+    assert dependency_matrix(datalog)[0] == (R,)
+
+
+def test_strongly_connected_components_come_dependencies_first():
+    edges = {
+        "d": ["a"], "a": ["b"], "b": ["c", "a"], "c": [], "e": ["no rule"],
+    }
+    component = strongly_connected_components(edges)
+    assert component["a"] == component["b"]
+    assert component["c"] < component["a"] < component["d"]
+    assert "no rule" not in component
+    assert len(set(component.values())) == 4

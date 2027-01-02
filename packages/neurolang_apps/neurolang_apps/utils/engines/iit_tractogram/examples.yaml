@@ -47,4 +47,4 @@ assistant_examples:
       joint_probability(t, PROB) :- both(t, s)
       bayes_factor(t, bf) :- joint_probability(t, p_rt), connecting_probability(p_r), task_probability(t, p_t), (bf == (p_rt / p_r) / ((p_t - p_rt) / (1.0 - p_r)))
       ans[uf_end_regions](region_1, region_2, streamlines) :- connected(region_1, region_2, streamlines)
-      ans[task_specificity](task, bayes_factor) :- bayes_factor(task, bayes_factor)
+      ans[task_specificity](task, bf) :- bayes_factor(task, bf)

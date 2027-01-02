@@ -39,7 +39,7 @@ def test_neurostore_iit_loads_the_tractogram_of_neurosynth_iit():
     tail = iit["datalog_init"].rstrip().splitlines()[-4:]
     assert cfg["datalog_init"].rstrip().splitlines()[-4:] == tail
     assert tail[0].startswith('.load_tractogram("iit"')
-    for key in ("downloads", "tractogram", "questions"):
+    for key in ("downloads", "questions"):
         assert cfg[key] == iit[key]
     assert cfg["text_embeddings"] == engine_registry.get_engine_config(
         "neurostore")["text_embeddings"]

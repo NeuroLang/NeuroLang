@@ -128,7 +128,7 @@ def test_engine_files_are_merged_into_their_engine(
     (tmp_path / "child" / "guidance.yaml").write_text(
         "assistant_guidance: Answer on ${engines.base.description}.\n"
     )
-    monkeypatch.setattr(engine_registry, "_ENGINES_YAML", yaml_path)
+    monkeypatch.setattr(engine_registry, "ENGINES_YAML", yaml_path)
     cfg = get_engine_config("child")
     assert cfg["assistant_guidance"] == "Answer on base."
     assert cfg["examples"] == {"datalog": ["b"]}
@@ -196,17 +196,6 @@ def test_a_base_reached_twice_is_merged_once():
         "r(x) :- s(x)", "l(x) :- r(x)", "q(x) :- r(x)",
     ]
     assert cfg["atlases"] == {"a": {"n": 2}}
-
-
-def test_hidden_predicates_are_concatenated():
-    engines = {
-        "a": {"hidden_predicates": ["p", "q"]},
-        "b": {"hidden_predicates": ["q", "r"]},
-        "both": {"extends": ["a", "b"]},
-    }
-    assert resolve_engine_config(engines, "both")["hidden_predicates"] == [
-        "p", "q", "r"
-    ]
 
 
 def test_acknowledgements_are_concatenated():
@@ -282,15 +271,15 @@ def test_a_relation_file_downloaded_is_checked_by_its_md5(
 
 
 def _fetched(relation, tmp_path):
-    """The table of *relation* of the engines, at its tag on GitLab,
+    """The table of *relation* of the engines, of their release on GitHub,
     checked by its md5, as the engines download it (skip if offline)."""
     from neurolang_apps.utils import engine_registry
 
     entry = get_engine_config("neurosynth")["relations"][relation]
-    assert "/-/raw/v" in entry["file"] and entry["md5"]  # pinned
+    assert "/releases/download/" in entry["file"] and entry["md5"]  # pinned
     try:
         path = engine_registry._resolve_relation_file(entry, "e", tmp_path)
-    except Exception as error:  # offline, GitLab down
+    except Exception as error:  # offline, GitHub down
         pytest.skip(f"cannot fetch {entry['file']}: {error!r}")
     return engine_registry.read_relation_file(path)
 
@@ -373,7 +362,7 @@ def test_the_connectivity_is_four_relations_of_cortex_and_subcortex():
             assert "Resting-state functional" in text
             assert "not structural" in text and "co-activation" in text
         entry = get_engine_config("neurosynth")["relations"][name]
-        assert "/-/raw/v2.4/tsv/" in entry["file"] and entry["md5"]
+        assert "/releases/download/" in entry["file"] and entry["md5"]
     guidance = " ".join(
         get_engine_config("neurosynth")["assistant_guidance"].split())
     assert "Three connectivities" in guidance
@@ -399,12 +388,10 @@ def test_the_voxels_partial_connectivity_is_a_parquet_relation():
     for engine in ("functional_connectivity", "neurosynth", "neurostore"):
         cfg = get_engine_config(engine)
         entry = cfg["relations"][VOXEL]
-        assert entry["file"].startswith("https://gitlab.inria.fr/dwasserm/"
-                                        "neurolang-hcp-connectivity/-/raw/")
+        assert entry["file"].startswith(
+            "https://github.com/NeuroLang/NeuroLang/releases/download/")
         assert entry["file"].endswith(
-            "/parquet/schaefer400_17_voxel_partial_functional_connectivity"
-            ".parquet")
-        assert "/-/raw/v2.5/" in entry["file"]
+            "/schaefer400_17_voxel_partial_functional_connectivity.parquet")
         predicate = get_predicates(engine)[VOXEL]
         assert [a["sort"] for a in predicate["arguments"]] == [
             "mni", "schaefer400_label", "partial_correlation"]
@@ -413,11 +400,11 @@ def test_the_voxels_partial_connectivity_is_a_parquet_relation():
         assert "voxel" in text and "not structural" in text
         assert "schaefer400(l, r)" in text
         assert cfg["sorts"]["partial_correlation"]["type"] == "float"
-    # the other tables of the functional engine stay full correlations at v2.4
+    # the other tables of the functional engine are in the release too
     cfg = get_engine_config("functional_connectivity")
     for name in RELATIONS:
         if name in cfg["relations"]:
-            assert "/-/raw/v2.4/tsv/" in cfg["relations"][name]["file"]
+            assert "/releases/download/" in cfg["relations"][name]["file"]
     texts = get_acknowledgements("functional_connectivity")
     assert any("Ledoit" in t and "10.1016/S0047-259X(03)00096-4" in t
                for t in texts)
@@ -573,7 +560,7 @@ def test_disconnectome7t_engines_load_the_files_they_download():
 
     ns = get_engine_config("neurosynth_disconnectome7t")
     store = get_engine_config("neurostore_disconnectome7t")
-    for key in ("downloads", "tractogram", "questions"):
+    for key in ("downloads", "questions"):
         assert ns[key] == store[key]
     files = {f"{d['dest']}/{d.get('name', d['url'].rsplit('/', 1)[-1])}"
              for d in ns["downloads"]}
@@ -583,7 +570,6 @@ def test_disconnectome7t_engines_load_the_files_they_download():
                  "tracts/disconnectome7t/disconnectome7t_wmparc.nii.gz",
                  "tracts/fs/FreeSurferColorLUT.txt"):
         assert path in files and f'"{path}"' in "\n".join(tail)
-    assert ns["tractogram"]["path"] in files
     texts = " ".join(get_acknowledgements("neurosynth_disconnectome7t"))
     assert "Disconnectome7T" in texts and "Human Connectome" in texts
 
@@ -621,7 +607,7 @@ def test_view_draws_the_regions_of_a_connectivity_result(
         f"atlas_abbreviation(a, b, name), (streamlines == s), "
         f"(ratio == s / 2)"
     )
-    provenance = column_sorts(nl, "structural_connectivity", program, False)
+    provenance = column_sorts(nl, "structural_connectivity", program)
     frame = pd.DataFrame({
         "region": [cortex, "THA DA lh"], "name": ["a", "b"],
         "streamlines": [10.0, 20.0], "ratio": [5.0, 10.0],

@@ -1,7 +1,7 @@
 """
 The example questions of the engines, for in-context learning.
 
-Each engine can have a bank of questions with their SQUALL and Datalog
+Each engine can have a bank of questions with their Datalog
 queries, the ``assistant_examples`` of its configuration (kept in
 ``engines/<engine>/examples.yaml``), and inherits the banks of the
 engines it extends. The examples
@@ -27,7 +27,7 @@ STOP_WORDS = frozenset(
 
 
 class Example(NamedTuple):
-    """A question with its queries, by language (``squall``, ``datalog``)."""
+    """A question with its queries, by language (``datalog``)."""
 
     question: str
     queries: dict
@@ -77,7 +77,7 @@ def load_examples(engine_name: str) -> list:
         return [
             Example(entry["question"], {
                 language: entry[language].strip()
-                for language in ("squall", "datalog")
+                for language in ("datalog",)
                 if entry.get(language)
             })
             for entry in bank

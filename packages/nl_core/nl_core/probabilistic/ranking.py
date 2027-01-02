@@ -24,7 +24,7 @@ from nl_expr.expression_walker import (
     add_match,
     expression_iterator,
 )
-from nl_expr.expressions import Constant, FunctionApplication, Symbol
+from nl_expr.expressions import Constant, FunctionApplication, Symbol, Unknown
 from nl_expr.logic import FALSE, Disjunction, Negation
 from nl_expr.logic.expression_processing import (
     extract_logic_atoms,
@@ -34,7 +34,7 @@ from nl_expr.logic.transformations import (
     LogicExpressionWalker,
     MakeExistentialsImplicit,
     SimplifyTruthValuesMixin,
-    convert_to_pnf_with_dnf_matrix,
+    convert_to_pnf,
 )
 from .expression_processing import is_comparison
 from .probabilistic_ra_utils import (
@@ -42,7 +42,10 @@ from .probabilistic_ra_utils import (
     ProbabilisticFactSet,
     is_atom_a_probabilistic_choice_relation
 )
-from .transforms import add_existentials_except
+from .transforms import (
+    add_existentials_except,
+    convert_to_bounded_pnf_with_dnf_matrix,
+)
 from ..relational_algebra import (
     Projection,
     Selection,
@@ -54,7 +57,7 @@ from ..relational_algebra import (
 def verify_that_the_query_is_ranked(query, symbol_table=None):
     argument_precedence = defaultdict(set)
     free_variables = _unordered_variables(query, symbol_table or {})
-    query = convert_to_pnf_with_dnf_matrix(query)
+    query = convert_to_pnf(query)
 
     for atom in extract_logic_atoms(query):
         if is_comparison(atom):
@@ -188,7 +191,7 @@ def rank_query(query, symbol_table):
     """
     free_variables = extract_logic_free_variables(query)
     matrix = MakeExistentialsImplicit().walk(
-        convert_to_pnf_with_dnf_matrix(query)
+        convert_to_bounded_pnf_with_dnf_matrix(query)
     )
     atoms = [
         atom for atom in extract_logic_atoms(matrix)
@@ -323,7 +326,10 @@ def selected_relation(symbol, select, columns, symbol_table):
         relation = symbol_table[entry.relation]
     columns = tuple(range(offset)) + tuple(c + offset for c in columns)
     value = select(relation.value, offset).projection(*columns)
-    types = typing.get_args(typing.get_args(relation.type)[0])
+    # an empty relation has rows of unknown type
+    types = typing.get_args(typing.get_args(relation.type)[0]) or (
+        (Unknown,) * relation.value.arity
+    )
     selected = Constant[
         typing.AbstractSet[typing.Tuple[tuple(types[c] for c in columns)]]
     ](value, verify_type=False)
@@ -435,7 +441,7 @@ def _column_types(symbol, symbol_table):
     if len(tuple_types) != 1:
         raise NotRankedException(f"The relation {symbol} has no known type")
     types = typing.get_args(tuple_types[0])
-    if not all(isinstance(t, type) for t in types):
+    if not types or not all(isinstance(t, type) for t in types):
         raise NotRankedException(f"The relation {symbol} has no known type")
     return types[offset:], entry
 

@@ -4,8 +4,8 @@ The interactive REPL driven from a web page.
 :class:`WebRepl` runs what a page sends as the REPL runs what is typed
 at its prompt, with the same commands and the same output: each
 submission's output is rendered as it is on a terminal, by ``rich``, and
-returned as HTML for the page to show. It is what the in-browser REPL
-(``doc/_static/repl``) runs, on Pyodide, but works anywhere.
+returned as HTML for the page to show. It is what the REPL of the page
+(``doc/_static/repl``) runs, but works anywhere.
 
 A submission's ``.view`` pages are returned, to be shown by the page,
 rather than saved in a file and opened in a browser. So are its results,
@@ -14,7 +14,7 @@ filter and page through, in place of the text table of the terminal.
 
 The LLM assistant (``.ask``, ``.llm``) works with the visitor's own API
 key: the page gives it to :meth:`WebRepl.set_llm`, which keeps it in the
-memory of the session, and the worker sends it to the provider and to
+memory of the session, and the server sends it to the provider and to
 no one else.
 """
 
@@ -74,7 +74,7 @@ LOG_THEME = TerminalTheme(
 
 # The precomputed analyses of the meta-analysis engines: ``activated``
 # materialises every voxel within kernel_radius_mm of a reported peak, which
-# takes gigabytes, more than a browser tab is given, and what is defined
+# takes gigabytes, more than ``--light`` gives, and what is defined
 # from it.
 HEAVY_PREDICATES = frozenset({
     "activated", "p_a", "p_a_given_t", "p_any_voxel_given_t", "lift",
@@ -91,7 +91,7 @@ def lightweight_engines_yaml(directory) -> Path:
     The rules defining :data:`HEAVY_PREDICATES` and their declarations
     are left out of the shared configuration of the meta-analysis
     engines; the file is the one to give ``build_engine`` as
-    ``yaml_path`` to fit a browser tab. Return its path.
+    ``yaml_path`` for ``--light``. Return its path.
     """
     import yaml
 
@@ -190,9 +190,8 @@ class Reply:
     the HTML pages of the brain viewer the submission made (``.view``),
     *tables* its results (see :func:`table_payload`), *failed* tells
     whether a statement of it failed, *prompt* is the query the assistant wrote, for the page
-    to put in its input, and *mode* the language of the REPL, ``datalog``
-    or ``squall``, which the assistant may have switched, *predicates*
-    those of the engine and the session (see :meth:`WebRepl.predicates`),
+    to put in its input, *predicates* those of the engine and the session
+    (see :meth:`WebRepl.predicates`),
     *ratable* whether it was a query or an answer of the assistant,
     which :meth:`WebRepl.rate_answer` can share, and *graph* the HTML page
     of the graph of the query it ran, or that ``.graph`` showed (see
@@ -209,7 +208,6 @@ class Reply:
     failed: bool = False
     tables: List[dict] = field(default_factory=list)
     prompt: str = ""
-    mode: str = "datalog"
     predicates: List[dict] = field(default_factory=list)
     ratable: bool = False
     graph: str = ""
@@ -489,10 +487,13 @@ class WebRepl:
     def set_llm(
         self, provider: str, api_key: str, model: str = "",
         base_url: str = "", price: Optional[dict] = None,
-        effort: str = "",
+        effort: str = "", timeout: Optional[float] = None,
+        max_calls: Optional[int] = None,
     ) -> None:
         """
-        Make the assistant (``.ask``, ``.llm``) use *provider* with *api_key*.
+        Make the assistant (``.ask``, ``.llm``) use *provider* with *api_key*,
+        a request to it taking *timeout* seconds at most and a question
+        making *max_calls* of them at most, if given.
 
         The key is kept in memory, to be sent to the provider and to no
         one else. *model* and *base_url* default to the provider's (see
@@ -503,7 +504,8 @@ class WebRepl:
 
         state = self.app.assistant
         state._config = browser_config(
-            provider, api_key, model, base_url, price, effort)
+            provider, api_key, model, base_url, price, effort, timeout,
+            max_calls)
         state.provider = provider
 
     def clear_llm(self) -> None:
@@ -598,11 +600,11 @@ class WebRepl:
         left_out = sorted(self.app.left_out_predicates)
         if left_out:
             self.console.print(
-                "The analyses that need gigabytes are not in the browser: "
+                "The analyses that need the most memory are left out (--light): "
                 + ", ".join(left_out), style="dim", markup=False,
                 highlight=False, soft_wrap=True,
             )
-        return self._output()
+        return self.output()
 
     def submit(self, text: str) -> Reply:
         """
@@ -647,8 +649,7 @@ class WebRepl:
                    if "cost" in result.usage else {}),
             }
         return Reply(
-            self._output(), viewers, self.app.failed, self._tables, prompt,
-            "squall" if self.app.settings.squall else "datalog",
+            self.output(), viewers, self.app.failed, self._tables, prompt,
             self.predicates(), self._rated is not None, self._graph, tokens,
             self.uploads(),
         )
@@ -659,7 +660,12 @@ class WebRepl:
         engine (``engine``), which the page lists to index them again."""
         uploads = self.app.uploads
         files = uploads.listing()
-        for upload in files:  # a tractogram, indexed or not (index)
+        for upload in files:
+            # an ontology, with its predicates
+            predicates = session.ontology_predicates(self.app, upload["name"])
+            if predicates is not None:
+                upload["ontology"] = predicates
+            # a tractogram, indexed or not (index)
             if session.is_tractogram(upload["name"]):
                 upload.update(
                     nifti.tractogram_index(self.app, upload["name"]))
@@ -770,7 +776,7 @@ class WebRepl:
                 continue
             queries = {
                 language: entry[language].strip()
-                for language in ("datalog", "squall") if entry.get(language)
+                for language in ("datalog",) if entry.get(language)
             }
             topic = entry.get("topic") or question_topic(
                 question, queries.get("datalog", "")
@@ -823,8 +829,14 @@ class WebRepl:
             if info.kind == "session" or info.name in described
             or not _from_an_ontology(info.name)
         ]
+        owners = {name: source for source, names in {
+            **getattr(self.app._nl, "engine_ontologies", {}),
+            **self.app.loaded_ontologies,
+        }.items() for name in names}
         return [
             {"name": info.name, "kind": info.kind,
+             **({"ontology": owners[info.name]} if info.name in owners
+                else {}),
              "signature": info.signature(),
              "description": info.description or described.get(
                  info.name, {}
@@ -858,8 +870,8 @@ class WebRepl:
         for :meth:`download`, and the value columns of its NIfTI image,
         ``nifti`` (``None`` in the list is a mask), or else why it has
         none, ``nifti_reason``; and whether ``.view`` can show it in the
-        brain, ``viewable``: as an image, or as a network of regions or
-        points (which no image holds).
+        brain, ``viewable``: as an image, or as a network of regions,
+        points or streamlines (which no image holds).
         """
         index = next(
             (i for i, b in enumerate(self.app.results) if b is block), 0
@@ -870,14 +882,21 @@ class WebRepl:
                     "viewable": True}
         except Exception as error:  # nothing that fails here may hide a result
             reason = str(error) or "no NIfTI image can be made of this result"
+            try:
+                kind = nifti._result_kind(
+                    self.app, block, nifti.SaveRequest(Path())
+                )
+            except Exception:  # nor may the classification
+                kind = None
             return {"block": index, "nifti": None, "nifti_reason": reason,
-                    "viewable": reason == nifti.NETWORK_MESSAGE}
+                    "viewable": kind in ("network", "streamlines")}
 
     def upload(self, name: str, data: bytes) -> dict:
         """
         Keep the file *name* of the bytes *data* the page uploaded, in the
         memory of the session, and return the statement that loads it
-        (``.load NAME``, or ``.image NAME --name RELATION``, the
+        (``.load NAME``, ``.ontology NAME`` for an ontology, or
+        ``.image NAME --name RELATION``, the
         ``relation`` of the file's name, which an upload of the same file
         replaces) and for an image the ``query`` decoding it, if the engine
         can, the ``cortex_query`` decoding its cortex only (``--cortex``),
@@ -892,6 +911,9 @@ class WebRepl:
                          self.app.uploads.listing()
                          if upload["name"] == name), ())
         session.store_upload(self.app, name, data)
+        if session.is_ontology(name):
+            return {"name": name,
+                    "statement": f".ontology {shlex.quote(name)}"}
         if not session.is_image(name):
             return {"name": name, "statement": f".load {shlex.quote(name)}"}
         relation = nifti.image_relation_name(self.app, name, replaced)
@@ -944,7 +966,7 @@ class WebRepl:
             gzip.compress(saved.image.to_bytes()),
         )
 
-    def _output(self) -> str:
+    def output(self) -> str:
         """Return the HTML, or text, of what was printed since last asked."""
         html = self.console.export_html(
             clear=True, inline_styles=True, code_format=HTML_FORMAT,

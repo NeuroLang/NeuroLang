@@ -1,6 +1,8 @@
 import sys
+import warnings
 from collections import namedtuple
 from pathlib import Path
+from typing import Callable
 from unittest.mock import patch
 
 import numpy as np
@@ -341,6 +343,149 @@ def test_import_runs_the_module_where_it_is_imported(tmp_path):
     assert {"big", "both", "pair"} <= set(nl.symbol_table)
 
 
+def test_import_a_module_with_a_statement(tmp_path):
+    """The values a module names are those of its facts, and of the program
+    that imports it."""
+    module = _write(
+        tmp_path / "module.dl", "w := 0.25\nw::p('a')\nw::p('b')\n"
+    )
+    nl = NeurolangPDL()
+    result = nl.execute_datalog_program(
+        f'.import("{module}")\nans(x, u) :- PROB[p(x)] = u, (u == w)'
+    )
+    assert _rows(result) == {("a", 0.25), ("b", 0.25)}
+
+
+@pytest.mark.parametrize("program, expected", [
+    # in the first order logic of the query, and in a rule above the import
+    ('.import("{module}")\nans(x) :- d(x), ~exists(y; d(y), (y > x + w))',
+     {(2,), (3,)}),
+    ('h(x) :- d(x), (x == w)\n.import("{module}")\nans(x) :- h(x)', {(1,)}),
+    # the program that imports the module has the last word
+    ('.import("{module}")\nw := 3\nans(x) :- d(x), (x == w)', {(3,)}),
+])
+def test_the_values_of_a_module_hold_in_the_whole_program(
+    tmp_path, program, expected
+):
+    module = _write(tmp_path / "module.dl", "w := 1\n")
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,), (3,)], name="d")
+    result = nl.execute_datalog_program(program.replace("{module}", str(module)))
+    assert _rows(result) == expected
+
+
+@pytest.mark.parametrize("module, query", [
+    ("h(x) :- d(x), (x == w)\n", "ans(x) :- h(x)"),
+    ("v := w\n", "ans(x) :- d(x), (x == v)"),
+])
+def test_a_module_uses_the_values_named_before_its_import(
+    tmp_path, module, query
+):
+    module = _write(tmp_path / "module.dl", module)
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,), (3,)], name="d")
+    result = nl.execute_datalog_program(
+        f'w := 3\n.import("{module}")\n{query}'
+    )
+    assert _rows(result) == {(3,)}
+
+
+@pytest.mark.parametrize("module, program", [
+    ("h(x) :- d(x), (x == w)\n", "w := 2\nans(x) :- h(x)"),
+    ("h(x) :- d(x), (x == w)\n", "ans(x) :- h(x)\nw := 2"),
+    ("h(x) :- d(x), (x == w)\n", "v := 1\nw := v + 1\nans(x) :- h(x)"),
+    ("h(x) :- d(x), (x == f(1))\n", "f(x) := x + 1\nans(x) :- h(x)"),
+    ("h(count(x)) :- d(x), (x >= w)\n", "w := 2\nans(x) :- h(x)"),
+    ("(d(x), (x == w)) -: h(x)\n", "w := 2\nans(x) :- h(x)"),
+    ("v := w + 1\nh(x) :- d(x), (x == v)\n", "w := 1\nans(x) :- h(x)"),
+    ('.import("base.dl")\n', "w := 2\nans(x) :- b(x)"),
+    # the nearest importer, and the module itself, come first
+    ('.import("base.dl")\nw := 2\n', "w := 3\nans(x) :- b(x), (w == 3)"),
+    ("w := 2\nh(x) :- d(x), (x == w)\n",
+     "w := 3\nans(x) :- h(x), (w == 3)"),
+])
+def test_a_module_uses_the_values_named_after_its_import(
+    tmp_path, module, program
+):
+    _write(tmp_path / "base.dl", "b(x) :- d(x), (x == w)\n")
+    module = _write(tmp_path / "module.dl", module)
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,), (3,)], name="d")
+    result = nl.execute_datalog_program(f'.import("{module}")\n{program}')
+    assert _rows(result) == {(2,)}
+
+
+@pytest.mark.parametrize("module, program, expected", [
+    # needs a value or a function of the module
+    ("v := 1\n", "w := v + 1", 2),
+    ("f(x) := x + 1\n", "w := f(1)", 2),
+    # the session has a value of the names: that of the module comes first
+    ("s := 1\n", "w := s + 1", 2),
+    ("z := 5\n", "w := 10 / z", 2),
+    # the session's value, as without an import
+    ("k(1)\n", "s := s + 1\nw := s", 6),
+    ("k(1)\n", "w := s\ns := 1", 5),
+])
+def test_an_import_leaves_the_values_named_after_it(
+    tmp_path, module, program, expected
+):
+    module = _write(tmp_path / "module.dl", module)
+    nl = NeurolangPDL()
+    nl.add_symbol(5, name="s")
+    nl.add_symbol(0, name="z")
+    nl.execute_datalog_program(f'.import("{module}")\n{program}')
+    assert nl.symbol_table["w"].value == expected
+
+
+def test_the_values_are_computed_again_for_an_import_only():
+    calls = []
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,)], name="d")
+    nl.add_symbol(
+        lambda x: calls.append(x) or x, name="f",
+        type_=Callable[[int], int],
+    )
+    nl.execute_datalog_program(
+        '.document(d, "Rows")\n%% More rows\nh(x) :- d(x)\nw := f(1)'
+    )
+    assert calls == [1]
+
+
+@pytest.mark.parametrize("program", [
+    'u(x) :- d(x)\n.import("{module}")',
+    '.import("{module}")\nu(x) :- d(x)',
+    'u(1)\nu(2)\n.import("{module}")',
+    '1.0::u(1)\n1.0::u(2)\n.import("{module}")',
+    '(d(x)) -: u(x)\n.import("{module}")',
+])
+def test_a_module_reads_the_predicates_of_the_program(tmp_path, program):
+    """Without a warning that they are not defined."""
+    module = _write(tmp_path / "module.dl", "h(x) :- u(x)\n")
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,)], name="d")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        result = nl.execute_datalog_program(
+            program.replace("{module}", str(module))
+            + "\nans(x, PROB) :- h(x)"
+        )
+    assert _rows(result) == {(1, 1.0), (2, 1.0)}
+
+
+@pytest.mark.parametrize("program", [
+    "u(1)", "k(unknown) :- d(unknown)", "UNKNOWN(x) :- d(x)",
+    "k(x) :- d(x), unknown(x)",
+])
+def test_a_module_that_reads_a_predicate_without_definition_warns(
+    tmp_path, program
+):
+    module = _write(tmp_path / "module.dl", "h(x) :- unknown(x)\n")
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,)], name="d")
+    with pytest.warns(UserWarning, match="Symbol unknown used in rule body"):
+        nl.execute_datalog_program(f'.import("{module}")\n{program}')
+
+
 def test_import_paths_are_relative_to_the_importing_file(tmp_path):
     """A module imports the modules beside it, and the program read from a
     file the modules beside the file; without a file, they are relative
@@ -483,6 +628,7 @@ def test_a_parse_error_in_a_module_names_its_file_and_line(tmp_path):
     with pytest.raises(InvalidCommandExpression) as error:
         nl.execute_datalog_program(f'.import("{module}")')
     assert f"{module}, line 3" in str(error.value)
+    assert str(error.value).count("line 3") == 1
     assert getattr(error.value, "line", None) is None
 
 

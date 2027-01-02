@@ -1,4 +1,4 @@
-from operator import add, contains, eq, gt, mul, not_
+from operator import add, contains, eq, gt, mul, ne, not_
 from typing import AbstractSet, Callable, Tuple
 
 import numpy
@@ -8,7 +8,7 @@ from nl_expr import exceptions
 from nl_expr.exceptions import NeuroLangException
 from nl_expr.expression_walker import expression_iterator
 from nl_expr.expressions import Constant, FunctionApplication, Symbol
-from nl_expr.logic import Disjunction, ExistentialPredicate
+from nl_expr.logic import FALSE, TRUE, Disjunction, ExistentialPredicate
 from ...relational_algebra import (
     ColumnInt,
     ColumnStr,
@@ -396,6 +396,18 @@ def test_extended_projection_algebraic_expression():
     )
 
 
+def test_a_builtin_of_constants_is_its_value():
+    def scaled(a, k=1):
+        return a * k
+
+    inner = C_(add)(C_(3), C_(3))
+    tr = TranslateToNamedRA()
+
+    assert tr.walk(C_(gt)(inner, C_(1))) == C_(True)
+    assert tr.walk(F_(C_(scaled), (C_(2),), {"k": C_(5)})) == C_(10)
+    assert tr.walk(F_(C_(scaled), (inner,), {"k": C_(5)})) == C_(30)
+
+
 @pytest.mark.parametrize("swap", [False, True])
 def test_equality_expression_with_bound_variable_is_selection(swap):
     x = S_("x")
@@ -485,6 +497,34 @@ def test_second_equality_on_computed_join_column_is_selection():
             v_trans,
         ),
         C_(eq)(cs_i, C_(mul)(cs_di, C_(2))),
+    )
+
+
+def test_column_computed_from_two_relations_joins_them():
+    """`p(a), q(b), x == a + 1, x == b * 2` joins on `x`, computed in each,
+    instead of comparing the two values in the product of p and q."""
+    a, b, x = S_("a"), S_("b"), S_("x")
+    cs_a, cs_b, cs_x = (C_(ColumnStr(name)) for name in "abx")
+
+    res = TranslateToNamedRA().walk(Conjunction((
+        S_("p")(a), S_("q")(b),
+        C_(eq)(x, C_(add)(a, C_(1))), C_(eq)(x, C_(mul)(b, C_(2))),
+    )))
+
+    def extended(symbol, column, expression):
+        return ExtendedProjection(
+            NameColumns(
+                Projection(S_(symbol), (C_(ColumnInt(0)),)), (column,)
+            ),
+            (
+                FunctionApplicationListMember(expression, cs_x),
+                FunctionApplicationListMember(column, column),
+            ),
+        )
+
+    assert res == NaturalJoin(
+        extended("q", cs_b, C_(mul)(cs_b, C_(2))),
+        extended("p", cs_a, C_(add)(cs_a, C_(1))),
     )
 
 
@@ -641,6 +681,22 @@ def test_set_constant_contains():
     exp_result = Selection(
         NameColumns(Projection(r1, (C_(0),)), (C_("x"),)),
         C_(contains)(C_(ColumnStr("x")), C_(0)),
+    )
+    assert res == exp_result
+
+
+def test_contains_of_a_constant_set_selects():
+    """A set that is no column, as a region of the session, is a condition."""
+    r1 = S_("R1")
+    y = S_("y")
+    region = C_(frozenset({1, 2}))
+    exp = Conjunction((C_(contains)(region, y), r1(y)))
+
+    res = TranslateToNamedRA().walk(exp)
+
+    exp_result = Selection(
+        NameColumns(Projection(r1, (C_(0),)), (C_("y"),)),
+        C_(contains)(region, C_(ColumnStr("y"))),
     )
     assert res == exp_result
 
@@ -1306,3 +1362,13 @@ def test_conjunction_of_atoms_sharing_nothing_with_the_last_is_a_flat_join(
             TranslateToNamedRA().walk(Conjunction(atoms))
         )
     )
+
+
+def test_comparisons_of_constants_in_a_conjunction():
+    atom = S_("R")(S_("x"))
+    for comparison, truth in (
+        (C_(ne)(C_("a"), C_("b")), TRUE),
+        (C_(ne)(C_("a"), C_("a")), FALSE),
+    ):
+        result = TranslateToNamedRA().walk(Conjunction((atom, comparison)))
+        assert result == TranslateToNamedRA().walk(Conjunction((atom, truth)))

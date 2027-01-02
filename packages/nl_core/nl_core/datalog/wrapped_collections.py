@@ -327,6 +327,57 @@ class WrappedRelationalAlgebraSet(
         return RelationalAlgebraSet.create_view_from(self)
 
 
+class OnDemandRelationalAlgebraSet(WrappedRelationalAlgebraSet):
+    """
+    An empty relation in the symbol table, standing for one that the
+    deterministic chase reads on demand, from its source, when a rule
+    evaluates: another solver, which reads the relations of the program as
+    they are, must not take it for empty.
+
+    A symbol of the program bound to a constant holding one has, for the
+    rule that reads it, the rows :meth:`rows` gives for its atoms
+    (:meth:`ChaseNamedRelationalAlgebraMixin.ra_symbol_table
+    <nl_core.datalog.chase.relational_algebra.ChaseNamedRelationalAlgebraMixin.ra_symbol_table>`).
+    """
+
+    #: What the relations asked together share (their source), or None:
+    #: a join of relations of one source is asked of it at once
+    #: (:meth:`rows_of_plan`).
+    source = None
+
+    def rows(self, atoms):
+        """The relation, as a constant, for the *atoms* of a rule body that
+        read it."""
+        raise NotImplementedError
+
+    def rows_of_source(self, relations):
+        """The rows of each of the on-demand *relations* of this source (by
+        symbol), read without constants, asked of it at once, as constants
+        by symbol; a relation left out, or None, gives its own rows
+        (:meth:`rows`)."""
+        return None
+
+    def binds(self, values):
+        """Whether the source can be asked for the rows whose value of a
+        column is one of *values* (a bind join of the chase)."""
+        return True
+
+    def closure(self):
+        """The on-demand relation of the transitive closure of this binary
+        one, as the source asks it (:mod:`~nl_core.datalog.
+        transitive_closure`), or None if it cannot."""
+        return None
+
+    def rows_of_plan(self, plan, relations, atoms):
+        """The rows of the relational algebra *plan*, reading the on-demand
+        *relations* of this source only (by symbol), for the *atoms* of the
+        rule body that read them (:meth:`rows`), as a constant; *plan*
+        itself if the source refuses it, each relation giving then its rows
+        (:meth:`rows`); or None if the source cannot ask it, its parts
+        being asked instead."""
+        return None
+
+
 class WrappedNamedRelationalAlgebraFrozenSet(
     WrappedNamedRelationalAlgebraFrozenSetMixin,
     NamedRelationalAlgebraFrozenSet

@@ -6,19 +6,26 @@ Complements QueryBuilderDatalog class with probabilistic capabilities
 2- solve probabilistic queries
 """
 import collections
+import contextlib
 import functools
+import random
 import typing
+import warnings
 from typing import (
     AbstractSet,
     Any,
     Callable,
     Dict,
+    FrozenSet,
     Iterable,
     List,
+    Mapping,
+    NamedTuple,
     Optional,
     Tuple,
     Type,
 )
+from types import MappingProxyType
 from uuid import uuid1
 
 import pandas as pd
@@ -29,13 +36,19 @@ from nl_core.datalog.aggregation import (
     BuiltinAggregationMixin,
     DatalogWithAggregationMixin,
     TranslateToLogicWithAggregation,
+    reads_repeated_values,
 )
 from nl_core.datalog.chase import Chase
-from nl_core.datalog.range_restriction import check_predicate_arity
+from nl_core.datalog.range_restriction import (
+    CheckPredicateArities,
+    check_predicate_arity,
+)
 from nl_core.datalog.constraints_representation import (
     DatalogConstraintsProgram,
     RightImplication,
     iter_implications,
+    open_world_negations,
+    reachable_code,
 )
 from nl_core.datalog.exceptions import (
     InvalidMagicSetError,
@@ -46,26 +59,35 @@ from nl_expr.exceptions import SymbolNotFoundError
 from nl_core.datalog.expression_processing import (
     EqualitySymbolLeftHandSideNormaliseMixin,
     InlineEqualityConstantsMixin,
+    UnifyVariableEqualities,
     extract_logic_atoms,
+    extract_logic_predicates,
     is_aggregation_rule,
-    reachable_code,
+    is_symb_to_const_equality,
 )
-from nl_core.datalog.magic_sets import magic_rewrite
+from nl_core.datalog.magic_sets import (
+    edb_with_prob_symbols, magic_rewrite, random_predicate_symbols,
+    symbols_depending_on,
+)
+from nl_core.datalog.transitive_closure import on_demand_closures
 from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
 from nl_core.datalog.negation import DatalogProgramNegationMixin
 from nl_core.datalog.ontologies_parser import OntologyParser
 from nl_core.datalog.ontologies_rewriter import (
+    CutRewritingWarning,
     OntologyRewriter,
     chase_rules,
     constraints_that_can_hold,
     projecting_rules,
+    open_world_partners,
+    rewrite_open_world_negations,
     valued_rules,
 )
 
+from nl_expr.config import config
 from nl_expr.exceptions import (
     NeuroLangException,
     UnsupportedQueryError,
-    UnsupportedSolverError,
     UnsupportedProgramError,
 )
 from nl_expr.expression_walker import (
@@ -74,11 +96,15 @@ from nl_expr.expression_walker import (
     TypedSymbolTableMixin,
 )
 from nl_expr.expressions import Constant
-from nl_expr.logic import TRUE, Conjunction, Implication, Union, Symbol
+from nl_expr.logic import (
+    TRUE, Conjunction, Implication, Negation, Union, Symbol,
+)
 from nl_expr.logic.expression_processing import (
+    ExtractRelationalAtoms,
     extract_logic_atoms,
     extract_logic_free_variables,
 )
+from nl_expr.logic.transformations import ReplaceFreeSymbolWalker
 from nl_core.probabilistic import (
     dalvi_suciu_lift,
     small_dichotomy_theorem_based_solver,
@@ -109,6 +135,7 @@ from nl_core.probabilistic.query_resolution import (
 )
 from nl_core.probabilistic.stratification import (
     get_list_of_intensional_rules,
+    reachable_code_from_query,
     stratify_program,
 )
 from nl_core.probabilistic.weighted_model_counting import (
@@ -123,6 +150,7 @@ from nl_core.relational_algebra import (
     RelationalAlgebraColumnStr,
 )
 from nl_core.datalog.wrapped_collections import (
+    OnDemandRelationalAlgebraSet,
     WrappedRelationalAlgebraFrozenSet,
 )
 from ..commands import CommandsMixin
@@ -134,20 +162,20 @@ from .datalog.sugar import (
     TranslateProbabilisticQueryMixin,
     TranslateQueryBasedProbabilisticFactMixin,
 )
+from .datalog.sugar.rdf_types import LOADED_ONTOLOGIES, OWLSugarMixin
 from .datalog.sugar.spatial import (
     TranslateEuclideanDistanceBoundMatrixMixin,
     TranslateRegionDestroy,
 )
+from .datalog.sugar.tuples import (
+    DesugarTuplesMixin,
+    session_values,
+)
 from .datalog.syntax_preprocessing import (
     ProbFol2DatalogMixin,
-    rule_to_datalog,
+    probabilities_as_rules,
 )
 from .type_resolution import ProbabilisticTypeResolutionMixin
-from .datalog.squall import (
-    CheckPredicateArities,
-    ResolveInvertedFunctionApplicationMixin,
-    StripDimensionTypePredicatesMixin,
-)
 from .frontend_extensions import NumpyFunctionsMixin
 from .query_resolution_datalog import QueryBuilderDatalog
 from .show_ra import (
@@ -155,7 +183,9 @@ from .show_ra import (
     generated_query_symbol,
     show_ra_options,
 )
-from .stratum_solver import StratumSolver, with_empty_relations
+from .stratum_solver import (
+    StratumSolver, empty_relation, with_empty_relations,
+)
 
 
 def _symbol_names(symbols):
@@ -163,22 +193,67 @@ def _symbol_names(symbols):
     return tuple(symbol.name for symbol in symbols)
 
 
-def instance_lru_cache(key_fn, maxsize=128):
+def _constraints_of(frontend):
+    """The constraints of the program of ``frontend``, the object of its
+    symbol table, or None: the rewritings depend on them."""
+    return frontend.program_ir.symbol_table.get(Symbol("__constraints__"))
+
+
+class LoadedOntologies(NamedTuple):
+    """What the ontologies loaded into a program define (see
+    :meth:`NeurolangPDL.load_ontology`)."""
+
+    #: the names of the predicates they define
+    predicates: FrozenSet[str] = frozenset()
+    #: the name of the connector symbol of the labels of their classes
+    connector: Optional[str] = None
+    #: the predicate of rdf:type
+    type_predicate: Optional[str] = None
+    #: the predicate of each class, by its IRI
+    class_names: Mapping[str, str] = MappingProxyType({})
+    #: the predicate of each property, by its IRI
+    property_names: Mapping[str, str] = MappingProxyType({})
+    #: the predicate of each IRI they name, by its IRI
+    iri_names: Mapping[str, str] = MappingProxyType({})
+    #: the IRIs of their properties declared owl:ObjectProperty
+    object_properties: FrozenSet[str] = frozenset()
+    #: the (individual, class IRI) of the rdf:type facts of the files
+    stated_types: FrozenSet[Tuple[str, str]] = frozenset()
+
+
+# The meanings of the negation of the predicates of an ontology (see
+# NeurolangPDL.load_ontology), the first the default.
+ONTOLOGY_NEGATIONS = ("closed", "open")
+CLOSED_NEGATION, OPEN_NEGATION = ONTOLOGY_NEGATIONS
+CUT_REWRITING_NEGATION_ERROR = (
+    "The rewriting with the ontologies was cut ([ONTOLOGIES] "
+    "max_rewritings), so the closed-world negation of a predicate that "
+    "depends on {names} would be unsound: raise max_rewritings, do not "
+    'negate these predicates, or, for an ontology predicate, load the '
+    'ontology with negation="open".'
+)
+
+
+def instance_lru_cache(key_fn, maxsize=128, valid_while=None):
     """LRU cache decorator for instance methods with non-hashable arguments.
 
     key_fn(*args, **kwargs) must return a hashable cache key.
     The cache is stored per-instance to avoid cross-instance sharing.
-    Call wrapper.cache_clear(instance) to invalidate.
+    Call wrapper.cache_clear(instance) to invalidate. With
+    ``valid_while``, the cache is also invalidated when
+    ``valid_while(instance)`` is no longer the object it was.
     """
     def decorator(method):
         cache_attr = f'_lru_cache_{method.__name__}'
 
         @functools.wraps(method)
         def wrapper(self, *args, **kwargs):
-            cache = getattr(self, cache_attr, None)
-            if cache is None:
-                cache = collections.OrderedDict()
-                setattr(self, cache_attr, cache)
+            stamp = None if valid_while is None else valid_while(self)
+            cached = getattr(self, cache_attr, None)
+            if cached is None or cached[0] is not stamp:
+                cached = (stamp, collections.OrderedDict())
+                setattr(self, cache_attr, cached)
+            cache = cached[1]
             key = key_fn(*args, **kwargs)
             if key in cache:
                 cache.move_to_end(key)
@@ -190,7 +265,7 @@ def instance_lru_cache(key_fn, maxsize=128):
             return result
 
         def cache_clear(instance):
-            setattr(instance, cache_attr, collections.OrderedDict())
+            setattr(instance, cache_attr, None)
 
         wrapper.cache_clear = cache_clear
         return wrapper
@@ -202,9 +277,9 @@ class RegionFrontendCPLogicSolver(
     TranslateProbabilityMixin,
     EqualitySymbolLeftHandSideNormaliseMixin,
     InlineEqualityConstantsMixin,
+    OWLSugarMixin,
     TranslateProbabilisticQueryMixin,
-    ResolveInvertedFunctionApplicationMixin,
-    StripDimensionTypePredicatesMixin,
+    DesugarTuplesMixin,
     TranslateToLogicWithAggregation,
     TranslateQueryBasedProbabilisticFactMixin,
     TranslateEuclideanDistanceBoundMatrixMixin,
@@ -250,7 +325,7 @@ class NeurolangPDL(QueryBuilderDatalog):
             dalvi_suciu_lift.solve_marg_query,
             wmc_solve_marg_query,
         ),
-        check_qbased_pfact_tuple_unicity=False,
+        check_qbased_pfact_tuple_unicity=True,
         solver_class: Optional[Type] = None,
     ) -> "NeurolangPDL":
         """
@@ -270,6 +345,10 @@ class NeurolangPDL(QueryBuilderDatalog):
             used to compute probabilistic solutions,
             by default (lifted_solve_marg_query, wmc_solve_marg_query)
 
+        check_qbased_pfact_tuple_unicity : bool, optional
+            whether a rule that gives several probabilities to a tuple is an
+            error, by default True. For facts and added tuples it always is.
+
         solver_class : Type, optional
             Custom solver class to use instead of RegionFrontendCPLogicSolver.
             Allows injecting custom mixins (e.g. with dimension_type_predicate_names
@@ -285,6 +364,7 @@ class NeurolangPDL(QueryBuilderDatalog):
             solver = solver_class()
         else:
             solver = RegionFrontendCPLogicSolver()
+        solver.values_of = self._values_of
         super().__init__(
             solver, chase_class=chase_class
         )
@@ -296,19 +376,12 @@ class NeurolangPDL(QueryBuilderDatalog):
         self.probabilistic_solvers = probabilistic_solvers
         self.probabilistic_marg_solvers = probabilistic_marg_solvers
         self.current_program_rewritten = None
-        # The names of the predicates the loaded ontologies define.
-        self.ontology_predicates = set()
-        # The predicate of rdf:type, and the predicate of each class of
-        # the ontologies by its IRI (see _type_bridges).
-        self._type_predicate = None
-        self._class_names = {}
-        # The (individual, class IRI) of the rdf:type facts of the files.
-        self._stated_types = set()
         self._bridging = False
         self.check_qbased_pfact_tuple_unicity = (
             check_qbased_pfact_tuple_unicity
         )
         self.resamplings = {}
+        self.resampling_options = {}
         self._resampled_versions = {}
 
     def load_ontology(
@@ -319,6 +392,8 @@ class NeurolangPDL(QueryBuilderDatalog):
         individuals=False,
         names="local",
         prefixes=None,
+        labels=None,
+        negation=CLOSED_NEGATION,
     ) -> None:
         """
         Loads and parses ontology stored at the specified paths, and
@@ -344,12 +419,30 @@ class NeurolangPDL(QueryBuilderDatalog):
             ``local`` names classes and properties by their local name
             (``Dean``, ``rdf-schema:label``); ``prefixed`` by the
             prefixes the files declare (``pv:name``, ``rdfs:label``)
-            and the ``prefixes``, else by their full IRI.
+            and the ``prefixes``, else by their full IRI; ``label`` by
+            ``<prefix>_<label>`` in lowercase (``bfo_part_of`` for
+            BFO_0000050 labelled "part of"), the prefix being that of
+            their OBO identifier, else of their namespace, when it is
+            an identifier no other entity has, else by their local name.
         prefixes : dict, optional
             more prefixes for ``names="prefixed"``, from prefix to
             namespace, such as ``{"cogat":
             "http://www.cognitiveatlas.org/ontology/cogat.owl#"}`` for a
             file that declares none for it.
+        labels : dict or callable, optional
+            more labels, from IRI to label, than the ``rdfs:label`` of
+            the files, used for ``names="label"`` only; or a function
+            from the IRIs of the classes and properties with no label
+            in the files to such a dictionary.  A label name that
+            another IRI of the session has gives the local name.
+        negation : str
+            what ``~P(x)`` means for a class or property ``P`` of the
+            ontology: ``closed``, the default, that ``P(x)`` is not
+            derived (negation as failure, as for any predicate);
+            ``open``, that the ontology entails that ``P(x)`` is false,
+            which only its disjoint classes and properties do: with no
+            disjointness axiom on ``P`` or on its superclasses, ``~P(x)``
+            holds of nothing.
 
         Returns
         -------
@@ -357,37 +450,93 @@ class NeurolangPDL(QueryBuilderDatalog):
             the new connector_symbol, to be used in
             the query program.
         """
-        if connector_symbol_name is None:
-            self.connector_symbol = self.new_symbol()
-        else:
-            self.connector_symbol = self.new_symbol(name=connector_symbol_name)
+        if negation not in ONTOLOGY_NEGATIONS:
+            raise NeuroLangException(
+                f"negation is one of {', '.join(ONTOLOGY_NEGATIONS)}, "
+                f"not {negation!r}"
+            )
+        # The ontologies loaded one after the other add up: they share
+        # the connector symbol, and their constraints, rules and facts
+        # are added to those of the ontologies loaded before.
+        loaded = self._loaded_ontologies
+        connector = connector_symbol_name or loaded.connector or str(uuid1())
+        self._set_loaded_ontologies(connector=connector)
+        loaded = loaded.predicates
         onto = OntologyParser(
             paths, connector_symbol=self.connector_symbol.expression,
             load_format=format, individuals=individuals, names=names,
-            prefixes=prefixes,
+            prefixes=prefixes, labels=labels, taken=self._taken_names(),
         )
         constraints, est_knowledge, entity_rules = onto.parse_ontology()
-        self.ontology_predicates.update(constraints)
-        self.ontology_predicates.update(s.name for s in est_knowledge)
-        self.ontology_predicates.update(s.name for s in entity_rules)
-        self.program_ir.set_constraints(constraints)
+        if individuals:
+            # parsed first: a failure leaves nothing half loaded
+            facts = onto.parse_individuals()
+            classes = {
+                *self._class_names.values(), *onto.class_names().values()
+            }
+            for name in facts:
+                if name not in classes and name != onto.type_name():
+                    self._check_not_constrained_in_enclosing_scope(name)
+        self._set_loaded_ontologies(predicates=loaded | set(constraints) | {
+            s.name for s in (*est_knowledge, *entity_rules)
+        })
+        self.program_ir.add_constraints(constraints)
         for name, expressions in constraints.items():
             symbol = Symbol(name=name).cast(UnionOfConjunctiveQueries)
-            self.program_ir.symbol_table[symbol] = Union(expressions)
+            before = self.program_ir.symbol_table.get(symbol, Union(()))
+            if not isinstance(before, Union):
+                # the facts of an ontology loaded with individuals, or a
+                # relation read on demand, already define the predicate
+                continue
+            self.program_ir.symbol_table[symbol] = Union(
+                before.formulas + tuple(expressions)
+            )
         for symbol, expressions in est_knowledge.items():
-            iterable = [exp.args for exp in expressions]
+            rows = {
+                tuple(arg.value for arg in exp.args) for exp in expressions
+            }
             self.program_ir.add_extensional_predicate_from_tuples(
-                symbol, iterable
+                symbol, self._loaded_rows(symbol.name, loaded) | rows
             )
         self.program_ir.add_existential_rules(onto.existential_rules)
+        self.program_ir.add_disjointness(onto.disjointness)
+        if negation == OPEN_NEGATION:
+            # its classes and properties, declared or in its axioms
+            arities = {
+                Symbol(name): arity for arity, names in (
+                    (1, onto.class_names()), (1, onto.class_axiom_names()),
+                    (2, onto.property_names()),
+                ) for name in names.values()
+            }
+            for arity, names in onto.disjointness:
+                for name in names:
+                    arities.setdefault(Symbol(name), arity)
+            for constraint in (c for cs in constraints.values() for c in cs):
+                for atom in extract_logic_atoms(constraint):
+                    if not atom.functor.is_fresh:
+                        arities.setdefault(atom.functor, len(atom.args))
+            self.program_ir.add_open_world_predicates(arities)
         for symbol, expressions in entity_rules.items():
             for e in expressions:
                 self.program_ir.walk(e)
-        self._class_names.update(onto.class_names())
+        self._set_loaded_ontologies(
+            class_names=MappingProxyType(
+                {**self._class_names, **onto.class_names()}
+            ),
+            property_names=MappingProxyType({
+                **self._loaded_ontologies.property_names,
+                **onto.property_names()
+            }),
+            iri_names=MappingProxyType({
+                **self._loaded_ontologies.iri_names, **onto.iri_names()
+            }),
+            object_properties=self._loaded_ontologies.object_properties
+            | onto.object_properties(),
+        )
         if individuals:
-            self._type_predicate = onto.type_name()
+            self._set_loaded_ontologies(type_predicate=onto.type_name())
             classes = set(self._class_names.values())
-            for name, rows in onto.parse_individuals().items():
+            for name, rows in facts.items():
                 if name in classes:
                     # the instances of a class are its rdf:type facts,
                     # through _type_bridges, as those the program states
@@ -395,27 +544,125 @@ class NeurolangPDL(QueryBuilderDatalog):
                 if name == self._type_predicate:
                     self._add_stated_types(rows)
                 else:
-                    self.add_tuple_set(rows, name=name)
-                self.ontology_predicates.add(name)
-
-        self._rewrite_det_idb.cache_clear(self)
-        self._constraints_that_can_hold.cache_clear(self)
-        self._projecting_rewritings.cache_clear(self)
+                    self._drop_constraints_of(name)
+                    self.add_tuple_set(
+                        self._loaded_rows(name, loaded) | set(rows),
+                        name=name,
+                    )
+                self._set_loaded_ontologies(
+                    predicates=self.ontology_predicates | {name}
+                )
         return self.connector_symbol
+
+    def _drop_constraints_of(self, name):
+        """The constraints of an ontology loaded before, which a relation
+        of facts of the same name replaces in the symbol table: they stay
+        in the constraints of the program."""
+        symbol = Symbol(name)
+        symbol_table = self.program_ir.symbol_table
+        if only_constraints(symbol_table.get(symbol)):
+            del symbol_table[symbol]
+
+    def _check_not_constrained_in_enclosing_scope(self, name):
+        symbol = Symbol(name)
+        symbol_table = self.program_ir.symbol_table
+        if (
+            only_constraints(symbol_table.get(symbol))
+            and symbol not in symbol_table._symbols
+        ):
+            raise NeuroLangException(
+                f"The predicate {name} is constrained by an ontology "
+                "loaded before this scope (by the engine); load this "
+                "ontology there, or without individuals"
+            )
 
     def _add_stated_types(self, rows):
         """The ``rdf:type`` facts of the files, in a relation of their
         own that a rule of ``rdf:type`` reads: the rules of a program can
         state more types, ``rdf:type(e, t) :- …``."""
         stated = Symbol(f"{self._type_predicate}@files")
-        self.add_tuple_set(rows, name=stated.name)
-        self._stated_types |= {
+        before = self._loaded_rows(stated.name, {stated.name})
+        self.add_tuple_set(before | set(rows), name=stated.name)
+        self._set_loaded_ontologies(stated_types=self._stated_types | {
             (x, c) for x, c in rows if c in self._class_names
-        }
-        x, c = Symbol.fresh(), Symbol.fresh()
-        self.program_ir.walk(Union((Implication(
-            Symbol(self._type_predicate)(x, c), stated(x, c)
-        ),)))
+        })
+        if not before:
+            x, c = Symbol.fresh(), Symbol.fresh()
+            self.program_ir.walk(Union((Implication(
+                Symbol(self._type_predicate)(x, c), stated(x, c)
+            ),)))
+
+    # What the ontologies loaded, in the symbol table: it follows its
+    # scopes, as the constraints, rules and facts of the ontologies do.
+
+    @property
+    def _loaded_ontologies(self):
+        loaded = self.program_ir.symbol_table.get(LOADED_ONTOLOGIES)
+        return LoadedOntologies() if loaded is None else loaded.value
+
+    def _set_loaded_ontologies(self, **changes):
+        self.program_ir.symbol_table[LOADED_ONTOLOGIES] = Constant(
+            self._loaded_ontologies._replace(**changes),
+            auto_infer_type=False, verify_type=False,
+        )
+
+    @property
+    def ontology_predicates(self):
+        """The names of the predicates the loaded ontologies define."""
+        return self._loaded_ontologies.predicates
+
+    def _taken_names(self):
+        """The IRI of each name of the loaded ontologies, None for the
+        other symbols of the program."""
+        taken = {s.name: None for s in self.program_ir.symbol_table}
+        taken.update({
+            name: iri for iri, name in self._loaded_ontologies.iri_names.items()
+        })
+        return taken
+
+    @property
+    def ontology_names(self):
+        """The predicate of each class, and of each property, of the loaded
+        ontologies, each by its IRI."""
+        loaded = self._loaded_ontologies
+        return loaded.class_names, loaded.property_names
+
+    @property
+    def ontology_object_properties(self):
+        """The IRIs of the properties of the loaded ontologies declared
+        ``owl:ObjectProperty``."""
+        return self._loaded_ontologies.object_properties
+
+    @property
+    def connector_symbol(self):
+        """The symbol of the labels of the classes of the ontologies,
+        ``connector(entity, label)``, or None if none was loaded."""
+        name = self._loaded_ontologies.connector
+        return None if name is None else self.new_symbol(name=name)
+
+    @property
+    def _type_predicate(self):
+        """The predicate of rdf:type (see _type_bridges)."""
+        return self._loaded_ontologies.type_predicate
+
+    @property
+    def _class_names(self):
+        """The predicate of each class of the ontologies, by its IRI."""
+        return self._loaded_ontologies.class_names
+
+    @property
+    def _stated_types(self):
+        """The (individual, class IRI) of the rdf:type facts of the
+        files."""
+        return self._loaded_ontologies.stated_types
+
+    def _loaded_rows(self, name, loaded):
+        """The rows of the relation ``name``, if one of the ``loaded``
+        predicates of the ontologies, else none."""
+        relation = self.program_ir.symbol_table.get(Symbol(name))
+        if name not in loaded or not isinstance(relation, Constant):
+            return set()
+        return set(relation.value.itervalues())
 
     def _closed_world_rows(self, body, variables):
         """The rows of ``variables`` in ``body``, by the rules and facts of
@@ -426,7 +673,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         }
         with self.scope:
             fresh = Symbol.fresh()
-            self.program_ir.walk(Union((Implication(fresh(*variables), body),)))
+            self._add_resolved_rules(Implication(fresh(*variables), body))
             rule = self.program_ir.symbol_table[fresh].formulas[0]
             rules = reachable_code(rule, self.program_ir)
             reached = {
@@ -435,9 +682,13 @@ class NeurolangPDL(QueryBuilderDatalog):
             }
             if reached & constrained:
                 return None
-            solution = self.chase_class(
-                self.program_ir, rules=rules
-            ).build_chase_solution()
+            # the classes without axioms, of the types the files state
+            self.program_ir.walk(Union(tuple(
+                self._stated_bridge(iri, name)
+                for iri, name in self._class_names.items()
+                if name in reached - self.program_ir.symbol_table.keys()
+            )))
+            solution = self._solve_strata(rule)
             relation = solution.get(fresh)
             if relation is None:
                 return set()
@@ -446,30 +697,71 @@ class NeurolangPDL(QueryBuilderDatalog):
                 for row in relation.value.unwrap()
             }
 
-    def _type_bridges(self):
+    def _add_resolved_rules(self, *rules):
+        """Add to the current scope rules whose ``rdf:type`` atoms are those
+        of the types stated: the classes they name were resolved before."""
+        type_predicate = self._type_predicate
+        self._set_loaded_ontologies(type_predicate=None)
+        self.program_ir.walk(Union(rules))
+        self._set_loaded_ontologies(type_predicate=type_predicate)
+
+    def _stated_bridge(self, iri, name):
+        x = Symbol.fresh()
+        return Implication(
+            Symbol(name)(x),
+            Symbol(f"{self._type_predicate}@files")(x, Constant[str](iri)),
+        )
+
+    def _type_bridges(self, bodies):
         """
         The rules that make the instances of the classes of the
         ontologies from ``rdf:type``, RDF's meaning of it: ``C(x) :-
         rdf:type@files(x, <C>)`` for the types the files state, and, for a
         rule ``rdf:type(x, t) :- body`` of the program, ``C(x) :- body``
         with ``t`` the IRI of ``C``.  Only for the classes of which they
-        give an instance: the rewriting drops the rewritings over the
-        others.  Each class takes its instances from the data that type
-        them, of whatever type their values are.
+        give an instance, as the rewriting drops the rewritings over the
+        others, and for those that nothing defines: they have no row.  Only
+        for the classes that the rules or the ``bodies`` of the query read,
+        themselves or through the constraints.  Each class takes its
+        instances from the data that type them, of whatever type their
+        values are.
         """
         if (
             self._type_predicate is None
             or "__constraints__" not in self.symbol_table
         ):
             return ()
-        x = Symbol.fresh()
         stated = Symbol(f"{self._type_predicate}@files")
+        read = set().union(*(e._symbols for e in (*bodies, *(
+            rules for rules in self.program_ir.intensional_database().values()
+            if not only_constraints(rules)
+        ))))
+        if self.program_ir.open_world_predicates:
+            # a negation of a class reads those disjoint with it
+            read.update(*(names for _, names in self.program_ir.disjointness))
+        pending = list(read)
+        while pending:
+            added = set().union(*(
+                sigma.antecedent._symbols for sigma in
+                self.program_ir.categorized_constraints.get(pending.pop(), ())
+            )) - read
+            read |= added
+            pending += added
+        classes = {
+            iri: name for iri, name in self._class_names.items()
+            if name in read
+        }
+        if not classes:
+            return ()
+        defined = {
+            *self.program_ir.symbol_table,
+            *self.program_ir.constraints()._symbols,
+        }
+        stated_classes = {iri for _, iri in self._stated_types}
         bridges = [
-            Implication(
-                Symbol(self._class_names[iri])(x),
-                stated(x, Constant[str](iri)),
-            )
-            for iri in sorted({c for _, c in self._stated_types})
+            self._stated_bridge(iri, classes[iri])
+            for iri in sorted(classes)
+            if iri in stated_classes or classes[iri] not in defined
         ]
         rules = self.program_ir.symbol_table.get(
             Symbol(self._type_predicate)
@@ -478,12 +770,15 @@ class NeurolangPDL(QueryBuilderDatalog):
             if stated in rule.antecedent._symbols:
                 continue
             instance, iri_term = rule.consequent.args
+            if isinstance(iri_term, Constant) and iri_term.value not in classes:
+                continue
             rows = self._closed_world_rows(
                 rule.antecedent, tuple(
                     a for a in (instance, iri_term) if isinstance(a, Symbol)
                 ),
             )
-            if rows is None:
+            # a constraint added after the rule can give a class it reads
+            if rows is None or self.program_ir.with_classes(rule)[-1] != rule:
                 raise NeuroLangException(
                     f"{self._type_predicate} is defined from a predicate the "
                     "ontology constrains: the types of the program must "
@@ -493,9 +788,9 @@ class NeurolangPDL(QueryBuilderDatalog):
                 iris = {row[-1] for row in rows}
             else:
                 iris = {iri_term.value} if rows else set()
-            for iri in sorted(i for i in iris if i in self._class_names):
+            for iri in sorted(classes.keys() & iris):
                 bridges.append(Implication(
-                    Symbol(self._class_names[iri])(instance),
+                    Symbol(classes[iri])(instance),
                     ReplaceExpressionWalker(
                         {iri_term: Constant[str](iri)}
                     ).walk(rule.antecedent) if isinstance(iri_term, Symbol)
@@ -503,83 +798,14 @@ class NeurolangPDL(QueryBuilderDatalog):
                 ))
         return tuple(bridges)
 
-    def _typed_rules(self, rules):
-        """The ``rules`` of a program, those with an ``rdf:type`` atom in
-        their body translated to Datalog and with the classes they name
-        (:meth:`_resolve_types`), with the rules they need."""
-        if self._type_predicate is None:
-            return list(rules)
-        typed = []
-        for rule in rules:
-            if not isinstance(rule, Implication) or self._type_predicate not in {
-                getattr(atom.functor, "name", None)
-                for atom in extract_logic_atoms(rule.antecedent)
-                if hasattr(atom, "functor")
-            }:
-                typed.append(rule)
-                continue
-            translated, needed = rule_to_datalog(rule, self.symbol_table)
-            resolved, more = self._resolve_types(translated)
-            typed += [resolved] + needed + more
-        return typed
-
-    def _resolve_types(self, rule):
-        """
-        The rule ``rule`` of a query with ``rdf:type(v, k)``, ``k`` fixed
-        by atoms of the query without ``v`` and with no other variable, as
-        ``cogat_term(k, 'response inhibition')``, as the rule of the class
-        they name: ``C(v)``, which the ontology's constraints apply to,
-        an unnamed ``v`` included.  Rules defining the query's head, one
-        for each class when they name several, and the rules they need.
-        """
-        if self._type_predicate is None:
-            return rule, []
-        formulas = list(getattr(rule.antecedent, "formulas", (rule.antecedent,)))
-        for atom in formulas:
-            if (
-                getattr(getattr(atom, "functor", None), "name", None)
-                != self._type_predicate
-                or not all(isinstance(a, Symbol) for a in atom.args)
-            ):
-                continue
-            v, k = atom.args
-            lookups = [
-                f for f in formulas
-                if f is not atom and k in f._symbols and v not in f._symbols
-            ]
-            if not lookups or any(
-                set(extract_logic_free_variables(f)) != {k} for f in lookups
-            ):
-                continue
-            body = lookups[0] if len(lookups) == 1 else Conjunction(
-                tuple(lookups)
-            )
-            rows = self._closed_world_rows(body, (k,))
-            if not rows or any(row[0] not in self._class_names for row in rows):
-                continue
-            rules = [
-                Implication(
-                    rule.consequent,
-                    Conjunction(tuple(
-                        Symbol(self._class_names[iri])(v) if f is atom
-                        else ReplaceExpressionWalker(
-                            {k: Constant[str](iri)}
-                        ).walk(f)
-                        for f in formulas
-                    )),
-                )
-                for iri, in sorted(rows)
-            ]
-            if len(rules) == 1:
-                return rules[0], []
-            head = rule.consequent
-            if not all(isinstance(a, Symbol) for a in head.args):
-                continue
-            union = Symbol.fresh()
-            return Implication(head, union(*head.args)), [
-                Implication(union(*head.args), r.antecedent) for r in rules
-            ]
-        return rule, []
+    def _values_of(self, variable, body):
+        # it may have the name of a constant of the session
+        fresh = Symbol.fresh()
+        body = ReplaceFreeSymbolWalker({variable: fresh}).walk(body)
+        return {
+            value for value, in self._closed_world_rows(body, (fresh,))
+            or ()
+        }
 
     @property
     def current_program(self) -> List[fe.Expression]:
@@ -707,35 +933,51 @@ class NeurolangPDL(QueryBuilderDatalog):
             S{Z: Unknown}
         )
         """
-        if not self._bridging:
-            bridges = self._type_bridges()
-            if bridges:
-                self._bridging = True
-                try:
-                    with self.scope:
-                        self.program_ir.walk(Union(bridges))
-                        return self._execute_query(
-                            head, predicate, show_rewritten=show_rewritten,
-                            dry_run=dry_run, show_ra=show_ra,
-                        )
-                finally:
-                    self._bridging = False
         if _has_probability(head):
             return self._execute_probabilistic_head_query(
                 head, predicate, show_rewritten=show_rewritten,
                 dry_run=dry_run, show_ra=show_ra,
             )
-        if contains_expectation(predicate.expression) or contains_probability(
+        if not isinstance(predicate, Condition) and self._reads_types(
             predicate.expression
         ):
-            # an expectation or a probability, which only a rule rewrites
+            # only a rule reads the classes it names
+            return (
+                self._execute_query_computing_terms if _computes_terms(head)
+                else self._execute_query_through_rule
+            )(head, predicate, show_rewritten, dry_run, show_ra)
+        # a conditional body is solved through a rule, rewritten then
+        with self._bridged(
+            self._query_bodies(predicate)
+        ), self._open_world_scope(
+            () if isinstance(predicate, Condition) else tuple(
+                Implication(atom, TRUE)
+                for atom in extract_logic_atoms(predicate.expression)
+            ),
+            self._query_bodies(predicate),
+        ):
+            return self._execute_rewritten_query(
+                head, predicate, show_rewritten, dry_run, show_ra
+            )
+
+    def _execute_rewritten_query(
+        self, head, predicate, show_rewritten, dry_run, show_ra
+    ):
+        """The query of :meth:`_execute_query`, after the negations of the
+        open-world ontologies are rewritten."""
+        if (
+            contains_expectation(predicate.expression)
+            or contains_probability(predicate.expression)
+            or session_values(predicate.expression, self.symbol_table)
+        ):
+            # an expectation, a probability or a constant of the session,
+            # which only a rule rewrites
             return self._execute_query_computing_terms(
                 head, predicate, show_rewritten, dry_run, show_ra
             )
         query_pred_symb = predicate.expression.functor
         query_pred_args = predicate.expression.args
-        if is_probabilistic_predicate_symbol(query_pred_symb, self.program_ir):
-            raise self._probabilistic_query_error(predicate.expression)
+        self._check_not_probabilistic(predicate.expression)
 
         # The probabilistic query path (below) assumes the predicate functor
         # maps to a rule entry (Union.formulas) in the program_ir symbol
@@ -746,19 +988,17 @@ class NeurolangPDL(QueryBuilderDatalog):
         #      is not in the symbol table at all.
         #   3. Heads computing a term, such as count(s): the path below
         #      only restricts the predicate's relation to its variables.
-        # Conjunction queries, and EDB predicates when the program has an
+        # Conjunction queries, and any predicate when the program has an
         # ontology's constraints, are queried through a fresh rule defining
-        # them, which takes the probabilistic path. The other cases fall
-        # through to the base QueryBuilderDatalog implementation, which
-        # creates a fresh query rule and only runs the deterministic chase.
+        # them, which takes the probabilistic path. The other cases, without
+        # constraints, fall through to the base QueryBuilderDatalog
+        # implementation, which creates a fresh query rule and only runs
+        # the deterministic chase.
         # A predicate the ontology constrains, as ``headOf`` by
         # ``Dean(x) -> exists y. headOf(x, y)``, is queried as an EDB one:
         # its constraints are not rules to solve, they rewrite the rule.
         symbol_entry = self.program_ir.symbol_table.get(query_pred_symb, None)
-        if any(
-            isinstance(rule, RightImplication)
-            for rule in iter_implications(symbol_entry)
-        ):
+        if query_pred_symb in self.program_ir.categorized_constraints:
             symbol_entry = None
         if _solved_as_query_rule(head, symbol_entry):
             is_edb = symbol_entry is None or isinstance(
@@ -780,8 +1020,9 @@ class NeurolangPDL(QueryBuilderDatalog):
                 return self._execute_query_through_rule(
                     head, predicate, show_rewritten, dry_run, show_ra
                 )
-            if not is_edb and self._depends_on_probabilistic_queries(
-                predicate
+            if not is_edb and (
+                _constraints_of(self) is not None
+                or self._depends_on_probabilistic_queries(predicate)
             ):
                 return self._execute_query_computing_terms(
                     head, predicate, show_rewritten, dry_run, show_ra
@@ -799,12 +1040,170 @@ class NeurolangPDL(QueryBuilderDatalog):
                 head, query, query_pred_args, show_rewritten, dry_run, show_ra
             )
 
+    @contextlib.contextmanager
+    def _bridged(self, bodies=()):
+        """Within a scope with the instances of the classes for the queries
+        of the *bodies*, or for the solution (see :meth:`_type_bridges`)."""
+        bridges = () if self._bridging else self._type_bridges(bodies)
+        if not bridges:
+            yield
+            return
+        self._bridging = True
+        try:
+            with self.scope:
+                self._add_resolved_rules(*bridges)
+                yield
+        finally:
+            self._bridging = False
+
+    @contextlib.contextmanager
+    def _open_world_scope(self, query=None, bodies=(), close=True):
+        """Within a scope where the negations of open-world predicates of
+        the rules ``query`` reach, or all, are rewritten, none if there
+        are no such predicates (see ``_rewrite_open_world_negations``), and
+        the transitive closures of on-demand relations are those relations
+        (see ``_close_on_demand_paths``) unless *close* is false, as for a
+        solution, which has them: *bodies* are those of the queries."""
+        self._check_constraints()
+        open_world = self._open_world_rules(query)
+        closures = on_demand_closures(self.program_ir, bodies) if close else {}
+        if not open_world and not closures:
+            yield
+            return
+        with self.scope:
+            if close:
+                self._close_on_demand_paths(bodies, closures)
+            while open_world:
+                self._rewrite_open_world_negations(open_world)
+                # the disjoint atoms these read now may reach other rules
+                open_world = self._open_world_rules(query)
+            yield
+
+    def _open_world_rules(self, query=None):
+        """The rules of the program with a negation of a predicate of an
+        open-world ontology, among those the rules ``query`` reach, or
+        all, none if it has no such ontology."""
+        open_world = self.program_ir.open_world_predicates
+        if not open_world:
+            return ()
+        rules = (
+            get_list_of_intensional_rules(self.program_ir) if query is None
+            else reachable_code(query, self.program_ir).formulas
+        )
+        return tuple(
+            rule for rule in rules if not isinstance(rule, RightImplication)
+            and (
+                open_world_negations(rule.antecedent, open_world)
+                or self._negates_open_world_formula(rule, open_world)
+            )
+        )
+
+    def _negates_open_world_formula(self, rule, open_world):
+        """The names of the predicates of ``open_world`` in the formulas
+        ``rule`` negates, other than its atoms: the rule of a fresh
+        predicate a formula is translated into (``~p(x, _)``,
+        ``~(A(x) | B(x))``) is negated, in the closed world."""
+        return sorted({
+            atom.functor.name
+            for literal in getattr(
+                rule.antecedent, "formulas", (rule.antecedent,)
+            )
+            if isinstance(literal, Negation)
+            and isinstance(getattr(literal.formula, "functor", None), Symbol)
+            and literal.formula.functor.is_fresh
+            for helper in iter_implications(
+                self.program_ir.symbol_table.get(literal.formula.functor)
+            )
+            for atom in extract_logic_atoms(helper.antecedent)
+            if atom.functor in open_world
+        })
+
+    def _rewrite_open_world_negations(self, rules):
+        """
+        Replace, in the current scope, the ``rules`` by their rewriting
+        with the disjointness axioms of the open-world ontologies (see
+        :func:`~nl_core.datalog.ontologies_rewriter.rewrite_open_world_negations`),
+        with the rules of the auxiliary predicates they read, and an empty
+        relation for each one without rules. Done before the program is
+        stratified and rewritten with magic sets, these see the predicates
+        the negations read.
+        """
+        open_world = self.program_ir.open_world_predicates
+        symbol_table = self.program_ir.symbol_table
+        known = self.program_ir.constraints()._symbols
+        read = {
+            atom.functor for rule in rules
+            for atom in extract_logic_atoms(rule.antecedent)
+        }
+        # a disjoint predicate without facts, rules or constraints gives
+        # nothing
+        partners = {
+            functor: tuple(
+                (general, other) for general, other in pairs
+                if other.functor in symbol_table or other.functor in known
+            )
+            for functor, pairs in self._open_world_partners().items()
+            if functor in read
+        }
+        replaced, auxiliary_rules, empty = {}, [], []
+        for rule in rules:
+            negated = self._negates_open_world_formula(rule, open_world)
+            if negated:
+                raise NeuroLangException(
+                    "The negation of a formula with "
+                    f"{', '.join(negated)}, of an ontology loaded with "
+                    "negation 'open', as one with an anonymous variable, "
+                    "is not supported: negate atoms whose arguments are "
+                    "variables of the rule or constants"
+                )
+            replaced[rule], aux_rules, auxiliary = (
+                self._open_world_rewriting(rule, partners)
+            )
+            auxiliary_rules += aux_rules
+            if auxiliary is not None and not aux_rules:
+                empty.append(auxiliary)
+        for functor in {rule.consequent.functor for rule in replaced}:
+            symbol_table[functor] = Union(tuple(
+                replaced.get(rule, rule)
+                for rule in symbol_table[functor].formulas
+            ))
+        self.program_ir.walk(Union(tuple(auxiliary_rules)))
+        for auxiliary in empty:
+            self.program_ir.add_extensional_predicate_from_tuples(
+                auxiliary.functor, empty_relation(len(auxiliary.args)).value
+            )
+
+    @instance_lru_cache(
+        key_fn=lambda rule, partners: (rule, frozenset(
+            other.functor for pairs in partners.values()
+            for _, other in pairs
+        )),
+        maxsize=128, valid_while=_constraints_of,
+    )
+    def _open_world_rewriting(self, rule, partners):
+        """The rewriting of ``rule`` with ``partners``, the same while the
+        ontologies are and the predicates of the partners the program
+        knows: its auxiliary predicates are then those of the rewritten
+        program solved before, whose rewriting with the constraints is
+        cached."""
+        return rewrite_open_world_negations(
+            rule, self.program_ir.open_world_predicates, partners
+        )
+
+    @instance_lru_cache(
+        key_fn=lambda: None, maxsize=1, valid_while=_constraints_of
+    )
+    def _open_world_partners(self):
+        return open_world_partners(
+            self.program_ir.get_constraints(), self.program_ir.disjointness
+        )
+
     def _query_rule(self, symbol_entry, query_atom):
         """
         Return the rule to solve for ``query_atom`` and its head's arguments.
 
-        When the arguments of ``query_atom`` are variables and constants,
-        not all distinct variables, the rule is a fresh one,
+        When the arguments of ``query_atom`` are not all distinct
+        variables, the rule is a fresh one,
         ``q(v) :- query_atom`` with ``v`` the variables of ``query_atom``,
         which are returned, added to the program: magic sets then restrict
         the solved rules to the constants and repeated variables of
@@ -813,12 +1212,8 @@ class NeurolangPDL(QueryBuilderDatalog):
         arguments are those of ``query_atom``.
         """
         args = query_atom.args
-        variables = tuple(
-            dict.fromkeys(arg for arg in args if isinstance(arg, ir.Symbol))
-        )
-        if len(variables) == len(args) or not all(
-            isinstance(arg, (ir.Symbol, ir.Constant)) for arg in args
-        ):
+        variables = tuple(extract_logic_free_variables(query_atom))
+        if variables == args:
             return symbol_entry.formulas[0], args
         goal = ir.Symbol.fresh()
         self.program_ir.walk(Implication(goal(*variables), query_atom))
@@ -934,11 +1329,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         with self.scope:
             prepared = []
             for head, body in queries:
-                if is_probabilistic_predicate_symbol(
-                    getattr(body.expression, "functor", None),
-                    self.program_ir
-                ):
-                    raise self._probabilistic_query_error(body.expression)
+                self._check_not_probabilistic(body.expression)
                 fresh = self.new_symbol()
                 self._declare_query(fresh(*head), body)
                 variables = tuple(self.new_symbol() for _ in head)
@@ -946,24 +1337,27 @@ class NeurolangPDL(QueryBuilderDatalog):
                     fresh.expression
                 ].formulas[0]
                 prepared.append((head, variables, rule))
-            rewritten = [
-                self._rewrite_or_keep(rule) for _, _, rule in prepared
-            ]
-            with self.scope:
-                self.program_ir.walk(
-                    self._union_of_rules(rules for _, rules in rewritten)
-                )
-                goals = [goal for goal, _ in rewritten]
-                if self._handle_rewritten_output(
-                    goals, show_rewritten, dry_run
-                ):
-                    return None
-                solution = self._solve(goals)
-            return [
-                self._joint_answer(head, variables, rule, goal, solution)
-                for (head, variables, rule), (goal, _)
-                in zip(prepared, rewritten)
-            ]
+            with self._bridged(), self._open_world_scope(
+                tuple(rule for _, _, rule in prepared)
+            ):
+                rewritten = [
+                    self._rewrite_or_keep(rule) for _, _, rule in prepared
+                ]
+                with self.scope:
+                    self.program_ir.walk(
+                        self._union_of_rules(rules for _, rules in rewritten)
+                    )
+                    goals = [goal for goal, _ in rewritten]
+                    if self._handle_rewritten_output(
+                        goals, show_rewritten, dry_run
+                    ):
+                        return None
+                    solution = self._solve(goals)
+                return [
+                    self._joint_answer(head, variables, rule, goal, solution)
+                    for (head, variables, rule), (goal, _)
+                    in zip(prepared, rewritten)
+                ]
 
     def _rewrite_or_keep(self, query):
         """
@@ -1000,12 +1394,18 @@ class NeurolangPDL(QueryBuilderDatalog):
         with self.scope:
             try:
                 idbs = stratify_program(
-                    self._declare_fresh_rule(predicate), self.program_ir
+                    self._declare_fresh_rule(predicate)[1], self.program_ir
                 )
             except SymbolNotFoundError:
                 # Left to the base implementation, which reports it.
                 return False
         return bool(idbs.get("probabilistic", Union(tuple())).formulas)
+
+    def _check_not_probabilistic(self, atom):
+        """Raise the error of a query on a probabilistic predicate."""
+        functor = getattr(atom, "functor", None)
+        if is_probabilistic_predicate_symbol(functor, self.program_ir):
+            raise self._probabilistic_query_error(atom)
 
     def _probabilistic_query_error(self, atom):
         """
@@ -1018,16 +1418,26 @@ class NeurolangPDL(QueryBuilderDatalog):
         is solved through, whose body has the atoms of the query.
         """
         body = atom
+        bodies = [atom]
         entry = self.program_ir.symbol_table.get(atom.functor, None)
         if atom.functor.is_fresh and hasattr(entry, "formulas"):
             body = entry.formulas[0].antecedent
+            bodies = [
+                rule.antecedent for rule in reachable_code_from_query(
+                    tuple(iter_implications(entry)), self.program_ir
+                ).formulas
+            ] or bodies
         atoms = [
-            a for a in extract_logic_atoms(body)
-            if is_probabilistic_predicate_symbol(a.functor, self.program_ir)
+            a for antecedent in bodies
+            for a in ExtractRelationalAtoms().walk(antecedent)
+            if not a.functor.is_fresh
+            and is_probabilistic_predicate_symbol(a.functor, self.program_ir)
         ] or [atom]
         names = list(dict.fromkeys(a.functor.name for a in atoms))
         one = len(names) == 1
-        queries = list(filter(None, (_prob_query((a,)) for a in atoms)))
+        queries = list(dict.fromkeys(
+            filter(None, (_prob_query((a,)) for a in atoms))
+        ))
         message = (
             "Queries on probabilistic predicates are not supported: "
             f"{', '.join(names)} {'is' if one else 'are'} probabilistic. "
@@ -1062,9 +1472,9 @@ class NeurolangPDL(QueryBuilderDatalog):
         whose existentials only rewrite atoms of variables not in its head.
         """
         with self.scope:
-            rule = self._declare_fresh_rule(predicate, head)
+            atom, _ = self._declare_fresh_rule(predicate, head)
             return self._execute_query(
-                head, fe.Expression(self, rule.consequent),
+                head, fe.Expression(self, atom),
                 show_rewritten=show_rewritten, dry_run=dry_run,
                 show_ra=show_ra,
             )
@@ -1098,18 +1508,24 @@ class NeurolangPDL(QueryBuilderDatalog):
     def _declare_fresh_rule(self, predicate, head=None):
         """Declare, in the current scope, the rule ``fresh(x, ...) :-
         predicate`` over the free variables of ``predicate``, those in the
-        query's ``head`` if given, and return it as stored in the program."""
+        query's ``head`` if given, and return its head and the rule as
+        stored in the program, where a constant can replace a variable."""
         variables = extract_logic_free_variables(predicate.expression)
-        if head is not None:
+        if head is None:
+            variables -= set(session_values(
+                predicate.expression, self.program_ir.symbol_table
+            ))
+        else:
             variables &= set().union(*(
                 h._symbols for h in self._query_head_symbols(head)[0]
             ))
         variables = tuple(sorted(variables, key=lambda symbol: symbol.name))
-        fresh = ir.Symbol.fresh()
-        self.program_ir.walk(Union((
-            Implication(fresh(*variables), predicate.expression),
-        )))
-        return self.program_ir.symbol_table[fresh].formulas[0]
+        atom = ir.Symbol.fresh()(*variables)
+        self.program_ir.walk(Union((Implication(
+            atom,
+            self.translate_expression_to_datalog.walk(predicate.expression),
+        ),)))
+        return atom, self.program_ir.symbol_table[atom.functor].formulas[0]
 
     @staticmethod
     def _query_head_symbols(head):
@@ -1151,9 +1567,13 @@ class NeurolangPDL(QueryBuilderDatalog):
         database with a constant binding variables if ``seed_from_edb``
         (see :class:`~neurolang.datalog.magic_sets.LeftToRightSIPS`).
         """
+        # the constants in the head of ``query``, the first rule of its
+        # predicate, do not bind the others
+        head = query.consequent
         with self.scope:
             goal, magic_rules = magic_rewrite(
-                query.consequent, self.program_ir, seed_from_edb
+                head.functor(*(Symbol.fresh() for _ in head.args)),
+                self.program_ir, seed_from_edb
             )
             self.program_ir.walk(magic_rules)
             magic_query = self.program_ir.symbol_table[goal].formulas[0]
@@ -1225,6 +1645,12 @@ class NeurolangPDL(QueryBuilderDatalog):
             extensional and intentional facts that have been derived
             through the current program, optionally with probabilities
 
+        Notes
+        -----
+        The rows with known values that constraints give a predicate are in
+        the solution when a rule reads it: the engine applies the constraints
+        the rules need.
+
         Examples
         --------
         Note: example ran with pandas backend
@@ -1239,8 +1665,9 @@ class NeurolangPDL(QueryBuilderDatalog):
         ...     e.Z[e.PROB[e.x], e.x] = P[e.x] & Q[e.x]
         ...     solution = nl.solve_all()
         """
-        solution_ir = self._solve(show_ra=show_ra)
-        return self._solution_to_named_sets(solution_ir)
+        with self._bridged(), self._open_world_scope(close=False):
+            solution_ir = self._solve(show_ra=show_ra)
+            return self._solution_to_named_sets(solution_ir)
 
     def _solve(self, query=None, show_ra=False, stratum_solver=None):
         """
@@ -1250,10 +1677,43 @@ class NeurolangPDL(QueryBuilderDatalog):
         :class:`StratumSolver` or, if ``show_ra`` requests it, a
         :class:`~neurolang.frontend.show_ra.ShowRAStratumSolver`.
         """
+        with self._rewritten_with_ontology(query) as (added, copies):
+            solution = self._solve_strata(query, show_ra, stratum_solver)
+        # a predicate the chase derives into, with facts or no rule, has
+        # its values in its copy
+        for name, copy in copies.items():
+            if copy in solution:
+                solution[Symbol(name)] = solution[copy]
+        for symbol in added & solution.keys():
+            del solution[symbol]
+        return solution
+
+    def _solve_strata(self, query=None, show_ra=False, stratum_solver=None):
+        """Solve the strata of the program, restricted to ``query``."""
         idbs = stratify_program(query, self.program_ir)
         det_idb = idbs.get("deterministic", Union(tuple()))
         prob_idb = idbs.get("probabilistic", Union(tuple()))
         postprob_idb = idbs.get("post_probabilistic", Union(tuple()))
+        if query is not None:
+            readers, kept = prob_idb.formulas + postprob_idb.formulas, ()
+            if "__constraints__" in self.symbol_table:
+                # the ontology's constraints rewrite the deterministic
+                # rules, and its connector's rules are added to them
+                # (_solve_deterministic_stratum): neither is restricted
+                kept = self.program_ir.constraints()._symbols
+                if getattr(self, "connector_symbol", None) is not None:
+                    readers += tuple(
+                        rule for rule in get_list_of_intensional_rules(
+                            self.program_ir
+                        )
+                        if self.connector_symbol.expression
+                        in rule.antecedent._symbols
+                    )
+            det_idb = self._restricted_rules(
+                det_idb,
+                query if isinstance(query, (list, tuple)) else (query,),
+                readers, kept,
+            )
         if stratum_solver is None:
             stratum_solver = self._stratum_solver(show_ra_options(show_ra))
         solution = stratum_solver.deterministic(det_idb)
@@ -1274,9 +1734,10 @@ class NeurolangPDL(QueryBuilderDatalog):
     def _solve_deterministic_stratum(self, det_idb):
         '''Resolution of the deterministic stratum. In case there
         are entries in the symbol table under the key __constraints__,
-        a rewrite is performed and the resulting program is assigned
-        to the variable `current_program_rewritten` to provide a way
-        to access this information.
+        the program has been rewritten (see `_rewritten_with_ontology`)
+        and the resulting stratum is assigned to the variable
+        `current_program_rewritten` to provide a way to access this
+        information.
 
         In case connector_symbol has been defined, all rules derived
         from the ontology parsing are included in the program
@@ -1290,20 +1751,8 @@ class NeurolangPDL(QueryBuilderDatalog):
         -------
         Result obtained after resolution of the deterministic stratum
         '''
-        added = set()
         if "__constraints__" in self.symbol_table:
-            symbol_table = self.program_ir.symbol_table
-            holds = frozenset(
-                symbol for symbol in self.program_ir.constraints()._symbols
-                if not _only_constraints(symbol_table.get(symbol, Union(())))
-            )
-            heads = {rule.consequent.functor for rule in det_idb.formulas}
-            det_idb = self._rewrite_det_idb(det_idb, holds)
-            # The predicates of the chased constraints and their copies.
-            added = {
-                rule.consequent.functor for rule in det_idb.formulas
-            } - heads
-            if hasattr(self, 'connector_symbol'):
+            if self.connector_symbol is not None:
                 connector_rules = tuple(
                     [q
                     for q in get_list_of_intensional_rules(self.program_ir)
@@ -1312,10 +1761,130 @@ class NeurolangPDL(QueryBuilderDatalog):
                 det_idb = Union(det_idb.formulas + connector_rules)
             self.current_program_rewritten = det_idb
         chase = self.chase_class(self.program_ir, rules=det_idb)
-        solution = chase.build_chase_solution()
-        for symbol in added & solution.keys():
-            del solution[symbol]
-        return solution
+        return chase.build_chase_solution()
+
+    @contextlib.contextmanager
+    def _rewritten_with_ontology(self, query=None):
+        """
+        Within a scope where the rules ``query`` reaches, or all, are
+        replaced by their rewriting with the constraints of the ontologies,
+        as ``_open_world_scope`` does for negations. The program is then
+        stratified: the rewritings over probabilistic facts go to the
+        probabilistic stratum, the others to the deterministic one.
+        Yields the predicates the rewriting adds, those of the chased
+        constraints and their copies, which are not in the solution, and
+        the copies by the name of the predicate they replace.
+        """
+        if _constraints_of(self) is None:
+            yield frozenset(), {}
+            return
+        rules = reachable_code_from_query(query, self.program_ir)
+        holds = self._constraints_hold()
+        rewriting, copies, cut_warning, cut_heads = self._rewrite_det_idb(
+            rules, holds, frozenset(edb_with_prob_symbols(self.program_ir)),
+        )
+        by_head = collections.defaultdict(list)
+        for rule in rewriting.formulas:
+            by_head[rule.consequent.functor].append(rule)
+        if cut_warning is not None:
+            constrained = set(
+                map(Symbol, self._constraints_that_can_hold(holds))
+            )
+            sigmas = tuple(
+                sigma for sigmas in self._constraints_that_can_hold(holds)
+                .values() for sigma in sigmas
+            )
+            affected = symbols_depending_on(rules.formulas + sigmas, cut_heads)
+            if any(
+                atom.functor in affected
+                for rule in rules.formulas
+                for atom in extract_logic_atoms(rule.antecedent)
+            ):
+                warnings.warn(cut_warning, CutRewritingWarning)
+            negated = affected & {
+                atom.functor
+                for rule in rules.formulas
+                for negation in open_world_negations(
+                    rule.antecedent, affected
+                )
+                for atom in extract_logic_atoms(negation.formula)
+            }
+            if negated:
+                raise UnsupportedQueryError(
+                    CUT_REWRITING_NEGATION_ERROR.format(names=", ".join(sorted(
+                        symbol.name for symbol in constrained
+                        if negated & symbols_depending_on(
+                            rules.formulas, {symbol}
+                        )
+                    )))
+                )
+        with self.scope:
+            for head, head_rules in by_head.items():
+                self.program_ir.symbol_table[
+                    head.cast(UnionOfConjunctiveQueries)
+                ] = Union(tuple(head_rules))
+            # a predicate whose rewriting is dead has no rule: it is empty
+            dead = {
+                atom.functor: len(atom.args)
+                for rule in rewriting.formulas
+                for atom in extract_logic_atoms(rule.antecedent)
+                if isinstance(atom.functor, Symbol)
+                and atom.functor.is_fresh
+                and atom.functor not in self.program_ir.symbol_table
+                and atom.functor not in by_head
+            }
+            for functor, arity in dead.items():
+                self.program_ir.add_extensional_predicate_from_tuples(
+                    functor, empty_relation(arity).value
+                )
+            yield frozenset(
+                symbol for symbol in (by_head.keys() | dead.keys()) - {
+                    rule.consequent.functor for rule in rules.formulas
+                }
+                if symbol.is_fresh
+            ), copies
+
+    def _check_constraints(self):
+        """Refuse a constraint, written or read from an ontology, with a
+        probabilistic predicate."""
+        program = self.program_ir
+        constraints = _constraints_of(self)
+        if constraints is None or not (
+            program.pfact_pred_symbs or program.pchoice_pred_symbs
+        ):
+            return
+        constrained = {
+            atom.functor
+            for atom in constraints.computed_once(extract_logic_atoms)
+        } | {
+            Symbol(name) for _, names in program.disjointness for name in names
+        }
+        if self._type_predicate is not None:  # it gives those of the classes
+            constrained.add(Symbol(self._type_predicate))
+        found = constrained & random_predicate_symbols(program)
+        if found:
+            # a fresh one is a part of a body
+            names = sorted(s.name for s in found if not s.is_fresh)
+            raise UnsupportedProgramError(
+                "Constraints only have deterministic predicates, and these "
+                f"are probabilistic: {', '.join(names) or 'a part of a body'}."
+                " Write a rule instead of the constraint, as `c(x) :- p(x)`, "
+                "or give the probabilistic facts another name. In the REPL, "
+                ".drop forgets facts and rules, .clear also constraints and "
+                "ontologies."
+            )
+
+    def _constraints_hold(self):
+        """The predicates of the constraints that have facts or rules."""
+        symbol_table = self.program_ir.symbol_table
+        return frozenset(
+            symbol for symbol in {
+                atom.functor
+                for constraint in self.program_ir.constraints().formulas
+                for atom in extract_logic_atoms(constraint)
+            }
+            if not only_constraints(symbol_table.get(symbol, Union(())))
+        )
 
     def _solve_probabilistic_stratum(self, solution, prob_idb):
         CheckPredicateArities(self.program_ir).walk(prob_idb)
@@ -1324,25 +1893,20 @@ class NeurolangPDL(QueryBuilderDatalog):
         det_solution = with_empty_relations(
             solution, prob_idb, self.program_ir
         )
-        for i, (succ_solver, marg_solver) in enumerate(
-            zip(self.probabilistic_solvers, self.probabilistic_marg_solvers)
-        ):
-            try:
-                prob_solution = compute_probabilistic_solution(
-                    det_solution,
-                    pfact_edb,
-                    pchoice_edb,
-                    prob_idb,
-                    succ_solver,
-                    marg_solver,
-                    self.check_qbased_pfact_tuple_unicity,
-                    self.program_ir.builtins(),
+        prob_solution = compute_probabilistic_solution(
+            det_solution,
+            pfact_edb,
+            pchoice_edb,
+            prob_idb,
+            tuple(
+                zip(
+                    self.probabilistic_solvers,
+                    self.probabilistic_marg_solvers,
                 )
-            except UnsupportedSolverError:
-                if i == len(self.probabilistic_solvers) - 1:
-                    raise
-            else:
-                break
+            ),
+            self.check_qbased_pfact_tuple_unicity,
+            self.program_ir.builtins(),
+        )
 
         wlq_symbs = set(
             rule.consequent.functor
@@ -1366,12 +1930,22 @@ class NeurolangPDL(QueryBuilderDatalog):
         the empty ones the rules use (a probabilistic query without answer
         is not in the solution, and the rules reading it, an aggregation
         among them, need it to be stratified), the builtins of the program
-        are copied, and the rules of ``postprob_idb`` are added.
+        and its relations read on demand are copied, and the rules of
+        ``postprob_idb`` are added.
         """
         solver = RegionFrontendCPLogicSolver()
+        on_demand = {
+            symbol: stored
+            for symbol, stored in self.program_ir.extensional_database(
+            ).items()
+            if isinstance(stored.value, OnDemandRelationalAlgebraSet)
+        }
         for psymb, relation in with_empty_relations(
-            solution, postprob_idb, self.program_ir
+            {**dict(solution.items()), **on_demand}, postprob_idb,
+            self.program_ir
         ).items():
+            if psymb in on_demand:
+                continue
             solver.add_extensional_predicate_from_tuples(
                 psymb,
                 relation.value,
@@ -1380,6 +1954,8 @@ class NeurolangPDL(QueryBuilderDatalog):
             solver.symbol_table[builtin_symb] = self.program_ir.symbol_table[
                 builtin_symb
             ]
+        for symbol, stored in on_demand.items():
+            solver.symbol_table[symbol] = stored
         solver.walk(postprob_idb)
         return solver
 
@@ -1453,59 +2029,123 @@ class NeurolangPDL(QueryBuilderDatalog):
         return ir.Constant[AbstractSet](query_solution)
 
     @instance_lru_cache(
-        key_fn=lambda det_idb, holds: (
-            frozenset(str(r) for r in det_idb.formulas), holds
+        key_fn=lambda det_idb, holds, stored: (
+            frozenset(det_idb.formulas), holds, stored,
+            config.getint("ONTOLOGIES", "max_rewritings"),
         ),
-        maxsize=32,
+        maxsize=32, valid_while=_constraints_of,
     )
-    def _rewrite_det_idb(self, det_idb, holds):
+    def _rewrite_det_idb(self, det_idb, holds, stored):
         """Xrewrite det_idb against ontology constraints, LRU-cached per instance.
-
         Only the constraints whose antecedent can hold, from their
-        predicates ``holds`` with facts or rules, are used.
+        predicates ``holds`` with facts or rules, are used. ``stored`` are
+        the predicates with facts, which the chased constraints cannot
+        derive into (see ``chase_rules``).
+
+        Returns the rewriting, the copies of ``chase_rules``, and the
+        warning of its cut, if any, and the heads of the cut rewriting,
+        cached with it so that every query using it warns.
 
         Only the Xrewrite step is cached. The connector_rules scan that follows
         in _solve_deterministic_stratum accesses live program_ir and is NOT
         cached, so EDB added after load_ontology() remains visible.
-        Cache is invalidated by load_ontology() on each call.
+        Cache is invalidated when the constraints change (an ontology is
+        loaded, a scope is popped).
         """
-        return self._rewrite_program_with_ontology(det_idb, holds)
+        return self._rewrite_program_with_ontology(det_idb, holds, stored)
 
-    @instance_lru_cache(key_fn=lambda holds: holds, maxsize=4)
+    @instance_lru_cache(
+        key_fn=lambda holds: holds, maxsize=4, valid_while=_constraints_of
+    )
     def _constraints_that_can_hold(self, holds):
         return constraints_that_can_hold(
             self.program_ir.get_constraints(), holds
         )
 
-    @instance_lru_cache(key_fn=lambda holds: holds, maxsize=4)
+    @instance_lru_cache(
+        key_fn=lambda holds: (holds, config.getint(
+            "ONTOLOGIES", "max_rewritings"
+        )),
+        maxsize=4, valid_while=_constraints_of
+    )
     def _projecting_rewritings(self, holds):
         """The rewritings of the projecting constraints that can hold, the
-        same for every query, which can have values, and the predicates
-        with values with them."""
+        same for every query, which can have values, the predicates
+        with values with them, and the warning if they were cut."""
         constraints = self._constraints_that_can_hold(holds)
-        rules, valued, _ = valued_rules(constraints, holds, OntologyRewriter(
+        rewriter = OntologyRewriter(
             Union(projecting_rules(constraints)), constraints, chased=True
-        ).Xrewrite())
-        return tuple(rules), frozenset(valued)
+        )
+        rules, valued, _ = valued_rules(
+            constraints, holds, rewriter.Xrewrite()
+        )
+        return tuple(rules), frozenset(valued), rewriter.cut_warning
 
-    def _rewrite_program_with_ontology(self, deterministic_program, holds):
+    @staticmethod
+    def _unify_variable_equalities(rule):
+        """``rule`` with the variables it equates unified, as XRewrite takes
+        an equality for an occurrence of its variables; a rule equating a
+        variable to a constant is kept, as equating it to two constants
+        unifies to a ⊥ body, which XRewrite cannot read."""
+        if any(
+            is_symb_to_const_equality(predicate)
+            for predicate in extract_logic_predicates(rule.antecedent)
+        ):
+            return rule
+        return UnifyVariableEqualities().walk(rule)
+
+    def _rewrite_program_with_ontology(
+        self, deterministic_program, holds, stored
+    ):
         """Xrewrite with the constraints that can hold, those without
-        existential variables only on values they introduce; the chase
-        applies the latter, as rules, to the named values, with the
-        rewritings of those that project a variable out."""
+        existential variables only on values they introduce, after unifying
+        the variables that the rules equate; the chase applies the latter,
+        as rules, to the named values, with the rewritings of those that
+        project a variable out. Returns the rewriting, the copies of
+        ``chase_rules``, the warning of the cut, if any, and the heads of the
+        cut rewriting."""
         constraints = self._constraints_that_can_hold(holds)
-        rewrite = OntologyRewriter(
+        carries = {}
+        rewriter = OntologyRewriter(
             Union(sum((
-                _split_aggregation(rule, constraints)
-                for rule in deterministic_program.formulas
+                _split_aggregation(
+                    self._unify_variable_equalities(rule), constraints,
+                    carries
+                )
+                for written in deterministic_program.formulas
+                # a probabilistic query is the only rule of its predicate
+                for rule in (
+                    TranslateProbabilisticQueryMixin.probability_apart(written)
+                    if written.consequent.functor in constraints
+                    and is_within_language_prob_query(written) else (written,)
+                )
             ), ())),
-            constraints, chased=True, holds=holds,
-        ).Xrewrite()
-        projecting, valued = self._projecting_rewritings(holds)
-        return Union(chase_rules(
-            constraints, valued, tuple(rewrite) + projecting,
-            self.program_ir.extensional_database(),
-        ))
+            constraints, chased=True, holds=holds, carries=carries,
+        )
+        rewrite = rewriter.Xrewrite()
+        if deterministic_program._symbols & random_predicate_symbols(
+            self.program_ir
+        ):
+            # the time of a probability can grow fast with its event's rules;
+            # those of the program stay, to be checked
+            rewrite = {
+                *rewriter.query.formulas, *rewriter.without_contained(rewrite)
+            }
+        projecting, valued, projecting_cut = self._projecting_rewritings(holds)
+        cut_heads = set()
+        if rewriter.cut_warning:
+            cut_heads |= {r.consequent.functor for r in rewriter.query.formulas}
+        if projecting_cut:
+            cut_heads |= {
+                r.consequent.functor for r in projecting_rules(constraints)
+            }
+        rules, copies = chase_rules(
+            constraints, valued, tuple(rewrite) + projecting, stored
+        )
+        return (
+            Union(_without_unbound(rules, carries)), copies,
+            rewriter.cut_warning or projecting_cut, frozenset(cut_heads),
+        )
 
     def add_probabilistic_facts_from_tuples(
         self,
@@ -1654,7 +2294,8 @@ class NeurolangPDL(QueryBuilderDatalog):
         n: int = 1000,
         scheme: str = "bayesian",
         seed: int = 0,
-    ) -> fe.Symbol:
+        size: Optional[int] = None,
+    ) -> Optional[fe.Symbol]:
         """
         Add *n* replicates of the probabilistic choice *choice*, resampling
         its outcomes, for confidence intervals on the probabilities over it
@@ -1676,15 +2317,25 @@ class NeurolangPDL(QueryBuilderDatalog):
             number of replicates, at least 1, by default 1000.
         scheme : str, optional
             ``"bayesian"`` (Dirichlet weights, the Bayesian bootstrap),
-            ``"multinomial"`` (the classical bootstrap) or ``"poisson"``,
-            by default ``"bayesian"``.
+            ``"multinomial"`` (the classical bootstrap), ``"poisson"`` or
+            ``"subsample"`` (``size`` outcomes drawn without replacement,
+            the others weighted 0: the permutation null of a set of
+            ``size`` outcomes), by default ``"bayesian"``.
         seed : int, optional
             seed of the random draws, by default 0.
+        size : int, optional
+            number of outcomes of a subsample, between 1 and the number of
+            outcomes of the choice; only for the ``"subsample"`` scheme.
+            Without one, the resampling is a template, whose options are
+            kept in :attr:`resampling_options` and whose relation is
+            drawn by ``RESAMPLE[name, size]``.  Each size kept is an
+            ``n × N`` relation (``N`` the number of outcomes of the
+            choice), which stays for the life of the engine.
 
         Returns
         -------
-        fe.Symbol
-            the resampling relation.
+        fe.Symbol or None
+            the resampling relation, None for a template.
 
         Examples
         --------
@@ -1706,19 +2357,36 @@ class NeurolangPDL(QueryBuilderDatalog):
             raise ValueError(f"{choice} is not a probabilistic choice")
         if n < 1:
             raise ValueError(f"A resampling needs replicates, not n={n}")
+        options = {"choice": choice, "n": n, "scheme": scheme, "seed": seed}
+        # Whatever its new scheme, a redeclaration drops the sizes drawn
+        # for the old template.
+        for sized in [
+            k for k in self.resamplings if k.startswith(f"{name}[")
+        ]:
+            del self.resamplings[sized]
+            del self.resampling_options[sized]
+            self._resampled_versions.pop(sized, None)
+        self._resampled_versions.pop(name, None)
+        if scheme == "subsample" and size is None:
+            self.resamplings.pop(name, None)
+            self.resampling_options[name] = options
+            return None
         rows = choices[choice_symbol].value.as_pandas_dataframe()
 
         def compute():
-            return resampling_relation(rows, n, scheme, seed)
+            return resampling_relation(rows, n, scheme, seed, size)
 
         # The replicates follow from the choice and the draws only: a
         # program may keep them (``derived_tables``, an engine's build), as
         # it keeps the pairs of a Euclidean bound.
         derived = getattr(self.program_ir, "derived_tables", None)
         relation = compute() if derived is None else derived(
-            "resampling", [rows], (n, scheme, seed), compute
+            "resampling", [rows],
+            (n, scheme, seed) if size is None else (n, scheme, seed, size),
+            compute,
         )
         symbol = self.add_tuple_set(relation, name=name)
+        self.resampling_options[name] = options
         self.resamplings[name] = choice_symbol, relation_sums(relation, n)
         return symbol
 
@@ -1727,9 +2395,30 @@ class NeurolangPDL(QueryBuilderDatalog):
         adding the rewritten rules they depend on to the program."""
         programs = {}
 
-        def resampled_predicate(name, functor):
-            if name.name not in self.resamplings:
+        def resampled_predicate(name, functor, size=None):
+            if name.name not in self.resampling_options:
                 raise ValueError(f"{name.name} is not a resampling")
+            options = self.resampling_options[name.name]
+            if size is not None:
+                if options["scheme"] != "subsample":
+                    raise ValueError(
+                        f"RESAMPLE[{name.name}, {size.value}]: a size is "
+                        f"for a subsample, not for {options['scheme']!r}"
+                    )
+                sized = f"{name.name}[{size.value}]"
+                if (
+                    sized not in self.resamplings
+                    or ir.Symbol(sized) not in self.program_ir.symbol_table
+                ):
+                    self.add_resampling(
+                        sized, **{**options, "size": size.value}
+                    )
+                name = ir.Symbol(sized)
+            elif name.name not in self.resamplings:
+                raise ValueError(
+                    f"{name.name} is a template of subsamples: it needs a "
+                    f"size, as RESAMPLE[{name.name}, n_T]"
+                )
             if name not in programs:
                 choice, sums = self.resamplings[name.name]
                 arity = len(
@@ -1759,13 +2448,13 @@ class NeurolangPDL(QueryBuilderDatalog):
         """
         The expected value *result* of *function* summed over the answers
         of the probabilistic *event*, as a conjunct of a rule's body:
-        ``EXPECT[function | event // known] = result`` of the Datalog
+        ``EXPECT[function; event // known] = result`` of the Datalog
         syntax, ``EXPECT_NORM`` when *normalised*.
 
         The variables of *event* that occur elsewhere in the rule, in its
-        head or in another atom, are grouped, one expectation per group;
-        the others are summed. Unlike the text form, the head is the one
-        written: *result* does not join it.
+        head or free in another conjunct, are grouped, one expectation per
+        group; the others are summed. *result* is a column only if the head
+        lists it.
 
         Parameters
         ----------
@@ -1856,7 +2545,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         """
         The probability *result* that the number of values of *variable*
         for which *event* holds compares (``">="``, ``"<"``...) to
-        *threshold*: ``PROB[COUNT(variable) comparison threshold | event //
+        *threshold*: ``PROB[COUNT(variable; event) comparison threshold //
         known] = result`` of the Datalog syntax.
 
         Examples
@@ -1966,6 +2655,90 @@ class NeurolangPDL(QueryBuilderDatalog):
         )
         return fe.Symbol(self, name)
 
+    def k_fold_assign(
+        self,
+        iterable: Iterable[Tuple[Any, ...]],
+        k: int = 10,
+        shuffle: bool = True,
+        seed: Optional[int] = None,
+        name: Optional[str] = None,
+    ) -> Tuple[fe.Symbol, fe.Symbol]:
+        """
+        Assign the tuples of ``iterable`` to ``k`` cross-validation folds.
+
+        Each distinct tuple is put in exactly one fold, and the sizes of
+        the folds differ by at most one. Two deterministic relations are
+        added: ``{name}_assign``, holding each tuple with its fold id
+        appended, and ``{name}_fold_id``, holding the fold ids
+        ``0, ..., k - 1``. Since the fold is just another column, the
+        training and test sets of all folds are obtained in a single
+        query, without looping over folds:
+
+        >>> assign, fold_id = nl.k_fold_assign(studies, k=5, seed=0)
+        >>> with nl.scope as e:
+        ...     e.train[e.f, e.s] = (
+        ...         fold_id[e.f] & assign[e.s, e.g] & (e.g != e.f)
+        ...     )
+        ...     e.test[e.f, e.s] = assign[e.s, e.f]
+
+        Parameters
+        ----------
+        iterable : Iterable[Tuple[Any, ...]]
+            tuples to assign to folds, as for ``add_tuple_set``.
+            Repeated tuples are assigned once.
+        k : int, optional
+            number of folds, between 2 and the number of distinct tuples,
+            by default 10.
+        shuffle : bool, optional
+            whether to shuffle the tuples before assigning them to folds,
+            by default True. Otherwise tuples are assigned to folds in a
+            round-robin fashion, in the order of ``iterable``.
+        seed : Optional[int], optional
+            seed of the shuffle. The same tuples and seed always give the
+            same folds, whatever the order of ``iterable``.
+            By default None, which gives different folds on each call.
+        name : Optional[str], optional
+            prefix of the names of the two relations, by default None,
+            in which case a unique name is generated.
+
+        Returns
+        -------
+        Tuple[fe.Symbol, fe.Symbol]
+            the symbols of the ``{name}_assign`` and ``{name}_fold_id``
+            relations.
+
+        Raises
+        ------
+        ValueError
+            if ``k`` is less than 2 or more than the number of tuples.
+
+        """
+        if name is None:
+            name = str(uuid1())
+        if isinstance(iterable, pd.DataFrame):
+            iterable = iterable.itertuples(index=False, name=None)
+        items = list(dict.fromkeys(
+            tuple(item) if isinstance(item, (tuple, list)) else (item,)
+            for item in iterable
+        ))
+        if not 2 <= k <= len(items):
+            raise ValueError(
+                f"k={k} must be between 2 and the number of tuples, "
+                f"{len(items)}"
+            )
+        if shuffle:
+            items.sort()
+            random.Random(seed).shuffle(items)
+        assign = self.add_tuple_set(
+            [item + (i % k,) for i, item in enumerate(items)],
+            name=f"{name}_assign",
+        )
+        fold_id = self.add_tuple_set(
+            [(i,) for i in range(k)], name=f"{name}_fold_id"
+        )
+        return assign, fold_id
+
+
 
 def _prob_query(atoms):
     """
@@ -2005,26 +2778,59 @@ def _has_probability(head) -> bool:
     )
 
 
-def _split_aggregation(rule, constraints):
-    """``H(count(x)) :- B`` as ``H(count(x)) :- b(x)`` and ``b(x) :- B``
-    when ``B`` has a predicate the ``constraints`` derive: the aggregate is
-    then over the union of the rewritings of ``B``."""
-    if not is_aggregation_rule(rule) or not any(
+def _split_aggregation(rule, constraints, carries):
+    """``H(sum(x)) :- B`` (or a within-language ``H(x, PROB(x)) :- B``)
+    as ``H(sum(x)) :- b(x, y)`` and ``b(x, y) :- B`` when ``B`` has a
+    predicate the ``constraints`` derive: the aggregate is then over the
+    union of the rewritings of ``B``. It reads a value per binding of the
+    variables ``y`` that ``H`` lacks: ``carries`` gets the number of the
+    others, ``x``. A probability needs no ``y``, nor an aggregate that
+    ignores repeated values."""
+    if not (
+        is_aggregation_rule(rule) or is_within_language_prob_query(rule)
+    ) or not any(
         getattr(atom.functor, "name", None) in constraints
         for atom in extract_logic_atoms(rule.antecedent)
     ):
         return (rule,)
+    variables = extract_logic_free_variables(rule.antecedent)
+    in_head = variables & rule.consequent._symbols
     body = ir.Symbol.fresh()(*sorted(
-        extract_logic_free_variables(rule.antecedent)
-        & rule.consequent._symbols, key=lambda symbol: symbol.name
+        variables if reads_repeated_values(rule) else in_head,
+        key=lambda symbol: (symbol not in in_head, symbol.name)
     ))
+    carries[body.functor] = len(in_head)
     return (
         Implication(rule.consequent, body),
         Implication(body, rule.antecedent),
     )
 
 
-def _only_constraints(entry):
+def _without_unbound(rules, carries):
+    """The ``rules`` without the arguments of the predicates of ``carries``
+    that a rule of theirs does not bind: an unnamed value there."""
+    unbound = {
+        (rule.consequent.functor, i) for rule in rules
+        if rule.consequent.functor in carries
+        for i, arg in enumerate(rule.consequent.args)
+        if not arg._symbols <= extract_logic_free_variables(rule.antecedent)
+    }
+
+    def bound(atom):
+        if getattr(atom, "functor", None) not in carries:
+            return atom
+        return atom.functor(*(
+            arg for i, arg in enumerate(atom.args)
+            if (atom.functor, i) not in unbound
+        ))
+
+    return tuple(
+        rule.apply(bound(rule.consequent), bound(rule.antecedent))
+        for rule in rules
+    )
+
+
+def only_constraints(entry):
     """Whether the symbol-table ``entry`` is a union of constraints only."""
     return isinstance(entry, Union) and all(
         isinstance(rule, RightImplication) for rule in entry.formulas
@@ -2046,9 +2852,13 @@ def _solved_as_query_rule(head, symbol_entry) -> bool:
 
 def _computes_terms(head) -> bool:
     """Whether the query's *head* computes a term other than a probability,
-    such as the aggregate ``count(s)``."""
-    return isinstance(head, tuple) and any(
-        isinstance(h.expression, ir.FunctionApplication)
-        and h.expression.functor != PROB
-        for h in head
+    such as the aggregate ``count(s)``, or has a constant or a repeated
+    variable."""
+    return isinstance(head, tuple) and (
+        len({h.expression for h in head}) < len(head) or any(
+            isinstance(h.expression, ir.Constant)
+            or isinstance(h.expression, ir.FunctionApplication)
+            and h.expression.functor != PROB
+            for h in head
+        )
     )

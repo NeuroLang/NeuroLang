@@ -46,8 +46,6 @@ MOVED = {
     "utils.sort_hints": "neurolang_apps",
     "utils.predicate_catalog": "neurolang_apps",
     "utils.query_highlight": "neurolang_apps",
-    "utils.squall_completion": "neurolang_apps",
-    "utils.squall_sorts": "neurolang_apps",
 }
 
 PREFIX = "neurolang."

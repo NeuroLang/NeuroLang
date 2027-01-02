@@ -5,11 +5,11 @@ predicates and related constructs without executing through the solver.
 """
 
 import operator
-from itertools import chain
+from operator import eq
 
 import pytest
 
-from lark import Tree, Token
+from lark import Token
 
 from nl_core.datalog import Conjunction, Fact, Implication, Union
 from nl_core.datalog.expressions import AggregationApplication
@@ -18,20 +18,31 @@ from nl_expr.exceptions import (
     UnexpectedCharactersError,
     UnexpectedTokenError,
 )
+from nl_expr.expression_pattern_matching import add_match
+from nl_expr.expression_walker import (
+    ExpressionWalker,
+    PatternWalker,
+    ReplaceExpressionWalker,
+)
 from nl_expr.expressions import (
     Command,
     Constant,
     FunctionApplication,
     Lambda,
+    ParametricTypeClassMeta,
     Query,
     Statement,
     Symbol,
 )
-from neurolang.frontend.datalog.tests.test_squall_parser import (
-    ConditionAwareLogicWeakEquivalence,
-    EQ,
+from nl_expr.type_system import get_generic_type, is_leq_informative
+from nl_expr.logic import (
+    TRUE,
+    ExistentialPredicate,
+    LogicOperator,
+    Negation,
+    NaryLogicOperator,
+    UniversalPredicate,
 )
-from nl_expr.logic import TRUE, ExistentialPredicate, Negation
 from nl_core.probabilistic.expressions import (
     Condition,
     PROB,
@@ -40,6 +51,7 @@ from nl_core.probabilistic.expressions import (
     RelativeRisk,
 )
 
+from ..keywords import COUNT
 from ..sugar import TranslateProbability
 from ..standard_syntax import (
     DatalogTransformer,
@@ -47,6 +59,135 @@ from ..standard_syntax import (
     parse_rules,
     parser,
 )
+from ..syntax_preprocessing import probabilities_as_rules
+
+
+EQ = Constant(eq)
+
+
+class LogicWeakEquivalence(ExpressionWalker):
+    @add_match(EQ(UniversalPredicate, UniversalPredicate))
+    def eq_universal_predicates(self, expression):
+        left, right = expression.args
+        if left.head != right.head:
+            new_head = Symbol.fresh()
+            rew = ReplaceExpressionWalker(
+                {left.head: new_head, right.head: new_head}
+            )
+            left = rew.walk(left)
+            right = rew.walk(right)
+
+        return self.walk(EQ(left.body, right.body))
+
+    @add_match(EQ(ExistentialPredicate, ExistentialPredicate))
+    def eq_existential_predicates(self, expression):
+        return self.eq_universal_predicates(expression)
+
+    @add_match(
+        EQ(NaryLogicOperator, NaryLogicOperator),
+        lambda exp: (
+            len(exp.args[0].formulas) == len(exp.args[1].formulas) and
+            type(exp.args[0]) == type(exp.args[1])
+        )
+    )
+    def n_ary_sort(self, expression):
+        left, right = expression.args
+
+        return all(
+            self.walk(EQ(a1, a2))
+            for a1, a2 in zip(
+                sorted(left.formulas, key=repr),
+                sorted(right.formulas, key=repr)
+            )
+        )
+
+    @add_match(EQ(LogicOperator, LogicOperator))
+    def eq_logic_operator(self, expression):
+        left, right = expression.args
+        for l, r in zip(left.unapply(), right.unapply()):
+            if isinstance(l, tuple) and isinstance(r, tuple):
+                return (
+                    (len(l) == len(r)) and
+                    all(
+                        self.walk(EQ(ll, rr))
+                        for ll, rr in zip(l, r)
+                    )
+                )
+            else:
+                return self.walk(EQ(l, r))
+
+    @add_match(EQ(..., ...))
+    def eq_expression(self, expression):
+        left, right = expression.args
+        if type(left) is not type(right):
+            # Unify Unknown/Any across parameterized types
+            lt = type(left)
+            rt = type(right)
+            if not (
+                isinstance(lt, ParametricTypeClassMeta) and
+                isinstance(rt, ParametricTypeClassMeta)
+            ):
+                return False
+            left_root = get_generic_type(lt)
+            right_root = get_generic_type(rt)
+            if not (
+                left_root is right_root and
+                (
+                    is_leq_informative(left.type, right.type) or
+                    is_leq_informative(right.type, left.type)
+                )
+            ):
+                return False
+        return left.unapply() == right.unapply()
+
+
+class ConditionAwareEqMixin(PatternWalker):
+    """Extend LogicWeakEquivalence with Condition comparison and fix
+    LogicOperator iteration to walk all children instead of early-returning
+    after the first child."""
+
+    @add_match(EQ(Condition, Condition))
+    def eq_condition(self, expression):
+        left, right = expression.args
+        return (
+            self.walk(EQ(left.conditioned, right.conditioned)) and
+            self.walk(EQ(left.conditioning, right.conditioning))
+        )
+
+    @add_match(EQ(NaryLogicOperator, NaryLogicOperator))
+    def eq_nary_logic_operator(self, expression):
+        left, right = expression.args
+        if len(left.formulas) != len(right.formulas) or type(left) is not type(right):
+            return False
+        return all(
+            self.walk(EQ(a1, a2))
+            for a1, a2 in zip(
+                sorted(left.formulas, key=repr),
+                sorted(right.formulas, key=repr)
+            )
+        )
+
+    @add_match(EQ(LogicOperator, LogicOperator))
+    def eq_logic_operator(self, expression):
+        left, right = expression.args
+        results = []
+        for lv, rv in zip(left.unapply(), right.unapply()):
+            if isinstance(lv, tuple) and isinstance(rv, tuple):
+                if len(lv) != len(rv):
+                    return False
+                results.append(all(
+                    self.walk(EQ(lvv, rvv))
+                    for lvv, rvv in zip(lv, rv)
+                ))
+            else:
+                results.append(self.walk(EQ(lv, rv)))
+        return all(results)
+
+
+class ConditionAwareLogicWeakEquivalence(
+    ConditionAwareEqMixin, LogicWeakEquivalence
+):
+    pass
 
 
 def normalize_fresh(expr, _mapping=None, _counter=None):
@@ -164,16 +305,18 @@ y_ = Symbol("y")
 z_ = Symbol("z")
 
 
-def _parse(code):
+def parse_translated(code):
     """The program, its PROB and MARG translated into rules as the engine
     translates them."""
-    walked = (
-        TranslateProbability().walk(formula)
-        for formula in parser(code).formulas
-    )
-    return Union(tuple(chain.from_iterable(
-        rules if isinstance(rules, tuple) else (rules,) for rules in walked
-    )))
+    formulas = []
+    for formula in probabilities_as_rules(parser(code), {}).formulas:
+        if isinstance(formula, Implication):
+            formula = TranslateProbability({}).walk(formula)
+        formulas.extend(formula if isinstance(formula, tuple) else [formula])
+    return Union(tuple(formulas))
+
+
+_parse = parse_translated
 
 
 def test_marg_single_predicate():
@@ -283,48 +426,6 @@ def test_prob_head_rule_simple():
     assert isinstance(list(result.formulas)[0], Implication)
 
     expected = Union((Implication(p_(x_, PROB(x_)), Conjunction((q_(x_),))),))
-    assert weak_eq(result, expected)
-
-
-def test_prob_head_rule_conditional():
-    """PROB[pred // cond] :- body — conditional prob head rule."""
-    result = _parse("PROB[p(x) // r(x, s)] :- q(s).")
-
-    expected = Union(
-        (Implication(p_(x_, PROB(x_)), Condition(p_(x_), Conjunction((r_(x_, s_),)))),)
-    )
-    assert weak_eq(result, expected)
-
-
-def test_marg_head_rule_simple():
-    """MARG[pred] :- body — simple marg head rule."""
-    result = _parse("MARG[p(x)] :- q(x).")
-    assert isinstance(list(result.formulas)[0], Implication)
-
-    expected = Union((Implication(Conjunction((p_(x_, PROB(x_)),)), Conjunction((q_(x_),))),))
-    assert weak_eq(result, expected)
-
-
-def test_marg_head_rule_conditional():
-    """MARG[pred // cond] :- body — conditional marg head rule."""
-    result = _parse("MARG[p(x) // r(x, s)] :- q(s).")
-
-    expected = Union(
-        (
-            Implication(
-                p_(x_, PROB(x_)),
-                Condition(Conjunction((p_(x_),)), Conjunction((r_(x_, s_),))),
-            ),
-        )
-    )
-    assert weak_eq(result, expected)
-
-
-def test_succ_head_rule():
-    """SUCC[...] :- body — no-op (returns Union wrapping Constant(True))."""
-    result = _parse("SUCC[p(x)] :- q(x).")
-
-    expected = Union((Constant(True),))
     assert weak_eq(result, expected)
 
 
@@ -1265,6 +1366,20 @@ def test_prob_and_marg_are_probability_nodes_at_parse_time():
     assert relative_risk.given == Conjunction((Symbol("c")(x_),))
 
 
+@pytest.mark.parametrize("text, known", [
+    ("", TRUE),
+    (" // c(x)", Conjunction((Symbol("c")(x_),))),
+    (" // COUNT(x; b(x)) < 3", Condition(
+        Constant(operator.lt)(COUNT(x_), Constant(3)),
+        Conjunction((Symbol("b")(x_),)),
+    )),
+])
+def test_prob_of_a_count_node(text, known):
+    """What is known is an event or the comparison of the count of one."""
+    rule = parser(f"q(p) :- PROB[COUNT(x; b(x)) >= 2{text}] = p")
+    assert rule.formulas[0].antecedent.formulas[0].known == known
+
+
 def test_direct_transformer_minus_op_single():
     """Direct call to minus_op with single int covers non-Expression."""
     t = DatalogTransformer()
@@ -1351,19 +1466,6 @@ def test_direct_transformer_tuple_literal_symbol():
     assert result is not None
 
 
-def test_direct_transformer_existential_multiple():
-    """existential_predicate with multiple predicates covers line 664."""
-    t = DatalogTransformer()
-    x = Symbol("x")
-    p1 = FunctionApplication(Symbol("p"), (x,))
-    p2 = FunctionApplication(Symbol("q"), (x,))
-    # Simulate Lark tree for existential_body with multiple predicates
-    body = Tree("existential_body", [(x,), Token("SUCH_THAT_WORD", "st"), p1, p2])
-    ast = [Tree("exists", [Token("EXISTS_WORD", "exists")]), body]
-    result = t.existential_predicate(ast)
-    assert result is not None
-
-
 def test_direct_transformer_default():
     """Direct call to _default returns its input."""
     t = DatalogTransformer()
@@ -1426,50 +1528,6 @@ def test_start_single_expression():
     result = _parse("P().")
     assert isinstance(result, Union)
     assert len(result.formulas) == 1
-
-
-def test_add_prob_arg_to_predicate_non_fa():
-    """_add_prob_arg_to_predicate with a non-FunctionApplication returns it
-    unchanged (line 321)."""
-    constant = Constant(True)
-    result = DatalogTransformer._add_prob_arg_to_predicate(
-        constant, (Symbol("x"),)
-    )
-    assert result is constant
-
-
-def test_add_prob_arg_to_conjunction_fa():
-    """_add_prob_arg_to_conjunction with a plain FunctionApplication (not
-    Conjunction) hits lines 367-369."""
-    pred = Symbol("P")(Symbol("x"))
-    prob_vars = (Symbol("x"),)
-    result = DatalogTransformer._add_prob_arg_to_conjunction(
-        pred, prob_vars, unwrap=False
-    )
-    assert isinstance(result, FunctionApplication)
-    assert result.args[-1].functor == PROB
-
-
-def test_add_prob_arg_to_conjunction_unwrap_single():
-    """_add_prob_arg_to_conjunction with unwrap=True and single-element
-    Conjunction returns the augmented atom directly (line 364-365)."""
-    conj = Conjunction((Symbol("P")(Symbol("x")),))
-    prob_vars = (Symbol("x"),)
-    result = DatalogTransformer._add_prob_arg_to_conjunction(
-        conj, prob_vars, unwrap=True
-    )
-    assert isinstance(result, FunctionApplication)
-    assert not isinstance(result, Conjunction)
-
-
-def test_add_prob_arg_to_conjunction_non_fa_non_conj():
-    """_add_prob_arg_to_conjunction with neither FunctionApplication nor
-    Conjunction returns it unchanged (line 369)."""
-    constant = Constant(True)
-    result = DatalogTransformer._add_prob_arg_to_conjunction(
-        constant, (Symbol("x"),), unwrap=False
-    )
-    assert result is constant
 
 
 def test_prob_body_rule_prob_marker():
@@ -1556,13 +1614,6 @@ def test_constraint_transformation():
     assert isinstance(result, RightImplication)
 
 
-def test_succ_head_rule_transformation():
-    """succ_head_rule returns Constant(True) (line 373)."""
-    result = _parse("SUCC[foo] :- Q(x).")
-    assert isinstance(result, Union)
-    assert result.formulas[0] == Constant(True)
-
-
 def test_conjunction_discard_succ_marker():
     """conjunction transformer discards SUCC markers (line 837-839)."""
     from lark import Tree, Token
@@ -1603,7 +1654,7 @@ def test_an_event_that_cannot_be_classified_is_refused():
         Conjunction((Probability(Symbol("event"), TRUE, Symbol("p")),)),
     )
     with pytest.raises(NeuroLangFrontendException, match="event"):
-        TranslateProbability().walk(rule)
+        TranslateProbability({}).walk(rule)
 
 
 @pytest.mark.parametrize("keyword", ["PROB", "MARG"])

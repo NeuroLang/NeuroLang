@@ -12,11 +12,9 @@ from nl_core.datalog.aggregation import (
 )
 from nl_core.datalog.negation import DatalogProgramNegationMixin
 from nl_expr.expression_walker import ExpressionBasicEvaluator
-from nl_core.datalog.horn_clauses import Fol2DatalogMixin
 from ..region_solver import RegionSolver
 from ..regions import ExplicitVBR, ExplicitVBROverlay
 from ..utils.data_manipulation import parse_region_label_map
-from .datalog.squall import StripDimensionTypePredicatesMixin
 from .datalog.sugar import (
     RefuseExpectationMixin,
     TranslateSSugarToSelectByColumn,
@@ -27,6 +25,8 @@ from .datalog.sugar.spatial import (
     TranslateEuclideanDistanceBoundMatrixMixin,
     TranslateRegionDestroy,
 )
+from .datalog.sugar.tuples import DesugarTuplesMixin
+from .datalog.syntax_preprocessing import ProbFol2DatalogMixin
 from .type_resolution import TypeResolutionMixin
 from ..commands import CommandsMixin
 from .frontend_extensions import NumpyFunctionsMixin
@@ -80,15 +80,15 @@ class NeurolangDL(QueryBuilderDatalog):
 
 class RegionFrontendDatalogSolver(
     RefuseExpectationMixin,
+    DesugarTuplesMixin,
     TranslateToLogicWithAggregation,
-    StripDimensionTypePredicatesMixin,
     TranslateSSugarToSelectByColumn,
     TranslateSelectByFirstColumn,
     TranslateHeadConstantsToEqualities,
     TranslateEuclideanDistanceBoundMatrixMixin,
     TypeResolutionMixin,
     TranslateRegionDestroy,
-    Fol2DatalogMixin,
+    ProbFol2DatalogMixin,
     RegionSolver,
     CommandsMixin,
     NumpyFunctionsMixin,

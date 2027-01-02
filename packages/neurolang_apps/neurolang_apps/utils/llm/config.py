@@ -72,7 +72,7 @@ APIS = ("openai", "anthropic", "command", "claude-code")
 MULTI_USER_ENV = "NEUROLANG_REPL_USERS"
 TOOL_CALLING = ("text", "native")
 STRATEGIES = ("react", "icl")
-LANGUAGES = ("auto", "squall", "datalog")
+LANGUAGES = ("auto", "datalog")
 # How hard the model thinks (``effort`` of a provider): the levels of the
 # Anthropic API and of Claude Code. The servers speaking the OpenAI API
 # differ in which they take (OpenAI's first three; a Qwen behind a LiteLLM
@@ -145,10 +145,9 @@ class AssistantConfig:
 
     *strategy* is ``react`` (an agent exploring the engine with tools)
     or ``icl`` (a few-shot prompt, then validation and repair).
-    *language* is ``auto`` (the language of the REPL), ``squall`` or
-    ``datalog``. *samples* above 1 generate several candidates and
-    keep the one most of them agree on (self-consistency); without a
-    majority, more than half of them giving the same rows, or when none
+    *language* is ``auto`` or ``datalog``. *samples* above 1 generate
+    several candidates and keep the one most of them agree on
+    (self-consistency); without a majority, more than half of them giving the same rows, or when none
     is valid, the provider *fallback_provider* (a name in the file),
     if any, answers instead.
     *query_timeout* and *query_memory_mb* stop a query the agent runs
@@ -159,7 +158,19 @@ class AssistantConfig:
     of final answers of the ReAct agent that its verification may reject:
     each final answer is translated back into English, without the
     question, and the model judges whether that answers the question; 0
-    turns the verification off.
+    turns the verification off. Those two requests go to the provider
+    *verify_provider* (a name in the file), if any, else to the agent's:
+    a smaller model checks faster than the one writing the query.
+    *label_predicates* name the relations (entity, label) of the labels
+    of the entities: a query naming a labelled entity by its identifier
+    or IRI gets a note, to name it with its label, which its reader can
+    check (only stored relations are read). *max_calls* is the most
+    requests to the model of one question, all included; none for no
+    limit. A question reaching it fails with its usage counted; the
+    verification and the comments of rules, which it also stops, are
+    skipped as for any other failure of the model. The turns of the
+    provider Claude Code are bounded by *max_steps* only (they still
+    count in the log, so in *monthly_calls*).
     """
 
     # Their defaults are those of defaults.yaml.
@@ -170,6 +181,7 @@ class AssistantConfig:
     few_shot_k: int = _ASSISTANT["few_shot_k"]
     samples: int = _ASSISTANT["samples"]
     fallback_provider: Optional[ProviderConfig] = None
+    verify_provider: Optional[ProviderConfig] = None
     temperature: float = _ASSISTANT["temperature"]
     timeout: float = _ASSISTANT["timeout"]
     preview_rows: int = _ASSISTANT["preview_rows"]
@@ -177,6 +189,10 @@ class AssistantConfig:
     query_memory_mb: float = _ASSISTANT["query_memory_mb"]
     verify_rounds: int = _ASSISTANT["verify_rounds"]
     comment_rules: bool = _ASSISTANT["comment_rules"]
+    label_predicates: list = field(
+        default_factory=lambda: list(_ASSISTANT["label_predicates"])
+    )
+    max_calls: Optional[int] = _ASSISTANT["max_calls"]
 
 
 @dataclass(frozen=True)
@@ -227,6 +243,12 @@ def config_path(path=None) -> Path:
     if user.exists():
         return user
     return EXAMPLE_CONFIG
+
+
+def ratings_path() -> Path:
+    """Return the file keeping the ratings of the answers that are not
+    shared, beside the user's configuration file."""
+    return USER_CONFIG.expanduser().with_name(DEFAULTS["ratings"]["file"])
 
 
 def _check_choice(value, choices, what: str):
@@ -314,7 +336,18 @@ def _check_claude_code(provider: ProviderConfig) -> None:
         )
 
 
-def _assistant(entry) -> AssistantConfig:
+def calls_of(calls) -> int:
+    """Return the number of *calls* to a model, a whole number above 0."""
+    number = calls
+    if isinstance(calls, float) and calls.is_integer():
+        number = int(calls)
+    if isinstance(number, bool) or not isinstance(number, int) \
+            or number < 1:
+        raise ValueError("is a whole number of calls, above 0")
+    return number
+
+
+def assistant(entry) -> AssistantConfig:
     """Return the assistant settings of the YAML mapping *entry*."""
     entry = entry or {}
     known = {f.name for f in fields(AssistantConfig)}
@@ -323,10 +356,15 @@ def _assistant(entry) -> AssistantConfig:
         raise LLMConfigError(
             f"Unknown assistant settings: {', '.join(unknown)}."
         )
-    assistant = AssistantConfig(**entry)
-    _check_choice(assistant.strategy, STRATEGIES, "strategy")
-    _check_choice(assistant.language, LANGUAGES, "language")
-    return assistant
+    settings = AssistantConfig(**entry)
+    _check_choice(settings.strategy, STRATEGIES, "strategy")
+    _check_choice(settings.language, LANGUAGES, "language")
+    if settings.max_calls is not None:
+        try:
+            settings.max_calls = calls_of(settings.max_calls)
+        except ValueError as error:
+            raise LLMConfigError(f"max_calls {error}.") from None
+    return settings
 
 
 def parse_config(data: dict, path: Optional[Path] = None) -> LLMConfig:
@@ -345,9 +383,13 @@ def parse_config(data: dict, path: Optional[Path] = None) -> LLMConfig:
     except TypeError as exc:
         raise LLMConfigError(f"Invalid feedback settings: {exc}.") from exc
     config = LLMConfig(
-        providers, default, _assistant(data.get("assistant")), path, feedback
+        providers, default, assistant(data.get("assistant")), path, feedback
     )
     config.provider()
+    if config.assistant.verify_provider is not None:
+        config.assistant.verify_provider = config.provider(
+            config.assistant.verify_provider
+        )
     if config.assistant.fallback_provider is not None:
         config.assistant.fallback_provider = config.provider(
             config.assistant.fallback_provider

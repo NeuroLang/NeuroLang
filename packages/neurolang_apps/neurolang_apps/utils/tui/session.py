@@ -11,10 +11,11 @@ to the session's only if the whole submission succeeds (see
 header of their file, are kept in the application's ``loaded_relations``
 to name the columns of the results and of ``.sets``. The other commands
 list the engines and the engine's sets and predicates, and show how the
-last query is rewritten (``.rewritten``) or translated from SQUALL to
-Datalog, and the Datalog rules of a predicate (``.datalog``).
+last query is rewritten (``.rewritten``), the program of the last query
+and the Datalog rules of a predicate (``.datalog``).
 """
 
+import io
 import re
 import shlex
 import shutil
@@ -33,25 +34,21 @@ from rich.table import Table
 from nl_core.datalog import Union as DatalogUnion
 from nl_core.datalog.basic_representation import UnionOfConjunctiveQueries
 from nl_core.datalog.expressions import AdornedSymbol
+from nl_core.datalog.ontologies_parser import NAMING_STYLES
 from nl_core.datalog.wrapped_collections import WrappedRelationalAlgebraSet
 from nl_expr.expressions import Command, Query, Symbol
 from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
-from neurolang.frontend.datalog.squall_syntax_lark import (
-    SquallProgram,
-    parser as squall_parser,
-)
+from neurolang.frontend.datalog.sugar import AggregatesAsRules
 from neurolang.frontend.datalog.standard_syntax import (
     DOCUMENT_COMMAND,
     documentation_command,
 )
-from nl_expr.logic import Implication
 from neurolang_apps.utils import engine_registry
 from neurolang_apps.utils.cli import (
     _execute_program,
     _declared_columns,
-    _execute_squall_program,
     _list_sets,
-    _show_squall_datalog,
+    parse_to_look,
 )
 
 from .commands import _switch, command
@@ -74,14 +71,17 @@ def session_idb_symbols(nl) -> set:
 
     The helpers NeuroLang compiles a conditional probability into, such
     as ``P^cond_num`` and ``P^cond_den`` for ``P``, are left out: they
-    are named ``P`` too.
+    are named ``P`` too. So are the predicates of the ontologies the
+    session loaded (``.ontology``).
     """
     symbol_table = nl.program_ir.symbol_table
+    ontology = getattr(nl, "ontology_predicates", ())
     return {
         symbol
         for symbol in nl.program_ir.intensional_database()
         if symbol in symbol_table._symbols
         and not isinstance(symbol, AdornedSymbol)
+        and symbol.name not in ontology
     }
 
 
@@ -209,7 +209,6 @@ def _drop_all_rules(app, name: str, rules: tuple) -> None:
     """Remove the session's rules of the predicate *name*."""
     del app._nl.program_ir.symbol_table[Symbol(name)]
     _drop_helpers(app, name)
-    app.squall_rules.pop(name, None)
     kept = len(_engine_rules(app, name))
     app.console.print(
         _removal_message(name, "rule", len(rules), kept), style="green",
@@ -229,8 +228,6 @@ def _drop_rule(app, name: str, rules: tuple, number: int) -> None:
         _warn(app, f"Rule {number} of {name} is part of the engine.")
         return
     remaining = rules[:number - 1] + rules[number:]
-    # its rules as compiled are not numbered as those SQUALL translated
-    app.squall_rules.pop(name, None)
     symbol_table = app._nl.program_ir.symbol_table
     if remaining:
         symbol = Symbol(name).cast(UnionOfConjunctiveQueries)
@@ -256,6 +253,11 @@ def drop(app, name: str, number=None) -> None:
     value = _session_value(app, name)
     if value is None:
         return
+    if name in getattr(app._nl, "ontology_predicates", ()):
+        _warn(app, f"{name!r} is a predicate of an ontology the session "
+                   "loaded: .clear removes the ontologies of the session, "
+                   "with its other predicates.")
+        return
     if isinstance(value, DatalogUnion):
         if number is None:
             _drop_all_rules(app, name, value.formulas)
@@ -273,6 +275,7 @@ def drop(app, name: str, number=None) -> None:
         app.console.print(
             f"removed relation {name}", style="green", markup=False
         )
+    app._nl.program_ir.forget_removed_predicates()
 
 
 def _rule_number(text: str):
@@ -303,6 +306,45 @@ def cmd_drop(app, arg: str) -> None:
     drop(app, words[0], number)
 
 
+@command(
+    ".rename", "Rename a relation loaded in this session (.load, .image): "
+    "the query assistant, and the files listed by .uploads, know it by its "
+    "new name", ".rename OLD NEW",
+)
+def cmd_rename(app, arg: str) -> None:
+    """Rename the loaded relation *OLD* as *NEW*, keeping its rows, its
+    columns and its description."""
+    words = arg.split()
+    if len(words) != 2:
+        _load_failed(app, "Usage: .rename OLD NEW")
+        return
+    old, new = words
+    value = _session_value(app, old)
+    if value is None:
+        app.failed = True  # _session_value said why
+        return
+    table = app._nl.program_ir.symbol_table
+    if old not in app.loaded_relations:
+        _load_failed(app, f"{old!r} is not a relation loaded in this "
+                     "session: .rename renames those of .load and .image.")
+    elif not _IDENTIFIER.match(new):
+        _load_failed(app, _INVALID_NAME.format(new))
+    elif Symbol(new) in table:
+        _load_failed(app, f"{new!r} is already defined; give another name.")
+    else:
+        documentation = app._nl.predicate_documentation().get(old)
+        table[Symbol(new)] = table.pop(Symbol(old))
+        app.loaded_relations[new] = app.loaded_relations.pop(old)
+        app.uploads.renamed(old, new)
+        if documentation:
+            app._nl.document_predicate(
+                new, documentation.description, documentation.arguments,
+                replace=True,
+            )
+        app.console.print(f"renamed {old} as {new}", style="green",
+                          markup=False)
+
+
 def _cleared_line(app, symbol, value):
     """
     Return the line telling that ``.clear`` removes *symbol*, or None.
@@ -311,7 +353,8 @@ def _cleared_line(app, symbol, value):
     the symbols NeuroLang generates and those that are not predicates.
     """
     extent = predicate_extent(value)
-    if extent is None or not is_user_symbol(symbol):
+    if extent is None or not is_user_symbol(symbol) \
+            or symbol.name in getattr(app._nl, "ontology_predicates", ()):
         return None
     if symbol.name in app.loaded_relations:
         return f"removed relation {symbol.name}"
@@ -328,7 +371,10 @@ def _cleared_lines(app) -> list:
         symbol.name: _cleared_line(app, symbol, value)
         for symbol, value in session.items()
     }
-    return [line for _, line in sorted(lines.items()) if line]
+    return [f"removed ontology {source}"
+            for source in app.loaded_ontologies] + [
+        line for _, line in sorted(lines.items()) if line
+    ]
 
 
 @command(
@@ -345,7 +391,8 @@ def cmd_clear(app, arg: str) -> None:
     app._nl.program_ir.pop_scope()
     open_session_scope(app._nl)
     app.loaded_relations.clear()
-    app.squall_rules.clear()
+    app.loaded_ontologies.clear()
+    app.ontology_descriptions.clear()
     for line in lines or ["nothing to clear"]:
         app.console.print(line, style="green", markup=False)
 
@@ -366,6 +413,8 @@ def default_relation_name(path) -> str:
 
 
 _IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
+_INVALID_NAME = ("Invalid relation name {!r}: use letters, digits and '_', "
+                 "not starting with a digit.")
 
 
 def _name_problem(app, name: str, explicit: bool):
@@ -376,10 +425,7 @@ def _name_problem(app, name: str, explicit: bool):
     when its name is given *explicit*-ly.
     """
     if not _IDENTIFIER.match(name):
-        return (
-            f"Invalid relation name {name!r}: use letters, digits and "
-            "'_', not starting with a digit."
-        )
+        return _INVALID_NAME.format(name)
     if Symbol(name) not in app._nl.program_ir.symbol_table:
         return None
     if name not in app.loaded_relations:
@@ -464,6 +510,16 @@ TRACTOGRAM_SUFFIXES = (".trk", ".tck")
 IMAGE_SUFFIXES = (".nii", ".nii.gz") + TRACTOGRAM_SUFFIXES
 
 
+#: The files of ontologies that ``.ontology`` loads (rdflib's formats).
+ONTOLOGY_SUFFIXES = (".owl", ".rdf", ".ttl", ".nt", ".n3", ".jsonld")
+
+
+def is_ontology(name: str) -> bool:
+    """Whether the file *name* is an ontology, which ``.ontology``
+    loads."""
+    return name.lower().endswith(ONTOLOGY_SUFFIXES)
+
+
 def is_image(name: str) -> bool:
     """Whether the file *name* is a NIfTI image or a tractogram, which
     ``.image`` loads."""
@@ -514,6 +570,8 @@ class Uploads:
         """Return the bytes of the file *name*, or None."""
         if self.directory is None:
             return self._memory.get(name)
+        if name not in self:  # a file of the folder, never a path
+            return None
         try:
             return (self.directory / name).read_bytes()
         except OSError:  # never uploaded, or erased
@@ -592,6 +650,13 @@ class Uploads:
         *name* (.load NAME, .image NAME)."""
         self._loaded.setdefault(name, set()).add(relation)
 
+    def renamed(self, old: str, new: str) -> None:
+        """Tell that the relation *old*, loaded from a file, is now *new*."""
+        for relations in self._loaded.values():
+            if old in relations:
+                relations.remove(old)
+                relations.add(new)
+
     def used(self) -> int:
         """Return the bytes the files take."""
         return sum(self._sizes().values())
@@ -620,7 +685,8 @@ class Uploads:
 def store_upload(app, name: str, data: bytes) -> None:
     """
     Keep the file *name*, of the bytes *data*, that the page uploaded, for
-    ``.load NAME`` (``.image NAME`` for a NIfTI image or a tractogram), in
+    ``.load NAME`` (``.image NAME`` for a NIfTI image or a tractogram,
+    ``.ontology NAME`` for an ontology), in
     the uploads of
     the session (:class:`Uploads`), gone with it. A ValueError tells why it
     is refused (its name, its format, its size).
@@ -629,7 +695,7 @@ def store_upload(app, name: str, data: bytes) -> None:
             or ".." in name:
         raise ValueError(f"{name!r} is not the name of a file: letters, "
                          "digits, '.', '_', '-' and spaces")
-    if not is_image(name):
+    if not is_image(name) and not is_ontology(name):
         engine_registry.relation_file_separator(name)  # .csv, .tsv(.gz)
     app.uploads.put(name, data)
 
@@ -688,13 +754,149 @@ def cmd_load(app, arg: str) -> None:
         app.uploads.loaded(words[0], name)
 
 
+ONTOLOGY_NAMES = "|".join(NAMING_STYLES)
+ONTOLOGY_USAGE = (
+    f".ontology URL|PATH|UPLOADED [--individuals] [--names {ONTOLOGY_NAMES}] "
+    "[--format FORMAT] [--negation closed|open] [--description 'TEXT'] | "
+    ".ontology ENDPOINT --query CONSTRUCT|--graph IRI|--classes-under IRI "
+    f"[--live] [--individuals] [--names {ONTOLOGY_NAMES}] "
+    "[--negation closed|open] [--description 'TEXT']"
+)
+
+# The options of .ontology reading a SPARQL endpoint, by the key of its
+# entry (see sparql_endpoint).
+_ENDPOINT_OPTIONS = {
+    "--query": "query", "--graph": "graph", "--classes-under": "classes_under",
+}
+
+
+@command(
+    ".ontology", "Load an OWL or RDF ontology, from an address, a file, one "
+    "the page uploaded, or a SPARQL endpoint: its classes and properties are "
+    "predicates, its axioms constraints of the queries",
+    ONTOLOGY_USAGE,
+)
+def cmd_ontology(app, arg: str) -> None:
+    """Load the ontology of *arg* into the session, as the ``ontologies``
+    of an engine are (:func:`engine_registry.load_ontology_entry`): one
+    the page uploaded, by its name, or an address or a path; on a server,
+    which fetches no address and reads none of its files for a statement
+    (neurolang.confine), an uploaded one only. With ``--query``,
+    ``--graph`` or ``--classes-under``, the address is that of a SPARQL
+    endpoint (:mod:`~neurolang_apps.utils.sparql_endpoint`), whose classes
+    and properties the queries ask for at each query with ``--live``.
+    ``--description`` tells the assistant what the ontology is about.
+    ``.clear`` removes it."""
+    from .nifti import SaveError, split_args
+    from .. import sparql_endpoint
+
+    try:
+        words, options = split_args(
+            arg, {"--individuals": 0, "--live": 0, "--names": 1,
+                  "--format": 1, "--negation": 1, "--description": 1,
+                  **dict.fromkeys(_ENDPOINT_OPTIONS, 1)},
+            ONTOLOGY_USAGE,
+        )
+    except SaveError as exc:
+        _load_failed(app, str(exc))
+        return
+    names = options.get("--names", [None])[0]
+    if len(words) != 1 or names not in NAMING_STYLES + (None,):
+        _load_failed(app, f"Usage: {ONTOLOGY_USAGE}")
+        return
+    entry = {"url": words[0], "individuals": "--individuals" in options}
+    if names is not None:  # else the default, label for a live ontology
+        entry["names"] = names
+    for option in ("--format", "--negation"):
+        if option in options:
+            entry[option[2:]] = options[option][0]
+    for option, key in _ENDPOINT_OPTIONS.items():
+        if option in options:
+            entry[key] = options[option][0]
+    if any(key in entry for key in _ENDPOINT_OPTIONS.values()):
+        entry["endpoint"] = entry.pop("url")
+        if "--live" in options:
+            entry["live"] = True
+            # no option gives templates: only the server's admin does, for
+            # the address of a preset it trusts
+            entry["templates"] = sparql_endpoint.trusted_templates(
+                entry["endpoint"]
+            )
+        source = sparql_endpoint.describe(entry)
+    elif "--live" in options:
+        _load_failed(app, f"--live asks a SPARQL endpoint: Usage: "
+                     f"{ONTOLOGY_USAGE}")
+        return
+    else:
+        source = words[0]
+    if source in app.loaded_ontologies or source in _engine_ontologies(app):
+        _load_failed(app, f"The ontology {source} is already loaded"
+                     + (": .clear unloads the ontologies of the session."
+                        if source in app.loaded_ontologies else
+                        ", by the engine."))
+        return
+    data = None if "endpoint" in entry else app.uploads.get(source)
+    if data is not None:
+        from rdflib.util import guess_format
+
+        entry["url"] = io.BytesIO(data)
+        entry.setdefault("format", guess_format(source) or "xml")
+    else:
+        try:
+            check_read(words[0], "ontology")
+        except ConfinedError as exc:
+            _load_failed(app, f"{exc}; " + (
+                "ask an admin to allow the endpoint (admin console, SPARQL "
+                "endpoints), or load a copy without --live"
+                if "endpoint" in entry else
+                "upload the ontology (Upload data), then .ontology NAME "
+                "loads it"))
+            return
+    known = set(getattr(app._nl, "ontology_predicates", ()))
+    live = sparql_endpoint.live_relations(app._nl)
+    data_dir = Path(app.settings.data_dir or Path.home() / "neurolang_data")
+    try:
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            # those of rdflib on itself
+            warnings.simplefilter("ignore", DeprecationWarning)
+            engine_registry.load_ontology_entry(
+                app._nl, entry, data_dir, "ontologies", base_dir=Path.cwd()
+            )
+    except Exception as exc:
+        _load_failed(app, f"Cannot load the ontology {source}: {exc}", exc)
+        return
+    finally:
+        app._print_notes(caught)
+    added = sorted(
+        (set(app._nl.ontology_predicates) - known)
+        | (sparql_endpoint.live_relations(app._nl) - live)
+    )
+    app.loaded_ontologies[source] = added
+    app.ontology_descriptions[source] = " ".join(
+        options.get("--description", [""])[0].split()
+    )
+    shown = ", ".join(added[:8]) + (", ..." if len(added) > 8 else "")
+    app.console.print(
+        f"loaded the ontology {source}: {_plural(len(added), 'predicate')}"
+        + (f" ({shown})" if added else ""),
+        style="green", markup=False,
+    )
+
+
+def _engine_ontologies(app) -> list:
+    """The addresses and paths of the ontologies the engine loads."""
+    return engine_registry.engine_ontology_sources(app.settings.engine_name)
+
+
 UPLOADS_USAGE = ".uploads [remove NAME | restore NAME]"
 
 
 @command(
     ".uploads", "List the files the page uploaded in this session (Upload "
-    "data): their kind, size, age and the relations loaded from them; "
-    "remove NAME deletes one, restore NAME brings back the one removed last",
+    "data): their kind, size, age and the relations or ontologies loaded "
+    "from them; remove NAME deletes one, restore NAME brings back the one "
+    "removed last",
     UPLOADS_USAGE,
 )
 def cmd_uploads(app, arg: str) -> None:
@@ -735,9 +937,10 @@ def cmd_uploads(app, arg: str) -> None:
         table.add_row(
             upload["name"],
             "tractogram" if is_tractogram(upload["name"])
-            else "image" if is_image(upload["name"]) else "table",
+            else "image" if is_image(upload["name"])
+            else "ontology" if is_ontology(upload["name"]) else "table",
             _megabytes(upload["size"]), _ago(upload["age"]),
-            ", ".join(upload["loaded"]) or "not loaded",
+            _loaded_as(app, upload),
         )
     app.console.print(table)
     app.console.print(
@@ -747,9 +950,29 @@ def cmd_uploads(app, arg: str) -> None:
     )
 
 
+def ontology_predicates(app, name: str):
+    """Return the number of predicates of the ontology loaded from the
+    file *name*, or None if none was."""
+    ontology = app.loaded_ontologies.get(name)
+    return None if ontology is None else len(ontology)
+
+
+def _loaded_as(app, upload: dict) -> str:
+    """Return what the file *upload* was loaded as: its relations, or the
+    predicates of the ontology it is (``.ontology``)."""
+    predicates = ontology_predicates(app, upload["name"])
+    if predicates is not None:
+        return f"ontology: {_plural(predicates, 'predicate')}"
+    return ", ".join(upload["loaded"]) or "not loaded"
+
+
 def _remove_upload(app, name: str) -> None:
     """Delete the uploaded file *name* from the session, telling which
-    relations loaded from it stay."""
+    relations loaded from it stay; not the one loaded as an ontology."""
+    if name in app.uploads and ontology_predicates(app, name) is not None:
+        _load_failed(app, f"{name} is the ontology loaded in this "
+                          "session: .clear unloads it.")
+        return
     listing = {upload["name"]: upload for upload in app.uploads.listing()}
     if not app.uploads.remove(name):
         _warn(app, f"No file {name} was uploaded in this session: "
@@ -899,8 +1122,8 @@ def last_query_scope(app):
     Open a scope of the program where the last query can run again.
 
     The rules that its submission added are taken out of the session
-    while the block runs: running the query again adds them again, and
-    SQUALL gives them new variables, so that they would be there twice.
+    while the block runs: running the query again adds them again, so
+    that they would be there twice.
     """
     session = app._nl.program_ir.symbol_table
     saved = {}
@@ -928,14 +1151,13 @@ def rerun_last_query(app, **flags) -> None:
     """
     if _no_last_query(app):
         return
-    program, squall = app.last_query
-    execute = _execute_squall_program if squall else _execute_program
+    (program,) = app.last_query
     try:
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
             try:
                 with last_query_scope(app):
-                    execute(app._nl, program, **flags)
+                    _execute_program(app._nl, program, **flags)
             finally:
                 app._print_notes(caught)
     except Exception as exc:
@@ -965,8 +1187,7 @@ def cmd_scope(app, arg: str) -> None:
     """
     Show, or set, whether the rules defined with a query are local to it.
 
-    On, a submission with a query (``ans`` in Datalog, ``obtain`` in
-    SQUALL) runs in a scope discarded after it: its rules do not stay in
+    On, a submission with a query (``ans``) runs in a scope discarded after it: its rules do not stay in
     the session, so that the next query can define rules of the same
     names. A submission without a query keeps its rules in any case.
     """
@@ -985,46 +1206,16 @@ def cmd_ra(app, arg: str) -> None:
     rerun_last_query(app, show_ra=app.settings.ra_options)
 
 
-def _parsed_rules(parsed) -> tuple:
-    """Return the rules of the parsed SQUALL program *parsed*."""
-    if isinstance(parsed, SquallProgram):
-        formulas = parsed.rules
-    else:
-        formulas = getattr(parsed, "formulas", None) or (parsed,)
-    return tuple(f for f in formulas if isinstance(f, Implication))
-
-
-def record_squall_rules(app, program: str) -> None:
-    """
-    Keep the Datalog rules of the SQUALL *program*, which just ran.
-
-    They are kept by predicate name in the application's
-    ``squall_rules``, as SQUALL translated them, for ``.datalog
-    PREDICATE``: NeuroLang compiles some of them further, for instance a
-    conditional probability into the predicate and two helpers.
-    """
-    if "define" not in program.lower():
-        return
-    for rule in _parsed_rules(squall_parser(program)):
-        name = rule.consequent.functor.name
-        app.squall_rules.setdefault(name, []).append(rule)
-
-
 def idb_rules(app, name: str):
     """
     Return the rules of the predicate *name*, or None if it has none.
 
-    A predicate defined in SQUALL during the session has its rules as
-    SQUALL translated them; any other has its rules as the engine holds
-    them.
+    They are the rules as the engine holds them.
     """
-    rules = app.squall_rules.get(name)
-    if rules is None:
-        value = app._nl.program_ir.symbol_table.get(Symbol(name))
-        if not isinstance(value, DatalogUnion):
-            return None
-        rules = value.formulas
-    return rules
+    value = app._nl.program_ir.symbol_table.get(Symbol(name))
+    if not isinstance(value, DatalogUnion):
+        return None
+    return value.formulas
 
 
 def predicate_rules(app, name: str) -> list:
@@ -1054,7 +1245,9 @@ def _print_datalog_of(app, name: str) -> None:
 def _print_datalog_program(app, program: str) -> None:
     """Print the rules and the query of the Datalog *program*."""
     printer = DatalogPrettyPrinter()
-    parsed = app._nl.datalog_parser(program)
+    parsed = AggregatesAsRules(app._nl.symbol_table).walk(
+        parse_to_look(app._nl.datalog_parser, program)
+    )
     for formula in getattr(parsed, "formulas", (parsed,)):
         label = (
             "query" if isinstance(formula, Query)
@@ -1069,27 +1262,23 @@ def _print_datalog_program(app, program: str) -> None:
 
 
 @command(
-    ".datalog", "Show the Datalog program of the last query, translated "
-    "from SQUALL, or the Datalog rules of a predicate",
+    ".datalog", "Show the Datalog program of the last query, or the Datalog "
+    "rules of a predicate",
     ".datalog [PREDICATE]",
 )
 def cmd_datalog(app, arg: str) -> None:
     """
     Print the Datalog rules of the predicate in *arg*.
 
-    Without a predicate, print the Datalog program of the last query,
-    as the SQUALL of a SQUALL query translates to.
+    Without a predicate, print the Datalog program of the last query.
     """
     if arg.strip():
         _print_datalog_of(app, arg.strip())
         return
     if _no_last_query(app):
         return
-    program, squall = app.last_query
+    (program,) = app.last_query
     try:
-        if squall:
-            _show_squall_datalog(program)
-        else:
-            _print_datalog_program(app, program)
+        _print_datalog_program(app, program)
     except Exception as exc:
         app._report_error(exc, program)

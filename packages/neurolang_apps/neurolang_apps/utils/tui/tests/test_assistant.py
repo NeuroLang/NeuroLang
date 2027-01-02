@@ -31,7 +31,6 @@ CONFIG = {
         "verify_rounds": 0,
     },
 }
-PAIN = "obtain every Study that mentions 'pain'."
 
 
 @pytest.fixture
@@ -63,8 +62,8 @@ def script(app, *replies):
 @pytest.mark.parametrize("arg, expected", [
     ("Which studies?", (None, None, "Which studies?", None, False)),
     (
-        "--squall --react what's there",
-        ("squall", "react", "what's there", None, False),
+        "--datalog --react what's there",
+        ("datalog", "react", "what's there", None, False),
     ),
     ("--datalog   --icl  q", ("datalog", "icl", "q", None, False)),
     ("--steps 12 --react q", (None, "react", "q", 12, False)),
@@ -104,17 +103,6 @@ def test_ask_is_told_what_the_engine_leaves_out(app):
     system = client.requests[0]["messages"][0]["content"]
     assert "not available" in system and "uniformity_llm" in system
     assert "uniformity('" not in system and "uniformity_llm('" not in system
-
-
-def test_ask_follows_the_mode_or_the_flag(app):
-    script(app, f"```squall\n{PAIN}\n```")
-    app.settings.squall = True
-    app._run_line(".ask Which studies mention pain?")
-    assert app.pending_input == PAIN
-    script(app, "```datalog\nans(s) :- study(s)\n```")
-    app._run_line(".ask --datalog Which studies?")
-    assert not app.settings.squall
-    assert "Switched to Datalog mode" in output(app)
 
 
 def test_ask_with_react_strategy_prints_the_steps(app):
@@ -204,19 +192,16 @@ REACT_PAIN = (
 
 def test_llm_question_writes_datalog_with_react(app):
     """
-    ``.llm QUESTION`` uses ReAct and Datalog, although the configuration
-    says ICL and the session is in SQUALL mode.
+    ``.llm QUESTION`` uses ReAct, although the configuration says ICL.
     """
-    app.settings.squall = True
     client = script(app, *REACT_PAIN)
     app._run_line(".llm Which studies mention pain?")
     text = output(app)
     assert not app.failed
     assert "Asking first (m1, react)" in text
     assert "→ run_query()\n      ans(s) :- mentions(s, 'pain')" in text
-    assert "DATALOG query" in text and "Switched to Datalog mode" in text
+    assert "DATALOG query" in text
     assert app.pending_input == "ans(s) :- mentions(s, 'pain')"
-    assert not app.settings.squall
     system = client.requests[0]["messages"][0]["content"]
     assert "Answer in Datalog only" in system and "Action Input:" in system
     assert app.assistant.strategy is None
@@ -309,7 +294,7 @@ def test_next_prompt_is_prefilled(app):
         session = app._make_session(input=pipe, output=DummyOutput())
         assert app._read_and_run(session)
     assert app.pending_input == ""
-    assert app.last_query == ("ans(s) :- mentions(s, 'pain')", False)
+    assert app.last_query == ("ans(s) :- mentions(s, 'pain')",)
     assert app.results and list(app.results[0].frame.iloc[:, 0]) == [1]
 
 
@@ -406,15 +391,43 @@ def test_rate_and_refine_on_grist(app, monkeypatch):
     ]
 
 
-def test_rating_needs_sharing_on(app):
+def test_rating_by_id_needs_sharing_on(app):
     script(app, ASKED)
     app._run_line(".ask Which studies mention pain?")
-    app._run_line(".rate good")
+    app._run_line(f".rate {'f' * 32} good")
     assert app.failed and "NEUROLANG_LLM_FEEDBACK_URL" in output(app)
-    assert app.assistant.last_answer is None
+    assert app.assistant.last_answer["id"] is None
     assert ".rate" in help_text() and ".refine" in help_text()
     app._run_line(".help feedback")
     assert "[COMMENT]" in output(app) and ".rate ID" in output(app)
+
+
+def test_without_sharing_rate_is_kept_and_refine_fills_the_prompt(
+    app, tmp_path, monkeypatch
+):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    from neurolang_apps.utils.llm.config import ratings_path
+
+    app._run_line(".rate good")
+    assert app.failed and "No answer to rate" in output(app)
+    script(app, ASKED)
+    app._run_line(".ask Which studies mention pain?")
+    app.failed = False
+    app._run_line(".refine")
+    assert app.pending_input == "ans(s) :- mentions(s, 'pain')"
+    app._run_line(".rate bad misses chronic pain")
+    assert not app.failed and "rated incorrect" in output(app)
+    (rating,) = [
+        json.loads(line) for line in ratings_path().read_text().splitlines()
+    ]
+    assert rating["id"] is None
+    assert rating["question"] == "Which studies mention pain?"
+    assert rating["query"] == "ans(s) :- mentions(s, 'pain')"
+    assert rating["verdict"] == "incorrect"
+    assert rating["comment"] == "misses chronic pain"
+    assert rating["time"]
+    app._run_line(".refine submit")
+    assert app.failed and "NEUROLANG_LLM_FEEDBACK_URL" in output(app)
 
 
 def test_rate_the_last_answer_or_an_id(app, shared):
@@ -652,15 +665,6 @@ def test_explain_reads_the_last_query_in_english(app):
     assert "Datalog" in client.requests[0]["messages"][1]["content"]
 
 
-def test_explain_follows_the_language_of_the_query(app):
-    app.settings.squall = True
-    app._run_line(PAIN)
-    client = script(app, "Every study that mentions pain.")
-    app._run_line(".explain")
-    assert "SQUALL" in client.requests[0]["messages"][1]["content"]
-    assert "Reads as: Every study that mentions pain." in output(app)
-
-
 def test_explain_without_a_query_or_with_an_arg_says_the_usage(app):
     app._run_line(".explain")
     assert app.failed and "Run a query first" in output(app)
@@ -761,3 +765,16 @@ def test_llm_refines_too_and_the_next_question_starts_afresh(app):
 def test_refine_needs_a_question(app):
     app._run_line(".ask --refine")
     assert app.failed and "Usage: .ask" in output(app)
+
+
+def test_on_a_server_llm_keeps_the_users_assistant(app, monkeypatch):
+    """A confined session (neurolang-repl-serve) does not change to a
+    provider of the server's configuration, which may run a command."""
+    from neurolang.confine import CONFINE_ENV
+
+    monkeypatch.setenv(CONFINE_ENV, "/nonexistent")
+    for line in (".llm provider second", ".llm reload"):
+        app.failed = False
+        app._run_line(line)
+        assert app.failed and "assistant settings" in output(app)
+    assert app.assistant.provider != "second"

@@ -15,10 +15,9 @@ test("only the answers' heads are renamed, rules above them stay", () => {
   assert.deepEqual(texts({ columns: ["s"] }, query), ["a(s) :- b(s), ans2(s)\n  result(s) :- a(s)\nans(s) :- result(s), "]);
 });
 
-test("without a query that has an answer, in SQUALL, or with odd columns, there are none", () => {
+test("without a query that has an answer, or with odd columns, there are none", () => {
   assert.deepEqual(followUps({ columns: ["s"] }, "a(s) :- b(s)"), []);
   assert.deepEqual(followUps({ columns: ["s"] }, ""), []);
-  assert.deepEqual(followUps({ columns: ["s"] }, "ans(s) :- b(s)", { squall: true }), []);
   assert.deepEqual(followUps({ columns: ["study id"] }, "ans(s) :- b(s)"), []);
   assert.deepEqual(followUps({ columns: [] }, "ans() :- b()"), []);
 });

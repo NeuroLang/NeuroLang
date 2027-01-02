@@ -5,11 +5,12 @@ from ..expression_walker import (
     ExpressionWalker,
     IdentityWalker,
     PatternWalker,
-    ReplaceExpressionWalker,
     ReplaceSymbolWalker,
+    ReplaceVariables,
     add_match
 )
 from ..logic.expression_processing import (
+    ExtractExistentialPrefix,
     ExtractFreeVariablesWalker,
     WalkLogicProgramAggregatingSets,
     extract_logic_free_variables
@@ -91,6 +92,21 @@ class LogicExpressionWalker(PatternWalker):
             return expression
 
 
+class QuantifierOfWalkedBodyMixin(PatternWalker):
+    """Rebuild a quantifier on its walked body without walking it again,
+    for walkers none of whose rules rewrites a quantifier: the walked body
+    is already in their normal form, and walking it again, for each
+    quantifier of a prefix, makes the walk quadratic in the length of the
+    prefix."""
+
+    @add_match(Quantifier)
+    def quantifier_of_walked_body(self, quantifier):
+        body = self.walk(quantifier.body)
+        if body is quantifier.body:
+            return quantifier
+        return quantifier.apply(quantifier.head, body)
+
+
 class EliminateImplications(LogicExpressionWalker):
     """
     Removes the implication occurrences of an expression.
@@ -108,6 +124,16 @@ class RemoveTrivialOperationsMixin(PatternWalker):
     def remove_single(self, expression):
         return self.walk(expression.formulas[0])
 
+    @add_match(
+        Disjunction,
+        lambda disjunction: Disjunction(()) in disjunction.formulas
+    )
+    def empty_disjunct(self, disjunction):
+        formulas = tuple(
+            f for f in disjunction.formulas if f != Disjunction(())
+        )
+        return self.walk(Disjunction(formulas))
+
     @add_match(Negation(Negation(...)))
     def remove_double_negation(self, expression):
         return self.walk(expression.formula.formula)
@@ -121,10 +147,30 @@ class NegationOfTruthValueMixin(PatternWalker):
         return Constant[bool](not negation.formula.value)
 
 
-class SimplifyTruthValuesMixin(NegationOfTruthValueMixin):
+class RemoveVacuousQuantifiersMixin(PatternWalker):
+    """∃x ψ ≡ ∀x ψ ≡ ψ when x is not free in ψ."""
+
+    @add_match(Quantifier)
+    def quantifier(self, quantifier):
+        """Walk the body and drop the quantifier if its variable is gone,
+        as when the only disjunct with x is simplified away: such a
+        quantifier is not built by `LogicExpressionWalker`, which rebuilds
+        that of a simplified body, so that the body is simplified here."""
+        body = self.walk(quantifier.body)
+        if body is quantifier.body:
+            return quantifier
+        if quantifier.head not in extract_logic_free_variables(body):
+            return body
+        return self.walk(quantifier.apply(quantifier.head, body))
+
+
+class SimplifyTruthValuesMixin(
+    RemoveVacuousQuantifiersMixin, NegationOfTruthValueMixin
+):
     """
     Simplify the truth values of a formula by the equivalences
-    ⊥ ∧ φ ≡ ⊥, ⊤ ∧ φ ≡ φ, ⊥ ∨ φ ≡ φ, ¬⊥ ≡ ⊤, ¬⊤ ≡ ⊥ and ∃x ⊥ ≡ ⊥.
+    ⊥ ∧ φ ≡ ⊥, ⊤ ∧ φ ≡ φ, ⊥ ∨ φ ≡ φ, ¬⊥ ≡ ⊤, ¬⊤ ≡ ⊥, ∃x ⊥ ≡ ⊥ and
+    ∀x ⊥ ≡ ⊥.
     """
 
     @add_match(Conjunction, lambda conjunction: FALSE in conjunction.formulas)
@@ -148,18 +194,6 @@ class SimplifyTruthValuesMixin(NegationOfTruthValueMixin):
     @add_match(Disjunction, lambda disjunction: TRUE in disjunction.formulas)
     def true_disjunct(self, disjunction):
         return TRUE
-
-    @add_match(ExistentialPredicate)
-    def existential(self, existential):
-        """∃x ⊥ ≡ ⊥: the quantifier of a constant is not built by
-        `LogicExpressionWalker`, which rebuilds the quantifier of a body
-        simplified to ⊥, so that the body is simplified here."""
-        body = self.walk(existential.body)
-        if body == FALSE:
-            return FALSE
-        if body is existential.body:
-            return existential
-        return self.walk(existential.apply(existential.head, body))
 
 
 def nary_op_has_duplicated_formulas(nary_op: NaryLogicOperator) -> bool:
@@ -335,9 +369,7 @@ class FactorQuantifiersMixin(PatternWalker):
         for f in expression.formulas:
             while isinstance(f, Quantifier):
                 if f.head in variables:
-                    f = ReplaceSymbolWalker(
-                        {f.head: Symbol[f.type].fresh()}
-                    ).walk(f)
+                    f = ReplaceVariables({f.head: f.head.fresh()}).walk(f)
                 variables.add(f.head)
                 quantifiers.append(f)
                 f = f.body
@@ -398,6 +430,10 @@ class DesambiguateQuantifiedVariables(LogicExpressionWalker):
             )
         walked = []
         rest = list(formulas)
+        # the first formula has none before it to freshen it apart
+        rest[0] = FreshenVariablesWhenQuantified(
+            free_variables[1]
+        ).walk(rest[0])
         while len(rest) > 1:
             walked.append(self.walk(rest[0]))
             avoided = (
@@ -449,24 +485,20 @@ class FreshenVariablesWhenQuantified(LogicExpressionWalker):
         if head in self.free_variables:
             new_head = head.fresh()
             new_body = (
-                ReplaceExpressionWalker({expression.head: new_head})
+                ReplaceVariables({expression.head: new_head})
                 .walk(expression.body)
             )
             head = new_head
             body = new_body
 
-        new_expression = expression.apply(
-            head,
-            FreshenVariablesWhenQuantified({head}).walk(body)
-        )
-        return new_expression
-
-    @add_match(Implication)
-    def walk_through_implication(self, expression):
-        return Implication(
-            self.walk(expression.consequent),
-            self.walk(expression.antecedent)
-        )
+        free_variables = self.free_variables
+        self.free_variables = set(free_variables) | {head}
+        body = self.walk(body)
+        self.free_variables = free_variables
+        if head == expression.head and body is expression.body:
+            # an ExpressionWalker walks again what was rebuilt
+            return expression
+        return expression.apply(head, body)
 
 
 class ExtractBoundVariables(WalkLogicProgramAggregatingSets):
@@ -488,10 +520,12 @@ class ReplaceFreeSymbolWalker(ReplaceSymbolWalker):
     def stop_if_bound(self, expression):
         s = expression.head
         r = self.symbol_replacements.pop(s, None)
-        expression.body = self.walk(expression.body)
+        body = self.walk(expression.body)
         if r:
             self.symbol_replacements[s] = r
-        return expression
+        if body is expression.body:
+            return expression
+        return expression.apply(s, body)
 
 
 class UsedQuantifiers(PatternWalker):
@@ -544,7 +578,9 @@ def _group_runs(expression):
     return tuple(units)
 
 
-class DistributeDisjunctions(LogicExpressionWalker):
+class DistributeDisjunctions(
+    QuantifierOfWalkedBodyMixin, LogicExpressionWalker
+):
     @add_match(
         Disjunction,
         lambda e: len(e.formulas) > 2
@@ -573,7 +609,9 @@ class DistributeDisjunctions(LogicExpressionWalker):
         )
 
 
-class DistributeConjunctions(LogicExpressionWalker):
+class DistributeConjunctions(
+    QuantifierOfWalkedBodyMixin, LogicExpressionWalker
+):
     @add_match(
         Conjunction,
         lambda e: len(e.formulas) > 2
@@ -617,7 +655,9 @@ class CollapseDisjunctionsMixin(PatternWalker):
         return self.walk(Disjunction(tuple(new_arg)))
 
 
-class CollapseDisjunctions(CollapseDisjunctionsMixin, ExpressionWalker):
+class CollapseDisjunctions(
+    QuantifierOfWalkedBodyMixin, CollapseDisjunctionsMixin, ExpressionWalker
+):
     pass
 
 
@@ -636,7 +676,9 @@ class CollapseConjunctionsMixin(PatternWalker):
         return self.walk(Conjunction(tuple(new_arg)))
 
 
-class CollapseConjunctions(CollapseConjunctionsMixin, ExpressionWalker):
+class CollapseConjunctions(
+    QuantifierOfWalkedBodyMixin, CollapseConjunctionsMixin, ExpressionWalker
+):
     pass
 
 
@@ -707,7 +749,7 @@ def _asserted_conjuncts(formulas):
     )
 
 
-def _rewrite_given_asserted(conjunction, operator, rewrite):
+def rewrite_given_asserted(conjunction, operator, rewrite):
     """The conjuncts of *conjunction*, those of type *operator* being
     rewritten by *rewrite* given the conjuncts asserted by
     *conjunction*."""
@@ -746,7 +788,7 @@ def _absorbed_negation(negation, asserted):
 def _absorbed_negations(conjunction):
     """The conjuncts of *conjunction*, with the conjuncts asserted by
     *conjunction* removed from its negated conjunctions."""
-    return _rewrite_given_asserted(
+    return rewrite_given_asserted(
         conjunction, Negation, _absorbed_negation
     )
 
@@ -777,14 +819,14 @@ class AbsorbAssertedConjunctsInNegations(LogicExpressionWalker):
         return self.walk(Conjunction(_absorbed_negations(conjunction)))
 
 
-def _is_contradiction(formula, asserted, bound=frozenset()):
+def is_contradiction(formula, asserted=frozenset(), bound=frozenset()):
     """
     Whether *formula*, a conjunction possibly within existentials, has a
     negated conjunct ¬A with A one of its conjuncts, or one of the
     *asserted* formulas not using the *bound* variables.
     """
     if isinstance(formula, ExistentialPredicate):
-        return _is_contradiction(
+        return is_contradiction(
             formula.body, asserted, bound | {formula.head}
         )
     if isinstance(formula, Conjunction):
@@ -806,12 +848,12 @@ def _without_contradictions(disjunction, asserted):
     """
     return _with_kept_formulas(disjunction, tuple(
         disjunct for disjunct in disjunction.formulas
-        if not _is_contradiction(disjunct, asserted)
+        if not is_contradiction(disjunct, asserted)
     ))
 
 
 def _without_contradicting_disjuncts(conjunction):
-    return _rewrite_given_asserted(
+    return rewrite_given_asserted(
         conjunction, Disjunction, _without_contradictions
     )
 
@@ -855,6 +897,7 @@ class RemoveContradictingDisjunctsMixin(PatternWalker):
 
 
 class AbsorbAssertedConjuncts(
+    RemoveVacuousQuantifiersMixin,
     RemoveContradictingDisjunctsMixin,
     CollapseConjunctionsMixin,
     AbsorbAssertedConjunctsInNegations,
@@ -879,7 +922,7 @@ class StandardiseApart(PatternWalker):
         body = self.walk(expression.body)
         fresh = expression.head.fresh()
         return expression.apply(
-            fresh, ReplaceExpressionWalker({expression.head: fresh}).walk(body)
+            fresh, ReplaceVariables({expression.head: fresh}).walk(body)
         )
 
     @add_match(NaryLogicOperator)
@@ -907,32 +950,37 @@ def standardise_apart(formula):
     return StandardiseApart().walk(formula)
 
 
-def convert_to_pnf_with_cnf_matrix(expression):
+def convert_to_pnf(expression):
+    """Prenex normal form with the negations at the atoms, the matrix not
+    being distributed: its size is that of `expression`."""
     walker = ChainedWalker(
         EliminateImplications,
         MoveNegationsToAtoms,
         DesambiguateQuantifiedVariables,
         MoveQuantifiersUp,
         RemoveTrivialOperations,
+        CollapseDisjunctions,
+        CollapseConjunctions,
+    )
+    return walker.walk(expression)
+
+
+def convert_to_pnf_with_cnf_matrix(expression):
+    walker = ChainedWalker(
         DistributeDisjunctions,
         CollapseDisjunctions,
         CollapseConjunctions,
     )
-    return walker.walk(expression)
+    return walker.walk(convert_to_pnf(expression))
 
 
 def convert_to_pnf_with_dnf_matrix(expression):
     walker = ChainedWalker(
-        EliminateImplications,
-        MoveNegationsToAtoms,
-        DesambiguateQuantifiedVariables,
-        MoveQuantifiersUp,
-        RemoveTrivialOperations,
         DistributeConjunctions,
         CollapseDisjunctions,
         CollapseConjunctions,
     )
-    return walker.walk(expression)
+    return walker.walk(convert_to_pnf(expression))
 
 
 class ExtractFOLFreeVariables(ExtractFreeVariablesWalker):
@@ -1307,3 +1355,26 @@ class RemoveExistentialPredicates(LogicExpressionWalker):
     @add_match(ExistentialPredicate)
     def existential_predicate(self, existential_predicate):
         return self.walk(existential_predicate.body)
+
+
+def existential_variables_and_body(formula, nested=False):
+    """The variables quantified by `formula`, or by its conjuncts
+    (`FactorConjunctQuantifiers`), and the conjunction of their bodies,
+    or, if `nested`, those of the conjuncts of the bodies too."""
+    variables, body = ExtractExistentialPrefix().walk(
+        FactorConjunctQuantifiers().walk(
+            CollapseConjunctions().walk(
+                RemoveTrivialOperations().walk(formula)
+            )
+        )
+    )
+    variables, body = set(variables), CollapseConjunctions().walk(body)
+    if nested and variables:
+        inner_variables, body = existential_variables_and_body(body, True)
+        variables |= inner_variables
+    return variables, body
+
+
+def is_negation(formula):
+    """Whether *formula* is a negation, but for trivial operations."""
+    return isinstance(RemoveTrivialOperations().walk(formula), Negation)

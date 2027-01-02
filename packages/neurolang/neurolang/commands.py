@@ -1,4 +1,5 @@
 import re
+from collections import Counter
 from contextlib import contextmanager
 from importlib import resources
 from pathlib import Path
@@ -14,11 +15,14 @@ from nl_expr.exceptions import (
     UnsupportedProgramError,
 )
 from nl_expr.expression_pattern_matching import add_match
-from nl_expr.expression_walker import PatternWalker
-from nl_expr.expressions import Command, Constant, Query, Symbol
+from nl_expr.expression_walker import PatternWalker, ReplaceExpressionWalker
+from nl_expr.expressions import (
+    Command, Constant, Lambda, Query, Statement, Symbol,
+)
+from nl_expr.logic import Union
 from .atlases import FETCHERS, Atlas
 from .regions import ExplicitVBR
-from .confine import ConfinedError, check_read
+from .confine import ConfinedError, check_read, confined_roots
 from .utils.nilearn_compat import fetch_files as _fetch_files
 
 #: The kinds of ``.load_atlas`` that read a label image and a table.
@@ -57,6 +61,92 @@ class DatalogModuleError(InvalidCommandExpression):
 
 class CommandsMixin(PatternWalker):
     protected_keywords = {IMPORTED_MODULES.name}
+
+    @add_match(
+        Union,
+        lambda union: any(isinstance(f, Statement) for f in union.formulas),
+    )
+    def union_with_statements(self, union):
+        """Define the names ``w := 0.3`` of a program and run its commands,
+        as a module they import may use and name values too, in their order,
+        before its facts and rules, wherever they are written. A module also
+        has the values of the names defined after its import."""
+        first = (Command, Statement)
+        for name, times in Counter(
+            f.lhs for f in union.formulas if isinstance(f, Statement)
+        ).items():
+            if times > 1:
+                raise UnsupportedProgramError(
+                    f"{name.name} := ... is given twice: a name has one "
+                    "value in a program."
+                )
+        for i, formula in enumerate(union.formulas):
+            if (
+                isinstance(formula, Command)
+                and formula.name == Symbol("import")
+            ):  # the other commands read no name
+                with self._values_ahead(union.formulas[i + 1:]):
+                    self.walk(formula)
+            elif isinstance(formula, first):
+                self.walk(formula)
+        self.walk(Union(tuple(
+            f for f in union.formulas if not isinstance(f, first)
+        )))
+        return union
+
+    @contextmanager
+    def _values_ahead(self, formulas):
+        """Run the block with the values ``w := 0.3`` of *formulas*, but
+        those that cannot be computed before it. The names it does not
+        define are then as they were, for their own turn."""
+        table = self.symbol_table
+        values = []
+        for formula in formulas:
+            if isinstance(formula, Statement):
+                name, before = formula.lhs, table.get(formula.lhs)
+                try:
+                    self.walk(formula)
+                except Exception:  # raised again in its turn, if it holds
+                    continue
+                values.append((name, before, table[name]))
+        try:
+            yield
+        finally:
+            for name, before, value in values:
+                if table.get(name) is value:
+                    if before is None:
+                        del table[name]
+                    else:
+                        table[name] = before
+
+    @add_match(Statement(Symbol, ...))
+    def statement(self, statement):
+        """Give the name of ``w := 0.3`` its value in the session, as
+        ``add_symbol`` does, or that of ``f(x) := x + 1`` its function."""
+        name = statement.lhs
+        value = statement.rhs
+        if isinstance(value, Lambda):
+            # its arguments are not the session's nor a rule's variables
+            value = ReplaceExpressionWalker({
+                arg: Symbol[arg.type].fresh() for arg in value.args
+            }).walk(value)
+        value = self.walk(value)
+        if not isinstance(value, (Constant, Lambda)) or value._symbols:
+            unknown = ", ".join(sorted(s.name for s in value._symbols))
+            raise UnsupportedProgramError(
+                f"{name.name} := ... has no value: its expression uses "
+                f"{unknown or 'a name'}, neither a constant nor a function "
+                "defined before it."
+            )
+        if isinstance(
+            self.symbol_table.get(name), (Union, Constant[AbstractSet])
+        ):
+            raise UnsupportedProgramError(
+                f"{name.name} is a relation: {name.name} := ... cannot "
+                "give it a value. Use another name."
+            )
+        self.symbol_table[name.cast(value.type)] = value
+        return statement
 
     @add_match(Command(Symbol("load_csv"), ..., ...))
     def load_csv(self, command):
@@ -165,15 +255,19 @@ class CommandsMixin(PatternWalker):
             _unwrap_expr(k): _unwrap_expr(v) for k, v in command.kwargs
         }
         kind = options.pop("kind", "csv")
-        # the files and addresses of the statement, the directory it
-        # downloads to (see neurolang.confine)
-        for value in [*args[1:], options.get("data_dir"),
-                      options.get("data_home")]:
-            if isinstance(value, (str, Path)):
-                try:
+        # the files and addresses of the statement; the kinds but those of
+        # files download, writing outside the data (see neurolang.confine)
+        try:
+            for value in args[1:]:
+                if isinstance(value, (str, Path)):
                     check_read(value, "atlas")
-                except ConfinedError as e:
-                    raise InvalidCommandExpression(str(e)) from e
+            if kind not in ATLAS_FILE_KINDS and confined_roots() is not None:
+                raise ConfinedError(
+                    f'This server downloads no atlas (kind="{kind}") for a '
+                    "statement: load the files of its data, of kind "
+                    f"{', '.join(ATLAS_FILE_KINDS)}")
+        except ConfinedError as e:
+            raise InvalidCommandExpression(str(e)) from e
         if not args:
             raise InvalidCommandExpression(
                 ".load_atlas needs the name of the atlas"
@@ -381,11 +475,28 @@ class CommandsMixin(PatternWalker):
             raise DatalogModuleError(f"Import cycle: {cycle} -> {path}")
         if str(path) in self.imported_modules():
             return
+        # imported here: the frontend imports this module
+        from .frontend.datalog.sugar import AggregatesAsRules
+        from .frontend.query_resolution_datalog import (
+            check_variable_names,
+            warn_session_constants,
+        )
+
         program = _parse_module(path)
         before = dict(self.symbol_table._symbols)
         with self.importing_from(path):
             try:
-                self.walk(program)
+                # its names have their values when its rules are translated
+                names, rules = (
+                    Union(tuple(
+                        f for f in program.formulas
+                        if isinstance(f, (Command, Statement)) is named
+                    )) for named in (True, False)
+                )
+                self.walk(names)
+                check_variable_names(rules.formulas, self)
+                warn_session_constants(rules.formulas, self.symbol_table)
+                self.walk(AggregatesAsRules(self.symbol_table).walk(rules))
             except DatalogModuleError:
                 raise
             except NeuroLangException as e:
@@ -434,7 +545,9 @@ class CommandsMixin(PatternWalker):
         if match:
             package, name = match.groups()
             try:
-                path = Path(str(resources.files(package).joinpath(name)))
+                root = resources.files(package)
+                path = Path(str(root.joinpath(name)))
+                own = (str(root),)  # the modules of the package
             except ModuleNotFoundError as e:
                 raise DatalogModuleError(
                     f"No Datalog module {name!r}: no package {package!r}"
@@ -445,14 +558,15 @@ class CommandsMixin(PatternWalker):
                 Path(d) / name for d in self.module_directories
             ]
             path = next((p for p in candidates if p.is_file()), candidates[0])
-            # a module of the engine's, or else one the statements may read
-            shipped = any(path.resolve().is_relative_to(Path(d).resolve())
-                          for d in self.module_directories)
-            if not shipped:
-                try:
-                    check_read(path, "Datalog module")
-                except ConfinedError as e:
-                    raise DatalogModuleError(str(e)) from e
+            own = self.module_directories
+        # a module of the package's or of the engine's, or else one the
+        # statements may read
+        if not any(path.resolve().is_relative_to(Path(d).resolve())
+                   for d in own):
+            try:
+                check_read(path, "Datalog module")
+            except ConfinedError as e:
+                raise DatalogModuleError(str(e)) from e
         if not path.is_file():
             raise DatalogModuleError(f"No Datalog module {str(path)!r}")
         return path.resolve()
@@ -480,10 +594,7 @@ def _parse_module(path):
     try:
         program = parser(path.read_text(encoding="utf-8"))
     except DatalogParserError as e:
-        message = re.sub(
-            r",? at line \d+,? col(umn)? \d+\.?$", "",
-            str(e).strip().splitlines()[0],
-        )
+        message = re.sub(r" at line \d+, column \d+", "", str(e))
         where = "" if e.line is None else f", line {e.line}, column {e.column}"
         raise DatalogModuleError(
             f"In the Datalog module {path}{where}: {message}"

@@ -14,11 +14,10 @@ from ..context import EngineContext
 from ..providers import LLMError, Reply
 from .fakes import ScriptedClient, assistant_config, provider
 
-PAIN_SQUALL = "obtain every Study that mentions 'pain'."
 PAIN_DATALOG = "ans(s) :- mentions(s, 'pain')"
 
 
-def agent(nl, cls, replies, language="squall", tool_calling="text",
+def agent(nl, cls, replies, language="datalog", tool_calling="text",
           **options):
     """Return an agent of *cls* answered by the scripted *replies*."""
     steps = []
@@ -29,17 +28,17 @@ def agent(nl, cls, replies, language="squall", tool_calling="text",
     return instance, steps
 
 
-def fenced(query, language="squall"):
+def fenced(query, language="datalog"):
     return f"```{language}\n{query}\n```\nStudies about pain."
 
 
 def test_extract_query():
-    assert extract_query(fenced(PAIN_SQUALL), "squall") == PAIN_SQUALL
+    assert extract_query(fenced(PAIN_DATALOG), "datalog") == PAIN_DATALOG
     text = f"```\n{PAIN_DATALOG}\n```"
     assert extract_query(text, "datalog") == PAIN_DATALOG
     both = f"```python\nx = 1\n```\n```datalog\n{PAIN_DATALOG}\n```"
     assert extract_query(both, "datalog") == PAIN_DATALOG
-    assert extract_query("I cannot answer that.", "squall") is None
+    assert extract_query("I cannot answer that.", "datalog") is None
 
 
 @pytest.mark.parametrize("text, name, arguments", [
@@ -54,13 +53,13 @@ def test_extract_query():
         "list_predicates", {},
     ),
     (
-        'Thought: done\nFinal Answer: {"query": "obtain every Study.", '
+        'Thought: done\nFinal Answer: {"query": "ans(s) :- study(s)", '
         '"explanation": "all"}',
-        "final_answer", {"query": "obtain every Study.", "explanation": "all"},
+        "final_answer", {"query": "ans(s) :- study(s)", "explanation": "all"},
     ),
     (
-        fenced(PAIN_SQUALL), "final_answer",
-        {"query": PAIN_SQUALL, "explanation": ""},
+        fenced(PAIN_DATALOG), "final_answer",
+        {"query": PAIN_DATALOG, "explanation": ""},
     ),
     (
         'Action: check_query\nAction Input: {"query": "a\\nb"}',
@@ -72,15 +71,15 @@ def test_extract_query():
     ),
 ])
 def test_parse_text_action(text, name, arguments):
-    action = parse_text_action(text, "squall")
+    action = parse_text_action(text, "datalog")
     assert not action.error
     assert (action.name, action.arguments) == (name, arguments)
 
 
 def test_parse_text_action_errors():
-    assert "no action" in parse_text_action("Hmm.", "squall").error
+    assert "no action" in parse_text_action("Hmm.", "datalog").error
     action = parse_text_action(
-        "Action: check_query\nAction Input: query=x", "squall"
+        "Action: check_query\nAction Input: query=x", "datalog"
     )
     assert "not a JSON object" in action.error
     action = parse_text_action(
@@ -118,22 +117,22 @@ def test_react_empty_reply_is_asked_again(nl):
 
 
 def test_icl_first_answer(nl):
-    icl, steps = agent(nl, IclAgent, [fenced(PAIN_SQUALL)])
+    icl, steps = agent(nl, IclAgent, [fenced(PAIN_DATALOG)])
     result = icl.run("Which studies mention pain?")
-    assert result.valid and result.query == PAIN_SQUALL
+    assert result.valid and result.query == PAIN_DATALOG
     assert result.explanation == "Studies about pain."
     assert result.calls == 1 and result.usage == {"input": 10, "output": 5}
     assert [s.observation for s in steps] == ["valid"]
     system = icl.client.requests[0]["messages"][0]["content"]
-    assert "SQUALL syntax" in system and "mentions(c0, c1)" in system
+    assert "NeuroLang Datalog" in system
     assert "fenced code block" in system
 
 
 def test_icl_repairs_the_query(nl):
-    wrong = "obtain every Study that mention 'pain'."
-    icl, steps = agent(nl, IclAgent, [fenced(wrong), fenced(PAIN_SQUALL)])
+    wrong = "ans(s) :- mention(s, 'pain')"
+    icl, steps = agent(nl, IclAgent, [fenced(wrong), fenced(PAIN_DATALOG)])
     result = icl.run("Which studies mention pain?")
-    assert result.valid and result.query == PAIN_SQUALL
+    assert result.valid and result.query == PAIN_DATALOG
     assert "did you mean mentions" in steps[0].observation
     repair = icl.client.requests[1]["messages"][-1]["content"]
     assert wrong in repair and "did you mean mentions" in repair
@@ -208,6 +207,18 @@ def test_no_majority_asks_the_fallback_provider(nl):
     assert step in result.steps
 
 
+def test_a_voted_answer_is_kept_when_max_calls_is_reached(nl):
+    react, steps = agent(
+        nl, ReactAgent, [react_answer(PAIN_DATALOG)] * 3,
+        language="datalog", samples=3, max_calls=1,
+        fallback_provider=provider(), max_steps=1,
+    )
+    react.fallback_client = ScriptedClient([react_answer(PAIN_DATALOG)])
+    result = react.run("Which studies mention pain?")
+    assert result.valid and result.query == PAIN_DATALOG
+    assert "fallback" not in [s.action for s in result.steps + steps]
+
+
 def test_a_failed_request_asks_the_fallback_provider(nl):
     react, steps = agent(
         nl, ReactAgent, [], language="datalog",
@@ -228,18 +239,18 @@ def test_react_text_protocol(nl):
         'Thought: find the term\nAction: search_values\nAction Input: '
         '{"predicate": "mentions", "column": "c1", "pattern": "pain"}',
         "Thought: try\nAction: final_answer\nAction Input: "
-        '{"query": "obtain every Study that mention \'pain\'.", '
+        '{"query": "ans(s) :- mention(s, \'pain\')", '
         '"explanation": "x"}',
         "I should give an action.",
         "Thought: run it\nAction: run_query\nAction Input: "
-        '{"query": "obtain every Study that mentions \'pain\'."}',
+        '{"query": "ans(s) :- mentions(s, \'pain\')"}',
         'Action: final_answer\nAction Input: {"query": '
-        '"obtain every Study that mentions \'pain\'.", '
+        '"ans(s) :- mentions(s, \'pain\')", '
         '"explanation": "Studies mentioning pain."}',
     ]
     react, steps = agent(nl, ReactAgent, replies, max_steps=6)
     result = react.run("Which studies mention pain?")
-    assert result.valid and result.query == PAIN_SQUALL
+    assert result.valid and result.query == PAIN_DATALOG
     assert result.explanation == "Studies mentioning pain."
     assert [s.action for s in steps] == [
         "search_values", "final_answer", "", "run_query", "final_answer",
@@ -328,10 +339,10 @@ def test_make_agent(nl):
     config = assistant_config(strategy="icl")
     client = ScriptedClient([])
     assert isinstance(
-        make_agent(nl, provider(), config, "squall", client=client), IclAgent
+        make_agent(nl, provider(), config, "datalog", client=client), IclAgent
     )
     assert isinstance(
-        make_agent(nl, provider(), config, "squall", "react", client=client),
+        make_agent(nl, provider(), config, "datalog", "react", client=client),
         ReactAgent,
     )
 
@@ -397,6 +408,19 @@ def test_react_answers_the_last_query_with_rows_when_out_of_steps(nl):
     assert "after 3 steps" in result.explanation
 
 
+def test_a_question_makes_the_requests_of_max_calls_at_most(nl):
+    replies = ["Action: list_predicates\nAction Input: {}"] * 5
+    react, _ = agent(nl, ReactAgent, replies, language="datalog",
+                     max_calls=2)
+    result = react.run("Which studies?")  # it fails, with what it used
+    assert not result.valid and "limit of 2 requests" in result.error
+    assert result.calls == 2
+    assert result.usage["input"] > 0 and result.seconds > 0
+    react.client = ScriptedClient(replies)
+    result = react.run("Which others?")  # a new question
+    assert not result.valid and result.calls == 2
+
+
 def test_final_answer_runs_the_query(nl):
     replies = [
         'Action: final_answer\nAction Input: {"query": '
@@ -437,6 +461,81 @@ def test_empty_final_answer_recalls_the_query_with_rows(nl):
     assert "Your query that gave rows was:\nans(s) :- mentions(s, 'pain')" \
         in steps[1].observation
     assert result.query == "ans(s) :- mentions(s, 'pain')"
+
+
+def count_previews(monkeypatch):
+    """Count the queries run by the agents' tools."""
+    from .. import agent as agent_module
+
+    runs = []
+    run_preview = agent_module.run_preview
+
+    def counted(nl, text, *args, **kwargs):
+        runs.append(text)
+        return run_preview(nl, text, *args, **kwargs)
+
+    monkeypatch.setattr(agent_module, "run_preview", counted)
+    return runs
+
+
+def final(query):
+    return (
+        'Action: final_answer\nAction Input: {"query": "' + query + '"}'
+    )
+
+
+def run(query):
+    return (
+        'Action: run_query\nAction Input: {"query": "' + query + '"}'
+    )
+
+
+def test_final_answer_reuses_the_preview_of_run_query(nl, monkeypatch):
+    runs = count_previews(monkeypatch)
+    replies = [run(PAIN_DATALOG), final(PAIN_DATALOG)]
+    react, steps = agent(nl, ReactAgent, replies, language="datalog")
+    result = react.run("Which studies mention pain?")
+    assert result.valid and steps[1].observation == "Accepted."
+    assert len(runs) == 1  # 2 without the reuse
+
+
+def test_a_different_string_constant_is_not_reused(nl, monkeypatch):
+    runs = count_previews(monkeypatch)
+    one = "ans(s) :- mentions(s, 'a b')"
+    two = "ans(s) :- mentions(s, 'a  b')"
+    replies = [run(one), final(two), final(two)]
+    react, steps = agent(nl, ReactAgent, replies, language="datalog")
+    react.run("Which studies mention a b?")
+    assert runs == [one, two]  # two, once confirmed, is reused
+
+
+def test_confirming_an_empty_answer_reuses_its_preview(nl, monkeypatch):
+    runs = count_previews(monkeypatch)
+    zzz = "ans(s) :- mentions(s, 'zzz')"
+    replies = [run(zzz), final(zzz), final(zzz)]
+    react, steps = agent(nl, ReactAgent, replies, language="datalog")
+    result = react.run("Which studies mention zzz?")
+    assert "gives no rows" in steps[1].observation
+    assert result.valid and steps[2].observation == "Accepted."
+    assert len(runs) == 1  # 3 without the reuse
+
+
+def test_a_failed_preview_is_run_again(nl, monkeypatch):
+    from .. import agent as agent_module
+    from ..validation import Preview
+
+    runs = []
+
+    monkeypatch.setattr(
+        agent_module, "run_preview",
+        lambda *a, **k: runs.append(1) or Preview(False, "timeout"),
+    )
+    replies = [run(PAIN_DATALOG), final(PAIN_DATALOG)]
+    react, steps = agent(
+        nl, ReactAgent, replies, language="datalog", max_steps=2,
+    )
+    react.run("Which studies mention pain?")
+    assert len(runs) == 2  # a failed preview is not kept
 
 
 def test_repeated_call_is_not_run_again(nl):
@@ -624,6 +723,18 @@ def test_react_verification_off_or_failing(nl):
     assert "verification failed: fake: HTTP 503" in steps[-1].observation
 
 
+def test_the_call_limit_reached_in_verification_marks_the_answer(nl):
+    react, steps = agent(
+        nl, ReactAgent, [answer(PAIN_DATALOG)], language="datalog",
+        verify_rounds=1, max_calls=1,
+    )
+    result = react.run("Which studies mention pain?")
+    assert result.valid and result.query == PAIN_DATALOG
+    assert result.verified is None
+    assert "not verified" in result.error and "max_calls" in result.error
+    assert "verification failed" in steps[-1].observation
+
+
 def test_react_unclear_verdict_accepts(nl):
     react, _ = agent(nl, ReactAgent, [
         answer(PAIN_DATALOG), "Studies about pain.", "Hard to say.",
@@ -738,7 +849,38 @@ def test_the_refinement_leaves_out_what_is_not_known(nl):
 def test_an_answer_tells_its_dollars_unless_the_provider_did(nl):
     from dataclasses import replace
 
-    icl, _ = agent(nl, IclAgent, [fenced(PAIN_SQUALL)])
+    icl, _ = agent(nl, IclAgent, [fenced(PAIN_DATALOG)])
     icl.provider = replace(icl.provider, price={"input": 2.0, "output": 10.0})
     result = icl.run("Which studies mention pain?")
     assert result.usage["cost"] == pytest.approx((10 * 2 + 5 * 10) / 1e6)
+def test_final_answer_without_a_query_gives_the_last_one_run(nl):
+    """final_answer with an explanation only answers with the query run
+    last; the step records that query; without one run, it is refused."""
+    replies = [
+        'Action: final_answer\nAction Input: {"explanation": "Pain."}',
+        'Action: run_query\nAction Input: {"query": "' + PAIN_DATALOG + '"}',
+        'Action: final_answer\nAction Input: {"explanation": "Pain."}',
+    ]
+    react, steps = agent(nl, ReactAgent, replies, language="datalog")
+    result = react.run("Which studies mention pain?")
+    assert "No query" in steps[0].observation
+    assert result.valid and result.query == PAIN_DATALOG
+    assert steps[-1].action == "final_answer"
+    assert steps[-1].arguments["query"] == PAIN_DATALOG
+    assert steps[-1].observation == "Accepted."
+
+
+def test_verification_on_its_own_provider(nl):
+    """With verify_provider, the two requests of the verification go to
+    its client, the agent's requests to the agent's."""
+    react, _ = agent(nl, ReactAgent, [answer(PAIN_DATALOG)],
+                     language="datalog", verify_rounds=1,
+                     verify_provider=provider("text"))
+    react.verify_client = ScriptedClient([
+        "The studies that mention the term pain.", "VERDICT: yes",
+    ])
+    result = react.run("Which studies mention pain?")
+    assert result.valid and result.verified is True
+    assert len(react.client.requests) == 1
+    assert len(react.verify_client.requests) == 2
+    assert result.calls == 3

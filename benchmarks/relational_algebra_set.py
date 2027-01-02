@@ -11,7 +11,7 @@ try:
 except ImportError:
     pl = None
 
-BACKENDS = ["pandas", "polars"]
+from ._backend import BACKENDS
 
 LOGGING_CONFIG = {
     "version": 1,

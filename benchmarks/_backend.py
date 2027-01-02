@@ -2,7 +2,9 @@
 import importlib
 import sys
 
-BACKENDS = ["pandas", "polars"]
+# The polars backend is left out of the benchmarks for now; add "polars" here
+# to time it again.
+BACKENDS = ["pandas"]
 
 
 def use_backend(backend):

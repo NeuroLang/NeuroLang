@@ -7,15 +7,15 @@ NeuroLang is used by typing queries into a REPL: a prompt that runs each
 statement as it is entered and shows its result. The same REPL runs in two
 places:
 
-* **in the browser**, at `the REPL page <_static/repl/index.html>`_, with
-  nothing to install;
+* **in the browser**, at `the REPL of the public server <https://neurolang.inria.fr>`_,
+  with nothing to install;
 * **in a terminal**, as ``neurolang-query -i``, with all the engines and
   their precomputed analyses, files on your disk, and scripts.
 
 Both take the same statements and the same dot-commands, so every example of
 this documentation runs in either. Under each one, *Run in the browser REPL*
-opens the page with the example in its box; press **Run**, or type it in a
-terminal.
+opens the public server's page with the example in its box (after *Continue as
+a guest*); press **Run**, or type it in a terminal.
 
 .. contents:: On this page
    :local:
@@ -29,16 +29,10 @@ Starting it
 
    .. tab-item:: In the browser
 
-      Open `the REPL page <_static/repl/index.html>`_. The first start takes
-      about 30 s: the browser loads Python, NeuroLang and the engine's data,
-      and keeps them for the next visit. The selector at the top of the page
-      chooses the engine; the address can name it too, as
-      ``index.html?engine=neurosynth``.
-
-      The engine of the page leaves out the precomputed analyses (``lift``,
-      ``relative_risk``, ``uniformity``, ``ratios``): they need several GB,
-      more than a browser tab is given. ``?engine=full`` builds them on a
-      machine with the memory.
+      Open `the REPL of the public server <https://neurolang.inria.fr>`_ and
+      press *Continue as a guest* (:doc:`online`). The selector at the top of
+      the page chooses the engine; the address can name it too, as
+      ``?engine=neurosynth``.
 
    .. tab-item:: In a terminal
 
@@ -90,8 +84,7 @@ relation; a query, whose head is ``ans``, asks for one:
    ans(s) :- pain_study(s) & mentions(s, "memory")
 
 A ``%`` starts a comment, to the end of the line. :doc:`tutorial` introduces
-the rules, and :doc:`tutorial_datalog` the whole language; ``.mode squall``
-switches to SQUALL, controlled English (:doc:`tutorial_squall`).
+the rules, and :doc:`tutorial_datalog` the whole language.
 
 .. tab-set::
 
@@ -130,6 +123,9 @@ too.
        one
    * - ``.drop PREDICATE [N]``
      - removes rule ``N`` of a relation, all its rules, or a loaded relation
+   * - ``.rename OLD NEW``
+     - renames a relation loaded with ``.load`` or ``.image``, which the
+       query assistant and ``.uploads`` then know by its new name
    * - ``.clear [PREDICATE]``
      - clears what the session defined, or one relation
    * - ``.scope [on|off]``
@@ -167,21 +163,23 @@ gzipped) into a relation whose columns are the file's header:
 
 .. code-block:: text
 
-   nl(neurosynth:DL)> .load my_terms.csv my_terms
+   nl(neurosynth)> .load my_terms.csv my_terms
    loaded my_terms(term, group): 2 rows from my_terms.csv
 
 On the page, **Upload data** sends a CSV or TSV file of yours (at most
 50 MB) to the session and loads it, with ``.load NAME``; ``.load NAME``
-loads it again later, under another relation name if given.  The page in
-the browser keeps the file in the memory of the session; a server
-(``neurolang-repl-serve``) keeps it in a folder of the session, removed
-when the session ends, stopped or unused for a while (its limits and its
-folder are its options, see :doc:`repl_server`).  The page sends the file
+loads it again later, under another relation name if given.  The server
+(``neurolang-repl-serve``) keeps it in the memory of the session, or, with
+``--uploads-dir``, in a folder of the session, removed when the session
+ends, stopped or unused for a while (its limits and its folder are its
+options, see :doc:`repl_server`).  The page sends the file
 again when it gives the session's rules back (after **Stop**, or when a
 saved session is opened), and forgets it on **Restart**.  A server loads
 the files you upload, and no path of its own.  ``.uploads`` lists the files
 of the session, what each was loaded as, and the room left; the page lists
-them under its toolbar, with a *Download* and a *Remove* for each: *Remove*
+them under its toolbar, with a *Download*, a *Rename* of each relation loaded
+from it (``.rename``) and a *Remove* for each but the file loaded as an
+ontology, which ``.clear`` unloads: *Remove*
 (``.uploads remove NAME``) deletes one from the session, and from what the
 page uploads again, leaving the output as it was; its *Undo* (``.uploads
 restore NAME``) brings it back, until another file is uploaded or removed.
@@ -209,6 +207,104 @@ The page keeps the descriptions with the rules of the session, after
 ``.image``, shows it, and asks whether the query decoding it towards the
 terms of the studies, a comment explaining each line, goes in the box and
 runs (:doc:`tutorial_decoding`).
+
+Ontologies
+..........
+
+``.ontology`` loads an OWL or RDF ontology into the session, as the
+``ontologies`` of an engine are (:doc:`engine_configuration`): its classes
+and properties are predicates, and its axioms constraints that the
+queries are answered under (:doc:`concepts`).  In a terminal it reads a
+file, or downloads an address into the engines' data directory:
+
+.. code-block:: text
+
+   nl(neurosynth:DL)> .ontology staff.ttl
+   loaded the ontology staff.ttl: 2 predicates (Employee, neurolang:subClassOf)
+
+``--individuals`` also loads every triple as a fact, ``--names prefixed``
+names the predicates by the prefixes of the file (``pv:Employee``) rather
+than by their local name, ``--names label`` by their prefix and label
+(``bfo_part_of`` for BFO_0000050 labelled "part of"; ``rdfs_label`` for
+``rdfs:label``; when ``--live`` endpoints share a name, it answers from
+all of them, and each is also named by the second-level domain of its
+address, ``nih_rdfs_label``), and ``--format``
+gives the format of the file
+(``turtle``, ``xml``...) when its extension does not.  ``--negation
+open`` makes ``~`` of the ontology's classes and properties hold of what
+its disjointness axioms entail rather than of what is not derived
+(:ref:`ontologies-open-negation`).  With ``--query
+CONSTRUCT``, ``--graph IRI`` or ``--classes-under IRI``, the address is a
+SPARQL endpoint, of which only these triples are read
+(:ref:`ontologies-from-an-endpoint`)::
+
+   .ontology https://ubergraph.apps.renci.org/sparql --classes-under http://purl.obolibrary.org/obo/UBERON_0002616
+
+With ``--live``, only the ontology is read, and the default naming is
+``label`` (``--names local`` for the names of the IRIs): its classes and properties are
+asked of the endpoint when a query reads them, and nothing is kept.  A
+live predicate is documented with its ``rdfs:label`` and its IRI, asked
+once for all of them when the ontology is loaded (``part of
+(http://purl.obolibrary.org/obo/BFO_0000050)`` for ``BFO_0000050``), so
+that the assistant and a reader of a query see what an opaque name stands
+for; a failed request leaves them undocumented.
+
+When a live request fails, the query assistant is told in words (no SPARQL)
+which relation and host, after how long and why, and what to do instead
+of running the same query again (``agent_advice`` of
+``sparql_endpoint.yaml``): after a timeout or a refusal (an HTTP status),
+to name the entity by a constant label or ask for fewer rows, and when the
+endpoint cannot be read, to answer from the relations that can.  A query
+it ran that was stopped for its time names the live relations it reads,
+their host, and whether each has a constant or is fetched whole.
+
+``--description 'TEXT'`` (any source, quoted) tells the query assistant what the
+ontology is about and what its classes and properties mean: the text, put
+on one line and cut at 500 characters (``ontology.description_chars`` of
+the assistant's ``defaults.yaml``), ends the line of the ontology in the
+schema the assistant reads, until ``.clear``.
+
+On the page,
+**Upload data** takes an ontology (``.owl``, ``.rdf``, ``.ttl``, ``.nt``,
+``.n3``, ``.jsonld``) and loads it with ``.ontology NAME``: a server loads
+the ontologies you upload, and no address or path of its own.  An
+ontology is loaded once, the engine's included; ``.clear`` removes the
+ontologies of the session with its other predicates, and its predicates
+cannot be dropped one by one.
+The page's Guide lists the predicates of each ontology, the engine's
+included, under one item, ``ontology NAME``, that a click opens; it counts
+as one of the Guide's 200 items, and has a filter box of its own.
+**SPARQL endpoint**, next to Upload data, asks an
+endpoint from the browser (the endpoint must allow the page, CORS): the
+triples of a ``CONSTRUCT`` query, or, without one, the object properties and
+the class hierarchy of the endpoint, in this order (``sparql.default_query`` of
+``settings.yaml``; the records asked may cut the last ones), are uploaded
+as an ontology file named after the host and the query, which
+``.ontology NAME`` loads.  *Records* is the most solutions asked (the
+query's ``LIMIT``, unless it has its own): ``sparql.records`` by default,
+``sparql.max_records`` at most, which the admin console of a server may
+change.  *Cancel* stops the question, which also ends
+after ``sparql.timeout_s`` seconds.  With *Live* checked, the page runs
+``.ontology ENDPOINT --query '…' --live`` instead, the query on one line:
+on a server, the session, not the browser, asks the endpoint (one its
+admins allow), for the classes and properties, then for their rows at each
+query.  A live load needs its query and has no *Records*: the server's
+``max_rows`` caps the rows of each live relation.
+*Description for the assistant* is optional: the form adds it to the
+statement as ``--description``, so that the query assistant knows what the
+ontology is about (see above).
+The endpoints loaded without error are kept in your browser (the last
+``history.endpoints`` of ``settings.yaml``): the form's *Recent endpoints*
+menu refills all its fields from one, for *Load* to load it again (a file
+still uploaded in the same session is a duplicate: remove it first), and
+*Forget* removes the chosen one.
+The *Preset* menu fills the form the same way from the ``sparql.presets`` of
+``settings.yaml``: each has a label, the endpoint's ``url``, its ``query``, its
+``description`` for the assistant and ``live``.  Those given are *Bgee* (gene
+expression), *Uberon (Ubergraph)* (the anatomy ontology and the BFO
+relations) and *MeSH* (the NLM's medical subject headings), all live: choose
+one, then *Load*.  A server (:doc:`repl_server`) offers the list of its admin
+console instead, which its admins edit.
 
 
 Results
@@ -276,7 +372,9 @@ The query assistant
 
 ``.ask QUESTION`` writes a query answering a question in English with a
 large language model, and ``.explain`` reads the last query in English; see
-:doc:`query_assistant`. In the browser, the box above the code takes the
+:doc:`query_assistant`. In a terminal, ``.ask`` needs the ``llm`` extra and
+the key of a provider, which :ref:`install-llm` sets up and ``.llm`` checks.
+In the browser, the box above the code takes the
 question, with your own API key; *Past questions*, under it, keeps each
 question with the query it gave, to put that query back in the box or ask
 the question again.
@@ -302,7 +400,7 @@ Every command
 -------------
 
 ``.help`` lists them in the REPL, and ``.help TOPIC`` tells more about
-``save``, ``view``, ``feedback`` and ``squall``.
+``save``, ``view`` and ``feedback``.
 
 .. list-table::
    :header-rows: 1
@@ -311,11 +409,11 @@ Every command
    * - Command
      - What it does
      - Where
-   * - ``.help [squall|TOPIC]``
-     - this help, a primer on SQUALL, or help on a topic
+   * - ``.help [TOPIC]``
+     - this help, or help on a topic
      - both
-   * - ``.mode datalog|squall|vi|emacs``
-     - the query language, or the editing keys of the terminal
+   * - ``.mode vi|emacs``
+     - the editing keys of the terminal
      - both
    * - ``.sort``, ``.more``, ``.head``, ``.all``, ``.format``
      - how the results are shown (see `Results`_)
@@ -326,7 +424,7 @@ Every command
    * - ``.view``, ``.graph``
      - the last result in the brain viewer, or as a graph (see `Results`_)
      - both
-   * - ``.idb``, ``.drop``, ``.clear``, ``.scope``
+   * - ``.idb``, ``.drop``, ``.rename``, ``.clear``, ``.scope``
      - the session's rules (see `The session`_)
      - both
    * - ``.load PATH|UPLOADED [NAME]``
@@ -340,10 +438,17 @@ Every command
        as the voxels within 3 mm (``--radius``) of the ends of its
        streamlines (see :doc:`tutorial_decoding`)
      - both
+   * - ``.ontology URL|PATH|UPLOADED [--individuals] [--names local|prefixed|label] [--format FORMAT] [--negation closed|open] [--description TEXT]``
+     - an OWL or RDF ontology, its classes and properties as predicates
+       and its axioms as constraints, or the triples of a SPARQL endpoint
+       (``--query``, ``--graph``, ``--classes-under``; see `Ontologies`_);
+       under ``--live`` the default naming is ``label``
+     - both
    * - ``.uploads [remove NAME | restore NAME]``
      - the files the page uploaded in the session: their kind, size, age,
-       the relations loaded from them, and the room left; ``remove NAME``
-       deletes one (the relations loaded from it stay, until ``.drop``),
+       the relations or ontologies loaded from them, and the room left;
+       ``remove NAME`` deletes one (the relations loaded from it stay, until
+       ``.drop``; not the ontology loaded, which ``.clear`` unloads),
        ``restore NAME`` brings back the one removed last
      - both
    * - ``.sets``, ``.predicates``, ``.engines``
@@ -354,7 +459,7 @@ Every command
        the page, **Credits** lists them for each of its engines
      - both
    * - ``.datalog [PREDICATE]``
-     - the Datalog of the last SQUALL query, or the rules of a relation
+     - the Datalog of the last query, or the rules of a relation
      - both
    * - ``.rewritten [on|off]``, ``.ra [on|off]``
      - the program as rewritten for the solver, and its relational algebra

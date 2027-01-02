@@ -17,7 +17,6 @@ format of its API.
 
 import json
 import subprocess
-import sys
 import time
 from dataclasses import dataclass, field
 from typing import Optional
@@ -79,6 +78,22 @@ def _retry_delay(response, attempt: int) -> float:
     except ValueError:
         delay = 2.0 * 2 ** attempt
     return min(max(delay, 1.0), MAX_RETRY_SECONDS)
+
+
+def one_system_message(messages: list) -> list:
+    """The *messages* with the system messages that start them made one:
+    the chat templates of many open models (Qwen behind LiteLLM, vLLM)
+    refuse a system message that is not the first, or a second one. Those
+    that come later in the conversation are left as they are."""
+    count = 0
+    while count < len(messages) and messages[count]["role"] == "system":
+        count += 1
+    if count < 2:
+        return messages
+    system = {"role": "system", "content": "\n\n".join(
+        message["content"] for message in messages[:count]
+    )}
+    return [system] + messages[count:]
 
 
 class ChatClient:
@@ -208,6 +223,8 @@ class OpenAIChatClient(ChatClient):
             "temperature": temperature,
             "max_tokens": self.provider.max_tokens,
         }
+        if not self.provider.model.startswith("anthropic/"):
+            payload["messages"] = one_system_message(payload["messages"])
         if self.provider.effort:  # look-alikes may reject it: only if asked
             payload["reasoning_effort"] = self.provider.effort
         if tools:
@@ -508,17 +525,9 @@ CLIENTS = {
 def make_client(
     provider: ProviderConfig, timeout: float = 60.0, transport=None
 ):
-    """
-    Return the chat client of *provider*.
-
-    In a browser (Pyodide) the requests are sent by the browser itself.
-    """
+    """Return the chat client of *provider*."""
     if provider.api == "claude-code":
         from .claude_code import ClaudeCodeClient
 
         return ClaudeCodeClient(provider, timeout)
-    if transport is None and sys.platform == "emscripten":
-        from .browser import BrowserTransport
-
-        transport = BrowserTransport()
     return CLIENTS[provider.api](provider, timeout, transport)

@@ -5,10 +5,8 @@ Once the agent has an accepted query, :func:`comment_rules` asks the
 model, in one more request, for a line explaining each of its rules
 (:func:`split_rules`), and :func:`commented_query` writes the query with
 each line as a comment above its rule: ``% ...`` in Datalog, whose
-parser ignores them, so that the commented query runs as it is. SQUALL
-has no comments: its rules are shown with their comments, and the query
-is kept without them. The model only writes the comments; the query is
-the one that was checked.
+parser ignores them, so that the commented query runs as it is. The
+model only writes the comments; the query is the one that was checked.
 """
 
 import json
@@ -18,8 +16,6 @@ import re
 _CLOSING = {"(": ")", "[": "]", "{": "}"}
 # A Datalog line ending so continues the rule on the next line.
 _CONTINUED = re.compile(r"(:-|,|&|\||//|\N{LOGICAL AND})\s*$")
-# The end of a SQUALL sentence: a dot not followed by a digit.
-_SQUALL_END = re.compile(r"\.(?!\d)")
 _STRING = re.compile(r"\"[^\"]*\"|'[^']*'")
 
 # The longest comment kept, in characters.
@@ -44,8 +40,14 @@ def _depth(text: str) -> int:
     return depth
 
 
-def _datalog_rules(query: str) -> list:
-    """Return the rules of the Datalog *query*, a line or more each."""
+def split_rules(query: str) -> list:
+    """
+    Return the rules of the Datalog *query*, as they are written.
+
+    A rule ends at the end of a line whose brackets are closed and which
+    does not end with ``:-``, ``,``, ``&``, ``|`` or ``//``; its comment
+    lines are left out.
+    """
     rules, current = [], []
     for line in query.splitlines():
         if not line.strip() or line.strip().startswith("%"):
@@ -58,33 +60,6 @@ def _datalog_rules(query: str) -> list:
     if current:
         rules.append("\n".join(current))
     return rules
-
-
-def _squall_rules(query: str) -> list:
-    """Return the sentences of the SQUALL *query*, each ending its dot."""
-    rules, start = [], 0
-    masked = _STRING.sub(lambda m: "x" * len(m.group(0)), query)
-    for end in _SQUALL_END.finditer(masked):
-        rule = query[start:end.end()].strip()
-        if rule:
-            rules.append(rule)
-        start = end.end()
-    if query[start:].strip():
-        rules.append(query[start:].strip())
-    return rules
-
-
-def split_rules(query: str, language: str) -> list:
-    """
-    Return the rules of *query*, in *language*, as they are written.
-
-    A Datalog rule ends at the end of a line whose brackets are closed
-    and which does not end with ``:-``, ``,``, ``&``, ``|`` or ``//``;
-    its comment lines are left out. A SQUALL rule is a sentence.
-    """
-    if language == "squall":
-        return _squall_rules(query)
-    return _datalog_rules(query)
 
 
 def comment_messages(question: str, rules: list) -> list:
@@ -132,7 +107,7 @@ def commented_query(rules: list, comments: list) -> str:
     )
 
 
-def comment_rules(complete, question: str, query: str, language: str):
+def comment_rules(complete, question: str, query: str):
     """
     Return the rules of *query* and a comment on each, from the model.
 
@@ -140,7 +115,7 @@ def comment_rules(complete, question: str, query: str, language: str):
     reply. Return ``(rules, comments)``; a :class:`ValueError` tells the
     reply holds no comment per rule.
     """
-    rules = split_rules(query, language)
+    rules = split_rules(query)
     if not rules:
         raise ValueError("The query has no rule.")
     reply = complete(comment_messages(question, rules))

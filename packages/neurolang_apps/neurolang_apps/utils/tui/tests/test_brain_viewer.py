@@ -177,6 +177,15 @@ class TestPage:
         assert "'neurolang-height'" in html
         assert "parent.postMessage" in html
 
+    def test_one_button_switches_between_the_3d_render_and_the_slices(
+        self, html
+    ):
+        assert html.count('id="view-3d"') == 1
+        assert html.index('id="view-3d"') < html.index('id="views"')
+        script = html.split("<script>")[-1]
+        assert "'Show in 3D'" in script and "'Show slices'" in script
+        assert "$('view-3d').addEventListener('click'" in script
+
     def test_the_canvas_and_the_colour_bar_follow_the_theme(self, html):
         script = html.split("<script>")[-1]
         assert "backColor" in script and "neurolang-theme" in script

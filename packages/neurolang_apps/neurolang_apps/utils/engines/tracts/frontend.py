@@ -27,13 +27,16 @@ from nl_expr.expression_pattern_matching import add_match
 from nl_expr.expression_walker import PatternWalker
 from nl_expr.expressions import Command, Constant, Symbol
 from neurolang.atlases import Atlas, SpaceMismatchError
-from neurolang.confine import ConfinedError, check_read, check_write
+from neurolang.confine import (
+    ConfinedError, check_read, check_write, confined_roots,
+)
 
 from . import vocabulary_predicates
 from .atlas import atlas_term_mapping
 from .fetch import ATLASES, fetch_tractogram
 from .ids import decode, encode
 from .indexing import IndexingParams, RelationStore
+from .terms import SHIPPED_MAPPINGS
 from .tractogram import Tractogram
 
 __all__ = ["TractsCommandsMixin", "init_engine"]
@@ -215,6 +218,7 @@ class TractsCommandsMixin(PatternWalker):
             path = names.get("path") or fetch_tractogram(
                 kind, options["bundle"], options["data_dir"],
                 options["url"], options["md5"],
+                download=confined_roots() is None,  # a statement writes none
             )
             tractogram = Tractogram.from_file(
                 ident, path, options["space"], bool(options["drop_short"])
@@ -238,7 +242,7 @@ class TractsCommandsMixin(PatternWalker):
             if options["cache"]:
                 check_write(options["cache"], "index cache")
             if isinstance(options["term_mapping"], str) \
-                    and Path(options["term_mapping"]).suffix:
+                    and options["term_mapping"] not in SHIPPED_MAPPINGS:
                 check_read(options["term_mapping"], "term mapping")
         except ConfinedError as e:
             raise InvalidCommandExpression(str(e)) from e

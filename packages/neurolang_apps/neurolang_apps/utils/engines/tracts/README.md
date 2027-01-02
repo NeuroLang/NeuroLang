@@ -50,7 +50,7 @@ extra `tracts` of `neurolang-apps`:
 ```sh
 neurolang-query --engine tracts --file uncinate.dl     # the ids x
 neurolang-query --engine tracts -i --file uncinate.dl  # the REPL, then:
-nl(tracts:DL)> .view
+nl(tracts)> .view
 ```
 
 `.view` draws the streamlines of the answer, coloured by direction, on the
@@ -116,7 +116,7 @@ contrasts there.
 neurolang-query --engine neurosynth_tracts --file uncinate_cogat.dl
 ```
 
-The engine `neurosynth_iit` is `neurosynth_tracts` with what the browser's
+The engine `neurosynth_iit` is `neurosynth_tracts` with what the page's
 REPL (`doc/_static/repl`) needs to answer `ans(x) :- uf(x, "left")` at
 the prompt: its `downloads` fetch the whole-brain tractogram of the IIT Human
 Brain Atlas v3 (`IIT3mean.tck`, 37,980 streamlines, RAS+ mm, 88 MB) into
@@ -128,10 +128,7 @@ loads that atlas, indexes the one by the other and imports
 `bundles/freesurfer_queries.dl` (the files are read relative to the working
 directory, which is the data directory). The tractogram and the atlas are of
 the same atlas, so in the same space (99.8 % of the points of the streamlines
-are in a labelled voxel). Its `tractogram: {path, subsample, step, seed}`
-entry tells the bundle of the page how to subsample that file, which it
-replaces in the data it ships by its subsample, in the same format (15,000
-streamlines at random, every third point): `doc/make_repl_bundle.py`. The
+are in a labelled voxel). The
 tractogram and the atlas are under the IIT Human Brain Template License
 (non-commercial research and education, with attribution; Qi, Arfanakis et
 al.), from the OSF project of tract_querier's test files

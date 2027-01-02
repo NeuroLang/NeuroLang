@@ -43,7 +43,7 @@ requests per second, through the environment::
     export NEUROLANG_ENTREZ_EMAIL=you@example.org
     export NCBI_API_KEY=...
 
-Without ``torch``, as in the `REPL in the browser <_static/repl/index.html>`_,
+Without ``torch``,
 queries are embedded by a numpy version of the encoder
 (:mod:`neurolang.utils.specter2_numpy`), which gives the same embeddings
 to within float16 rounding, from the base model and the query adapter
@@ -155,8 +155,7 @@ Activations within a radius of the peaks
 
 A study rarely reports a peak exactly at a voxel: the activation of a
 study can be taken as the voxels within a radius of its peaks, with the
-``EUCLIDEAN`` distance bound (section 4.8 of :doc:`tutorial_squall`
-describes it in SQUALL; the pairs within the distance are computed once,
+``EUCLIDEAN`` distance bound (the pairs within the distance are computed once,
 when the rule is defined). Combined with
 the percentile cutoff above, this gives the probability that a voxel is
 within 2 voxels of a peak of a study, given that the study is among the

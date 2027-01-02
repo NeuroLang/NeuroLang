@@ -69,9 +69,9 @@ const plain = (columns) => columns.length > 0 && columns.every((column) => IDENT
 // The buttons of a result: each has a *label*, a *title* and the *text* of the
 // query it puts in the box. *peaks* tells that the engine has the peaks the
 // studies report, from which a map of the studies is made.
-export function followUps(payload, query, { squall, peaks } = {}) {
+export function followUps(payload, query, { peaks } = {}) {
   const { columns } = payload;
-  const result = squall ? null : asResult(query);
+  const result = asResult(query);
   if (result === null || !plain(columns)) return [];
   const variables = columns.join(", ");
   const actions = [useAction(result, variables)];

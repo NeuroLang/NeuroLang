@@ -11,8 +11,7 @@ runs nothing until Run)::
 
        ans(s) :- mentions(s, "pain")
 
-Options: ``:mode: squall`` for SQUALL; ``:engine: NAME`` for another engine
-than neurosynth; ``:norun:`` for a block that needs the statements of
+Options: ``:engine: NAME`` for another engine than neurosynth; ``:norun:`` for a block that needs the statements of
 earlier blocks, which has no link.
 
 The Datalog is coloured as the REPL colours it, by the ``neurolang`` lexer
@@ -34,23 +33,25 @@ class NeuroLangRepl(Directive):
 
     has_content = True
     option_spec = {
-        "mode": lambda value: directives.choice(value, ("datalog", "squall")),
         "engine": directives.unchanged,
         "norun": directives.flag,
     }
 
     def run(self):
         code = "\n".join(self.content)
-        mode = self.options.get("mode", "datalog")
         block = nodes.literal_block(code, code)
-        block["language"] = "squall" if mode == "squall" else "neurolang"
+        block["language"] = "neurolang"
         container = nodes.container(classes=["nl-repl"])
         container += block
         if "norun" not in self.options:
-            docname = self.state.document.settings.env.docname
+            page = self.state.document.settings.env.config.repl_page
+            if not page:
+                raise self.error(
+                    "nl-repl needs repl_page, the URL of the REPL's page, "
+                    "in conf.py"
+                )
             link = repl_link(
-                code, mode, self.options.get("engine", DEFAULT_ENGINE),
-                docname.count("/"),
+                code, self.options.get("engine", DEFAULT_ENGINE), page,
             )
             paragraph = nodes.paragraph(classes=["nl-repl-run"])
             paragraph += nodes.reference(RUN_TEXT, RUN_TEXT, refuri=link)
@@ -59,5 +60,6 @@ class NeuroLangRepl(Directive):
 
 
 def setup(app):
+    app.add_config_value("repl_page", "", "html")  # the page's URL
     app.add_directive("nl-repl", NeuroLangRepl)
     return {"parallel_read_safe": True}

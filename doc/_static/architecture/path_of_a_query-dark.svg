@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 430" width="980" height="430" role="img" aria-labelledby="t d">
+  <title id="t">The path of a query</title>
+  <desc id="d">A query is parsed into expressions, rewritten by walkers, its deterministic rules are chased, its probabilistic stratum goes to three solvers tried in order, and the rules over the probabilities are chased again to give the answer.</desc>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M1 1 L9 5 L1 9" fill="none" stroke="#8CA0C2" stroke-width="1.6"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: "Inter", "Helvetica Neue", Arial, sans-serif; fill: #E8EEF9; font-size: 13px; }
+    .lab { font-family: "SFMono-Regular", Menlo, Consolas, monospace; font-size: 12px; letter-spacing: .04em; fill: #5AA3F6; }
+    .mono { font-family: "SFMono-Regular", Menlo, Consolas, monospace; font-size: 12px; }
+    .chip { font-family: "SFMono-Regular", Menlo, Consolas, monospace; font-size: 12px; fill: #4CC3DE; }
+    .mut { fill: #A9B8D0; }
+    .card { fill: #101A2E; stroke: #263653; stroke-width: 1.5; }
+    .top { stroke: #5AA3F6; stroke-width: 2; }
+    .tag { fill: #16243F; }
+    .wire { stroke: #8CA0C2; stroke-width: 1.5; fill: none; marker-end: url(#ah); }
+    .edge { stroke: #8CA0C2; stroke-width: 1.5; fill: none; }
+    .hole { fill: none; stroke: #5AA3F6; stroke-width: 1.5; stroke-dasharray: 5 4; }
+  </style>
+  <rect class="card" x="15" y="30" width="170" height="165" rx="6"/>
+  <line class="top" x1="15" y1="30" x2="185" y2="30"/>
+  <text class="lab" x="27" y="58">PARSE</text>
+  <text x="27" y="84">Datalog text or the</text>
+  <text x="27" y="103">Python syntax become</text>
+  <text x="27" y="122">expressions</text>
+  <rect class="tag" x="27" y="161" width="146" height="22" rx="4"/>
+  <text class="chip" x="33" y="177">neurolang</text>
+  <path class="wire" d="M188 112 H207"/>
+  <rect class="card" x="210" y="30" width="170" height="165" rx="6"/>
+  <line class="top" x1="210" y1="30" x2="380" y2="30"/>
+  <text class="lab" x="222" y="58">REWRITE</text>
+  <text x="222" y="84">Walkers check the</text>
+  <text x="222" y="103">program, keep the rules</text>
+  <text x="222" y="122">the query needs and</text>
+  <text x="222" y="141">split it in strata</text>
+  <rect class="tag" x="222" y="161" width="146" height="22" rx="4"/>
+  <text class="chip" x="228" y="177">nl_expr, nl_core</text>
+  <path class="wire" d="M383 112 H402"/>
+  <rect class="card" x="405" y="30" width="170" height="165" rx="6"/>
+  <line class="top" x1="405" y1="30" x2="575" y2="30"/>
+  <text class="lab" x="417" y="58">CHASE</text>
+  <text x="417" y="84">Deterministic rules</text>
+  <text x="417" y="103">run to a fixpoint on</text>
+  <text x="417" y="122">relational algebra</text>
+  <rect class="tag" x="417" y="161" width="146" height="22" rx="4"/>
+  <text class="chip" x="423" y="177">nl_core</text>
+  <path class="wire" d="M578 112 H597"/>
+  <rect class="card" x="600" y="30" width="170" height="165" rx="6"/>
+  <line class="top" x1="600" y1="30" x2="770" y2="30"/>
+  <text class="lab" x="612" y="58">SOLVE</text>
+  <text x="612" y="84">The probabilistic</text>
+  <text x="612" y="103">stratum goes to the</text>
+  <text x="612" y="122">solvers in this order:</text>
+  <rect class="tag" x="612" y="161" width="146" height="22" rx="4"/>
+  <text class="chip" x="618" y="177">nl_core</text>
+  <path class="wire" d="M773 112 H792"/>
+  <rect class="card" x="795" y="30" width="170" height="165" rx="6"/>
+  <line class="top" x1="795" y1="30" x2="965" y2="30"/>
+  <text class="lab" x="807" y="58">CHASE AGAIN</text>
+  <text x="807" y="84">Rules over the</text>
+  <text x="807" y="103">probabilities are</text>
+  <text x="807" y="122">chased again</text>
+  <rect class="tag" x="807" y="161" width="146" height="22" rx="4"/>
+  <text class="chip" x="813" y="177">nl_core</text>
+  <rect class="card" x="590" y="225" width="190" height="34" rx="6"/>
+  <text class="mono" x="685" y="246" text-anchor="middle">small dichotomy</text>
+  <path class="wire" d="M685 261 V273"/>
+  <rect class="card" x="590" y="275" width="190" height="34" rx="6"/>
+  <text class="mono" x="685" y="296" text-anchor="middle">lifted plans</text>
+  <path class="wire" d="M685 311 V323"/>
+  <rect class="card" x="590" y="325" width="190" height="34" rx="6"/>
+  <text class="mono" x="685" y="346" text-anchor="middle">weighted model counting</text>
+  <path class="wire" d="M685 197 V222"/>
+  <text x="600" y="381" class="mono mut">the next takes over on</text>
+  <text x="600" y="398" class="mono mut">UnsupportedSolverError</text>
+  <path class="wire" d="M880 197 V222"/>
+  <rect class="card" x="795" y="225" width="170" height="34" rx="6"/>
+  <text class="mono" x="880" y="246" text-anchor="middle">the answer</text>
+</svg>

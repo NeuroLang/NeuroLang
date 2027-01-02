@@ -3,14 +3,16 @@
 LLM Query Assistant
 ===================
 
-The query assistant writes a NeuroLang query, in Datalog or SQUALL,
+The query assistant writes a NeuroLang Datalog query
 that answers a question asked in natural language. It uses a large
-language model (LLM). In the interactive mode, ``.ask`` puts the query
+language model (LLM), which you configure first: :ref:`install-llm` gives the
+steps, a provider and a key, and `Configuration`_ below the whole file. On https://neurolang.inria.fr nothing needs setting up: see
+:doc:`online`. In the interactive mode, ``.ask`` puts the query
 in the prompt, where it can be read, edited and run:
 
 .. code-block:: text
 
-    nl(neurosynth:SQ)> .ask Which voxels are reported by studies about decision-making?
+    nl(neurosynth)> .ask Which voxels are reported by studies about decision-making?
     Asking claude-agent (sonnet, react)...
       I need to check how the term for decision-making is stored.
       → search_values(predicate='term', column='term', pattern='decision')
@@ -18,22 +20,21 @@ in the prompt, where it can be read, edited and run:
         'decision task', 'decision making', 'lexical decision'
       The term is stored as 'decision making' (with a space), so I'll use that
       constant and check the query.
-      → check_query(query="obtain every Voxel (?i; ?j; ?k) that a Study that
-        mentions 'decision making' reports.")
-        The query is valid. Its Datalog translation: (+4 lines)
-      → run_query(query="obtain every Voxel (?i; ?j; ?k) that a Study that
-        mentions 'decision making' reports.")
+      → check_query(query="ans(i, j, k) :- reports(s, i, j, k),
+        mentions(s, 'decision making')")
+        The query is valid.
+      → run_query(query="ans(i, j, k) :- reports(s, i, j, k),
+        mentions(s, 'decision making')")
         14926 rows; columns i, j, k (+11 lines)
-      → final_answer(query="obtain every Voxel (?i; ?j; ?k) that ...", ...)
+      → final_answer(query="ans(i, j, k) :- reports(s, i, j, k), ...", ...)
         Accepted.
-    ╭───────────────────────────── SQUALL query ─────────────────────────────╮
-    │ obtain every Voxel (?i; ?j; ?k) that a Study that mentions 'decision   │
-    │ making' reports.                                                       │
+    ╭───────────────────────────── DATALOG query ────────────────────────────╮
+    │ ans(i, j, k) :- reports(s, i, j, k), mentions(s, 'decision making')    │
     ╰────────────────────────────────────────────────────────────────────────╯
     4 LLM calls
     ... the 14926 rows of the result, as a query prints them ...
     The query is in the prompt: edit it to run it again, or press Enter to see its result again.
-    nl(neurosynth:SQ)> obtain every Voxel (?i; ?j; ?k) that a Study that mentions 'decision making' reports.
+    nl(neurosynth)> ans(i, j, k) :- reports(s, i, j, k), mentions(s, 'decision making')
     The assistant ran this query: its result, not run again.
 
 The ReAct agent runs its final query to accept it (``run_query`` is how it
@@ -52,7 +53,7 @@ and viewing the results" in the Datalog tutorial):
 
 .. code-block:: bash
 
-    neurolang-query --engine neurosynth --squall --ask "Which studies mention pain?" --run
+    neurolang-query --engine neurosynth --ask "Which studies mention pain?" --run
 
 While it works, a line per step is printed on the standard error: the
 tool called and the start of its result. ``-v`` prints the steps in
@@ -100,8 +101,13 @@ and text-to-SPARQL systems.
     An engine inherits the banks of the engines it ``extends``: the
     ``neurosynth`` and ``neurostore`` engines share that of
     ``coordinate_meta_analysis``, and ``neurostore/examples.yaml`` adds
-    questions on its concepts, domains and abstracts. The guidance of the
-    prompt, ``assistant_guidance``, is in ``<engine>/guidance.yaml``.
+    questions on its concepts, domains and abstracts.
+
+    The prompt tells how to write a query in two parts. The syntax reference
+    (``llm/prompts.py``) is of the language and its solvers, with no word of
+    a dataset, and is the same for every engine. The ``assistant_guidance``,
+    in ``<engine>/guidance.yaml``, is of the dataset: its relations, its
+    names and how its questions are answered.
 
     The columns of an answer are named by the variables of its ``ans``:
     the prompt asks for names that say what they hold,
@@ -130,7 +136,9 @@ and text-to-SPARQL systems.
       resolution);
     - ``check_query``;
     - ``run_query``, which shows the number of rows and the first ones;
-    - ``final_answer``, accepted only if the query passes the checks.
+    - ``final_answer``, accepted only if the query passes the checks;
+      given an explanation only, it answers with the query run last, which
+      the model need not write again.
 
     The tools are called with the provider's native tool calls, or with a
     Thought / Action / Observation text protocol that any chat model can
@@ -147,6 +155,17 @@ and text-to-SPARQL systems.
     default, 0 to turn the check off) is the number of answers the check
     may reject; after them, the answer is kept with a warning. The REPL
     and ``neurolang-query --ask`` show the English reading of the query.
+    With ``verify_provider: NAME``, a provider of the file, the two
+    requests of the check go to that provider: a smaller model checks
+    faster than the one writing the query.
+
+    A query naming an entity by its identifier or IRI, when the entity
+    has a label in a stored relation, gets a note, with the checks and
+    runs of the agent, asking to name it by its label, so that the
+    reader can check the query by reading it. The predicates (entity,
+    label) of the labels are ``label_predicates`` (``neurolang:label``,
+    ``rdf-schema:label``, ``rdfs:label`` and ``rdfs_label``, those of the
+    ontologies, by default); rules are not run to find them.
 
 With ``samples`` above 1, either strategy answers that many times, at a
 temperature of at least 0.7, and the answer whose rows most of them give
@@ -166,14 +185,32 @@ rules of the same names (``active``, ``seed``…) without adding to
 these. ``.scope off`` keeps them in the session; rules submitted
 without a query are kept in any case.
 
+Each query the agent runs is stopped at ``query_timeout`` seconds, or
+when it uses more than ``query_memory_mb`` MB, in a child process
+forked from the session's, which is killed then, whatever the query
+does. On macOS, numpy's
+BLAS, Apple's Accelerate, crashes a forked child once the parent ran it
+with several threads: ``neurolang_apps`` keeps it to one thread when
+imported before numpy (``VECLIB_MAXIMUM_THREADS=1``), and otherwise, as
+in a script or a notebook importing numpy first, the child keeps it to
+its own thread (``BLASSetThreading``, macOS 15 and later; the setting is
+that of the thread, which runs the query, and a matrix product in a thread
+the query would start crashes the child). Before macOS
+15, in that case, and where the system cannot fork (Windows, a parent
+too large to copy), the query runs in a thread of the session's process
+with the time limit only, which stops it only when it runs Python code
+again, not during a long call to pandas or numpy; set
+``VECLIB_MAXIMUM_THREADS=1`` before Python starts to keep the limit
+there. The REPL server's limit, ``query_minutes``, ends the session's
+process, on any system.
+
 Once a query is accepted, one more request asks the model for a line
 explaining each of its rules, which is written above the rule as a
 comment. The query itself is the one that was checked: the model only
 writes the comments, and a reply without one line per rule leaves the
-query without them. In Datalog the comments are ``%`` lines, which the
+query without them. The comments are ``%`` lines, which the
 parser ignores, so the commented query is the one put in the prompt or
-printed, and it runs as it is; SQUALL has no comments, so its rules are
-shown with their comments and the query is kept without them.
+printed, and it runs as it is.
 ``comment_rules: false`` in the configuration leaves out this request:
 
 .. code-block:: text
@@ -227,6 +264,8 @@ come from the engine's text encoder, SPECTER2 by default; ``similar_study``
 keeps a share of the studies rather than a threshold, so the queries do
 not depend on it.
 
+.. _llm-configuration:
+
 Configuration
 -------------
 
@@ -266,7 +305,7 @@ order:
         model: sonnet
     assistant:
       strategy: react        # or icl
-      language: auto         # the REPL's .mode, or squall, or datalog
+      language: auto         # auto or datalog
       max_steps: 16
       max_repairs: 3
       few_shot_k: 6
@@ -274,8 +313,11 @@ order:
       # fallback_provider: anthropic
       temperature: 0.0
       timeout: 60
+      # max_calls: 40        # the most requests to the model of a question
       preview_rows: 10
       verify_rounds: 1       # ReAct: answers back-translation may reject
+      label_predicates: ["neurolang:label", "rdf-schema:label", "rdfs:label", "rdfs_label"]
+      # verify_provider: anthropic   # the provider of that check
       comment_rules: true    # a comment line on each rule of the query
 
 The ``api`` of a provider is one of:
@@ -323,7 +365,7 @@ The ``api`` of a provider is one of:
     for any local command, stays.)
 
     With ``default_provider: claude-agent`` in ``llm.yaml``, the page of
-    ``neurolang-repl-serve --local`` uses it too, as it uses the machine's
+    ``neurolang-repl-serve`` uses it too, as it uses the machine's
     configuration. The ``icl`` strategy, the comments on the rules and the
     check of the answers make one request of the same provider each.
 
@@ -351,7 +393,7 @@ In the REPL, ``.llm`` shows the configuration. ``.llm provider NAME``,
 ``.llm strategy icl|react``, ``.llm steps N`` and ``.llm effort LEVEL``
 switch the provider, the strategy, the most steps of the ReAct agent
 (``max_steps``) and how hard the model thinks (``.llm effort default``
-gives the provider's back), and ``.llm reload`` reads the file again. ``.ask --squall``, ``--datalog``,
+gives the provider's back), and ``.llm reload`` reads the file again. ``.ask --datalog``,
 ``--icl``, ``--react`` and ``--steps N`` choose the language, the
 strategy and the most steps for one question, as ``--steps N`` does on
 the command line. Out of steps, the agent answers with the most detailed
@@ -367,7 +409,7 @@ change the settings:
 
 .. code-block:: text
 
-    nl(neurosynth:DL)> .llm --steps 12 Which pairs of Schaefer regions are co-activated by studies about reading?
+    nl(neurosynth)> .llm --steps 12 Which pairs of Schaefer regions are co-activated by studies about reading?
 
 **Refining a query.** ``.ask --refine QUESTION`` (also ``.llm --refine
 QUESTION``) changes the last query for a new or extended question instead of
@@ -401,11 +443,12 @@ no argument, and does not run the query again.
 In the browser
 --------------
 
-The `REPL in the browser <_static/repl/index.html>`_ runs the assistant with
+The `REPL in the browser <https://neurolang.inria.fr>`_ runs the assistant its
+server is configured with (:doc:`repl_server`) or, if the server allows it,
 your own API key, which you give in the page: Anthropic, OpenAI, OpenRouter
-or any server speaking the OpenAI API at the address you give (it must
-accept calls from web pages). The key stays in the tab, or on the device if
-you ask, and is sent to the provider and nowhere else. ``.ask`` and ``.llm``
+or any server speaking the OpenAI API at the address you give. The key stays
+in the tab, or on the device if you ask, and is sent to the server with your
+questions, which calls the provider. ``.ask`` and ``.llm``
 work as in a terminal; the query they write is put in the input of the page.
 
 The section *Assistant steps*, under the question, shows the work of the
@@ -416,7 +459,7 @@ model reply arrives (replies are not streamed word by word), the tool call
 before its result.
 
 The code box colours the query as the terminal does, with the same
-tokenizer (``query_highlight``), in Datalog and in SQUALL.
+tokenizer (``query_highlight``).
 
 .. _assistant-mcp:
 
@@ -438,19 +481,49 @@ given as argument or with ``--file`` runs first, in the session.
     closest to the question. The predicates are left to
     ``list_predicates``: with them, the prompt would be longer than what
     clients take of a tool's result (80,000 characters on ``neurosynth``).
-    The next calls of a session return only the examples closest to their
-    question and the task, as the client has the rest and reads it again
-    at each turn (``full=true`` returns it all again). With ``refine`` set
-    to the id of an answer (``a1``, ``a2``, ...) the task is to change that
-    answer for the new question, from its query and the rows it gave (an
-    answer of an earlier session too, by the id ``list_answers`` gives); with
-    ``refine`` set to ``last``, it is the last query run, such as one the
-    user corrected and ran with ``repl``, as ``.ask --refine`` does.
+    With ``brief=true`` it returns only the examples closest to the question
+    and the task, for a client that has the full reply of an earlier ask in its
+    context; without ``brief`` it returns it all, whatever was asked before.
+    With ``refine`` set to the id of an answer (``a1``, ``a2``, ...) the task
+    is to change that answer for the new question, from its query and the rows
+    it gave (an answer of an earlier session too, by the id ``list_answers``
+    gives); with ``refine`` set to ``last``, it is the last query run, such as
+    one the user corrected and ran with ``repl``, as ``.ask --refine`` does.
 ``list_predicates``, ``describe_predicate``, ``search_values``, ``check_query``, ``run_query``
-    are the tools of the ReAct agent.
+    are the tools of the ReAct agent. A ``check_query`` or ``run_query``
+    that fails, like a ``repl`` that fails and a ``final_answer`` that is
+    rejected, is a tool error (``isError``), which clients show to the model
+    to correct itself; the problems of a failed ``check_query``, or of a
+    ``run_query`` whose query fails the check, are also its structured content,
+    ``{"problems": [{"message", "line", "column"}]}`` (the position is null
+    when unknown).
+``inspect``
+    works as a proof assistant's goal state. It takes a query that gives no
+    rows or unexpected ones and tells, for each rule in order, the rows it
+    gives and, for a rule giving none, the first atom that empties its body
+    (the atoms ordered so that each shares variables with the earlier
+    ones): the rows of the atoms before it and the variables they share
+    with it, as text and as structured content, ``{"rules": [{"rule",
+    "head", "rows", "empty_at", "prefix_rows", "shared"}]}``. Comparisons,
+    negations and aggregations are not cut at. It runs at most
+    ``inspect_probes`` queries, within ``probe_budget`` seconds in all (the
+    ``mcp:`` section of ``llm/defaults.yaml``): the first to fail or be
+    stopped ends them, and the rule is said not counted, with why. It is an
+    error if the query fails its check or no rule is counted.
+``why``
+    takes a query and one row of its result, typed as the columns of
+    ``ans`` are (``["alice", 3]``, not ``["alice", "3"]``), and gives its
+    derivation as an indented tree, one atom per line, with the rule
+    (``rule N``, numbered as in ``inspect``, or ``rule of the engine``)
+    that gives it, and below it the atoms of its body as the row fixes
+    them. Answer ids are not accepted, only queries. A node beyond
+    ``why_depth`` levels of rules, or once ``why_probes`` queries or the
+    ``probe_budget`` are spent, or probabilistic, is ``unexplored`` and
+    says why. A row not in the result is an error.
 ``final_answer``
-    takes the query, a one-sentence explanation and a comment for each rule
-    of the query. It checks the answer as the agent's final answer is
+    takes the query, a one-sentence explanation, a comment for each rule of
+    the query and the question it answers (``question``), which
+    heads the answer. It checks the answer as the agent's final answer is
     checked: a query that fails, gives no rows or has constants not in the
     data is sent back once, and comments that are not one per rule are sent
     back before the query runs. The answer is in Markdown, for the client
@@ -520,6 +593,9 @@ decode; ``--unconfined`` lifts it all. ``repl`` refuses ``.ask``, ``.llm``,
 ``.explain``, ``.rate`` and ``.refine``: they would run the assistant of
 the machine's ``llm.yaml``, the client's model being the assistant.
 
+The tools are annotated for the client as read-only, but ``final_answer``
+and ``repl``, and as open-world if the session may reach the network.
+
 The time and memory a query may take are those of the ``assistant``
 settings of ``llm.yaml`` (``query_timeout``, ``query_memory_mb``): a query
 of every voxel of the brain may need more than their default 4 GB.
@@ -541,6 +617,21 @@ registration::
     resolution: 2
     log: ~/neurolang-mcp.log
     allow_dir: [~/maps]
+
+The limits of the server are written in the ``mcp:`` section of
+:file:`neurolang_apps/utils/llm/defaults.yaml`, and ``mcp.yaml`` may set
+any of them over it, by the same names (``max_repl_rows: 100``):
+``max_rows`` and ``max_repl_rows``, the rows of each result ``repl``
+returns by default and at most; ``max_cells``, the cells of a result the
+session keeps; ``list_answers``, the answers ``list_answers`` gives;
+``answer_rows`` and ``answer_images``, the rows and glass brains of an
+answer; ``inspect_probes`` and ``probe_budget``, those of ``inspect``;
+``why_depth``, ``why_probes`` and ``why_indent``, those of ``why``; and
+``max_output_chars``, the characters of the text of a ``repl`` or
+tool result, a longer one being cut with a note on how to narrow it (fewer
+columns, a smaller ``max_rows``, ``describe_predicate``): a full
+``list_predicates`` of ``neurosynth`` is not cut, and Claude Code's limit
+is 25,000 tokens.
 
 ``--print-mcp-command`` prints the command that adds the server to Claude
 Code, with absolute paths and the options given, and exits::
@@ -632,6 +723,12 @@ private data.
     Check the query you last ran on the engine, preview its rows, and share
     it as the corrected query of the last answer. It is rated incorrect.
     A query that fails the check is not shared.
+
+Without sharing, ``.refine`` still puts the last answer's query in the
+prompt, and ``.rate`` appends the rating of the last answer (its question,
+query, verdict and comment) as a line of JSON to :file:`ratings.jsonl`,
+beside the user's :file:`llm.yaml` (``ratings`` in :file:`defaults.yaml`);
+the other forms need a server.
 
 ``.help feedback`` recalls these commands. In the browser, the REPL shares an
 answer only when its visitor rates it, in a Grist document (see below).

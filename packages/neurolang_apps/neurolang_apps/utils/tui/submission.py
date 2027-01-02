@@ -2,8 +2,7 @@
 Submissions to the engine of the interactive REPL.
 
 A submission is one input of the REPL: a Datalog program of one or more
-rules, facts and possibly a query, or a SQUALL program of one or more
-sentences. It runs in a scope of its own (:class:`Submission`), whose
+rules, facts and possibly a query. It runs in a scope of its own (:class:`Submission`), whose
 symbols are committed to the session's scope only if the whole
 submission succeeds, and then tells what it defined, one line per
 predicate (:meth:`Submission.definitions`). The symbols of a submission
@@ -15,13 +14,13 @@ it imported defined (``.import``).
 
 from nl_core.datalog import Fact, Union as DatalogUnion
 from nl_core.datalog.wrapped_collections import WrappedRelationalAlgebraSet
-from nl_expr.expressions import Constant, Query
-from neurolang.commands import IMPORTED_MODULES, PREDICATE_DOCUMENTATION
-from neurolang.frontend.datalog.squall_syntax_lark import (
-    SquallProgram,
-    parser as squall_parser,
+from nl_core.probabilistic.expression_processing import (
+    is_probabilistic_choice_fact, is_probabilistic_fact,
 )
+from nl_expr.expressions import Constant, Lambda, Query
+from neurolang.commands import IMPORTED_MODULES, PREDICATE_DOCUMENTATION
 
+from neurolang_apps.utils.cli import parse_to_look
 from neurolang_apps.utils.predicate_catalog import is_user_symbol
 
 
@@ -71,28 +70,29 @@ def definition_line(name: str, extent, previous) -> str:
 
 def _datalog_outline(nl, program: str) -> tuple:
     """Return whether the Datalog *program* has a query, and its facts."""
-    parsed = nl.datalog_parser(program)
+    parsed = parse_to_look(nl.datalog_parser, program)
     formulas = getattr(parsed, "formulas", (parsed,))
     has_query = any(isinstance(f, Query) for f in formulas)
-    facts = {f.fact.functor for f in formulas if isinstance(f, Fact)}
+    facts = {
+        f.fact.functor if isinstance(f, Fact) else f.consequent.body.functor
+        for f in formulas
+        if isinstance(f, Fact) or is_probabilistic_fact(f)
+        or is_probabilistic_choice_fact(f)
+    }
     return has_query, facts
 
 
-def submission_outline(nl, program: str, squall: bool) -> tuple:
+def submission_outline(nl, program: str) -> tuple:
     """
     Return whether *program* has a query, and the predicates of its facts.
 
-    A query is an ``ans`` rule in Datalog and an ``obtain`` in SQUALL,
-    whose programs have no facts. A program that does not parse counts
-    as a query, without facts: running it reports the error.
+    A program that does not parse counts as a query, without facts:
+    running it reports the error.
     """
     try:
-        if not squall:
-            return _datalog_outline(nl, program)
-        parsed = squall_parser(program)
+        return _datalog_outline(nl, program)
     except Exception:
         return True, set()
-    return isinstance(parsed, SquallProgram) and bool(parsed.queries), set()
 
 
 def _commit(symbols, session) -> dict:
@@ -155,7 +155,6 @@ class Submission:
         self._documented = _documentation(self.session)
         self._program_ir.push_scope()
         self.scope = self._program_ir.symbol_table
-        self._copy_relations()
         return self
 
     def __exit__(self, exc_type, exc, traceback_) -> bool:
@@ -170,6 +169,7 @@ class Submission:
             }
             _commit(self._loaded(), self.session)
             _commit(self._imported(), self.session)
+            self._program_ir.forget_removed_predicates()
         return False
 
     def _loaded(self) -> dict:
@@ -208,21 +208,6 @@ class Submission:
             if symbol in symbols or symbol == IMPORTED_MODULES
         }
 
-    def _copy_relations(self) -> None:
-        """
-        Copy into the scope the relations the submission adds facts to.
-
-        NeuroLang adds a fact to its relation in place: it is added to
-        the copy instead, which is discarded with the scope.
-        """
-        for symbol in self._facts:
-            value = self.session.get(symbol)
-            rows = relation_rows(value)
-            if rows is not None:
-                self.scope[symbol] = Constant[value.type](
-                    rows.copy(), auto_infer_type=False, verify_type=False
-                )
-
     @property
     def committed(self) -> bool:
         """
@@ -257,7 +242,7 @@ class Submission:
 
     def definitions(self) -> list:
         """
-        Return a line per predicate the committed submission defined.
+        Return a line per predicate or name the committed submission defined.
 
         See :func:`definition_line`; the symbols NeuroLang generates are
         left out (see :func:`is_user_symbol`).
@@ -268,6 +253,10 @@ class Submission:
             if extent is not None and is_user_symbol(symbol):
                 previous = predicate_extent(self.previous.get(symbol))
                 lines.append(definition_line(symbol.name, extent, previous))
+                defined.add(symbol.name)
+            elif isinstance(value, (Constant, Lambda)) and \
+                    is_user_symbol(symbol):  # w := 3
+                lines.append(f"defined {symbol.name}")
                 defined.add(symbol.name)
         # A description given to a predicate (.document), which the query
         # assistant reads, without defining it.

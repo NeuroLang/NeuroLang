@@ -1,14 +1,16 @@
 """Tests of the syntax highlighting of queries."""
 
 import io
+
 import pytest
 
+from neurolang.frontend.datalog.standard_syntax import strip_comment
 from neurolang_apps.utils import query_highlight
 from neurolang_apps.utils.query_highlight import ansi, highlight, tokens
 
 
-def kinds(line, squall=False):
-    return [(kind, text) for kind, text in tokens(line, squall) if kind]
+def kinds(line):
+    return [(kind, text) for kind, text in tokens(line) if kind]
 
 
 def test_datalog_tokens():
@@ -29,12 +31,19 @@ def test_comments():
     ]
 
 
-@pytest.mark.squall
-def test_squall_tokens():
-    assert kinds("obtain every Study that mentions 'pain'.", True) == [
-        ("keyword", "obtain"), ("keyword", "every"), ("keyword", "that"),
-        ("string", "'pain'"),
-    ]
+@pytest.mark.parametrize("line, said", [
+    ("`a%b`(x) % `c`", [("predicate", "`a%b`")]),
+    ("d(x), `ans`(x)", [("predicate", "d"), ("predicate", "`ans`")]),
+    ("<http://a.org/b%20c>(x) % c", [("predicate", "<http://a.org/b%20c>")]),
+    ("d(x, <http://a.org/b%20c>)", [("predicate", "d")]),
+    ("d(x), `a % c", [("predicate", "d")]),
+    ("p(x), (x < 3) % c", [
+        ("predicate", "p"), ("operator", "<"), ("number", "3"),
+    ]),
+])
+def test_a_percent_starts_a_comment_where_the_parser_reads_one(line, said):
+    comment = line[len(strip_comment(line)):]
+    assert kinds(line) == said + ([("comment", comment)] if comment else [])
 
 
 def test_ansi_keeps_the_lines():

@@ -30,7 +30,8 @@ The main sections are:
 ``[RAS]`` — relational algebra sets
     ``backend``
         Which implementation stores and manipulates relations: ``pandas``
-        (default) or ``polars``.  The ``polars`` backend needs the
+        (default) or ``polars``.  The ``polars`` backend is experimental: for
+        now it is neither tested nor benchmarked.  It needs the
         optional dependencies ``pip install "neurolang[ras-polars]"``.
         Any other value, including the removed ``dask`` backend, raises a
         ``ValueError``.
@@ -77,7 +78,7 @@ The main sections are:
         for a universally quantified separator variable.  Only do so if you
         know your queries are safe for lifted inference.
 
-    ``max_normal_form_clauses`` (32), ``max_expansion_terms`` (64), ``max_answer_variables_at_a_position`` (4), ``max_copy_variables`` (4), ``max_ranked_variables`` (2)
+    ``max_normal_form_clauses`` (32), ``max_expansion_terms`` (64), ``max_answer_variables_at_a_position`` (4), ``max_copy_variables`` (4), ``max_ranked_variables`` (2), ``max_events_sharing_rows`` (16)
         Limits of the lifted solvers, past which they decline a query and
         weighted model counting, which is exact, answers it.  The lifting
         steps are exact for any value; their cost grows exponentially, as
@@ -90,13 +91,35 @@ The main sections are:
         up on lifting earlier; the default stack is then no slower than
         model counting.  See :doc:`probabilistic_lifting`.
 
+    ``max_events_merged_by_pairs`` (6)
+        Not a limit, but the choice of an algorithm: up to this number of
+        events sharing uncertain rows, many such rows are merged by array
+        operations, and otherwise added one at a time.  The probabilities
+        are the same.  See :ref:`events sharing rows <shared-rows>`.
+
     ``max_count_conjuncts`` (200), ``max_unlifted_count`` (4)
-        Limits of ``PROB[COUNT(x) >= k]``: the greatest number of conjuncts
+        Limits of ``PROB[COUNT(x; a) >= k]``: the greatest number of conjuncts
         of its query, and the greatest count of a disjunction of events,
         which the lifted solvers do not plan.
 
-``[DEFAULT]`` and ``[ONTOLOGIES]`` hold debugging, pretty-printing,
-spatial-relation and ontology namespace options.
+    ``sdd_minimization`` (``False``)
+        Weighted model counting reorders the variables of the sentential
+        decision diagram while it compiles it, when the diagram grows.  The
+        probabilities are the same.  Turn it on for a Boolean query that
+        cannot be lifted, such as ``ans(PROB) :- r(x), s(x, y), t(y)``,
+        whose diagram is otherwise exponential in the number of tuples.
+        With several answers, which share tuples, the search for the order
+        can make a query much slower, minutes instead of a fraction of a
+        second.
+
+``[ONTOLOGIES]``
+    ``max_rewritings``
+        Maximum number of queries XRewrite explores (default ``5000``, ``0``
+        for no limit) before it stops with a warning; see
+        :ref:`ontologies-complete`.
+
+``[DEFAULT]`` holds debugging, pretty-printing and spatial-relation options,
+and ``[ONTOLOGIES]`` also the namespace of the structural knowledge.
 
 
 Switching the backend at runtime
@@ -114,9 +137,7 @@ Several modules decide which relation classes to use when they are
 imported; ``set_query_backend`` reloads them, but objects created before the
 switch keep the previous backend.  Therefore **call it before importing the
 rest of NeuroLang and before creating any engine**.  The setting is
-process-wide: it applies to every engine in the Python process.  The SQUALL
-directive ``#set_backend('polars').`` (see :doc:`tutorial_squall`) calls the
-same function and has the same process-wide effect.
+process-wide: it applies to every engine in the Python process.
 
 When does ``polars`` help?  It is most effective on large relations whose
 columns hold numbers or strings, such as peak coordinates, study
@@ -130,15 +151,13 @@ programs dominated by such relations ``pandas`` is usually as fast or faster.
 Ask only for what you need: ``query`` vs ``solve_all``
 ------------------------------------------------------
 
-``nl.query(...)`` (and the ``ans(...)`` rule of a Datalog program, or the
-``obtain`` clause in SQUALL) rewrites the program with the **magic sets**
+``nl.query(...)`` (and the ``ans(...)`` rule of a Datalog program) rewrites the program with the **magic sets**
 transformation before solving it.  Only the rules and tuples relevant to the
 query are computed, and constants in the query (for instance a region name)
 are propagated into the rules so that intermediate relations are filtered
 early.  ``nl.solve_all()``, on the other hand, computes every relation
 defined by the program.  On large data sets, prefer a query; see the
-magic-sets sections of :doc:`tutorial_datalog` and :doc:`tutorial_squall`
-for an example.  The rewritten program can be inspected with
+magic-sets section of :doc:`tutorial_datalog` for an example.  The rewritten program can be inspected with
 ``neurolang-query --show-rewritten``.
 
 

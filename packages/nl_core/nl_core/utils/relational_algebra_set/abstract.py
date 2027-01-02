@@ -27,6 +27,22 @@ class ColumnwiseFunction:
         return self.function(**{c: columns[c] for c in self.columns})
 
 
+class GroupsFunction:
+    """
+    An aggregation function of the rows of a group, a mapping of the names
+    of the columns to their values, whose *function* gives the values of all
+    the groups from the rows and the number, from 0, of the group of each,
+    or 0 for the rows of one group: a backend that can calls it once, rather
+    than once a group.
+    """
+
+    def __init__(self, function):
+        self.of_groups = function
+
+    def __call__(self, rows):
+        return self.of_groups(rows, 0)[0]
+
+
 def count_distinct(*columns: Iterable) -> int:
     """
     Return the number of distinct tuples of the values of *columns*, the
@@ -168,6 +184,15 @@ class RelationalAlgebraFrozenSet(Set):
         not removed yet. Backends that remove them as they go return False.
         """
         return False
+
+    def unique_values(self, position):
+        """
+        Return the distinct values of the column at *position* as a list.
+
+        Duplicate rows do not change them, so a backend overrides this to
+        skip the deduplication of the whole set.
+        """
+        return self.as_pandas_dataframe().iloc[:, position].unique().tolist()
 
     def row_count_estimate(self):
         """

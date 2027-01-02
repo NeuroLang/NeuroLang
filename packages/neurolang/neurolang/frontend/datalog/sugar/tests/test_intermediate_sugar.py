@@ -173,7 +173,7 @@ def test_select_by_first_implication_builtin_head():
 class _TestTranslator(
     sugar.TranslateProbabilisticQueryMixin, ExpressionWalker
 ):
-    pass
+    symbol_table = {}
 
 
 def test_wlq_floordiv_translation():

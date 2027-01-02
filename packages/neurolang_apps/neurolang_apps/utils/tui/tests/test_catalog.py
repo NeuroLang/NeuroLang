@@ -98,25 +98,13 @@ def test_catalog_columns_must_fit(session):
 
 
 def test_catalog_leaves_out_generated_symbols(session):
-    session.execute_squall_program(
-        "define as marg with inferred probability every Person "
-        "conditioned to the Person that is named."
+    session.execute_datalog_program(
+        "marg(p, PROB) :- person(p) // named(p)"
     )
     catalog = predicate_catalog(session)
     assert catalog["marg"] == PredicateInfo("marg", "session", None, 2)
     assert not [name for name in catalog if name.startswith(("_", "fresh"))]
     assert "PROB" not in catalog
-
-
-@pytest.mark.squall
-def test_squall_rule_has_no_generated_column_names(session):
-    session.execute_squall_program(
-        "define as Fan every person that is named."
-    )
-    fan = predicate_catalog(session)["fan"]
-    assert fan.columns is None
-    assert fan.arity == 1
-    assert fan.signature() == "fan/1"
 
 
 @pytest.mark.parametrize(

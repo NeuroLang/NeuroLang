@@ -8,12 +8,15 @@ import collections
 import functools
 import operator
 import typing
+from collections.abc import Set
 from typing import Iterable
 
 import numpy as np
 from scipy import sparse
 
 from nl_expr.exceptions import (
+    LostPredicateError,
+    RecursiveProgramError,
     RuleNotFoundError,
     SymbolNotFoundError,
     UnsupportedProgramError,
@@ -25,8 +28,7 @@ from nl_expr.expression_pattern_matching import (
 from nl_expr.expression_walker import (
     ExpressionWalker,
     PatternWalker,
-    ReplaceExpressionWalker,
-    ReplaceSymbolWalker,
+    ReplaceVariables,
 )
 from nl_expr.expressions import (
     Constant,
@@ -41,6 +43,7 @@ from nl_expr.logic import (
     Conjunction,
     Disjunction,
     Implication,
+    NaryLogicOperator,
     Negation,
     Quantifier,
     Union,
@@ -52,10 +55,13 @@ from nl_expr.logic.transformations import (
     GuaranteeConjunction,
     LogicExpressionWalker,
     RemoveTrivialOperations,
+    ReplaceFreeSymbolWalker,
     SimplifyTruthValuesMixin,
 )
 from nl_expr.logic.unification import most_general_unifier
+from nl_expr.type_system import is_leq_informative
 from nl_expr.utils.orderedset import OrderedSet
+from .range_restriction import datalog_renderer
 from .exceptions import AggregatedVariableReplacedByConstantError
 from .wrapped_collections import WrappedRelationalAlgebraSetBaseMixin
 from .expressions import AggregationApplication, TranslateToLogic
@@ -88,8 +94,8 @@ def is_conjunctive_expression(expression):
         formulas = [expression]
 
     return all(
-        expression == Constant(True)
-        or expression == Constant(False)
+        expression == TRUE
+        or expression == FALSE
         or (
             isinstance(expression, FunctionApplication)
             and not any(
@@ -108,7 +114,7 @@ def is_conjunctive_expression_with_nested_predicates(
     stack = [expression]
     while stack:
         exp = stack.pop()
-        if exp == Constant(True) or exp == Constant(False):
+        if exp == TRUE or exp == FALSE:
             pass
         elif isinstance(exp, FunctionApplication):
             stack += [
@@ -140,18 +146,10 @@ def is_linear_rule(rule):
         True if the rule is linear
 
     """
-    predicates = extract_logic_predicates(rule.antecedent)
-    return (
-        sum(
-            int(
-                (predicate.formula.functor == rule.consequent.functor)
-                if isinstance(predicate, Negation)
-                else predicate.functor == rule.consequent.functor
-            )
-            for predicate in predicates
-        )
-        < 2
-    )
+    return sum(
+        atom.functor == rule.consequent.functor
+        for atom in extract_logic_atoms(rule.antecedent)
+    ) < 2
 
 
 def all_body_preds_in_set(implication, predicate_set):
@@ -213,8 +211,13 @@ def extract_logic_free_variables(expression):
         OrderedSet
             set of all free variables in the expression.
     """
-    translator = TranslateToDatalogSemantics()
-    datalog_code = translator.walk(expression)
+    if not isinstance(expression, Expression):  # a tuple of them
+        return _datalog_free_variables(expression)
+    return expression.computed_once(_datalog_free_variables).copy()
+
+
+def _datalog_free_variables(expression):
+    datalog_code = TranslateToDatalogSemantics().walk(expression)
     return elp.extract_logic_free_variables(datalog_code)
 
 
@@ -383,7 +386,9 @@ def _body_predicates(implication):
 
 def strongly_connected_components(edges):
     """``{node: index of its component}``, Tarjan's algorithm without
-    recursion; the nodes with no rule of their own are in no cycle."""
+    recursion; the nodes with no rule of their own are in no cycle. The
+    components are numbered dependencies first: a component refers only to
+    those of a lower index."""
     index, low, on_stack, stack = {}, {}, set(), []
     component, count = {}, 0
     for root in list(edges):
@@ -419,7 +424,7 @@ def strongly_connected_components(edges):
                     member = stack.pop()
                     on_stack.discard(member)
                     component[member] = count
-                    if member == node:
+                    if member is node:
                         break
                 count += 1
     return component
@@ -454,7 +459,38 @@ def stratify_obtain_new_stratum(to_process, seen):
     return new_seen, new_to_process, stratum
 
 
-def reachable_code(query, datalog):
+def iter_implications(expression):
+    """
+    Yield the implications of ``expression``.
+
+    An implication yields itself, a union yields each of its formulas, and
+    anything else, such as None or a constant, yields nothing.
+    """
+    if isinstance(expression, Implication):
+        yield expression
+    elif isinstance(expression, Union):
+        yield from expression.formulas
+
+
+def defining_rules(functors, program):
+    """
+    One rule of each of the intensional predicates among ``functors``.
+
+    The code reachable from a rule is that of all the rules of its
+    predicate: a rule of each predicate starts a single search.
+    Constraints (``RightImplication``) are not implications of the intensional
+    database and are excluded.
+    """
+    idb = program.intensional_database()
+    starts = {}
+    for functor in functors:
+        for rule in iter_implications(idb.get(functor)):
+            if isinstance(rule, Implication):
+                starts.setdefault(rule.consequent.functor, rule)
+    return list(starts.values())
+
+
+def reachable_code(query, datalog, opaque=frozenset()):
     """Produces the code reachable by a query
 
     Parameters
@@ -463,6 +499,8 @@ def reachable_code(query, datalog):
         Rule to figure out the reachable program from
     datalog : DatalogProgram
         datalog instance containing the EDB and IDB.
+    opaque : set of Symbol
+        Predicates that are not entered: their rules are not reachable.
 
     Returns
     -------
@@ -475,16 +513,13 @@ def reachable_code(query, datalog):
     reachable_code = []
     idb = datalog.intensional_database()
     to_reach = [q.consequent.functor for q in query]
-    reached = set()
-    seen_rules = set()
+    reached = set(opaque)
     while to_reach:
         p = to_reach.pop()
-        reached.add(p)
-        rules = idb[p]
-        if isinstance(rules, Constant):
+        if p in reached:
             continue
-        for rule in rules.formulas:
-            seen_rules.add(rule)
+        reached.add(p)
+        for rule in iter_implications(idb[p]):
             reachable_code.append(rule)
             for predicate in extract_logic_atoms(rule.antecedent):
                 functor = predicate.functor
@@ -555,23 +590,13 @@ def dependency_matrix(datalog, rules=None, instance=None):
     if instance is not None:
         previous_symbols = instance.as_map().keys()
     if hasattr(datalog, "constraints"):
-        constraint_symbols = set(
-            formula.consequent.functor
-            for formula in datalog.constraints().formulas
-        )
-        existential_symbols = set(
-            rule.functor for rule in datalog.existential_rules.keys()
-        )
-        # A predicate only in constraint bodies is an empty relation.
-        signature = set(
-            atom.functor
-            for formula in datalog.constraints().formulas
-            for atom in extract_logic_atoms(formula.antecedent)
-        )
+        constraints = _constraint_predicates(datalog)
+        constraint_symbols = constraints.heads
+        existential_symbols = constraints.existential
     else:
+        constraints = None
         constraint_symbols = set()
         existential_symbols = set()
-        signature = set()
 
     dependency_matrix = np.zeros(
         (len(idb_symbols), len(idb_symbols)), dtype=int
@@ -583,26 +608,77 @@ def dependency_matrix(datalog, rules=None, instance=None):
         ix_head = idb_symbols.index(head_functor)
         for predicate in extract_logic_atoms(rule.antecedent):
             functor = predicate.functor
-            if (
+            if functor in idb_symbols:
+                ix_functor = idb_symbols.index(functor)
+                dependency_matrix[ix_head, ix_functor] += 1
+            elif (
                 functor in edb or functor in constraint_symbols
                 or functor in existential_symbols
             ):
                 continue
-            elif functor in idb_symbols:
-                ix_functor = idb_symbols.index(functor)
-                dependency_matrix[ix_head, ix_functor] += 1
             elif (
                 isinstance(functor, Symbol)
                 and functor not in previous_symbols
-                and functor not in signature
-                and (
-                    functor not in datalog.symbol_table
-                    or functor in datalog.intensional_database()
-                )
+                and (functor not in datalog.symbol_table or functor in idb)
+                and (constraints is None or functor not in constraints.bodies)
             ):
+                if functor.is_fresh:
+                    raise LostPredicateError(datalog_renderer()(rule))
                 raise SymbolNotFoundError(f"Symbol not found {functor.name}")
 
     return idb_symbols, dependency_matrix
+
+
+class _ConstraintPredicates:
+    """
+    The predicates of the heads and, read on demand, of the bodies of the
+    constraints *constraints* (a :class:`Union`), and those of the
+    existential rules *existential_rules*.
+    """
+
+    def __init__(self, constraints, existential_rules, source=None):
+        self.constraints = constraints
+        self.source = source
+        self.heads = set(
+            formula.consequent.functor for formula in constraints.formulas
+        )
+        self.existential = set(rule.functor for rule in existential_rules)
+
+    @functools.cached_property
+    def bodies(self):
+        """
+        One only there is an empty relation, not a symbol not found: read
+        only for a predicate found nowhere else, as reading every
+        constraint (the 10,399 axioms of the Cognitive Atlas) takes ~0.5 s.
+        """
+        return set(
+            atom.functor
+            for formula in self.constraints.formulas
+            for atom in extract_logic_atoms(formula.antecedent)
+        )
+
+
+def _constraint_predicates(datalog):
+    """
+    Return the :class:`_ConstraintPredicates` of the constraints and the
+    existential rules of *datalog*, kept until they change: the chase asks
+    for a dependency matrix at each stratum and for each chase it tries,
+    and they are the same. Adding a constraint, or existential rules, puts
+    a new value in the symbol table (``__constraints__``,
+    ``__existential_rules__``), compared by identity.
+    """
+    constraints = datalog.constraints()
+    source = datalog.symbol_table.get(Symbol("__existential_rules__"))
+    cached = getattr(datalog, "_constraint_predicates", None)
+    if (
+        cached is None
+        or cached.constraints is not constraints
+        or cached.source is not source
+    ):
+        cached = datalog._constraint_predicates = _ConstraintPredicates(
+            constraints, datalog.existential_rules, source
+        )
+    return cached
 
 
 def program_has_loops(program_representation):
@@ -730,7 +806,7 @@ def maybe_deconjunct_single_pred(expression):
     already is a single predicate.
 
     """
-    if isinstance(expression, FunctionApplication):
+    if not isinstance(expression, NaryLogicOperator):
         return expression
     if len(expression.formulas) == 1:
         return expression.formulas[0]
@@ -832,7 +908,7 @@ class HeadRepeatedVariableToBodyEquality(PatternWalker):
         return self.walk(Implication(new_consequent, new_antecedent))
 
 
-def _rule_variables(implication):
+def rule_variables(implication):
     return extract_logic_free_variables(implication) | OrderedSet(
         arg for arg in implication.consequent.args if isinstance(arg, Symbol)
     )
@@ -842,23 +918,19 @@ class FreshenFreeVariables(PatternWalker):
     """
     Rename apart the variables of a rule, those of its head included, so
     that unifying its head with a query does not mix them with the query's.
+    Fresh variables are renamed too: a rule that the frontend adds may
+    have only fresh variables, which the query already has.
     """
 
-    @add_match(
-        Implication(FunctionApplication, ...),
-        lambda implication: any(
-            not var.is_fresh for var in _rule_variables(implication)
-        ),
-    )
+    @add_match(Implication(FunctionApplication, ...))
     def implication_with_free_variables(self, implication):
         replacements = {
-            var: Symbol.fresh() for var in _rule_variables(implication)
+            var: Symbol.fresh() for var in rule_variables(implication)
         }
-        implication = ReplaceExpressionWalker(replacements).walk(implication)
-        return self.walk(implication)
+        return ReplaceVariables(replacements).walk(implication)
 
 
-def flatten_query(query, program):
+def flatten_query(query, program, opaque=frozenset()):
     """
     Construct the conjunction corresponding to a query on a program.
 
@@ -871,6 +943,9 @@ def flatten_query(query, program):
     program : a program with an intentional database
         Program with logical rules that will be used to construct the
         conjunction corresponding to the given query.
+    opaque : set of Symbol
+        Predicates whose atoms are kept, as if they had no rules: the check
+        for recursion does not enter them either.
 
     Returns
     -------
@@ -881,14 +956,25 @@ def flatten_query(query, program):
         raise UnsupportedProgramError(
             "Only program with an intentional database are supported"
         )
+    reachable = reachable_code(defining_rules(
+        [atom.functor for atom in extract_logic_atoms(query)], program
+    ), program, opaque)
+    recursive = set().union(*recursive_components(reachable.formulas))
+    if recursive:
+        raise RecursiveProgramError(
+            "Flattening of recursive programs is not supported, the "
+            "recursive predicates are: "
+            + ", ".join(sorted(predicate.name for predicate in recursive))
+        )
     try:
-        res = FlattenQueryInNonRecursiveUCQ(program).walk(query)
+        res = FlattenQueryInNonRecursiveUCQ(program, opaque).walk(query)
         res = SimplifyFlatQuery().walk(res)
         if not isinstance(res, Constant):
             return GuaranteeConjunction().walk(res)
     except RecursionError:
         raise UnsupportedProgramError(
-            "Flattening of recursive programs is not supported."
+            "The rules are nested deeper than the recursion limit allows "
+            "to flatten."
         )
     except NeuroLangPatternMatchingNoMatch:
         raise UnsupportedProgramError("Expression not supported.")
@@ -896,8 +982,20 @@ def flatten_query(query, program):
 
 
 class SimplifyFlatQuery(SimplifyTruthValuesMixin, RemoveTrivialOperations):
-    """`RemoveTrivialOperations`, also removing the truth values the
-    comparisons of constants give, ⊤ ∧ φ ≡ φ, ⊥ ∧ φ ≡ ⊥, ⊥ ∨ φ ≡ φ."""
+    """`RemoveTrivialOperations`, also evaluating the comparisons of
+    constants and removing the truth values they give, ⊤ ∧ φ ≡ φ,
+    ⊥ ∧ φ ≡ ⊥, ⊥ ∨ φ ≡ φ."""
+
+    @add_match(
+        FunctionApplication(Constant, (Constant, Constant)),
+        lambda comparison: comparison.functor.value in COMPARISONS
+    )
+    def comparison_of_constants(self, comparison):
+        """A comparison of constants, as `x = 'a'` with the query's `'a'`
+        for the head variable `x`, is true or false."""
+        left, right = comparison.args
+        return TRUE if comparison.functor.value(left.value, right.value) \
+            else FALSE
 
 
 class FlattenQueryInNonRecursiveUCQ(PatternWalker):
@@ -905,9 +1003,13 @@ class FlattenQueryInNonRecursiveUCQ(PatternWalker):
     union of conjunctive queries (UCQ)
     """
 
-    def __init__(self, program):
+    def __init__(self, program, opaque=frozenset()):
         self.program = program
-        self.idb = self.program.intensional_database()
+        self.idb = {
+            predicate: rules
+            for predicate, rules in program.intensional_database().items()
+            if predicate not in opaque
+        }
         self._rule_normaliser = FlattenQueryInNonRecursiveUCQ._RuleNormaliser()
 
     class _RuleNormaliser(
@@ -927,6 +1029,13 @@ class FlattenQueryInNonRecursiveUCQ(PatternWalker):
         if pred_symb not in self.idb:
             return self._ground_fact_truth_value(qpred)
         ucq = self.idb[pred_symb]
+        if any(map(is_aggregation_rule, ucq.formulas)):
+            raise UnsupportedProgramError(
+                "The probability of the value of an aggregate over a "
+                "probabilistic relation is not computed: ask for that of "
+                "a count, PROB[COUNT(x; a(x)) == 1] = p, or for a mean, "
+                "EXPECT[x; a(x)] = e"
+            )
         cqs = []
         for cq in ucq.formulas:
             cq = self._rule_normaliser.walk(cq)
@@ -949,16 +1058,8 @@ class FlattenQueryInNonRecursiveUCQ(PatternWalker):
         row = tuple(arg.value for arg in atom.args)
         return TRUE if row in relation else FALSE
 
-    @add_match(
-        FunctionApplication(Constant, (Constant, Constant)),
-        lambda comparison: comparison.functor.value in COMPARISONS
-    )
-    def comparison_of_constants(self, comparison):
-        """A comparison of constants, as `x = 'a'` with the query's `'a'`
-        for the head variable `x`, is true or false."""
-        left, right = comparison.args
-        return TRUE if comparison.functor.value(left.value, right.value) \
-            else FALSE
+    # Before `builtin_application`, which matches comparisons too
+    comparison_of_constants = SimplifyFlatQuery.comparison_of_constants
 
     @add_match(FunctionApplication(Constant, ...))
     def builtin_application(self, fa):
@@ -974,7 +1075,7 @@ class FlattenQueryInNonRecursiveUCQ(PatternWalker):
         # if we cannot unify, this is always a false statement
         if mgu is None:
             return FALSE
-        antecedent = ReplaceExpressionWalker(mgu[0]).walk(cq.antecedent)
+        antecedent = ReplaceVariables(mgu[0]).walk(cq.antecedent)
         if isinstance(
             antecedent, Conjunction
         ) and not self._check_compatibility_symb_to_const_eqs(antecedent):
@@ -1004,9 +1105,8 @@ class FlattenQueryInNonRecursiveUCQ(PatternWalker):
             constant = next(
                 arg for arg in equality.args if isinstance(arg, Constant)
             )
-            if symbol in symb_to_const:
+            if symb_to_const.setdefault(symbol, constant) != constant:
                 return False
-            symb_to_const[symbol] = constant
         return True
 
     @add_match(Conjunction)
@@ -1025,6 +1125,12 @@ class FlattenQueryInNonRecursiveUCQ(PatternWalker):
         else:
             res = new_formulas[0]
         return res
+
+    @add_match(Disjunction)
+    def disjunction(self, expression):
+        return maybe_disjunct(
+            self.walk(formula) for formula in expression.formulas
+        )
 
     @add_match(Negation(FunctionApplication))
     def negation_function_application(self, expression):
@@ -1068,10 +1174,59 @@ def is_aggregation_predicate(predicate):
     )
 
 
+def is_value(value):
+    """Whether *value*, of a symbol, is a constant other than a relation."""
+    return isinstance(value, Constant) and not isinstance(value.value, Set)
+
+
+def session_values(expression, symbol_table):
+    """The values of the free symbols of *expression* that are neither a
+    relation nor a function: they are not variables."""
+    values = {
+        symbol: value for symbol in expression._symbols
+        if is_value(value := symbol_table.get(symbol))
+        and not callable(value.value)
+    }
+    free = extract_logic_free_variables(expression) if values else ()
+    return {symbol: values[symbol] for symbol in free if symbol in values}
+
+
+def with_values_in_head(rule, symbol_table):
+    """*rule*, whose head computes a term, with the values of the session's
+    constants: P(c, count(y)) ← φ(c, y) ≡ P(1, count(y)) ← φ(1, y). The
+    name that is aggregated, the ``y`` of ``count(y)``, is a variable, and
+    renamed beside parameters, which are values: pct(y, c) ≡ pct(z, 1)."""
+    head = rule.consequent
+    aggregates = [
+        arg for arg in head.args if isinstance(arg, AggregationApplication)
+    ]
+    aggregated = {name for arg in aggregates for name in arg.args[:1]}
+    return ReplaceFreeSymbolWalker({
+        **{
+            name: Symbol.fresh() for arg in aggregates if len(arg.args) > 1
+            for name in extract_logic_free_variables(arg)
+        },
+        **{
+            name: value for name, value in session_values(
+                Conjunction((head, rule.antecedent)), symbol_table
+            ).items() if name not in aggregated
+        },
+    }).walk(rule)
+
+
+def is_equality_to_unify(functor):
+    """Whether *functor* is ``==`` as a rule writes it.  One typed from its
+    operands, as a query's, is a condition to check, not a substitution."""
+    return functor == EQ and (
+        is_leq_informative(EQ.type, functor.type)
+        or is_leq_informative(functor.type, EQ.type)
+    )
+
+
 def is_var_equality_to_var_or_const(formula):
     return (
         isinstance(formula, FunctionApplication)
-        and formula.functor == EQ
+        and is_equality_to_unify(formula.functor)
         and len(formula.args) == 2
         and all(isinstance(arg, (Symbol, Constant)) for arg in formula.args)
         and any(isinstance(arg, Symbol) for arg in formula.args)
@@ -1081,10 +1236,19 @@ def is_var_equality_to_var_or_const(formula):
 def is_symb_to_const_equality(formula):
     return (
         isinstance(formula, FunctionApplication)
-        and formula.functor == EQ
+        and is_equality_to_unify(formula.functor)
         and len(formula.args) == 2
         and any(isinstance(arg, Symbol) for arg in formula.args)
         and any(isinstance(arg, Constant) for arg in formula.args)
+    )
+
+
+def is_finite_set(formula):
+    """x = c₁ ∨ … ∨ x = cₙ: one variable among a set of constants."""
+    return (
+        isinstance(formula, Disjunction)
+        and all(map(is_symb_to_const_equality, formula.formulas))
+        and len(extract_logic_free_variables(formula)) == 1
     )
 
 
@@ -1107,6 +1271,22 @@ class RemoveDuplicatedAntecedentPredicates(PatternWalker):
         )
 
 
+class ExtractPredicatesOutsideDisjunctions(elp.ExtractLogicPredicates):
+    """The predicates of a formula, a disjunction being one of them."""
+
+    @add_match(Disjunction)
+    def disjunction(self, expression):
+        return OrderedSet([expression])
+
+    @add_match(Constant[bool], lambda constant: not constant.value)
+    def false(self, expression):
+        return OrderedSet([expression])
+
+
+def extract_predicates_outside_disjunctions(expression):
+    return ExtractPredicatesOutsideDisjunctions().walk(expression)
+
+
 class UnifyVariableEqualitiesMixin(PatternWalker):
     @add_match(
         Implication(FunctionApplication(Symbol, ...), Disjunction),
@@ -1121,51 +1301,62 @@ class UnifyVariableEqualitiesMixin(PatternWalker):
         same are unified in each disjunct of a union apart, rebuilding the
         body as a conjunction of the predicates would turn the union into
         a conjunction. A disjunct whose unification would change the head,
-        which every disjunct shares, keeps its equalities.
+        which every disjunct shares, keeps its equalities, unless it is
+        false, and so dropped.
         """
         disjuncts = []
         for disjunct in implication.antecedent.formulas:
             unified = self.walk(Implication(implication.consequent, disjunct))
             disjuncts.append(
                 unified.antecedent
-                if unified.consequent == implication.consequent
+                if unified.antecedent == FALSE
+                or unified.consequent == implication.consequent
                 else disjunct
             )
         return Implication(
-            implication.consequent, Disjunction(tuple(disjuncts))
+            implication.consequent,
+            SimplifyFlatQuery().walk(Disjunction(tuple(disjuncts))),
         )
 
     @add_match(
         Implication(FunctionApplication(Symbol, ...), ...),
-        lambda implication: all(
-            isinstance(arg, (Symbol, Constant))
-            or (
-                isinstance(arg, FunctionApplication)
-                and all(isinstance(a, (Symbol, Constant)) for a in arg.args)
+        lambda implication: (
+            all(
+                isinstance(arg, (Symbol, Constant))
+                or (
+                    isinstance(arg, FunctionApplication)
+                    and all(
+                        isinstance(a, (Symbol, Constant)) for a in arg.args
+                    )
+                )
+                for arg in implication.consequent.args
             )
-            for arg in implication.consequent.args
-        )
-        and any(
-            is_var_equality_to_var_or_const(formula)
-            for formula in extract_logic_predicates(implication.antecedent)
+            and any(
+                is_var_equality_to_var_or_const(formula)
+                for formula in extract_predicates_outside_disjunctions(
+                    implication.antecedent
+                )
+            )
         ),
     )
     def extract_and_unify_var_eqs_in_implication(self, implication):
         eq_sets = self.extract_variable_equalities(implication.antecedent)
         substitutions = self.build_substitutions_from_equalities(eq_sets)
-        replacer = ReplaceSymbolWalker(substitutions)
-        antecedent = Conjunction(
-            tuple(
-                formula
-                for formula in extract_logic_predicates(implication.antecedent)
-                if not is_var_equality_to_var_or_const(formula)
+        replacer = ReplaceVariables(substitutions)
+        # An equality of variables holds by the substitution, one to a
+        # constant becomes a comparison of constants.
+        formulas = tuple(
+            replacer.walk(formula)
+            for formula in extract_predicates_outside_disjunctions(
+                implication.antecedent
             )
+            if is_symb_to_const_equality(formula)
+            or not is_var_equality_to_var_or_const(formula)
         )
-        antecedent = replacer.walk(antecedent)
-        if len(antecedent.formulas) == 0:
-            antecedent = TRUE
-        else:
-            antecedent = remove_conjunction_duplicates(antecedent)
+        antecedent = (
+            SimplifyFlatQuery().walk(Conjunction(formulas))
+            if formulas else TRUE
+        )
         consequent = replacer.walk(implication.consequent)
         self._check_no_agg_var_replaced_by_const(
             implication.consequent, consequent
@@ -1185,7 +1376,10 @@ class UnifyVariableEqualitiesMixin(PatternWalker):
                     term: const for term in eq_set if isinstance(term, Symbol)
                 }
             else:
-                chosen_symb = max(eq_set, key=lambda symb: symb.name)
+                # the first name, one given by the program if there is any
+                chosen_symb = min(
+                    eq_set, key=lambda symb: (symb.is_fresh, symb.name)
+                )
                 update = {
                     symb: chosen_symb for symb in eq_set if symb != chosen_symb
                 }
@@ -1196,7 +1390,9 @@ class UnifyVariableEqualitiesMixin(PatternWalker):
     def extract_variable_equalities(expression):
         equality_predicates = set(
             predicate
-            for predicate in extract_logic_predicates(expression)
+            for predicate in extract_predicates_outside_disjunctions(
+                expression
+            )
             if is_var_equality_to_var_or_const(predicate)
         )
         eq_sets = list()
@@ -1268,11 +1464,11 @@ class UnifyExistentialVariableEqualitiesMixin(PatternWalker):
             variables.append(body.head)
             body = body.body
         equality, variable, term = _existential_variable_equality(existential)
-        replacer = ReplaceExpressionWalker({variable: term})
+        replacer = ReplaceVariables({variable: term})
         body = Conjunction(tuple(
-            replacer.walk(formula) for formula in body.formulas
+            replacer.walk(formula) for formula in elp.extract_conjuncts(body)
             if formula is not equality
-        ))
+        ) or (TRUE,))
         for head in reversed(variables):
             if head != variable:
                 body = ExistentialPredicate(head, body)
@@ -1288,10 +1484,8 @@ def _existential_variable_equality(existential):
     while isinstance(body, ExistentialPredicate):
         variables.add(body.head)
         body = body.body
-    if not isinstance(body, Conjunction) or len(body.formulas) < 2:
-        return None
     bound = set(ExtractBoundVariables().walk(body))
-    for formula in body.formulas:
+    for formula in elp.extract_conjuncts(body):
         if not is_var_equality_to_var_or_const(formula):
             continue
         for variable, term in (formula.args, formula.args[::-1]):
@@ -1327,7 +1521,7 @@ class CollapseConjunctiveAntecedents(CollapseConjunctions):
 
 def is_to_be_sorted_equality(formula):
     try:
-        is_eq_functor = formula.functor == Constant(operator.eq)
+        is_eq_functor = is_equality_to_unify(formula.functor)
     except (ValueError, AttributeError):
         return False
     return (
@@ -1373,12 +1567,11 @@ class EqualitySymbolLeftHandSideNormaliseMixin(PatternWalker):
 def is_inlineable_equality(formula):
     """Check if *formula* is ``eq(Symbol, Constant)``.
 
-    This pattern appears in SQUALL queries such as
-    ``?x is 'value'`` which the frontend translates to
-    ``eq(x, Constant('value'))``.
+    This pattern appears in queries such as ``x == 'value'``, which the
+    frontend translates to ``eq(x, Constant('value'))``.
     """
     try:
-        is_eq_functor = formula.functor == Constant(operator.eq)
+        is_eq_functor = is_equality_to_unify(formula.functor)
     except (ValueError, AttributeError):
         return False
     return (
@@ -1397,8 +1590,8 @@ def _is_atom(formula):
 def inlineable_equalities(implication):
     """Map ``x`` to ``c`` for each ``eq(x, c)`` body conjunct that can be
     inlined: ``x`` has no other such equality, and it occurs elsewhere
-    only in non-builtin body atoms or as a head argument, where ``c``
-    replaces it.
+    only as an argument of non-builtin body atoms or of the head, where
+    ``c`` replaces it.
     """
     formulas = implication.antecedent.formulas
     equalities = [f for f in formulas if is_inlineable_equality(f)]
@@ -1411,7 +1604,8 @@ def inlineable_equalities(implication):
         ),
         *(
             extract_logic_free_variables(arg)
-            for arg in implication.consequent.args
+            for f in (implication.consequent, *filter(_is_atom, formulas))
+            for arg in f.args
             if not isinstance(arg, Symbol)
         ),
     )

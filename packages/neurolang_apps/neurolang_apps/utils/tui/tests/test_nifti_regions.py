@@ -75,7 +75,7 @@ def tiny(monkeypatch, tmp_path):
     """Return a REPL on the tiny engine of two atlases."""
     path = tmp_path / "engines.yaml"
     path.write_text(ENGINE)
-    monkeypatch.setattr(engine_registry, "_ENGINES_YAML", path)
+    monkeypatch.setattr(engine_registry, "ENGINES_YAML", path)
     nl = NeurolangPDL()
     nl.template = nib.Nifti1Image(
         np.ones((8, 8, 8), dtype=np.uint8), TEMPLATE_AFFINE
@@ -191,6 +191,10 @@ class TestSaveRegions:
         tiny._handle_dot_command(f".save {tmp_path / 'r.nii.gz'}")
         img = nifti.read_nifti(tmp_path / "r.nii.gz")
         np.testing.assert_allclose(img.affine, CORTEX_AFFINE)
+        assert img.header.get_xyzt_units()[0] == nifti.SPACE["units"]
+        assert img.header["sform_code"] == nib.nifti1.xform_codes[
+            nifti.SPACE["code"]
+        ]
         data = _data(img)
         assert np.all(data[:2] == 0.25) and np.all(data[2:] == 0.75)
         out = _output(tiny)

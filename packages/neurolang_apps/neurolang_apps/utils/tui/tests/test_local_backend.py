@@ -52,7 +52,7 @@ def test_a_query_comes_back_as_the_page_takes_it(backend):
     backend.start("neurostore")
     reply = backend.submit("ans(n, a) :- person(n, a), (a > 4)")
     assert not reply["failed"]
-    assert reply["tables"] and reply["mode"] == "datalog"
+    assert reply["tables"]
     assert "bob" in json.dumps(reply["tables"])
     assert backend.submit("ans(x) :- person(x, n")["failed"]
 
@@ -192,6 +192,12 @@ def test_the_assistant_of_the_user_and_their_own_key(backend, monkeypatch):
     assert (provider.name, provider.model) == ("anthropic", "m")
     monkeypatch.setenv(local_backend.OWN_KEY_ENV, "0")
     assert not backend.start("neurostore")["ownKey"]
+    monkeypatch.setenv(local_backend.ASSISTANT_ENV, json.dumps(
+        {"provider": "anthropic", "model": "m", "key": "k", "timeout": 180,
+         "max_calls": 7}))
+    backend.start("neurostore")
+    assert backend.repl.app.assistant.config().assistant.timeout == 180
+    assert backend.repl.app.assistant.config().assistant.max_calls == 7
     with pytest.raises(ValueError, match="admin"):
         backend.set_llm(provider="openai", key="mine")
     backend.set_llm()  # back to the user's: allowed

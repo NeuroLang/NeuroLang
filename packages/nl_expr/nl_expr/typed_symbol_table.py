@@ -14,10 +14,14 @@ class TypedSymbolTable(collections.abc.MutableMapping):
         self._symbols = collections.OrderedDict()
 
         self._symbols_by_type = collections.defaultdict(dict)
+        # the type each key is indexed under: that of its value may change
+        # afterwards (``change_type``)
+        self._indexed_types = {}
         self.enclosing_scope = enclosing_scope
         self.readonly = readonly
         # changed with each assignment or deletion: the symbols of a type,
-        # kept until the table or a scope enclosing it changes
+        # and what else ``computed`` keeps, until the table or a scope
+        # enclosing it changes
         self._version = 0
         self._by_type_cache = {}
 
@@ -36,22 +40,30 @@ class TypedSymbolTable(collections.abc.MutableMapping):
     def __setitem__(self, key, value):
         if self.readonly:
             raise NeuroLangException("This symbol table is readonly")
+        if not (value is None or isinstance(value, expressions.Expression)):
+            raise ValueError("Wrong assignment %s" % str(value))
         self._version += 1
+        self._remove_from_type_index(key)
         if isinstance(value, expressions.Expression):
             self._symbols[key] = value
-            if value.type not in self._symbols_by_type:
-                self._symbols_by_type[value.type] = dict()
+            self._indexed_types[key] = value.type
             self._symbols_by_type[value.type][key] = value
-        elif value is None:
-            self._symbols[key] = None
         else:
-            raise ValueError("Wrong assignment %s" % str(value))
+            self._symbols[key] = None
 
     def __delitem__(self, key):
         self._version += 1
-        value = self._symbols[key]
-        del self._symbols_by_type[value.type][key]
         del self._symbols[key]
+        self._remove_from_type_index(key)
+
+    def _remove_from_type_index(self, key):
+        """Forget what the index by type holds for ``key``, if anything."""
+        if key in self._indexed_types:
+            type_ = self._indexed_types.pop(key)
+            bucket = self._symbols_by_type[type_]
+            del bucket[key]
+            if not bucket:
+                del self._symbols_by_type[type_]
 
     def __iter__(self):
         keys = iter(self._symbols.keys())
@@ -93,15 +105,23 @@ class TypedSymbolTable(collections.abc.MutableMapping):
         comparing every type, or copying the result, each time was most
         of it.
         """
-        key = (type_, include_subtypes)
+        return self.computed(
+            ("symbols_by_type", type_, include_subtypes),
+            lambda: MappingProxyType(
+                self._symbols_by_type_now(type_, include_subtypes)
+            )
+        )
+
+    def computed(self, key, compute):
+        """
+        Return ``compute()``, computed once for *key* and returned again
+        until the table or one of the scopes enclosing it changes: the
+        result must depend on their symbols alone.
+        """
         versions = self._versions()
         cached = self._by_type_cache.get(key)
         if cached is None or cached[0] != versions:
-            cached = self._by_type_cache[key] = (
-                versions, MappingProxyType(
-                    self._symbols_by_type_now(type_, include_subtypes)
-                )
-            )
+            cached = self._by_type_cache[key] = (versions, compute())
         return cached[1]
 
     def _symbols_by_type_now(self, type_, include_subtypes):
@@ -109,6 +129,7 @@ class TypedSymbolTable(collections.abc.MutableMapping):
         if self.enclosing_scope is not None:
             ret.update(self.enclosing_scope.symbols_by_type(type_))
 
+        own = dict()
         for t in self.types():
             if (
                 t is type_ or (
@@ -117,9 +138,16 @@ class TypedSymbolTable(collections.abc.MutableMapping):
                     is_leq_informative(t, type_)
                 )
             ):
-                ret.update(self._symbols_by_type[t])
+                own.update(self._symbols_by_type[t])
+        ret.update(own)
+        for key in self._symbols.keys() - own.keys():
+            ret.pop(key, None)  # bound here as of another type: shadowed
 
         return ret
+
+    def is_own(self, key):
+        """Whether *key* is of the table, not of a scope enclosing it."""
+        return key in self._symbols
 
     def create_scope(self):
         subscope = TypedSymbolTable(enclosing_scope=self)

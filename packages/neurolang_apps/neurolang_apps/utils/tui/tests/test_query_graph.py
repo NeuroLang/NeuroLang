@@ -3,6 +3,7 @@
 import io
 import json
 import re
+from html.parser import HTMLParser
 
 import pandas as pd
 import pytest
@@ -298,14 +299,6 @@ def test_the_data_show_their_columns_and_size(nl):
     assert "tfidf(s, t, v)" in nodes["mentions"].detail
 
 
-@pytest.mark.squall
-def test_a_squall_query_has_its_graph(nl):
-    graph = query_graph(
-        nl, "obtain every Tfidf that mentions 'pain'.", squall=True
-    )
-    assert any(node.kind == "answer" for node in graph.nodes)
-
-
 def test_aggregations_have_no_fresh_names(nl):
     graph = query_graph(
         nl, "q(r, n) :- AGGREGATE[r](activated(r, s) @ count(s)) = n\n"
@@ -315,9 +308,44 @@ def test_aggregations_have_no_fresh_names(nl):
     assert not any("fresh" in n.label for n in graph.nodes)
 
 
+def test_an_aggregate_beside_other_atoms_is_shown_by_what_it_computes(nl):
+    graph = query_graph(
+        nl, "ans(r) :- AGGREGATE[r](activated(r, s) @ count(s)) > 1",
+    )
+    assert not any("fresh" in n.label for n in graph.nodes)
+    assert "…(r, count(s))" in {n.label for n in graph.nodes}
+
+
+class _Outline(HTMLParser):
+    """The viewport of a page, and the landmarks its h1 is in."""
+
+    VOID = {"meta", "link", "br", "img", "input", "path", "rect", "circle"}
+
+    def __init__(self):
+        super().__init__()
+        self.open, self.viewport, self.heading_in = [], "", None
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "meta" and dict(attrs).get("name") == "viewport":
+            self.viewport = dict(attrs).get("content", "")
+        if tag == "h1" and self.heading_in is None:
+            self.heading_in = [t for t in self.open if t == "main"]
+        if tag not in self.VOID:
+            self.open.append(tag)
+
+    def handle_endtag(self, tag):
+        if tag in self.open:
+            while self.open.pop() != tag:
+                pass
+
+
 def test_the_page_draws_every_node_and_explains_the_kinds(nl):
     page = graph_page(query_graph(nl, CO_ACTIVATION), "Last query")
     assert page.startswith("<!DOCTYPE html>") and "<svg" in page
+    # at the width of a phone, with its heading in a main landmark
+    outline = _Outline()
+    outline.feed(page)
+    assert outline.viewport and outline.heading_in == ["main"]
     for name in ("activated", "selected_study", "mentions(s, t)", "ans"):
         assert f">{name}" in page
     assert "r1 &lt; r2" in page and "r1 < r2" not in page
@@ -505,3 +533,10 @@ def test_the_page_draws_ontologies_apart_and_explains_them():
     # With no ontology in the query, its kind is not in the legend.
     plain = graph_page(query_graph(_engine(), "ans(s) :- tfidf(s, t, v)"), "q")
     assert "swatch ontology" not in plain
+
+
+def test_a_disjunctive_event_is_shown_in_parentheses(nl):
+    graph = query_graph(
+        nl, "ans(r, p) :- PROB[(reliable(r) | activated(r, 1))] = p"
+    )
+    assert "PROB[(reliable(r) ∨ activated(r, 1))]" in _prob(graph).detail

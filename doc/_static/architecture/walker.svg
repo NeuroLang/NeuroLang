@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 300" width="760" height="300" role="img" aria-labelledby="t d">
+  <title id="t">A walker rule rewriting an expression</title>
+  <desc id="d">The pattern Negation(Negation(...)) matches a doubly negated expression, binds the hole to the subexpression f(a), and the rule returns that subexpression.</desc>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M1 1 L9 5 L1 9" fill="none" stroke="#5F7396" stroke-width="1.6"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: "Inter", "Helvetica Neue", Arial, sans-serif; fill: #0F1B33; font-size: 13px; }
+    .lab { font-family: "SFMono-Regular", Menlo, Consolas, monospace; font-size: 12px; letter-spacing: .04em; fill: #1A63C2; }
+    .mono { font-family: "SFMono-Regular", Menlo, Consolas, monospace; font-size: 12px; }
+    .chip { font-family: "SFMono-Regular", Menlo, Consolas, monospace; font-size: 12px; fill: #0E7490; }
+    .mut { fill: #4A5874; }
+    .card { fill: #FFFFFF; stroke: #D3DCEA; stroke-width: 1.5; }
+    .top { stroke: #1A63C2; stroke-width: 2; }
+    .tag { fill: #EFF4FB; }
+    .wire { stroke: #5F7396; stroke-width: 1.5; fill: none; marker-end: url(#ah); }
+    .edge { stroke: #5F7396; stroke-width: 1.5; fill: none; }
+    .hole { fill: none; stroke: #1A63C2; stroke-width: 1.5; stroke-dasharray: 5 4; }
+  </style>
+  <rect class="card" x="110" y="34" width="120" height="32" rx="6"/>
+  <text class="mono" x="170" y="54" text-anchor="middle">Negation</text>
+  <path class="edge" d="M170 66 V94"/>
+  <rect class="card" x="110" y="94" width="120" height="32" rx="6"/>
+  <text class="mono" x="170" y="114" text-anchor="middle">Negation</text>
+  <path class="edge" d="M170 126 V154"/>
+  <rect class="card" x="110" y="154" width="120" height="32" rx="6"/>
+  <text class="mono" x="170" y="174" text-anchor="middle">f</text>
+  <path class="edge" d="M170 186 V214"/>
+  <rect class="card" x="110" y="214" width="120" height="32" rx="6"/>
+  <text class="mono" x="170" y="234" text-anchor="middle">a</text>
+  <rect class="hole" x="100" y="146" width="140" height="106" rx="8"/>
+  <text class="mono" x="250" y="204">... is f(a)</text>
+  <text class="mono mut" x="380" y="132" text-anchor="middle">remove_double_negation</text>
+  <path class="wire" d="M360 150 H490"/>
+  <rect class="card" x="530" y="94" width="120" height="32" rx="6"/>
+  <text class="mono" x="590" y="114" text-anchor="middle">f</text>
+  <path class="edge" d="M590 126 V154"/>
+  <rect class="card" x="530" y="154" width="120" height="32" rx="6"/>
+  <text class="mono" x="590" y="174" text-anchor="middle">a</text>
+  <text class="lab" x="170" y="285" text-anchor="middle">EXPRESSION</text>
+  <text class="lab" x="590" y="285" text-anchor="middle">REWRITTEN</text>
+</svg>

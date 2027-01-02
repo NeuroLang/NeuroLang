@@ -1,13 +1,15 @@
 // The page of the in-browser REPL: a box for the AI assistant, a box for
 // the code, and the result as a table or in the brain viewer. It shows what
-// worker.js answers.
+// local_worker.js answers.
 import { SETTINGS } from "./settings.js";
 import { History } from "./history.js";
 import { AskedHistory } from "./asked.js";
+import { EndpointHistory, endpointLabel } from "./endpoint_history.js";
 import { LlmSettings } from "./llm_settings.js";
 import { answerTabs, imageButtons, renderTable } from "./table_view.js";
 import { networkViews } from "./network_view.js";
 import { removedUploads, uploadRows, uploadsSummary } from "./uploads.js";
+import { constructTriples, endpointFileName, limitedQuery, liveCommand, withDescription } from "./sparql.js";
 import { AgentLog, noAnswer, renderAgentLog, tickWaiting } from "./agent_view.js";
 import { DOCS_URL, PAGES, topicAt } from "./docs.js";
 import { Editor } from "./editor.js";
@@ -18,7 +20,7 @@ import { highlightNodes, loadWords } from "./highlight.js";
 import { decodeShare, encodeShare } from "./share.js";
 import { TEMPLATES, availableTemplates, buildQuery } from "./builder.js";
 import { followUps } from "./follow_up.js";
-import { logSummary } from "./log_view.js";
+import { errorOffset, failureHeadline, logSummary } from "./log_view.js";
 import { explainStartError } from "./start_error.js";
 import { Session, parseSession, replayTexts, withoutUploads } from "./session.js";
 import { PmcLookup } from "./study_links.js";
@@ -32,16 +34,34 @@ const [statusBox, out, input, question, history_] = ["status", "out", "input", "
 const llmForm = $("llm");
 const results = $("results");
 const TABS = ["table", "network", "brain", "graph"]; // the tabs of the results, in order
-const DEFAULT_REPO = "NeuroLang/NeuroLang";
-const busyControls = [input, question, $("run"), $("ask-run"), $("view"), $("explain"), $("refine-run"), $("session-open"), $("upload")];
-// The code box colours its text as the language of the mode select.
-const editor = new Editor(input, $("mirror"), () => $("mode").value === "squall");
+const busyControls = [input, question, $("run"), $("ask-run"), $("view"), $("explain"), $("refine-run"), $("session-open"), $("upload"), $("endpoint"), $("endpoint-load")];
+// The viewer shown is of an earlier result once a query gives a new one, or
+// there is none yet: selecting its tab then views the last result (.view).
+let viewerStale = false;
+// The brain shows a result if a table of it has regions, voxels or a network of
+// them. Otherwise its tab and button stay, greyed, and say why.
+let brainShowable = false;
+const NO_BRAIN = "Nothing to show in the brain: it needs a result with regions, voxels, coordinates or streamlines.";
+const VIEW_TITLE = $("view").title;
+// The controls stay in the tab order, greyed with aria-disabled, so that the
+// reason (a hidden note they are described by, and their title) can be reached.
+function showBrainControls() {
+  for (const id of ["tab-brain", "view"]) {
+    if (brainShowable) $(id).removeAttribute("aria-disabled");
+    else $(id).setAttribute("aria-disabled", "true");
+  }
+  $("view").disabled = document.body.hasAttribute("data-busy");
+  $("tab-brain").title = !brainShowable ? NO_BRAIN : viewerStale ? "View the last result in the brain" : "";
+  $("view").title = brainShowable ? VIEW_TITLE : NO_BRAIN;
+  $("no-brain").textContent = brainShowable ? "" : NO_BRAIN;
+}
+const editor = new Editor(input, $("mirror"));
 // Undo and redo that keep what the page writes in the boxes (undo.js).
 keepHistory(input);
 keepHistory(question);
 // A query the page puts in the box, laid out for its width: a long rule a line
 // per atom of its body (layout.js). What the visitor typed is kept as it is.
-const laidOut = (text) => ($("mode").value === "squall" ? text : layoutQuery(text, editor.columns()));
+const laidOut = (text) => layoutQuery(text, editor.columns());
 const putQuery = (text) => { editor.value = laidOut(text); };
 function formatQuery() {
   const text = laidOut(editor.value);
@@ -60,6 +80,7 @@ const store = (kind) => {
 const history = new History(store("localStorage"));
 // The questions asked to the assistant, each with the query it gave.
 const asked = new AskedHistory(store("localStorage"));
+const endpointHistory = new EndpointHistory(store("localStorage"));
 let asking = null; // the question being answered, and its language
 const llmSettings = new LlmSettings(store("localStorage"), store("sessionStorage"));
 let worker = null;
@@ -126,10 +147,9 @@ function showAgent() {
   live.hidden = false;
   live.classList.toggle("running", agentLog.running);
   $("live-summary").textContent = agentLog.count ? `Assistant steps (${agentLog.count})` : "Assistant steps";
-  const squall = agentLog.header?.language === "squall";
   const renderQuery = (text) => {
     const fragment = document.createDocumentFragment();
-    fragment.append(...highlightNodes(text, squall));
+    fragment.append(...highlightNodes(text));
     return fragment;
   };
   renderAgentLog(agentLog, liveLog, { renderQuery });
@@ -151,6 +171,7 @@ const html = (markup) => Object.assign(document.createElement("div"), { innerHTM
 const setBusy = (busy) => {
   document.body.toggleAttribute("data-busy", busy);
   busyControls.forEach((control) => (control.disabled = busy));
+  showBrainControls();
   if (!busy) {
     $("stop").hidden = true;
     input.focus();
@@ -181,7 +202,7 @@ const link = (href, text) => Object.assign(document.createElement("a"), { href, 
 $("docs-links").replaceChildren(...PAGES.map(([label, page]) => link(DOCS_URL + page, label)));
 
 function showHint() {
-  const topic = topicAt(input.value, input.selectionStart, $("mode").value === "squall");
+  const topic = topicAt(input.value, input.selectionStart);
   $("hint").replaceChildren(
     ...(topic ? [Object.assign(document.createElement("code"), { textContent: topic.word }), ` ${topic.text} · `, link(topic.url, "documentation ↗")] : []),
   );
@@ -256,11 +277,11 @@ balloon.addEventListener("mouseleave", () => {
 });
 ["input", "keydown", "scroll", "blur"].forEach((type) => input.addEventListener(type, hideBalloon));
 
-// Both boxes get an example: the question in English, and its query in the
-// language chosen, when the bank of the assistant has one.
+// Both boxes get an example: the question in English, and its query,
+// when the bank of the assistant has one.
 function pickQuestion(text) {
   question.value = text;
-  const query = queryOf(guide.questionQueries, text, $("mode").value);
+  const query = queryOf(guide.questionQueries, text);
   if (query) {
     putQuery(query);
     hideSummary();
@@ -293,7 +314,6 @@ function showPredicateDoc(name) {
 
 function showGuide() {
   if (!$("guide").open) return;
-  const squall = $("mode").value === "squall";
   $("guide-questions-box").hidden = !guide.questions.length;
   const putQuestion = (text) => pickQuestion(text);
   renderExamples($("guide-questions"), guide.questions, putQuestion, "Put this question in the box of the assistant");
@@ -304,15 +324,15 @@ function showGuide() {
   renderGroupedQuestions($("guide-more"), more, guide.questionTopics, putQuestion, "Put this question in the box of the assistant");
   const list = $("guide-examples");
   const width = Math.max(30, Math.floor((list.clientWidth - 24) / 7.5)); // 12.5px monospace
-  renderExamples(list, guide.examples[squall ? "squall" : "datalog"], (query) => {
+  renderExamples(list, guide.examples.datalog, (query) => {
     putQuery(query);
     // the question this query answers, when the assistant's bank has it
-    const asked = questionOf(guide.questionQueries, query, $("mode").value);
+    const asked = questionOf(guide.questionQueries, query);
     if (asked) question.value = asked;
     hideSummary();
     input.focus();
-  }, undefined, (query) => (squall || !list.clientWidth ? query : layoutQuery(query, width)));
-  renderPredicates($("guide-relations"), guide.predicates, $("guide-filter").value, (text) => editor.insert(text), squall, SETTINGS.guide.relations_shown, (query) => {
+  }, undefined, (query) => (!list.clientWidth ? query : layoutQuery(query, width)));
+  renderPredicates($("guide-relations"), guide.predicates, $("guide-filter").value, (text) => editor.insert(text), SETTINGS.guide.relations_shown, (query) => {
     putQuery(query);
     hideSummary();
     input.focus();
@@ -324,7 +344,7 @@ function showGuide() {
 const builder = $("builder");
 function showBuilder() {
   const templates = availableTemplates(guide.predicates.map((predicate) => predicate.name));
-  builder.hidden = $("mode").value === "squall" || !templates.length;
+  builder.hidden = !templates.length;
   if (builder.hidden) return;
   const select = $("builder-template");
   const key = templates.map((template) => template.id).join();
@@ -372,10 +392,6 @@ $("guide-shuffle").addEventListener("click", () => {
 function restoreShared() {
   const shared = decodeShare(location.hash);
   if (!shared) return;
-  if ($("mode").value !== shared.mode) {
-    $("mode").value = shared.mode;
-    run(`.mode ${shared.mode}`);
-  }
   editor.value = shared.code;
 }
 
@@ -430,8 +446,7 @@ function showAsked() {
     const shown = entry.valid && entry.query
       ? Object.assign(document.createElement("pre"), { className: "asked-query" })
       : Object.assign(document.createElement("p"), { className: "asked-none", textContent: "No valid query came of it." });
-    const squall = entry.language === "squall";
-    if (shown.tagName === "PRE") shown.append(...highlightNodes(squall ? entry.query : layoutQuery(entry.query, SETTINGS.history.question_width), squall));
+    if (shown.tagName === "PRE") shown.append(...highlightNodes(layoutQuery(entry.query, SETTINGS.history.question_width)));
     const actions = Object.assign(document.createElement("div"), { className: "asked-actions" });
     if (entry.valid && entry.query) {
       actions.append(Object.assign(document.createElement("button"), {
@@ -451,12 +466,8 @@ function showAsked() {
   }));
 }
 
-// The query of a past question back in the box, in its language, with its summary.
+// The query of a past question back in the box, with its summary.
 function useAsked(entry) {
-  if ($("mode").value !== entry.language) {
-    $("mode").value = entry.language;
-    run(`.mode ${entry.language}`);
-  }
   putQuery(entry.query);
   showSummary({ valid: true, explanation: entry.explanation, out_of_steps: entry.out_of_steps }, entry.question);
   input.focus();
@@ -479,7 +490,7 @@ function selectTab(tab) {
   results.dataset.tab = tab;
   for (const name of TABS) {
     $(`tab-${name}`).setAttribute("aria-selected", name === tab);
-    $(`tab-${name}`).tabIndex = name === tab ? 0 : -1;
+    $(`tab-${name}`).tabIndex = name === tab ? 0 : -1; // arrows move the focus, also to a greyed tab
   }
 }
 
@@ -618,8 +629,13 @@ async function loadEngines() {
   try {
     bundle = await (await fetch("bundle.json", { cache: "no-store" })).json();
   } catch {
-    bundle = {}; // the worker tells that the bundle is missing
+    bundle = {}; // the start of the engine, answered by the server, tells what is wrong
   }
+  // The records of a SPARQL endpoint's load: the admin console's, over settings.yaml.
+  Object.assign(SETTINGS.sparql, bundle.sparql);
+  offerPresets();
+  Object.assign($("endpoint-records"), { value: SETTINGS.sparql.records, max: SETTINGS.sparql.max_records });
+  $("endpoint-query").value ||= SETTINGS.sparql.default_query; // shown, so the query that runs is the one seen
   const engines = Object.entries(bundleEngines(bundle));
   engineSelect.replaceChildren(
     ...engines.map(([name, entry]) => Object.assign(document.createElement("option"), { value: name, textContent: entry.label })),
@@ -630,27 +646,24 @@ async function loadEngines() {
 // The id of this tab's session, on a server that keeps one per tab, once found.
 let tabId = null;
 
-// The version to run, from the page's address: ?repo=OWNER/NAME&ref=BRANCH,
-// and the engine: ?engine=NAME.
+// The engine to run, from the page's address: ?engine=NAME.
 function start({ restore = null } = {}) {
+  lastTables = [];
   if (!restore) session.replace([]); // a new engine has none of the rules
   rerun = null; // a stop, a restart, end what ran again
   worker?.terminate();
   const params = new URLSearchParams(location.search);
-  const [repo, ref] = [params.get("repo") || DEFAULT_REPO, params.get("ref") || ""];
-  const { name: engine, full } = engineChoice(params, bundle);
+  const { name: engine } = engineChoice(params, bundle);
   engineSelect.value = engine;
   $("credits").href = `credits.html#${engine}`;
-  Object.assign(version.elements.repo, { value: repo });
-  Object.assign(version.elements.ref, { value: ref });
-  $("version-summary").textContent =
-    bundle.backend === "local" ? "the Python of this machine" : ref ? `${repo} at ${ref}` : "the build of this page";
   out.replaceChildren();
   out.classList.remove("quiet");
   results.classList.remove("has");
   $("table").replaceChildren();
   $("brain").replaceChildren();
   $("tab-brain").hidden = true;
+  brainShowable = false;
+  showBrainControls();
   $("network").replaceChildren();
   $("tab-network").hidden = true;
   selectTab("table");
@@ -661,10 +674,6 @@ function start({ restore = null } = {}) {
   setStatus("Starting…", "busy");
   setBusy(true);
   input.disabled = false; // the query can be written while the engine loads
-  // A page served with NeuroLang in the Python of this machine
-  // (neurolang-repl-serve --local) has it answer, not Pyodide: its
-  // assistant is that of the machine's configuration, unless a key is given.
-  const local = bundle.backend === "local";
   // A server of users (--users): who is logged in, their account, logging out.
   $("account").hidden = $("logout").hidden = !bundle.users;
   if (bundle.users) {
@@ -673,18 +682,17 @@ function start({ restore = null } = {}) {
       if (me?.guest) $("account").removeAttribute("href"); // a guest has no account
     }).catch(() => {});
   }
-  worker = new Worker(local ? "local_worker.js" : "worker.js", { type: "module" });
-  if (local) {
-    $("ask-note").textContent =
-      "Asking uses the AI assistant configured on this machine, as neurolang-query does, or the API key you give.";
-  }
-  worker.onerror = (event) => fail(event.message || "the browser ended its worker, perhaps out of memory");
+  worker = new Worker("local_worker.js", { type: "module" });
+  // NeuroLang runs in the Python of this machine (neurolang-repl-serve): the assistant is that of the
+  // machine's configuration, unless a key is given.
+  $("ask-note").textContent =
+    "Asking uses the AI assistant configured on this machine, as neurolang-query does, or the API key you give.";
+  worker.onerror = (event) => fail(event.message || "the page's worker failed");
   worker.onmessage = ({ data }) => {
     if (data.type === "reply" && replaying) replayStep(data);
     else workerMessages[data.type]?.(data, restore);
   };
-  const message = { type: "start", repo, ref, full, engine };
-  if (!local) return worker.postMessage(message);
+  const message = { type: "start", engine };
   // The server keeps a session per tab: this tab's, unless restarted since.
   const current = worker;
   tabId ??= tabSession(store("sessionStorage"));
@@ -723,7 +731,7 @@ const workerMessages = {
     setBusy(false);
     restoreShared();
     // A first visit has a query to run in the box, not an empty one.
-    const first = decodeShare(location.hash) ? "" : startingQuery(guide.examples, $("mode").value, { box: input.value, visited: history.entries.length > 0 });
+    const first = decodeShare(location.hash) ? "" : startingQuery(guide.examples, { box: input.value, visited: history.entries.length > 0 });
     if (first) putQuery(first);
   },
   uploaded: (data) => uploaded?.(data),
@@ -739,7 +747,7 @@ const workerMessages = {
     if (data.event === "ask") {
       live.open = true; // the steps are seen while they come; closed by the user, they stay closed
       showNoAnswer(null);
-      asking = { question: data.question ?? "", language: data.language ?? $("mode").value };
+      asking = { question: data.question ?? "", language: data.language ?? "datalog" };
       hideSummary();
       hideRating();
     }
@@ -771,7 +779,7 @@ const workerMessages = {
     }
     const entries = session.entries.map((entry) => ({ ...entry }));
     setStatus("The server had ended this session: its rules come back, then this runs again…", "busy");
-    start({ restore: { entries, box: editor.value, mode: $("mode").value, then: data.text } });
+    start({ restore: { entries, box: editor.value, then: data.text } });
   },
   reply: (data) => {
     rerun = null;
@@ -786,8 +794,14 @@ const workerMessages = {
       return replied(data);
     }
     setStatus(data.failed ? "Ready (the last statement failed)." : "Ready.", data.failed ? "warn" : "");
-    if (!data.failed) session.add(lastRun, $("mode").value);
-    showLog(html(data.html), !data.failed && Boolean(data.tables?.length), Boolean(data.failed));
+    if (!data.failed) session.add(lastRun);
+    if (!data.failed && lastEndpoint) {
+      endpointHistory.add(lastEndpoint);
+      showEndpoints();
+    }
+    const log = html(data.html);
+    showLog(log, !data.failed && Boolean(data.tables?.length), Boolean(data.failed));
+    if (data.notice) out.append(html(data.notice)); // what the server tells beside the result
     if (data.ratable) showRating();
     applyReply(data);
     // A failure without a table hides the last result, not to be taken for its own.
@@ -796,11 +810,12 @@ const workerMessages = {
     showGraph(data);
     if (data.viewers?.length) showViewer(data.viewers.at(-1));
     else if (data.tables?.length) {
-      markViewerStale();
+      markViewerStale(data.tables);
       if (!data.failed && wantsBrain(data.tables)) viewInBrain();
     }
     else if (/^\.view\b/.test(lastRun.trim())) dropViewer(); // the view failed: its output says why
     setBusy(false);
+    if (data.failed) pointAtError(log.textContent);
     // On a narrow screen the result is under the query: it is brought into view.
     if (stacked.matches && !$("no-answer").hidden) $("no-answer").scrollIntoView({ behavior: "smooth", block: "start" });
     else if (stacked.matches && (data.tables?.length || data.graph || data.failed)) $("result-title").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -813,6 +828,7 @@ const UPLOAD_ICONS = {
   download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   // a brain with a spark: the image is decoded into the concepts it resembles
   decode: '<path d="M9.5 5a3 3 0 0 0-5.3 1.9A3.6 3.6 0 0 0 2.7 12a3.6 3.6 0 0 0 1.4 5.2A3.2 3.2 0 0 0 9.5 19.3V5"/><path d="M9.5 5a3 3 0 0 1 4.2-1.5M16.3 9a3.6 3.6 0 0 1 .5 5.5 3.6 3.6 0 0 1-1.7 2.7 3.2 3.2 0 0 1-5.6 2.1"/><path d="M5.2 11.5h2.3M9.5 14c1.5 0 2.6-.8 3.2-2.2"/><path fill="currentColor" stroke-width="1" d="M19.6 1.2c.4 2.2 1.1 2.9 3.2 3.3-2.1.4-2.8 1.1-3.2 3.3-.4-2.2-1.1-2.9-3.3-3.3 2.2-.4 2.9-1.1 3.3-3.3z"/>',
+  rename: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4"/>',
   remove: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
   // a bundle of streamlines whose ends are in regions of the atlas: indexed, each is labelled by them
   index: '<rect x="2" y="15" width="6" height="6" rx="1.5" fill="currentColor" stroke="none"/><rect x="16" y="3" width="6" height="6" rx="1.5" fill="currentColor" stroke="none"/><path d="M5 15C5 9 13 13 16 7"/><path d="M8 17c4 0 6-6 10-8" opacity=".75"/><path d="M5 12c1-4 6-3 9-6" opacity=".5"/>',
@@ -840,6 +856,17 @@ function removeUpload(name) {
     setUploadsStatus(plainText(data.html), bytes && (() => restoreUpload(name, bytes, entries)));
     const removes = $("uploaded-list").querySelectorAll("button.upload-remove");
     (removes[Math.min(at, removes.length - 1)] ?? $("uploaded-summary")).focus();
+  } } });
+}
+// Rename the relation *relation* loaded from an uploaded file, as the user
+// names it: the assistant, and the page, know it by that name.
+function renameRelation(relation) {
+  const name = window.prompt(`Rename ${relation} as:`, relation)?.trim();
+  if (!name || name === relation) return;
+  const text = `.rename ${relation} ${name}`;
+  run(text, { quiet: { after: (data) => {
+    if (!data.failed) session.add(text); // replayed after the file is loaded again
+    setUploadsStatus(plainText(data.html), null, data.failed);
   } } });
 }
 // Undo a removal: the session brings the file back, and the page its bytes
@@ -914,8 +941,12 @@ function showUploads(listed) {
       button.disabled = true;
       actions.append(button);
     }
-    // The engine's tractogram is listed to be indexed again, never removed.
-    if (!file.engine) actions.append(iconButton("remove", "Remove", `Remove ${name}`, () => removeUpload(name)));
+    for (const relation of file.engine ? [] : file.loaded) {
+      actions.append(iconButton("rename", "Rename", `Rename ${relation}, loaded from ${name}`, () => renameRelation(relation)));
+    }
+    // The engine's tractogram is listed to be indexed again, never removed;
+    // nor an ontology loaded, which stays in the session (.clear unloads it).
+    if (!file.engine && file.ontology === undefined) actions.append(iconButton("remove", "Remove", `Remove ${name}`, () => removeUpload(name)));
     row.append(actions);
     return row;
   }));
@@ -932,7 +963,6 @@ function applyReply(data) {
     showUploads(data.uploads);
   }
   if (data.predicates) guide.predicates = data.predicates;
-  if (data.mode) $("mode").value = data.mode; // the assistant may have switched it
   showGuide();
   if (data.prompt) putQuery(data.prompt); // what the assistant wrote
   else editor.refresh();
@@ -944,11 +974,10 @@ function showTables({ tables, prompt }) {
   lastTables = tables;
   // A result is a relation to go on from only if the query that made it is known.
   const query = prompt || (lastRun.trim().startsWith(".") ? "" : lastRun);
-  const squall = $("mode").value === "squall";
   const render = (table) => renderTable(table, {
     download: requestDownload,
     pmc,
-    followUps: tables.length === 1 ? (payload) => followUps(payload, query, { squall, peaks: hasPeaks() }) : null,
+    followUps: tables.length === 1 ? (payload) => followUps(payload, query, { peaks: hasPeaks() }) : null,
     use: goOn,
   });
   if (tables.length > 1) show("table", answerTabs(tables, render));
@@ -968,6 +997,7 @@ function showNetwork(tables) {
 function showViewer(page) {
   const viewer = Object.assign(document.createElement("iframe"), { sandbox: "allow-scripts", srcdoc: themed(page, theme()), title: "NeuroLang brain viewer" });
   show("brain", ...[imageButtons(lastTables, requestDownload), viewer].filter(Boolean));
+  brainShowable = true;
   setViewerStale(false);
 }
 
@@ -987,15 +1017,13 @@ function viewInBrain() {
   } } });
 }
 
-// The viewer shown is of an earlier result once a query gives a new one, or
-// there is none yet: selecting its tab then views the last result (.view).
-let viewerStale = false;
 function setViewerStale(stale) {
   viewerStale = stale;
-  $("tab-brain").title = stale ? "View the last result in the brain" : "";
+  showBrainControls();
 }
-// A result can always be tried in the brain: its tab is there, and views it.
-function markViewerStale() {
+// A result with a table that is viewable can be tried in the brain: its tab is there, and views it.
+function markViewerStale(tables) {
+  brainShowable = tables.some((table) => table.viewable);
   $("tab-brain").hidden = false;
   setViewerStale(true);
 }
@@ -1003,13 +1031,14 @@ function markViewerStale() {
 // No viewer: that of an earlier result is not to be taken for the last one's.
 function dropViewer() {
   $("brain").replaceChildren();
-  $("tab-brain").hidden = true;
-  setViewerStale(false);
+  brainShowable = Boolean(lastTables?.some((table) => table.viewable)); // the log says why the view failed
+  setViewerStale(brainShowable);
   if (results.dataset.tab === "brain") selectTab("table");
 }
 
 // Open the tab *tab* of the results: the brain tab of an earlier result views the last one.
 function openTab(tab) {
+  if ($(`tab-${tab}`).getAttribute("aria-disabled") === "true") return;
   if (tab === "brain" && viewerStale && !$("run").disabled) return run(".view");
   selectTab(tab);
 }
@@ -1048,17 +1077,24 @@ function showGraph({ graph, tables }) {
   } else show("graph", ...nodes);
 }
 
+// The caret goes where the log says that the query is wrong, if it is the query that ran.
+function pointAtError(log) {
+  if (lastRun !== editor.value.trim()) return;
+  const lead = editor.value.length - editor.value.trimStart().length; // run() trims the text
+  const at = errorOffset(log, lastRun);
+  if (at !== null) input.setSelectionRange(at + lead, at + lead);
+}
+
 // The log of a query, under its last line, which folds it: folded when the
 // query gave a table, open otherwise.
 function showLog(log, fold, failed = false) {
   const last = logSummary(log.textContent);
   $("failed").hidden = !failed; // a failure says so above its log, which wraps
-  // the message: the first line of the error, the last of a traceback
-  const lines = log.textContent.split("\n").map((line) => line.trim()).filter(Boolean);
-  $("failed-text").textContent = failed ? `Failed: ${/^Traceback/.test(lines[0]) ? last : lines[0] ?? ""}` : "";
+  $("failed-text").textContent = failed ? `Failed: ${failureHeadline(log.textContent)}` : "";
   out.classList.toggle("failed", failed);
-  out.classList.toggle("quiet", Boolean(last));
-  if (!last) return out.replaceChildren(log);
+  out.classList.toggle("quiet", Boolean(last) && !failed); // a failure's log is not folded: it says why
+  if (failed && !log.textContent.trim().includes("\n")) return out.replaceChildren(); // one line: it is the one above
+  if (!last || failed) return out.replaceChildren(log);
   const details = Object.assign(document.createElement("details"), { open: !fold });
   details.append(Object.assign(document.createElement("summary"), { textContent: last }), log);
   out.replaceChildren(details);
@@ -1069,6 +1105,7 @@ function showLog(log, fold, failed = false) {
 const hasPeaks = () => guide.predicates.some((predicate) => predicate.name === "peak_reported");
 const pmc = new PmcLookup(); // the PubMed Central records of the studies shown, from Europe PMC
 let lastRun = ""; // what was last submitted
+let lastEndpoint = null; // the load of the endpoint form it was, if one
 // The guide the page opened for a first visit, to close at the first run so
 // that the result is not pushed below it; one opened by hand stays open.
 let guideForStart = false;
@@ -1080,6 +1117,8 @@ function goOn(text) {
   hideSummary();
   input.focus();
   input.setSelectionRange(editor.value.length, editor.value.length);
+  input.scrollIntoView({ block: "nearest", behavior: "smooth" }); // on a phone the box is above the result
+  setStatus("The query is in the box: Run runs it.");
 }
 
 // Run again, one after the other, the statements that give back a session's rules.
@@ -1099,8 +1138,8 @@ function sendUpload(name, bytes) {
   });
 }
 
-async function replay({ entries, box, mode, then }, { clear = false } = {}) {
-  replaying = { queue: replayTexts(entries, mode, { clear }), total: 0, failed: 0, box, mode, then };
+async function replay({ entries, box, then }, { clear = false } = {}) {
+  replaying = { queue: replayTexts(entries, { clear }), total: 0, failed: 0, box, then };
   replaying.total = replaying.queue.length;
   setBusy(true);
   for (const [name, bytes] of uploads) {
@@ -1113,9 +1152,8 @@ async function replay({ entries, box, mode, then }, { clear = false } = {}) {
 function replayNext() {
   const text = replaying.queue.shift();
   if (text === undefined) {
-    const { failed, box, mode, then } = replaying;
+    const { failed, box, then } = replaying;
     replaying = null;
-    $("mode").value = mode;
     editor.refresh();
     if (box) editor.value = box;
     setStatus(failed ? `Ready. ${failed} statement${failed === 1 ? "" : "s"} of the session did not run again.` : "Ready: the rules of the session are back.");
@@ -1147,9 +1185,10 @@ function replied(data) {
   afterReply = null;
   next?.(data);
 }
-function run(text, { remember = false, quiet = null, keepOffer = false } = {}) {
+// *endpoint* is the endpoint form's load this statement makes: kept in its history if the statement succeeds.
+function run(text, { remember = false, quiet = null, keepOffer = false, endpoint = null } = {}) {
   text = text.trim();
-  if (!text) return;
+  if (!text) return setStatus("Type a query first, or pick an example below.", "warn");
   if (quiet) {
     quietRun = quiet;
     setBusy(true);
@@ -1167,6 +1206,7 @@ function run(text, { remember = false, quiet = null, keepOffer = false } = {}) {
   $("stop").hidden = false;
   $("failed").hidden = true;
   lastRun = text;
+  if (rerun === null) lastEndpoint = endpoint; // the run again of an ended session is the same load
   if (guideForStart) guideForStart = $("guide").open = false;
   setStatus("Running…", "busy");
   if (!text.startsWith(".ask") && !text.startsWith(".llm")) {
@@ -1213,7 +1253,6 @@ const placeAsk = () => (question.placeholder = narrow.matches ? "Ask in English�
 narrow.addEventListener("change", placeAsk);
 placeAsk();
 
-const version = $("version");
 $("code").addEventListener("submit", (event) => {
   event.preventDefault();
   run(input.value, { remember: true });
@@ -1230,7 +1269,9 @@ input.addEventListener("keydown", (event) => {
 // A dot-command is a line: the lines of the question are joined.
 const ask = (options = "") => {
   const text = question.value.trim().replace(/\s*\n\s*/g, " ");
-  if (text) run(`.ask ${options}${text}`);
+  if (!text) return;
+  if (!assistantReady && !$("key").hidden) return openKey(); // without an assistant, Ask goes to the key
+  run(`.ask ${options}${text}`);
 };
 // Refine changes the last query, with what happened to it, for the question.
 $("refine-run").addEventListener("click", () => ask("--refine "));
@@ -1250,7 +1291,7 @@ question.addEventListener("keydown", (event) => {
   }
 });
 $("share").addEventListener("click", async (event) => {
-  const url = `${location.origin}${location.pathname}${location.search}#${encodeShare(editor.value, $("mode").value)}`;
+  const url = `${location.origin}${location.pathname}${location.search}#${encodeShare(editor.value)}`;
   window.history.replaceState(null, "", url);
   if (await copied(url, "Copy this link")) {
     event.target.textContent = "Copied";
@@ -1282,17 +1323,18 @@ for (const [id, box] of [["copy-query", input], ["copy-question", question]]) {
     }, 1200);
   });
 }
+function openKey() {
+  $("llm-details").open = true;
+  llmForm.elements.key.focus();
+}
 $("key").addEventListener("click", () => {
   const details = $("llm-details");
-  details.open = !details.open;
-  if (details.open) llmForm.elements.key.focus();
+  if (details.open) details.open = false;
+  else openKey();
 });
-$("mode").addEventListener("change", (event) => {
-  editor.refresh();
-  showGuide();
-  run(`.mode ${event.target.value}`);
+$("view").addEventListener("click", () => {
+  if ($("view").getAttribute("aria-disabled") !== "true") run(".view");
 });
-$("view").addEventListener("click", () => run(".view"));
 $("format").addEventListener("click", () => {
   formatQuery();
   $("format").closest("details").open = false;
@@ -1322,11 +1364,11 @@ history_.addEventListener("change", () => {
 for (const tab of TABS) $(`tab-${tab}`).addEventListener("click", () => openTab(tab));
 $("tabs").addEventListener("keydown", (event) => {
   const shown = TABS.filter((tab) => !$(`tab-${tab}`).hidden);
-  const next = tabAfter(shown, results.dataset.tab, event.key);
+  const next = tabAfter(shown, document.activeElement.id.replace("tab-", ""), event.key);
   if (!next) return;
   event.preventDefault();
+  $(`tab-${next}`).focus(); // a greyed tab takes the focus, openTab does not select it
   openTab(next);
-  $(`tab-${next}`).focus();
 });
 $("retry").addEventListener("click", start);
 llmForm.elements.provider.addEventListener("change", showProvider);
@@ -1365,30 +1407,132 @@ $("stop").addEventListener("click", () => {
   const entries = session.entries.map((entry) => ({ ...entry }));
   worker.terminate();
   setStatus("Stopped. The engine restarts, with the rules of the session (its data are kept by the browser)…", "busy");
-  start({ restore: { entries, box: editor.value, mode: $("mode").value } });
+  start({ restore: { entries, box: editor.value } });
 });
 $("session-save").addEventListener("click", () => {
-  saveFile({ name: "neurolang-session.json", mime: "application/json", bytes: session.serialise(editor.value, $("mode").value) });
+  saveFile({ name: "neurolang-session.json", mime: "application/json", bytes: session.serialise(editor.value) });
 });
 $("upload").addEventListener("click", () => $("upload-file").click());
 $("upload-file").addEventListener("change", async (event) => {
   const [file] = event.target.files;
   event.target.value = "";
-  if (!file) return;
+  if (file) uploadBytes(file.name, new Uint8Array(await file.arrayBuffer()));
+});
+// Upload the file *name* of the bytes *bytes* to the session, and run the
+// statement loading it.
+async function uploadBytes(name, bytes, endpoint = null) {
   setBusy(true);
-  setStatus(`Uploading ${file.name}…`, "busy");
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const answer = await sendUpload(file.name, bytes);
+  setStatus(`Uploading ${name}…`, "busy");
+  const answer = await sendUpload(name, bytes);
   if (answer.error) {
     setBusy(false);
-    return setStatus(`${file.name} was not uploaded: ${answer.error}`, "error");
+    return setStatus(`${name} was not uploaded: ${answer.error}`, "error");
   }
   uploads.set(answer.name, bytes);
-  run(answer.statement, { remember: true });
+  run(withDescription(answer.statement, endpoint?.description ?? ""), { remember: true, endpoint });
   // An image comes with the query decoding it: the visitor is asked
   // whether it goes in the box, where it replaces what they wrote.
   if (answer.query || answer.index) offerDecoding(answer.name, answer.query, answer.kind, answer.threshold, answer.cortex_query, answer.relation, answer.radius, answer.index);
   $("uploaded").open = true; // the file is listed, with its buttons
+}
+
+// The triples of a SPARQL endpoint: the page asks it, as the server fetches
+// no address (neurolang.confine), and uploads them as an ontology file.
+const endpointForm = $("endpoint-form");
+let endpointAsk = null; // the AbortController of the question being asked
+const showEndpointForm = (shown) => {
+  endpointForm.hidden = !shown;
+  $("endpoint").setAttribute("aria-expanded", String(shown));
+  if (shown) $("endpoint-url").focus();
+  else $("endpoint").focus();
+};
+$("endpoint").addEventListener("click", () => showEndpointForm(endpointForm.hidden));
+$("endpoint-cancel").addEventListener("click", () => {
+  endpointAsk?.abort();
+  showEndpointForm(false);
+});
+endpointForm.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") $("endpoint-cancel").click();
+});
+$("endpoint-live").addEventListener("change", (event) => {
+  const live = event.target.checked;
+  $("endpoint-name").disabled = live; // a live load uploads no file
+  $("endpoint-query").required = live; // a live load has no default query
+  // nor a copy to limit: the server's max_rows caps the rows of its relations
+  $("endpoint-records").disabled = live;
+  $("endpoint-records").parentElement.hidden = live;
+});
+// The recent endpoints: one chosen refills the form, for its Load button.
+const ENDPOINT_FIELDS = ["url", "query", "name", "records", "description"];
+const recentEndpoints = $("endpoint-recent-menu");
+function showEndpoints() {
+  const entries = endpointHistory.newest();
+  recentEndpoints.replaceChildren(recentEndpoints.options[0], ...entries.map((entry, index) => new Option(endpointLabel(entry), index)));
+  $("endpoint-recent").hidden = !entries.length;
+  $("endpoint-forget").disabled = true;
+}
+// Fill the form with *entry*, a recent endpoint or a preset (which has no file name nor records).
+function fillEndpointForm(entry) {
+  for (const field of ENDPOINT_FIELDS) $(`endpoint-${field}`).value = entry[field] ?? "";
+  $("endpoint-query").value ||= SETTINGS.sparql.default_query; // an entry kept before the box showed it
+  $("endpoint-records").value ||= SETTINGS.sparql.records; // a live entry keeps none
+  $("endpoint-live").checked = entry.live;
+  $("endpoint-live").dispatchEvent(new Event("change"));
+}
+recentEndpoints.addEventListener("change", () => {
+  $("endpoint-forget").disabled = !recentEndpoints.value;
+  const entry = endpointHistory.newest()[recentEndpoints.value];
+  if (entry) fillEndpointForm(entry);
+});
+// The presets: those of the server's list (the admin console's, in bundle.json) if it gives one, else those of settings.yaml.
+// One chosen fills the form the same way.
+let presets = [];
+const presetMenu = $("endpoint-preset-menu");
+function offerPresets() {
+  presets = bundle.presets ?? Object.values(SETTINGS.sparql.presets);
+  presetMenu.replaceChildren(presetMenu.options[0], ...presets.map((preset, index) => new Option(preset.label, index)));
+  presetMenu.parentElement.hidden = !presets.length;
+}
+presetMenu.addEventListener("change", () => {
+  if (presetMenu.value) fillEndpointForm(presets[presetMenu.value]);
+});
+$("endpoint-forget").addEventListener("click", () => {
+  endpointHistory.forget(endpointHistory.newest()[recentEndpoints.value]);
+  showEndpoints();
+  (endpointHistory.entries.length ? recentEndpoints : $("endpoint-url")).focus();
+});
+showEndpoints();
+endpointForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (document.body.hasAttribute("data-busy")) return;
+  const [url, query, stem, records, description] = ENDPOINT_FIELDS.map((field) => $(`endpoint-${field}`).value.trim());
+  const loaded = { url, query, name: stem, records, description, live: $("endpoint-live").checked };
+  if (loaded.live) {
+    try {
+      const command = liveCommand(url, query, description);
+      showEndpointForm(false);
+      run(command, { remember: true, endpoint: loaded });
+    } catch (error) {
+      setStatus(`${url} gave no triples: ${error.message}`, "error");
+    }
+    return;
+  }
+  const asked = limitedQuery(query || SETTINGS.sparql.default_query, Number(records));
+  setBusy(true);
+  setStatus(`Asking ${url}…`, "busy");
+  endpointAsk = new AbortController();
+  try {
+    const { bytes, extension } = await constructTriples(url, asked, endpointAsk.signal);
+    const name = endpointFileName(url, extension, asked, stem);
+    if (uploads.has(name)) throw new Error(`${name} is already uploaded: give another file name, or remove it first`);
+    showEndpointForm(false);
+    await uploadBytes(name, bytes, loaded);
+  } catch (error) {
+    setBusy(false);
+    setStatus(`${url} gave no triples: ${error.message}`, "error");
+  } finally {
+    endpointAsk = null;
+  }
 });
 
 // The offer to put the query decoding an uploaded image in the box, and,
@@ -1479,25 +1623,11 @@ $("session-file").addEventListener("change", async (event) => {
   try {
     const opened = parseSession(await file.text());
     session.replace(opened.entries);
-    $("mode").value = opened.mode;
     replay(opened, { clear: true });
   } catch (error) {
     out.classList.remove("quiet");
     out.replaceChildren(Object.assign(document.createElement("pre"), { textContent: error.message }));
   }
-});
-version.addEventListener("submit", (event) => {
-  event.preventDefault();
-  const params = new URLSearchParams();
-  const { repo, ref } = Object.fromEntries(new FormData(version));
-  const engine = new URLSearchParams(location.search).get("engine");
-  if (engine) params.set("engine", engine);
-  if (ref.trim()) {
-    params.set("ref", ref.trim());
-    if (repo.trim() !== DEFAULT_REPO) params.set("repo", repo.trim());
-  }
-  window.history.replaceState(null, "", params.size ? `?${params}` : location.pathname);
-  start();
 });
 engineSelect.addEventListener("change", () => {
   const params = withEngine(new URLSearchParams(location.search), engineSelect.value, bundle);

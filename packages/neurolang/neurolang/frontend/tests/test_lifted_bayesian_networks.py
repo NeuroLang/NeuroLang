@@ -128,7 +128,7 @@ def test_a_union_about_the_bound_is_lifted(k):
     for i, (p_a, p_b) in enumerate(probabilities):
         lines += [f"{p_a} :: a{i}('u')", f"{p_b} :: b{i}('u')"]
     union = " | ".join(f"(a{i}('u') & b{i}('u'))" for i in range(k))
-    lines.append(f"ans(p) :- PROB[{union}] = p")
+    lines.append(f"ans(p) :- PROB[({union})] = p")
     none = 1.
     for p_a, p_b in probabilities:
         none *= 1 - p_a * p_b

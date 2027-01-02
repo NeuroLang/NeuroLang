@@ -1,7 +1,7 @@
 from nl_expr.config import check_query_backend, config
 from .abstract import (
-    ColumnwiseFunction, RelationalAlgebraColumnInt, RelationalAlgebraColumnStr,
-    count_distinct
+    ColumnwiseFunction, GroupsFunction, RelationalAlgebraColumnInt,
+    RelationalAlgebraColumnStr, count_distinct
 )
 
 config.reload_on_backend_switch(__name__)
@@ -33,6 +33,7 @@ else:
 
 __all__ = [
     "ColumnwiseFunction",
+    "GroupsFunction",
     "RelationalAlgebraColumnInt",
     "RelationalAlgebraColumnStr",
     "RelationalAlgebraStringExpression",

@@ -45,6 +45,7 @@ import pandas as pd
 from neurolang.confine import (
     ConfinedError, check_read, check_write, confined_roots,
 )
+from nl_core.datalog.ontologies_parser import NAMING_STYLES
 from nl_expr.expressions import Symbol
 
 from neurolang_apps.utils import engine_registry
@@ -101,6 +102,7 @@ class SaveError(ValueError):
 
 # The space of the columns of region labels of an atlas.
 LABEL_SPACE = "label"
+SPACE = brain_viewer.DEFAULTS["nifti_space"]
 
 
 class PointColumns(NamedTuple):
@@ -163,6 +165,14 @@ _OPTION_FORMS = {
     "--mm": "--mm X Y Z", "--threshold": "--threshold T",
     "--cmap": "--cmap NAME", "--symmetric": "--symmetric",
     "--one-sided": "--one-sided", "--fill": "--fill V",
+    "--name": "--name NAME", "--zscore": "--zscore", "--mask": "--mask",
+    "--cortex": "--cortex", "--radius": "--radius MM",
+    "--individuals": "--individuals",
+    "--names": f"--names {'|'.join(NAMING_STYLES)}",
+    "--format": "--format FORMAT", "--query": "--query CONSTRUCT",
+    "--graph": "--graph IRI", "--classes-under": "--classes-under IRI",
+    "--live": "--live", "--negation": "--negation closed|open",
+    "--description": "--description TEXT",
 }
 
 
@@ -219,7 +229,7 @@ def _option_values(option: str, tokens: list, widths: dict) -> list:
     if len(values) < width or any(v.startswith("--") for v in values):
         unit = "column" if option in _SAVE_OPTIONS else "value"
         count = f"1 {unit}" if width == 1 else f"{width} {unit}s"
-        raise SaveError(f"{option} takes {count}.")
+        raise SaveError(f"{option} takes {count}, none starting with --.")
     del tokens[:width]
     return values
 
@@ -583,6 +593,19 @@ def _volume(
     return data
 
 
+def space_image(data: np.ndarray, affine: np.ndarray) -> nib.Nifti1Image:
+    """
+    Return the image of *data* whose *affine* is that of a grid in the
+    millimetres of the MNI space, as its header says (units and the codes
+    of its sform and qform, :data:`SPACE`).
+    """
+    image = nib.Nifti1Image(data, affine)
+    image.header.set_xyzt_units(SPACE["units"])
+    image.set_sform(affine, code=SPACE["code"])
+    image.set_qform(affine, code=SPACE["code"])
+    return image
+
+
 def result_to_nifti(
     df: pd.DataFrame, template, sorts: dict,
     request: SaveRequest = SaveRequest(Path()),
@@ -610,9 +633,7 @@ def result_to_nifti(
     )
     per_voxel = _max_per_voxel(indices[inside], values)
     fill = request.fill if value is not None else 0
-    image = nib.Nifti1Image(
-        _volume(per_voxel, shape, fill), template.affine
-    )
+    image = space_image(_volume(per_voxel, shape, fill), template.affine)
     return SavedImage(
         image, value, len(per_voxel), int(len(df) - inside.sum()),
         points.grid,
@@ -726,7 +747,7 @@ def regions_to_nifti(
     if data.dtype.kind == "f":
         data[np.isnan(data)] = fill
     return SavedImage(
-        nib.Nifti1Image(data, template.affine), value, int(painted.sum()),
+        space_image(data, template.affine), value, int(painted.sum()),
         len(per_label) - len(found), grid, len(found),
     )
 
@@ -809,7 +830,7 @@ def regions_layer(
         colours.append(colour or REGION_PALETTE[n % len(REGION_PALETTE)])
     dtype = np.int16 if len(found) < np.iinfo(np.int16).max else np.int32
     return RegionLayer(
-        nib.Nifti1Image((index + 1).astype(dtype), template.affine),
+        space_image((index + 1).astype(dtype), template.affine),
         found, colours,
     )
 
@@ -1412,7 +1433,7 @@ def _check_cmap(name: Optional[str]) -> None:
         raise SaveError(f"Unknown colormap {name!r}.")
 
 
-def _viewer_page(
+def viewer_page(
     app, layers: list, request: ViewRequest, title: str, **extra
 ) -> str:
     """
@@ -1454,13 +1475,13 @@ def _view_nifti(
     Show the NIfTI images *layers* in the brain viewer, as *request* asks.
 
     *layers* are (name, path) pairs, an overlay each, and *extra* what
-    is drawn over them, if any (see :func:`_viewer_page`). The viewer
+    is drawn over them, if any (see :func:`viewer_page`). The viewer
     page, entitled *title*, is saved as an HTML file whose path is
     printed, and opened in a browser when the REPL runs on a terminal.
     """
     try:
         html = _html_file(
-            _viewer_page(app, layers, request, title, **extra)
+            viewer_page(app, layers, request, title, **extra)
         )
     except Exception as exc:
         app.console.print(
@@ -1490,7 +1511,7 @@ def _open_in_browser(console, html: Path) -> None:
         console.print("Open it in a browser to see the image.", style="dim")
 
 
-def render_png(image, title: str = "", threshold=VIEW_THRESHOLD) -> bytes:
+def render_png(image, threshold=VIEW_THRESHOLD) -> bytes:
     """
     Return a PNG of the NIfTI *image*, a glass brain of its voxels from
     the *threshold* on, a value or a percentile such as ``"95%"`` of its
@@ -1513,14 +1534,13 @@ def render_png(image, title: str = "", threshold=VIEW_THRESHOLD) -> bytes:
     figure = Figure(figsize=(8, 3), dpi=100)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        display = plotting.plot_glass_brain(
+        plotting.plot_glass_brain(
             image, figure=figure, colorbar=True,
-            threshold=shown or None, plot_abs=False,
+            # 0 too, which hides the voxels of 0: None would draw them
+            threshold=shown, plot_abs=False,
             # one-sided as the viewer's, unless the image has negatives
             cmap="cold_hot" if (data < 0).any() else "plasma",
         )
-        if title:  # small enough for a question of a line
-            display.title(title, size=11)
     png = io.BytesIO()
     figure.savefig(png, format="png")
     return png.getvalue()
@@ -1907,7 +1927,7 @@ def last_result_streamlines(app, block):
             style="yellow", markup=False,
         )
     path = _view_image_file(app, SavedImage(
-        nib.Nifti1Image(counts, background.affine), "streamlines",
+        space_image(counts, background.affine), "streamlines",
         int((counts > 0).sum()), 0, "background",
     ))
     return (
@@ -2058,10 +2078,10 @@ def _thresholded_by_query(app, block) -> bool:
     with a constant, ``ans(i, j, k, lift) :- ..., (lift > 2)``: the
     viewer then shows all of its voxels, not its top 5%.
     """
-    program, squall = app.results_query or (None, False)
-    if program is None:
+    if app.results_query is None:
         return False
-    compared = thresholded_columns(app._nl, program, squall).get(
+    (program,) = app.results_query
+    compared = thresholded_columns(app._nl, program).get(
         block.title, set()
     )
     try:
@@ -2123,12 +2143,12 @@ def cmd_view(app, arg: str) -> None:
         layers = [(request.path.name, request.path)]
         titles = []
     _view_nifti(
-        app, layers, request, _view_title(request, layers[0][1], titles),
+        app, layers, request, view_title(request, layers[0][1], titles),
         **extra,
     )
 
 
-def _view_title(request: ViewRequest, path: Path, titles) -> str:
+def view_title(request: ViewRequest, path: Path, titles) -> str:
     """Return the title of the viewer: the image's name, or the titles of
     the results drawn."""
     if request.path is not None:
@@ -2677,8 +2697,7 @@ def _tell_decoding(app, name: str, probable: bool, voxels: str) -> None:
     if missing:
         app.console.print(
             "The engine cannot decode the image: it has no "
-            f"{', '.join(missing)} (in the browser, add ?engine=full to the "
-            "address).", style="yellow", markup=False,
+            f"{', '.join(missing)}.", style="yellow", markup=False,
         )
         return
     if not probable:

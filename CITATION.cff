@@ -1,0 +1,49 @@
+cff-version: 1.2.0
+message: >-
+  If you use NeuroLang in your work, please cite the paper below.
+title: "NeuroLang: Probabilistic Logic Programming for NeuroScience Research"
+type: software
+license: BSD-3-Clause
+repository-code: "https://github.com/NeuroLang/NeuroLang"
+url: "https://neurolang.github.io/"
+authors:
+  - family-names: Wassermann
+    given-names: Demian
+  - family-names: Machlouzarides-Shalit
+    given-names: Antonia
+  - family-names: Iovene
+    given-names: Valentin
+  - family-names: Zanitti
+    given-names: Gaston
+  - family-names: Schmit
+    given-names: Matías
+  - family-names: Zdanovitch
+    given-names: Nikita
+  - family-names: Chawla
+    given-names: Kshitij
+preferred-citation:
+  type: article
+  title: >-
+    Scalable Query Answering Under Uncertainty to Neuroscientific Ontological
+    Knowledge: The NeuroLang Approach
+  authors:
+    - family-names: Zanitti
+      given-names: G. E.
+    - family-names: Soto
+      given-names: Y.
+    - family-names: Iovene
+      given-names: V.
+    - family-names: Martinez
+      given-names: M. V.
+    - family-names: Rodriguez
+      given-names: R. O.
+    - family-names: Simari
+      given-names: G. I.
+    - family-names: Wassermann
+      given-names: D.
+  journal: Neuroinformatics
+  volume: 21
+  issue: 2
+  start: 407
+  end: 425
+  year: 2023

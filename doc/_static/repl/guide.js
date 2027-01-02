@@ -10,7 +10,7 @@ function element(tag, properties = {}, ...children) {
 }
 
 // The text a predicate puts in the box: its name, applied (in Datalog).
-export const predicateText = (predicate, squall) => (squall ? predicate.name : `${predicate.name}(`);
+export const predicateText = (predicate) => `${predicate.name}(`;
 
 // Whether *predicate* matches the *filter*, the words of which are all in its name,
 // signature, kind or description.
@@ -41,16 +41,16 @@ export function filterQuestions(questions, filter) {
   return questions.filter((question) => words.every((word) => question.toLowerCase().includes(word)));
 }
 
-// The query that answers *question* in the language *mode*, from
-// *queries* ({question: {language: query}}); "" if it has none.
-export const queryOf = (queries, question, mode) => queries[question]?.[mode] ?? "";
+// The query that answers *question*, from *queries* ({question: {datalog:
+// query}}); "" if it has none.
+export const queryOf = (queries, question) => queries[question]?.datalog ?? "";
 
-// The question that *query* answers in the language *mode*, if any of the
-// *queries* is it (whatever its spaces); "" otherwise.
-export function questionOf(queries, query, mode) {
+// The question that *query* answers, if any of the *queries* is it
+// (whatever its spaces); "" otherwise.
+export function questionOf(queries, query) {
   const squeeze = (text) => text.replace(/\s+/g, " ").trim();
   const wanted = squeeze(query);
-  return Object.keys(queries).find((question) => queries[question][mode] && squeeze(queries[question][mode]) === wanted) ?? "";
+  return Object.keys(queries).find((question) => queries[question].datalog && squeeze(queries[question].datalog) === wanted) ?? "";
 }
 
 // The *questions* in runs of the same topic, in order: [{topic, questions}],
@@ -81,12 +81,12 @@ export function renderGroupedQuestions(list, questions, topics, pick, title) {
   list.replaceChildren(...rows);
 }
 
-// The query a first visit starts with: the first of the *examples* of the
-// language *mode*, when the *box* is empty and the browser has no history of
-// queries run here (*visited*); "" otherwise.
-export function startingQuery(examples, mode, { box, visited }) {
+// The query a first visit starts with: the first of the Datalog *examples*,
+// when the *box* is empty and the browser has no history of queries run
+// here (*visited*); "" otherwise.
+export function startingQuery(examples, { box, visited }) {
   if (box.trim() || visited) return "";
-  return examples[mode]?.[0] ?? "";
+  return examples.datalog?.[0] ?? "";
 }
 
 // *shown*(query) is the text of its button, e.g. laid out (layout.js).
@@ -129,6 +129,7 @@ export function matchesCommand(command, filter) {
 
 // The documentation panels that are open, by key, for the lists to show them open again when they are drawn again.
 const opened = new Set();
+const groupFilters = new Map(); // ontology source -> what its filter says, kept when the list is drawn again
 
 // A button that shows or hides the *panel* after it, and says so to a screen reader; the panel of
 // *key* stays open when the list is drawn again.
@@ -226,10 +227,10 @@ export function predicateSummary(predicate, links = null) {
 }
 
 // Its summary and ways to use it.
-function predicateDoc(predicate, squall, { put, replace, links }) {
-  const all = squall ? null : showAllQuery(predicate);
+function predicateDoc(predicate, { put, replace, links }) {
+  const all = showAllQuery(predicate);
   const actions = [
-    element("button", { type: "button", className: "ghost", textContent: "Put in the box", onclick: () => put(predicateText(predicate, squall)) }),
+    element("button", { type: "button", className: "ghost", textContent: "Put in the box", onclick: () => put(predicateText(predicate)) }),
     ...(all ? [element("button", { type: "button", className: "ghost", textContent: "Show all its rows", onclick: () => replace(all) })] : []),
   ];
   return element("div", { className: "guide-doc" }, ...predicateSummary(predicate, links), element("div", { className: "row" }, ...actions));
@@ -241,7 +242,7 @@ const guideTrail = new Trail(); // the documentations of the guide gone through 
 // click on the predicate gives its text to *pick*, and the buttons of its documentation use *replace* to
 // put a whole query in the box. The predicates of a rule in a documentation are links that call
 // *navigate*(name), if given, with buttons back and forward along the links followed.
-export function renderPredicates(list, predicates, filter, pick, squall = false, limit = 200, replace = pick, navigate = null) {
+export function renderPredicates(list, predicates, filter, pick, limit = 200, replace = pick, navigate = null) {
   const shown = predicates.filter((predicate) => matches(predicate, filter));
   const names = new Set(predicates.map((predicate) => predicate.name));
   const links = navigate && {
@@ -250,17 +251,46 @@ export function renderPredicates(list, predicates, filter, pick, squall = false,
     around: (name) => guideTrail.around(name),
     step: (direction) => { const name = guideTrail.step(direction); if (name) navigate(name); },
   };
-  list.replaceChildren(...shown.slice(0, limit).map((predicate) => {
+  const item = (predicate) => {
     const button = element("button", {
       type: "button", className: "guide-item", title: predicate.description || "Put this predicate in the box",
     }, element("code", { textContent: predicate.signature }), element("span", { className: "guide-kind", textContent: predicate.kind }));
-    button.addEventListener("click", () => pick(predicateText(predicate, squall)));
-    const doc = predicateDoc(predicate, squall, { put: pick, replace, links });
-    const item = element("li", {}, button, disclosure(`Documentation of ${predicate.name}`, doc, `relation:${predicate.name}`), doc);
-    item.dataset.predicate = predicate.name;
-    return item;
-  }));
-  if (shown.length > limit) list.append(element("li", { className: "note", textContent: `…and ${shown.length - limit} more: filter them.` }));
+    button.addEventListener("click", () => pick(predicateText(predicate)));
+    const doc = predicateDoc(predicate, { put: pick, replace, links });
+    const row = element("li", {}, button, disclosure(`Documentation of ${predicate.name}`, doc, `relation:${predicate.name}`), doc);
+    row.dataset.predicate = predicate.name;
+    return row;
+  };
+  // The predicates of an ontology are one item, opened by a click (or by a filter), with a filter of its own.
+  const group = (source, members) => {
+    const key = `ontology:${source}`; // kept open between the lists, as the documentations are
+    const items = element("ul", { className: "guide-list guide-group" });
+    const box = element("input", {
+      type: "search", className: "guide-group-filter", placeholder: `Filter ${source}…`, spellcheck: false, autocomplete: "off",
+    });
+    box.setAttribute("aria-label", `Filter the predicates of the ontology ${source}`);
+    box.value = groupFilters.get(source) || "";
+    const fill = () => {
+      groupFilters.set(source, box.value);
+      items.replaceChildren(...members.filter((predicate) => matches(predicate, box.value)).map(item));
+    };
+    box.addEventListener("input", fill);
+    fill();
+    const summary = element("summary", { textContent: `ontology ${source}: ${members.length} predicate${members.length === 1 ? "" : "s"}` });
+    const details = element("details", { className: "disclosure", open: Boolean(filter.trim()) || opened.has(key) }, summary, box, items);
+    details.addEventListener("toggle", () => opened[details.open ? "add" : "delete"](key));
+    return element("li", {}, details);
+  };
+  // A group counts as one item of the *limit*, at the place of its first predicate.
+  const members = new Map();
+  const slots = [];
+  for (const predicate of shown) {
+    if (!predicate.ontology) slots.push(predicate);
+    else if (members.has(predicate.ontology)) members.get(predicate.ontology).push(predicate);
+    else { members.set(predicate.ontology, [predicate]); slots.push(predicate.ontology); }
+  }
+  list.replaceChildren(...slots.slice(0, limit).map((slot) => typeof slot === "string" ? group(slot, members.get(slot)) : item(slot)));
+  if (slots.length > limit) list.append(element("li", { className: "note", textContent: `…and ${slots.length - limit} more: filter them.` }));
   return shown.length;
 }
 

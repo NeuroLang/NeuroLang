@@ -234,6 +234,27 @@ def test_ask_prints_the_commented_query_and_takes_steps(
     assert client.replies == []
 
 
+def test_ask_without_the_api_key_is_a_clean_error(
+    engine, tmp_path, monkeypatch, capsys
+):
+    """--ask with a provider whose key is not set ends with its message,
+    not a traceback."""
+    monkeypatch.delenv("FAKE_API_KEY", raising=False)
+    config = tmp_path / "llm.yaml"
+    config.write_text(
+        "default_provider: fake\nproviders:\n  fake: {api: openai, "
+        "base_url: 'http://llm.test/v1', model: m, tool_calling: text, "
+        "api_key_env: FAKE_API_KEY}\n"
+    )
+    with pytest.raises(SystemExit) as exit:
+        cli.main([
+            "--engine", "neurosynth", "--ask", "Which studies?",
+            "--llm-config", str(config),
+        ])
+    assert exit.value.code == 1
+    assert "FAKE_API_KEY" in capsys.readouterr().err
+
+
 def test_steps_is_a_positive_integer(capsys):
     with pytest.raises(SystemExit):
         cli.main(["--engine", "neurosynth", "--ask", "q", "--steps", "0"])

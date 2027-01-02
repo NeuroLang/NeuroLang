@@ -29,6 +29,7 @@ from ..expression_processing import (extract_logic_free_variables,
                                      extract_logic_predicates, is_linear_rule,
                                      dependency_matrix, program_has_loops, stratify)
 from ..instance import MapInstance
+from ..range_restriction import check_functions
 
 
 LOG = logging.getLogger(__name__)
@@ -609,7 +610,9 @@ class ChaseStratified(ChaseGeneral):
         rules=None,
     ):
         super().__init__(datalog_program, rules=rules)
+        check_functions(self.rules, datalog_program.symbol_table)
         self.chase_classes = chase_classes
+        self.shared_caches = {}
         code = Union(tuple(self.rules))
         stratified_code, _ = stratify(code, self.datalog_program)
         self.stratified_code = stratified_code
@@ -622,6 +625,7 @@ class ChaseStratified(ChaseGeneral):
                     self.datalog_program, Union(stratum)
                 )
                 chase_instance.check_constraints(instance_update)
+                chase_instance.shared_caches = self.shared_caches
                 break
             except NeuroLangException:
                 chase_instance = None

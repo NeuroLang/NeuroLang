@@ -2,7 +2,7 @@
 Run the queries of a page of the documentation in the terminal REPL.
 
 The ``.. nl-repl::`` blocks of a page are typed, in order, into
-``neurolang-query -i`` on their engine (SQUALL ones in SQUALL mode), as a
+``neurolang-query -i`` on their engine, as a
 reader of the page would; the REPL's output is printed. The exit status is
 1 if a statement failed, so that a page whose queries no longer run is seen.
 
@@ -21,7 +21,7 @@ OPTION = re.compile(r"^\s*:(\w+):\s*(.*)$")
 
 
 def repl_blocks(text: str) -> list:
-    """Return the ``(code, mode, engine)`` of the nl-repl blocks of *text*."""
+    """Return the ``(code, engine)`` of the nl-repl blocks of *text*."""
     lines = text.splitlines()
     blocks = []
     for number, line in enumerate(lines):
@@ -44,18 +44,15 @@ def repl_blocks(text: str) -> list:
         code = "\n".join(
             row[indent + 3:] if row.strip() else "" for row in body
         ).strip("\n")
-        blocks.append((
-            code, options.get("mode", "datalog"),
-            options.get("engine", "neurosynth"),
-        ))
+        blocks.append((code, options.get("engine", "neurosynth")))
     return blocks
 
 
 def session(blocks: list) -> str:
     """Return the input of a REPL session typing *blocks*, in order."""
     typed = []
-    for code, mode, _ in blocks:
-        typed += [f".mode {mode}", code, ""]
+    for code, _ in blocks:
+        typed += [code, ""]
     return "\n".join(typed) + "\n"
 
 
@@ -66,7 +63,7 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     blocks = repl_blocks(args.page.read_text())
     failed = False
-    for engine, of_engine in groupby(blocks, key=lambda block: block[2]):
+    for engine, of_engine in groupby(blocks, key=lambda block: block[1]):
         command = [
             sys.executable, "-m", "neurolang_apps.utils.cli", "-i",
             "--engine", engine, "--data-dir", args.data_dir,

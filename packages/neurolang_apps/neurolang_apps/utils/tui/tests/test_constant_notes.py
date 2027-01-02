@@ -51,7 +51,7 @@ def terms():
     ),
 ])
 def test_constants_matching_nothing_are_noted(terms, program, note):
-    assert constant_notes(terms, "neurosynth", program, False) == [note]
+    assert constant_notes(terms, "neurosynth", program) == [note]
 
 
 @pytest.mark.parametrize("program", [
@@ -61,7 +61,7 @@ def test_constants_matching_nothing_are_noted(terms, program, note):
     "ans(s) :- mentions(s, 'Pain'",
 ])
 def test_known_constants_and_variables_are_not_noted(terms, program):
-    assert constant_notes(terms, "neurosynth", program, False) == []
+    assert constant_notes(terms, "neurosynth", program) == []
 
 
 def test_the_values_found_before_a_query_are_not_found_again(terms):
@@ -69,9 +69,9 @@ def test_the_values_found_before_a_query_are_not_found_again(terms):
     of a query, in a session forked from there, read them."""
     notes.prepare(terms, "neurosynth")
     found = dict(notes._COLUMN_VALUES)
-    assert any("pain" in values for _, values in found.values())
+    assert any("pain" in values for _, values in found.values() if values)
     assert constant_notes(
-        terms, "neurosynth", "ans(s) :- mentions(s, 'pian')", False
+        terms, "neurosynth", "ans(s) :- mentions(s, 'pian')"
     ) == ["'pian' is not a term of the engine: mentions(...) matches no "
           "row with it; did you mean 'pain'?"]
     assert notes._COLUMN_VALUES == found  # nothing more to find
@@ -79,18 +79,7 @@ def test_the_values_found_before_a_query_are_not_found_again(terms):
 
 
 def test_without_declared_sorts_nothing_is_noted(terms):
-    assert constant_notes(terms, "", "ans(s) :- mentions(s, 'x')", False) \
-        == []
-
-
-@pytest.mark.squall
-def test_squall_constants_are_noted(terms):
-    assert constant_notes(
-        terms, "neurosynth", "obtain every Study that mentions 'Pain'.", True
-    ) == [
-        "'Pain' is not a term of the engine: mentions(...) matches no row "
-        "with it; did you mean 'pain'?"
-    ]
+    assert constant_notes(terms, "", "ans(s) :- mentions(s, 'x')") == []
 
 
 def test_the_repl_prints_the_notes(terms):
@@ -143,3 +132,54 @@ def test_a_final_answer_with_notes_is_confirmed_first(terms):
     assert "Note: pain in mentions(...) is a variable" in observation
     observation, answer = toolbox.tool_final_answer(query)
     assert observation == "Accepted." and answer[0] == query
+
+
+LABELS = ["neurolang:label", "rdf-schema:label"]
+
+
+@pytest.mark.parametrize("entity, constant", [
+    ("T_1", "'T_1'"),
+    ("http://example.org/T_1", "<http://example.org/T_1>"),
+    ("http://example.org/T_1", "'T_1'"),
+    ("T_1", "<http://example.org/T_1>"),
+])
+def test_a_query_naming_an_entity_by_identifier_is_noted(entity, constant):
+    from neurolang.frontend import NeurolangPDL
+
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(entity, "pain")], name="neurolang:label")
+    nl.add_tuple_set([(1, entity)], name="mentions")
+    assert notes.identifier_notes(
+        nl, f"ans(s) :- mentions(s, {constant})", LABELS
+    ) == [
+        f"{constant.strip('<>\'')!r} is an identifier, labelled 'pain' in "
+        "neurolang:label: name it by its label, e.g. "
+        "`neurolang:label`(x, 'pain'), so the query can be checked by "
+        "reading it."
+    ]
+    by_label = "ans(s) :- neurolang:label(t, 'pain'), mentions(s, t)"
+    assert notes.identifier_notes(nl, by_label, LABELS) == []
+    assert notes.identifier_notes(
+        nl, "ans(s) :- mentions(s, 'PAIN')", LABELS
+    ) == []
+
+
+def test_the_identifiers_of_an_ontology_are_noted_without_the_chase():
+    import time
+
+    from neurolang.frontend import NeurolangPDL
+    from neurolang_apps.utils import conftest
+
+    nl = NeurolangPDL()
+    nl.load_ontology(str(conftest.MINI_COGAT), names="prefixed")
+    start = time.time()
+    named = notes.identifier_notes(
+        nl, "ans(x) :- neurolang:subClassOf(x, 'CAO_00001')", LABELS
+    )
+    by_label = notes.identifier_notes(
+        nl, "ans(x) :- neurolang:label(c, 'Memory'), "
+        "neurolang:subClassOf(x, c)", LABELS + ["rdfs:label"],
+    )
+    assert time.time() - start < 5
+    assert len(named) == 1 and "labelled 'Memory'" in named[0]
+    assert by_label == []

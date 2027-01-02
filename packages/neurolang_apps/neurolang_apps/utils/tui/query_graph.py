@@ -37,9 +37,7 @@ from nl_expr.logic.expression_processing import extract_logic_free_variables
 from neurolang_apps.utils import engine_registry
 from neurolang_apps.utils.tui.brain_viewer import frame_hooks
 from neurolang_apps.utils.tui.commands import command
-from neurolang_apps.utils.tui.provenance import (
-    _datalog_queries, _squall_queries
-)
+from neurolang_apps.utils.tui.provenance import _datalog_queries
 
 
 class Row(NamedTuple):
@@ -406,8 +404,6 @@ class _Builder:
         """Add the answer *name* of the query ``head :- body``."""
         rows, positive = self.body_rows(name, body)
         notes = _combination(head, body, positive, False)
-        if not isinstance(head, FunctionApplication):
-            notes = notes[:-1]  # a SQUALL query: its columns have no names
         self.nodes[name] = Node(
             name, name, "answer", program.strip(), tuple(rows), tuple(notes),
             probabilities=self._probability_columns(head, positive),
@@ -535,11 +531,13 @@ def _sources(name: str, nodes: dict, edges: list) -> list:
 
 
 def _head_text(head) -> str:
-    """Return the head *head* as shown: ``PROB`` without its arguments."""
+    """Return the head *head* as shown: ``PROB`` without its arguments, a
+    predicate the parser named, as for an ``AGGREGATE``, without its name."""
+    name = "…" if _is_fresh(head.functor.name) else head.functor.name
     args = ", ".join(
         "PROB" if _is_prob(arg) else _text(arg) for arg in head.args
     )
-    return f"{head.functor.name}({args})"
+    return f"{name}({args})"
 
 
 def _combination(head, body, positive: list, probability: bool) -> list:
@@ -615,10 +613,15 @@ def _probability_text(rule) -> str:
     """Return ``PROB[body // condition]`` of a rule asking a probability."""
     body = rule.antecedent
     if isinstance(body, Condition):
-        return (
-            f"PROB[{_text(body.conditioned)} // {_text(body.conditioning)}]"
-        )
-    return f"PROB[{_text(body)}]"
+        return f"PROB[{_event(body.conditioned)} // " \
+            f"{_event(body.conditioning)}]"
+    return f"PROB[{_event(body)}]"
+
+
+def _event(formula) -> str:
+    """Return the text of *formula* in the brackets of a ``PROB``, where a
+    disjunction is in parentheses, as in a conjunction."""
+    return _text(Conjunction(_conjuncts(formula)))
 
 
 def _probabilistic(nodes: dict, edges: list) -> dict:
@@ -643,17 +646,14 @@ def _probabilistic(nodes: dict, edges: list) -> dict:
 
 
 def query_graph(
-    nl, program: str, squall: bool = False, descriptions=None, columns=None
+    nl, program: str, descriptions=None, columns=None
 ) -> QueryGraph:
     """
-    Return the graph of the queries of *program*, in SQUALL if *squall*,
-    on the engine *nl*, whose predicates are described in *descriptions*
-    and whose relations have the *columns*, by name.
+    Return the graph of the queries of *program* on the engine *nl*,
+    whose predicates are described in *descriptions* and whose relations
+    have the *columns*, by name.
     """
-    if squall:
-        rules, queries = _squall_queries(program)
-    else:
-        rules, queries = _datalog_queries(nl, program)
+    rules, queries = _datalog_queries(nl, program)
     builder = _Builder(nl, rules, descriptions or {}, columns or {})
     for key, (head, body) in queries.items():
         name = head.functor.name if isinstance(
@@ -1463,8 +1463,10 @@ def graph_page(graph: QueryGraph, title: str, frame=None) -> str:
     )
     return (
         "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">"
+        '<meta name="viewport" content="width=device-width, '
+        'initial-scale=1">'
         f"<title>{html.escape(title)}</title><style>{_STYLE}</style>"
-        f"</head><body><h1>{html.escape(title)}</h1>"
+        f"</head><body><main><h1>{html.escape(title)}</h1>"
         '<p class="lead">Data on the left, the answer on the right. Click a '
         "node to see what it depends on.</p>"
         '<details class="how"><summary>How to read this</summary>'
@@ -1494,7 +1496,7 @@ def graph_page(graph: QueryGraph, title: str, frame=None) -> str:
         "</svg></div>"
         f'<pre id="detail"></pre>{_chips(graph)}'
         f'<script type="application/json" id="nodes">{data}</script>'
-        f"<script>{frame_hooks()}</script><script>{_SCRIPT}</script>"
+        f"</main><script>{frame_hooks()}</script><script>{_SCRIPT}</script>"
         "</body></html>"
     )
 
@@ -1503,10 +1505,10 @@ def last_query_page(app, title: str = "The last query") -> str:
     """Return the page, entitled *title*, of the graph of the last query of
     *app*, with the distribution of the probabilities of its result when it
     has one."""
-    program, squall = app.last_query
+    (program,) = app.last_query
     engine = app.settings.engine_name
     graph = query_graph(
-        app._nl, program, squall, engine_descriptions(engine),
+        app._nl, program, engine_descriptions(engine),
         engine_columns(engine),
     )
     results = app.results

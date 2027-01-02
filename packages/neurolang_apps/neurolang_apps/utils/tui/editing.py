@@ -2,13 +2,11 @@
 Line editing of the interactive REPL.
 
 It provides the completion of predicates, their columns and the
-Datalog and SQUALL grammars (:class:`~.completion.NeuroLangReplCompleter`),
+Datalog grammar (:class:`~.completion.NeuroLangReplCompleter`),
 syntax highlighting (:class:`NeuroLangLexer`), the bottom toolbar,
 suggestions from the history and the vi and emacs editing modes
 (``.mode vi|emacs``).
 """
-
-from typing import Callable, Optional
 
 from prompt_toolkit.application.current import get_app
 from prompt_toolkit.auto_suggest import AutoSuggestFromHistory
@@ -25,48 +23,34 @@ from neurolang.utils.interactive_parsing import LarkCompleter
 from neurolang_apps.utils.predicate_catalog import predicate_catalog
 from .commands import MODES, sort_spec_text
 from .completion import NeuroLangReplCompleter
-from neurolang_apps.utils.squall_completion import (
-    SquallGrammarOptions,
-    squall_keywords,
-)
 from .value_completion import ColumnValues
 
 
 
 class NeuroLangLexer(Lexer):
     """
-    Highlight a line of Datalog or SQUALL.
+    Highlight a line of Datalog.
 
-    *is_squall* tells whether the input is SQUALL. In Datalog, the
-    grammar's keywords (``PROB``, ``EXISTS``…), its operators (``:-``,
-    ``~``, ``//``, comparisons…) and the predicates applied to arguments
-    are highlighted; in SQUALL, the keywords of its grammar
-    (:func:`~neurolang.utils.squall_completion.squall_keywords`), which its completion
-    offers. Strings and numbers are highlighted in both. The fragments
-    are styled with the classes ``comment``, ``keyword``, ``operator``,
+    The grammar's keywords (``PROB``, ``EXISTS``…), its operators (``:-``,
+    ``~``, ``//``, comparisons…), the predicates applied to arguments,
+    strings and numbers are highlighted. The fragments are styled with
+    the classes ``comment``, ``keyword``, ``operator``,
     ``predicate``, ``string`` and ``number`` of :data:`STYLE`.
     """
 
-    def __init__(self, is_squall: Optional[Callable[[], bool]] = None):
-        """Set up the lexer of the language *is_squall* tells."""
-        self._is_squall = is_squall or (lambda: False)
-
     def lex_document(self, document: Document):
         """Return the function giving the styled fragments of a line."""
-        squall = self._is_squall()
 
         def get_line(lineno: int):
             if lineno >= len(document.lines):
                 return []
-            return list(self.tokens(document.lines[lineno], squall))
+            return list(self.tokens(document.lines[lineno]))
 
         return get_line
 
-    def tokens(self, line: str, squall: Optional[bool] = None):
+    def tokens(self, line: str):
         """Yield the ``(style, text)`` fragments of *line*."""
-        if squall is None:
-            squall = self._is_squall()
-        for kind, text in query_highlight.tokens(line, squall):
+        for kind, text in query_highlight.tokens(line):
             yield (f"class:{kind}" if kind else ""), text
 
 
@@ -95,34 +79,25 @@ def make_completer(app) -> NeuroLangReplCompleter:
     except Exception:
         lark = None
     declared = _declared_columns(app.settings.engine_name)
-    signatures, hidden = _engine_sorts(app.settings.engine_name)
+    signatures = _engine_signatures(app.settings.engine_name)
     return NeuroLangReplCompleter(
         lark_completer=lark,
         predicates=lambda: predicate_catalog(
             app._nl, declared, app.loaded_relations, signatures
         ),
-        squall_keywords=squall_keywords(),
-        is_squall=lambda: app.settings.squall,
-        squall_grammar=SquallGrammarOptions(),
-        hidden=hidden,
         column_values=ColumnValues(app._nl),
     )
 
 
-def _engine_sorts(engine_name: str):
+def _engine_signatures(engine_name: str):
     """
-    Return the arguments of the engine's predicates and the hidden ones.
-
-    The result is ``(signatures, hidden)`` (see
-    :func:`~neurolang_apps.utils.engine_registry.get_signatures`), empty for
-    no engine.
+    Return the arguments of the engine's predicates (see
+    :func:`~neurolang_apps.utils.engine_registry.get_signatures`), empty
+    for no engine.
     """
     if not engine_name:
-        return {}, frozenset()
-    return (
-        engine_registry.get_signatures(engine_name),
-        engine_registry.get_hidden_predicates(engine_name),
-    )
+        return {}
+    return engine_registry.get_signatures(engine_name)
 
 
 TOOLBAR_HINTS = (".help", "Tab completes", "Ctrl+D quits")
@@ -132,12 +107,11 @@ def toolbar_fields(settings) -> list:
     """
     Return the settings shown in the toolbar.
 
-    They are the engine, the language, the page size, the sort if set,
+    They are the engine, the page size, the sort if set,
     the output format if not ``table`` and the editing mode.
     """
     fields = [
         settings.engine_name or "NeuroLang",
-        "SQUALL" if settings.squall else "Datalog",
         f"page {settings.page_size}",
     ]
     if settings.sort_by:
@@ -185,10 +159,8 @@ def session_options(app) -> dict:
     return dict(
         completer=app.completer,
         complete_while_typing=True,
-        # The SQUALL grammar can take tens of milliseconds to complete a
-        # long sentence: complete without blocking the typing.
         complete_in_thread=True,
-        lexer=NeuroLangLexer(lambda: app.settings.squall),
+        lexer=NeuroLangLexer(),
         auto_suggest=AutoSuggestFromHistory(),
         bottom_toolbar=lambda: toolbar(app),
         style=STYLE,

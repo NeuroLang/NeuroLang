@@ -1,10 +1,10 @@
 # Rendering the REPL page's live states without the engine
 
-`mock.js` stands in for the Web Worker (`doc/_static/repl/worker.js`) and for
+`mock.js` stands in for the Web Worker (`doc/_static/repl/local_worker.js`) and for
 `fetch`: it replays canned messages of the worker's protocol (ready, replies
 with tables, the steps of the assistant, errors), so that the page of the REPL
 can be looked at as it is with a result, a menu open, the assistant at work,
-or a fatal error, without Pyodide or the data (`bundle.json`). `server_mock.js`
+or a fatal error, without the server or the data (`bundle.json`). `server_mock.js`
 does the same for the pages of `tools/serve_repl` (login, account, admin,
 activity). The states are the `STATES` of `mock.js`: one line each, with what
 the worker sends, what it answers a statement, and what the visitor does.

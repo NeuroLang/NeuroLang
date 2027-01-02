@@ -23,7 +23,7 @@ from ..optimisers import (
     SimplifyExtendedProjectionsWithConstants,
     join_in_chunks,
     _estimated_size,
-    _ra_columns,
+    ra_columns,
     _sort_join_operands
 )
 from ..relational_algebra import (
@@ -1122,8 +1122,8 @@ def _has_cross_product(expr):
     if not (hasattr(expr, 'relation_left') and hasattr(expr, 'relation_right')):
         return False
     with contextlib.suppress(Exception):
-        lc = _ra_columns(expr.relation_left)
-        rc = _ra_columns(expr.relation_right)
+        lc = ra_columns(expr.relation_left)
+        rc = ra_columns(expr.relation_right)
         if len(lc & rc) == 0:
             return True
     return (
@@ -1215,7 +1215,7 @@ def test_push_projection_into_join_operands(r1, r2, str_columns):
     assert type(inner).__name__ == "Projection"
     assert type(inner.relation).__name__ == "NaturalJoin"
     assert all(
-        a not in _ra_columns(op)
+        a not in ra_columns(op)
         for op in (inner.relation.relation_left, inner.relation.relation_right)
     ), "Column a should have been pruned from R"
 
@@ -1352,8 +1352,8 @@ def test_greedy_join_ordering_reorders_mixed_product_join():
             ops = list(expr.relations)
             for i, op_i in enumerate(ops):
                 for op_j in ops[i + 1:]:
-                    lc = _ra_columns(op_i)
-                    rc = _ra_columns(op_j)
+                    lc = ra_columns(op_i)
+                    rc = ra_columns(op_j)
                     assert len(lc & rc) == 0, (
                         f"Cross product between operands that share columns: "
                         f"{lc} ∩ {rc} ≠ ∅"
@@ -1506,6 +1506,38 @@ def test_greedy_join_ordering_joins_small_relation_first():
     assert (
         RelationalAlgebraSolver().walk(result).value
         == RelationalAlgebraSolver().walk(tree).value
+    )
+    assert GreedyJoinOrderingWalker().walk(result) is result
+
+
+def test_greedy_join_ordering_makes_no_join_without_a_common_column():
+    """
+    Check that the chain of a connected group has a common column at each join.
+
+    In ``w(500), xz(50), x(50), wz(?)`` with the size of the last unknown,
+    ``w`` shares no column with ``xz`` and ``x``, which come first: the one
+    that shares most columns with all the operands placed, ``wz``, must
+    come before it. Else the join has no common column, and if an operand
+    has a product inside, as that of an ``|``, the join is made a product
+    and ordered again into the same chain, without end.
+    """
+    tree = Product((
+        _sized_constant(("w",), 500),
+        _sized_constant(("x", "z"), 50),
+        _sized_constant(("x",), 50),
+        _named_symbol("S", "wz"),
+    ))
+
+    result = GreedyJoinOrderingWalker().walk(tree)
+
+    joins, node = [], result
+    while isinstance(node, NaturalJoin):
+        joins.append(node)
+        node = node.relation_left
+    assert all(
+        set(ra_columns(join.relation_left))
+        & set(ra_columns(join.relation_right))
+        for join in joins
     )
     assert GreedyJoinOrderingWalker().walk(result) is result
 
@@ -1741,7 +1773,8 @@ def test_integer_constant_equal_to_a_column_is_kept(
 def test_string_constant_equal_to_its_destination_column_is_computed():
     """In π_{z + 1 → k, 'z' → z}(R(z, y)) ⋈ S(y, w), the constant 'z' is
     equal to the column z: pushing the computed columns above the join
-    must still read z + 1 from the column z of R."""
+    must still read z + 1 from the column z of R, and leave no other
+    column."""
     class Opt(SimplifyExtendedProjectionsWithConstants, ExpressionWalker):
         pass
 
@@ -1762,10 +1795,8 @@ def test_string_constant_equal_to_its_destination_column_is_computed():
     )
 
     result = RelationalAlgebraSolver().walk(Opt().walk(expression)).value
-    assert result.projection("k", "z", "y", "w") == (
-        NamedRelationalAlgebraFrozenSet(
-            ("k", "z", "y", "w"), [(11, "z", "1", "a"), (21, "z", "2", "b")]
-        )
+    assert result == NamedRelationalAlgebraFrozenSet(
+        ("k", "z", "y", "w"), [(11, "z", "1", "a"), (21, "z", "2", "b")]
     )
 
 

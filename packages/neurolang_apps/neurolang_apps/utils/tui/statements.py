@@ -1,15 +1,15 @@
 """
 Splitting of the REPL input into statements.
 
-A statement is a dot-command, which takes one line, or a Datalog or
-SQUALL program, which may span several lines: it ends on the first line
+A statement is a dot-command, which takes one line, or a Datalog
+program, which may span several lines: it ends on the first line
 where it is complete (see :func:`is_complete`) or at an empty line. A
 ``%`` comment line between statements is no statement.
 The same rules decide whether Enter runs the input at the prompt and
 how a batch read from a pipe is split.
 """
 
-from typing import Callable, Iterable, Iterator
+from typing import Iterable, Iterator
 
 from neurolang.frontend.datalog.standard_syntax import strip_comment
 
@@ -35,26 +35,22 @@ def bracket_depth(text: str) -> int:
     return depth
 
 
-def is_complete(text: str, squall: bool) -> bool:
+def is_complete(text: str) -> bool:
     """
     Return whether *text* is a complete statement.
 
     Dot-commands are always complete. A program is incomplete while
-    brackets are open; a SQUALL program is complete when it ends with a
-    period and a Datalog one, its ``%`` comments left out, unless it
-    ends with ``,``, ``:-`` or a logical connective.
+    brackets are open, and, its ``%`` comments left out, when it ends
+    with ``,``, ``:-`` or a logical connective.
     """
     stripped = text.strip()
     if not stripped or stripped.startswith("."):
         return True
-    if not squall:
-        stripped = "\n".join(
-            strip_comment(line) for line in stripped.splitlines()
-        ).strip()
+    stripped = "\n".join(
+        strip_comment(line) for line in stripped.splitlines()
+    ).strip()
     if bracket_depth(stripped) > 0:
         return False
-    if squall:
-        return stripped.endswith(".")
     return not stripped.endswith(DATALOG_CONTINUATIONS)
 
 
@@ -64,16 +60,8 @@ def is_comment(text: str) -> bool:
     return bool(lines) and all(line.startswith("%") for line in lines)
 
 
-def split_statements(
-    lines: Iterable[str], squall: Callable[[], bool]
-) -> Iterator[str]:
-    """
-    Yield the statements of *lines*.
-
-    *squall* tells whether the input is SQUALL; it is called for each
-    line so that a ``.mode`` command run by the consumer of a statement
-    applies to the following ones.
-    """
+def split_statements(lines: Iterable[str]) -> Iterator[str]:
+    """Yield the statements of *lines*."""
     buffer = []
     for line in lines:
         line = line.rstrip("\r\n")
@@ -82,7 +70,7 @@ def split_statements(
             buffer = []
         elif buffer or not is_comment(line):
             buffer.append(line)
-            if is_complete("\n".join(buffer), squall()):
+            if is_complete("\n".join(buffer)):
                 yield "\n".join(buffer)
                 buffer = []
     yield from _ended(buffer, "")

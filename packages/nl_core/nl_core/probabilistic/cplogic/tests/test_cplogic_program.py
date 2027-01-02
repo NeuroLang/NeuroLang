@@ -1,6 +1,7 @@
 import operator
 import typing
 
+import numpy as np
 import pytest
 
 from ....datalog.basic_representation import DatalogProgram
@@ -171,6 +172,15 @@ def test_add_probfacts_from_tuple():
     ) in cpl.symbol_table[P].value
 
 
+@pytest.mark.parametrize("add", ["facts", "choice"])
+@pytest.mark.parametrize("tuples", [list, iter])
+def test_add_no_probabilistic_tuples(add, tuples):
+    cpl = CPLogicProgram()
+    getattr(cpl, f"add_probabilistic_{add}_from_tuples")(P, tuples([]))
+    assert cpl.symbol_table[P].value.is_empty()
+    assert cpl.predicate_terms(P) == ()
+
+
 def test_add_probfacts_from_tuple_no_probability():
     cpl = CPLogicProgram()
     cpl.walk(Union(tuple()))
@@ -178,6 +188,29 @@ def test_add_probfacts_from_tuple_no_probability():
         cpl.add_probabilistic_facts_from_tuples(
             P, {("hello", "gaston"), ("hello", "antonia")}
         )
+
+
+@pytest.mark.parametrize(
+    "probability", [1, np.int64(1), np.int32(1), np.float64(1), np.float32(1)]
+)
+def test_add_probabilistic_tuples_of_any_real_number(probability):
+    cpl = CPLogicProgram()
+    cpl.add_probabilistic_facts_from_tuples(P, [(probability, "a")])
+    cpl.add_probabilistic_choice_from_tuples(Q, [(probability, "a")])
+    for pred_symb in (P, Q):
+        rows = list(cpl.symbol_table[pred_symb].value.unwrap())
+        assert rows == [(1., "a")]
+
+
+def test_add_probfacts_whose_first_probability_is_an_integer():
+    cpl = CPLogicProgram()
+    cpl.add_probabilistic_facts_from_tuples(P, [(1, "a"), (0.5, "b")])
+    assert set(cpl.symbol_table[P].value.unwrap()) == {(1., "a"), (0.5, "b")}
+
+
+def test_a_boolean_is_not_a_probability():
+    with pytest.raises(MalformedProbabilisticTupleError):
+        CPLogicProgram().add_probabilistic_facts_from_tuples(P, [(True, "a")])
 
 
 def test_add_probchoice_from_tuple():
@@ -265,6 +298,58 @@ def test_choice_facts_defined_twice():
     cpl.walk(_choice_facts((0.4, "a"), (0.6, "b")))
     with pytest.raises(ForbiddenDisjunctionError):
         cpl.walk(_choice_facts((0.4, "a"), (0.6, "b")))
+
+
+def _probabilistic_facts(*facts):
+    return Union(tuple(
+        Implication(ProbabilisticFact(Constant(p), P(Constant(v))), TRUE)
+        for p, v in facts
+    ))
+
+
+@pytest.mark.parametrize("define", [
+    lambda cpl: cpl.add_probabilistic_facts_from_tuples(P, [(0.5, "a")]),
+    lambda cpl: cpl.walk(_probabilistic_facts((0.5, "a"), (0.2, "b"))),
+    lambda cpl: cpl.walk(_choice_facts((0.4, "a"), (0.6, "b"))),
+    lambda cpl: cpl.add_extensional_predicate_from_tuples(P, [("a",)]),
+])
+@pytest.mark.parametrize("facts", [
+    [(0.4, "c")], [(0.4, "c"), (0.3, "d")],
+])
+@pytest.mark.parametrize("scoped", [False, True])
+def test_probabilistic_facts_of_a_predicate_with_a_relation(
+    define, facts, scoped
+):
+    cpl = CPLogicProgram()
+    define(cpl)
+    relation = cpl.symbol_table[P]
+    if scoped:
+        cpl.push_scope()
+    with pytest.raises(ForbiddenDisjunctionError, match="from sets and from"):
+        cpl.walk(_probabilistic_facts(*facts))
+    assert cpl.symbol_table[P] is relation
+
+
+@pytest.mark.parametrize("n_facts", [1, 2])
+def test_refused_probabilistic_facts_write_no_other_predicate(n_facts):
+    cpl = CPLogicProgram()
+    cpl.add_probabilistic_facts_from_tuples(P, [(0.5, "a")])
+    facts = _probabilistic_facts((0.4, "c"), (0.3, "d")).formulas[:n_facts]
+    others = tuple(
+        Implication(ProbabilisticFact(
+            f.consequent.probability, Q(*f.consequent.body.args)
+        ), TRUE) for f in facts
+    )
+    with pytest.raises(ForbiddenDisjunctionError):
+        cpl.walk(Union(others + facts))
+    assert Q not in cpl.symbol_table
+
+
+def test_probabilistic_facts_add_to_the_one_written_before():
+    cpl = CPLogicProgram()
+    cpl.walk(_probabilistic_facts((0.5, "a")))
+    cpl.walk(_probabilistic_facts((0.4, "b"), (0.3, "c")))
+    assert cpl.symbol_table[P].value == {(0.5, "a"), (0.4, "b"), (0.3, "c")}
 
 
 def test_within_language_succ_query():

@@ -107,6 +107,10 @@ test("the fields of the login page draw their border with --control", () => {
   assert.match(login, /input, textarea \{[^}]*border: 1px solid var\(--control\)/);
 });
 
+test("the login page's next() keeps the # part of the address it was opened at", () => {
+  assert.match(login, /function next\(\) \{[^}]*target\.hash \|\| location\.hash/);
+});
+
 // The behaviour of the page's script, read as text (its modules need a browser).
 const script = readFileSync(new URL("repl.js", dir), "utf8");
 const tableView = readFileSync(new URL("table_view.js", dir), "utf8");
@@ -128,7 +132,7 @@ test("a failure is one line with an icon above its log, which wraps, and is not 
   assert.match(page, /<p id="failed" hidden><svg class="icon"[^>]*aria-hidden="true"/);
   assert.doesNotMatch(page, /<p id="failed"[^>]*role=/);
   assert.match(page, /#out\.failed pre \{ white-space: pre-wrap;/);
-  assert.match(script, /`Failed: \$\{\/\^Traceback\/\.test\(lines\[0\]\) \? last : lines\[0\]/);
+  assert.match(script, /`Failed: \$\{failureHeadline\(log\.textContent\)\}`/);
 });
 
 test("the steps of the assistant open when it starts to work, and only then", () => {
@@ -157,4 +161,16 @@ test("an uploaded image has a Decode button that offers its decoding query again
   assert.match(script, /uploads\.clear\(\); decodings\.clear\(\);/);
   // Like the others, the row's buttons are icons with the name as label.
   assert.match(page, /#uploaded td\.upload-actions button \{[^}]*font-size: 0;/);
+});
+
+test("the recent endpoints menu takes the width of its column, not that of its longest address", () => {
+  assert.match(page, /#endpoint-recent select \{ min-width: 0; width: 100%; \}/);
+});
+
+test("the arrow keys reach a greyed tab, which openTab does not select", () => {
+  const handler = script.slice(script.indexOf('$("tabs").addEventListener("keydown"'), script.indexOf('$("retry")'));
+  assert.match(handler, /filter\(\(tab\) => !\$\(`tab-\${tab}`\)\.hidden\)/);
+  assert.doesNotMatch(handler, /aria-disabled/);
+  assert.match(handler, /document\.activeElement\.id/);
+  assert.match(script, /function openTab\(tab\) \{\n  if \(\$\(`tab-\${tab}`\)\.getAttribute\("aria-disabled"\) === "true"\) return;/);
 });

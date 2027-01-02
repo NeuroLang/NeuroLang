@@ -2,7 +2,7 @@
 Interactive terminal REPL for NeuroLang queries.
 
 Started with ``neurolang-query --interactive`` (or ``-i``), it reads
-Datalog or SQUALL statements and dot-commands at a prompt and shows the
+Datalog statements and dot-commands at a prompt and shows the
 query results as tables. It needs the optional ``tui`` dependencies
 (``pip install "neurolang[tui]"``).
 

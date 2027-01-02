@@ -10,16 +10,37 @@ described by a :class:`PredicateInfo`. The completion and ``.predicates``
 share it.
 """
 
-from typing import NamedTuple, Optional
+from typing import NamedTuple, Optional, get_args
 
 from nl_core.datalog.basic_representation import UnionOfConjunctiveQueries
 from nl_core.datalog.expressions import AdornedSymbol
-from nl_core.datalog.wrapped_collections import WrappedRelationalAlgebraSet
+from nl_core.datalog.wrapped_collections import (
+    OnDemandRelationalAlgebraSet, WrappedRelationalAlgebraSet,
+)
 from nl_core.probabilistic.expressions import ProbabilisticQuery
 from neurolang_apps.utils.cli import _is_generated_column
 
-from neurolang_apps.utils import squall_sorts
 from neurolang_apps.utils.engine_registry import Argument
+
+
+def argument_text(argument, columns: bool = False) -> str:
+    """
+    Return ``sort`` or, for several columns, ``sort(col, ...)``.
+
+    With *columns*, a column not named after its sort is shown too:
+    ``study(study_id)``.
+    """
+    if argument.columns == (argument.sort,) or (
+        len(argument.columns) == 1 and not columns
+    ):
+        return argument.sort
+    return f"{argument.sort}({', '.join(argument.columns)})"
+
+
+def sort_of(info) -> Optional[str]:
+    """Return the sort of the entity of the noun *info*, if it has one."""
+    arguments = info.arguments or ()
+    return arguments[0].sort if len(arguments) == 1 else None
 
 
 class PredicateInfo(NamedTuple):
@@ -29,7 +50,9 @@ class PredicateInfo(NamedTuple):
     *kind* tells where it comes from: ``stored`` (EDB relation),
     ``derived`` (IDB predicate of the engine), ``session`` (rule defined
     in the session), ``loaded`` (relation loaded with ``.load``),
-    ``probabilistic`` (probabilistic fact or choice) or ``function``.
+    ``live`` (relation read from its source, such as a SPARQL endpoint,
+    when a query reads it), ``probabilistic`` (probabilistic fact or
+    choice) or ``function``.
     *columns* are the names of its columns, or None when they are
     unknown, and *arity* its number of columns, or None when it is
     unknown. A *probabilistic* predicate has a probability column
@@ -60,7 +83,7 @@ class PredicateInfo(NamedTuple):
         arguments = self.arguments or ()
         if len(arguments) > 1:
             entities = ", ".join(
-                squall_sorts.argument_text(argument, columns=True)
+                argument_text(argument, columns=True)
                 for argument in arguments
             )
             return f"{self.name}({entities})"
@@ -77,7 +100,8 @@ class PredicateInfo(NamedTuple):
 
 # The kinds of predicates, in the order they are listed.
 KINDS = (
-    "session", "loaded", "stored", "derived", "probabilistic", "function"
+    "session", "loaded", "live", "stored", "derived", "probabilistic",
+    "function",
 )
 
 
@@ -118,7 +142,7 @@ def _rule_columns(union) -> Optional[tuple]:
     """
     Return the parameter names of the first rule of *union*, if any.
 
-    A rule defined in SQUALL has generated names, such as
+    A rule with anonymous variables has generated names, such as
     ``fresh_00000002``, which tell nothing: it has no column names then.
     """
     args = union.formulas[0].consequent.args
@@ -153,7 +177,7 @@ def _rule_info(name, union, kind, columns) -> PredicateInfo:
 
     Its columns are those *columns* declares for it, or else the
     parameters of its first rule. A rule with a probability in its
-    head, as ``with inferred probability`` defines, is probabilistic.
+    head, as ``PROB`` defines, is probabilistic.
     """
     args = union.formulas[0].consequent.args
     probabilistic = any(isinstance(arg, ProbabilisticQuery) for arg in args)
@@ -269,6 +293,13 @@ class CatalogBuilder:
         if not is_user_symbol(symbol, self.protected):
             return None
         inner = getattr(value, "value", None)
+        if isinstance(inner, OnDemandRelationalAlgebraSet):
+            # empty here: its arity is that of the rows of its type
+            rows = get_args(value.type)[:1]
+            arity = len(get_args(rows[0])) or None if rows else None
+            return PredicateInfo(symbol.name, "live", _fitting(
+                self.columns.get(symbol.name), arity
+            ), arity)
         if isinstance(inner, WrappedRelationalAlgebraSet):
             return _relation_info(
                 symbol.name, inner, self._relation_kind(symbol),

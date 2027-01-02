@@ -1,8 +1,7 @@
 Datalog: A Rule-Based Query Language for NeuroLang
 ====================================================
 
-Besides the SQUALL controlled English, NeuroLang reads Datalog: rules
-written with ``:-`` (implication) instead of English sentences, closer to
+NeuroLang reads Datalog: rules written with ``:-`` (implication), close to
 the logical core of the system.
 
 Every example of this tutorial runs in the REPL (:doc:`repl`), in the
@@ -10,10 +9,7 @@ browser or in ``neurolang-query -i --engine neurosynth``: type it at the
 prompt, or follow *Run in the browser REPL* under it. An example that uses
 the rules of earlier ones has no such link: type the earlier ones first.
 
-This tutorial mirrors the Bayes Factor decoding example from the
-:doc:`tutorial_squall` tutorial, showing the same problem expressed in text
-Datalog.  Read the two side by side to see how SQUALL sentences map to
-Datalog rules.
+This tutorial builds a Bayes Factor decoding example step by step.
 
 The full program we will build, on the studies of Neurosynth and the
 Destrieux atlas (it takes about 20 s):
@@ -111,7 +107,7 @@ Part 2: Datalog Preliminaries
 ----------------------------
 
 A **predicate** in Datalog names a relation — it is the equivalent of a table
-name in SQL or a noun in SQUALL.  A predicate is written as an identifier
+name in SQL.  A predicate is written as an identifier
 followed by parenthesised arguments:
 
 .. code-block:: neurolang
@@ -141,7 +137,11 @@ new predicates.
 
 Variables that appear in the head must also appear in the body (the
 *range-restriction* property).  Variables used only in the body are
-existentially quantified.
+existentially quantified.  Such a variable may be in one disjunct only of a
+disjunction (see below): in ``uses(x) :- tool(x) | traverses(x, y, h)``,
+``y`` and ``h`` need no value for a ``tool``.  Not so when the head has an
+aggregate, which reads a value once per binding of the body: there each
+disjunct binds the variable, or it is quantified with ``exists``.
 
 A body may be a **disjunction**, written ``|`` (or ``∨``); ``,`` binds tighter
 than ``|``, and parentheses group:
@@ -156,20 +156,23 @@ than ``|``, and parentheses group:
 
 stands for three rules, one per disjunct.  Each disjunct must bind the
 variables of the head, and those of its negated atoms.  ``a(x), b(x) | c(x)``
-is ``(a(x), b(x)) | c(x)``.  Inside parentheses a comparison is a
-formula of its own, so that values are alternatives of a variable::
+is ``(a(x), b(x)) | c(x)``, also in ``exists(x; a(x), b(x) | c(x))``.  A
+comparison is a formula of its own, so that
+values are alternatives of a variable::
 
     ans(i, t) :- cogat_term(i, t), (t == 'motor execution' | t == 'motor planning')
 
-and ``b(x), (a(x) | x < 3)`` is ``b(x), (a(x) | (x < 3))``; outside
-parentheses a comparison keeps its own: ``b(x), (x < 3)``.
+It is written in a body with or without parentheses: ``b(x), x < 3`` is
+``b(x), (x < 3)``.  Parentheses are needed after ``~``, as in ``~(x < 3)``,
+and on a side of the ``//`` of a rule, as in ``a(x) // (x < 3)``.
 
 .. note::
 
-   ``|`` is a disjunction everywhere, also inside ``PROB[...]`` and
-   ``MARG[...]``: ``PROB[a(x) | b(x)] = p`` is the probability of
-   ``a(x) | b(x)``.  A conditional probability is written with ``//`` only.
-   Before, ``|`` was a synonym of ``//``.
+   Inside the brackets of ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM``
+   and ``REL_RISK``, a disjunction goes in parentheses:
+   ``PROB[(a(x) | b(x))] = p`` is the probability of ``a(x) | b(x)``.
+   A conditional probability is written with ``//``; ``PROB[a(x) | b(x)]``,
+   which could be read as one, is refused.
 
 A predicate without arguments, such as the event of a probabilistic query,
 may be written without parentheses: ``event`` is ``event()``, in a head
@@ -251,8 +254,27 @@ Constants are written inline:
 
 String literals use single quotes ``'...'``.  Numeric constants are written
 directly: ``42``, ``3.14``.  The ``==`` operator tests equality and works for
-both strings and numbers (see Part 8 for more comparisons).  Comparisons in a
-rule body must be enclosed in parentheses.
+both strings and numbers (see Part 8 for more comparisons).
+
+``:=`` names a constant, or a function:
+
+.. code-block:: neurolang
+
+    threshold := 0.3
+    double(x) := x * 2
+    ans(x) :- size(x, a), (a > double(threshold)).
+
+The name holds in the whole program, wherever it is written, in the modules
+it imports, and in the programs after it, until another ``:=`` changes it (in
+the REPL, a program with a query keeps its names, as its rules, to itself); a
+rule keeps the value it was written with, and a module that has its own ``:=``
+of the name uses that one.  A module does not see a value computed from what
+it defines itself.  The name is then no longer a
+variable of the rules, except as the ``x`` of ``count(x)`` or of another
+aggregate; a rule that names it in its head and in its body, as a variable
+would be, gives a warning.  An argument of a fact is a value, not a name.  A
+name has one value in a program, and a predicate cannot be given one.  It can
+be the probability of a fact, ``threshold::p('a')``.
 
 
 .. _datalog-doc-comments:
@@ -260,8 +282,9 @@ rule body must be enclosed in parentheses.
 2.6 Comments and Documentation
 -------------------------------
 
-A ``%`` starts a comment, to the end of the line, unless it is in a string
-or an IRI.  A block of lines starting with ``%%`` right before a rule or a
+A ``%`` starts a comment, to the end of the line, unless it is in a string,
+an IRI or a name in backticks.
+A block of lines starting with ``%%`` right before a rule or a
 fact documents its predicate.  Its first line may give the signature of the
 predicate, the names of its arguments and, after a ``:``, their sorts; the
 other lines are its description:
@@ -436,6 +459,14 @@ probability of a predicate after marginalising over all unbound variables:
 This binds ``p_r`` to :math:`P(\mathtt{active\_region}(r))` —
 the fraction of selected studies that activate region ``r``.
 
+A bracket is compared directly when its value is not needed:
+``PROB[active_region(r)] > 0.3`` is ``PROB[active_region(r)] = p, p > 0.3``,
+with any comparison, on either side (``0.3 < PROB[...]``) and between two
+brackets, and so are ``MARG``, ``PROB[COUNT(x; ...) >= k]``, ``EXPECT``,
+``EXPECT_NORM`` and ``REL_RISK`` (below). What cannot happen has no
+probability, so it has no row: ``PROB[a(x)] < 0.3`` keeps only the ``x`` that
+can happen, and ``PROB[a(x)] == 0`` never holds.
+
 The equivalent in the Bayes Factor program:
 
 .. code-block:: neurolang
@@ -458,17 +489,30 @@ Either side of ``//`` may be a conjunction, in parentheses or not:
 ``PROB[(a(x, s), (x < y)) // (b(s), c(s))] = p`` is
 ``PROB[a(x, s), (x < y) // b(s), c(s)] = p``.
 
+What has probability 0 is not in the answer: there is no row with ``p`` 0
+for a region that no selected study activates, nor for an event and a
+condition that exclude each other. A rule that uses ``p`` has no row for it
+either, even if the rule does not return ``p``. A probability that is 0 only
+up to the rounding of floating-point numbers may keep a row, of some 1e-16.
+
+A condition without any probabilistic atom holds in every possible world and
+changes no probability: ``PROB[a(s) // c(s)]``, with ``c`` a plain relation, is
+``PROB[a(s), c(s)]``, that *some* ``s`` with ``c`` has ``a``. The engine warns
+of it. For a randomly chosen ``s``, write its probabilistic choice after
+``//``: ``PROB[a(s) // chosen(s), c(s)]``.
+
 5.2.1 PROB[COUNT] — Probability of a Count
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-``PROB[COUNT(x) >= k | a(g, x)] = p`` is the probability that ``a(g, x)``
+``PROB[COUNT(x; a(g, x)) >= k] = p`` is the probability that ``a(g, x)``
 holds for at least ``k`` values of ``x``. The comparison is any of ``>=``,
-``>``, ``==``, ``!=``, ``<``, ``<=``; ``k`` is an integer; the separator of
-the count and the event ``a`` is ``|`` (which is also a disjunction inside
-``a``: ``PROB[COUNT(x) >= 2 | a(x) | b(x)]`` counts the values of ``a`` or
-``b``), and ``//`` conditions as in ``PROB``. In a
-possible world, the count is the number of distinct values :math:`x` for
-which :math:`a(g, x)` holds, and the answer is
+``>``, ``==``, ``!=``, ``<``, ``<=``, with the count on either side
+(``2 <= COUNT(x; a(g, x))``); ``k`` is an integer. ``COUNT`` holds the
+event it counts, after ``;`` as in ``exists(x; a(x))`` (a disjunction goes in
+parentheses: ``PROB[COUNT(x; (a(x) | b(x))) >= 2]`` counts the values of
+``a`` or ``b``), and ``//`` conditions as in ``PROB``. In a possible world,
+the count is the number of distinct values :math:`x` for which :math:`a(g, x)`
+holds, and the answer is
 
 .. math::
 
@@ -488,9 +532,9 @@ hold.
     0.3 :: seen('u', 3).
     0.5 :: seen('v', 1).
     0.5 :: seen('v', 2).
-    ans[two_or_more](g, p) :- PROB[COUNT(x) >= 2 | seen(g, x)] = p
-    ans[exactly_one](g, p) :- PROB[COUNT(x) == 1 | seen(g, x)] = p
-    ans[fewer_than_two](g, p) :- PROB[COUNT(x) < 2 | seen(g, x)] = p
+    ans[two_or_more](g, p) :- PROB[COUNT(x; seen(g, x)) >= 2] = p
+    ans[exactly_one](g, p) :- PROB[COUNT(x; seen(g, x)) == 1] = p
+    ans[fewer_than_two](g, p) :- PROB[COUNT(x; seen(g, x)) < 2] = p
 
 For ``u``, the distribution of the count is :math:`P(0) = 0.028`,
 :math:`P(1) = 0.306`, :math:`P(2) = 0.504`, :math:`P(3) = 0.162`, so the
@@ -498,14 +542,40 @@ three answers are 0.666, 0.306 and 0.334; for ``v``, :math:`P(0, 1, 2) =
 0.25, 0.5, 0.25` give 0.25, 0.5 and 0.75.
 
 **What it counts.** The count includes the worlds where no value holds:
-``COUNT(x) < k`` is :math:`1 - P[N_g \ge k]`, :math:`N_g = 0` included
+``COUNT(x; a) < k`` is :math:`1 - P[N_g \ge k]`, :math:`N_g = 0` included
 (for ``k`` greater than 0). This differs from SQL's ``HAVING``, whose
-groups are those with at least one row. A group has a row when ``a`` has an answer of
-positive probability for it; groups without one have none, as for
-``PROB``, whatever the comparison. A row of a comparison that is a
-complement (``<``, ``<=``, ``==``, ``!=``) may have the probability 0,
-or a value off by the rounding of floating-point numbers, where ``PROB``
-leaves out the rows of probability 0.
+groups are those with at least one row. A group has a row when ``a`` has an
+answer of positive probability for it, knowing the condition where there is
+one, and the comparison a positive probability; the others have none, as for
+``PROB``. Without a group variable there is one
+group, which always exists: an event with no possible row has the count 0
+with probability 1. A row of a comparison that is a
+complement (``<``, ``<=``, ``==``, ``!=``) may have a value off by the
+rounding of floating-point numbers, also where the exact one is 0.
+
+**Knowing a count.** What is known can be any comparison of the count of the
+same event. With the facts above, :math:`P[N_g \ge 2 \mid N_g \ge 1]` is
+
+.. nl-repl::
+
+    ans[two_given_one](g, p) :- PROB[COUNT(x; seen(g, x)) >= 2 // COUNT(x; seen(g, x)) >= 1] = p
+
+which gives :math:`0.666 / 0.972 = 0.685` for ``u`` and
+:math:`0.25 / 0.75 = 0.333` for ``v``. The names of the variables and the
+order of the conjuncts of the two events may differ; an event not found to be
+equivalent is refused. Another event is known with ``exists``, as in
+``PROB[COUNT(x; a(x)) >= 2 // exists(y; b(y))] = p``. A condition of
+probability at most ``min_condition_probability`` (``config.ini``), even if
+possible, gives no row.
+
+A projected variable that what is known shares with the event is the same in
+both, as in ``PROB``: with ``chosen`` a probabilistic choice of one ``s``,
+``PROB[COUNT(x; a(s, x)) >= 2 // chosen(s), c(s)] = p`` counts the ``x`` of
+the chosen ``s``, knowing that it has ``c``. It is the count of
+``a(s, x), chosen(s), c(s)`` knowing ``chosen(t), c(t)``: the pairs counted
+are those where both hold of the same ``s``, and that some ``s`` is known does
+not depend on its name. ``EXPECT[COUNT(x; a(s, x)) // chosen(s), c(s)]``
+is read alike.
 
 **Correctness.** The count is the sum of the indicators :math:`I_a` of
 :math:`a(g, x{=}a)`. When the indicators are independent, :math:`T_{i,j}`,
@@ -545,14 +615,17 @@ and 20 s for 10000, against about 0.1 s). The event can have deterministic atoms
 projected in each copy (``exists(y; a(x, y))``, or ``a(x, y)`` with ``y``
 nowhere else), and conjuncts of other relations that do not depend on
 ``x``; so can a probabilistic choice with independent tuples of what is
-chosen, as in ``PROB[COUNT(x) >= 2 | sel(s), inside(s, x)]``, whose count is
+chosen, as in ``PROB[COUNT(x; sel(s), inside(s, x)) >= 2]``, whose count is
 that of the chosen ``s``. Declined by the lifted solvers, and answered by
 model counting on the default engine (the right probability, in a time
 exponential in ``k``), are an event in which ``x`` is not a separator,
 such as :math:`\exists y\, (R(x) \land S(x, y) \land T(y))`, whose events
 share ``T``, a disjunction (``k`` is then at most 4), and a conditioning
-that shares a relation with the event; with the lifted solvers only they
-are an error. For a probabilistic choice alone, a world has at most one
+that shares a relation with the event. With the lifted solvers only they
+are an error. A disjunction of values of one
+variable, as ``(g == 'a' | g == 'b')``, is a relation and has no such
+bound, and nor do one rule per value, as ``v('a') :- ...`` and ``v('b') :-
+...``, which are lifted as one rule. For a probabilistic choice alone, a world has at most one
 tuple: the count is 0 or 1, and its probability of at least 2 is 0.
 The number ``k`` is at most about 19: the query has
 :math:`k` copies and :math:`k (k - 1) / 2` comparisons, and the lifting
@@ -575,7 +648,7 @@ a relation of coverages:
 
 .. code-block:: neurolang
 
-    ans(label, p) :- PROB[COUNT(s) >= 10 | schaefer400_covered(label, s)] = p
+    ans(label, p) :- PROB[COUNT(s; schaefer400_covered(label, s)) >= 10] = p
 
 5.2.2 REL_RISK — Relative Risk
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -590,12 +663,12 @@ does not,
     = \frac{P(a \land b) / P(b)}{\big(P(a) - P(a \land b)\big) / \big(1 - P(b)\big)}.
 
 Write it with ``REL_RISK``, not as two ``PROB`` results divided in the rule, and
-not as ``PROB[a // ~b]``, which negates an existential: the lifted solvers
-often decline it. ``a`` and ``b`` are events as in ``PROB`` (conjunctions,
+not as ``PROB[a // ~b]``, which the lifted solvers decline when ``b`` repeats
+a relation. ``a`` and ``b`` are events as in ``PROB`` (conjunctions,
 deterministic atoms, comparisons, ``exists``); the variables of either
 that occur elsewhere in the rule are the groups :math:`g`, one row each,
 and the others are projected in their event, as in ``PROB``. The result
-variable joins the head of the rule.
+variable is a column only if the head of the rule lists it.
 
 .. nl-repl::
 
@@ -695,27 +768,27 @@ the variables it binds are projected, the others are those of the answer.
 5.4 SUCC — Success Probability
 -------------------------------
 
-The parser accepts ``SUCC[...] = p`` (and ``SUCC[...] :- body``) for
-compatibility, but these atoms are currently discarded before execution.
-Use ``PROB`` instead.
+The parser accepts ``SUCC[...] = p`` in a rule body for compatibility, but
+these atoms are currently discarded before execution. Use ``PROB`` instead.
 
 
 5.5 EXPECT — Expected Values
 ------------------------------
 
-``EXPECT[f | a] = e`` binds ``e`` to the expected value of ``f`` summed over
+``EXPECT[f; a] = e`` binds ``e`` to the expected value of ``f`` summed over
 the tuples of the probabilistic query ``a``. ``f`` is any deterministic
 expression of the variables of ``a`` (arithmetic, a function such as
 ``log(w)``, a constant); ``a`` is a query over probabilistic and deterministic relations, as the
 argument of ``PROB`` (the lifted solvers plan it as the ``PROB`` rule it is
 rewritten to, see below).
-The separator of ``f`` and ``a`` is ``|``, which is a disjunction inside
-``a`` (``EXPECT[f | a | b]`` is the expectation over ``a`` or ``b``).
+``;`` separates ``f`` from ``a``; a disjunction goes in parentheses
+(``EXPECT[f; (a | b)]`` is the expectation over ``a`` or ``b``).
 
-The variables of ``a`` that occur elsewhere in the rule (in its head or as
-an argument of another positive atom of its body) are its *grouping
-variables* :math:`g`; the others, :math:`x`, can be several variables and
-are the ones summed:
+The variables of ``a`` that occur elsewhere in the rule (in its head or free
+in another conjunct of its body: an atom, a comparison, a negation, a
+disjunction or an ``exists``, but not the brackets of another statistic) are its
+*grouping variables* :math:`g`; the others, :math:`x`, can be several
+variables and are the ones summed:
 
 .. math::
 
@@ -724,18 +797,20 @@ are the ones summed:
 
 with one row per value of :math:`g`. This differs from ``PROB``, which
 marginalises the variables of its argument that occur nowhere else in the
-rule: ``EXPECT`` sums them. A variable that is not to be summed is
-written under an ``exists`` (``EXPECT[w | exists(y; a(x, y)), score(x, w)]``
+rule: ``EXPECT`` sums them. A variable that several ``EXPECT`` or ``PROB`` of
+different events share, and nothing else in the rule, is each one's own: the
+engine warns of it. A variable that is not to be summed is
+written under an ``exists`` (``EXPECT[w; exists(y; a(x, y)), score(x, w)]``
 sums over the :math:`x` alone), or written ``_``, which is projected as in a
-negation: ``EXPECT[1 | a(x, _)]`` is ``EXPECT[1 | exists(y; a(x, y))]``, the
+negation: ``EXPECT[1; a(x, _)]`` is ``EXPECT[1; exists(y; a(x, y))]``, the
 expected number of :math:`x` (before, ``_`` was summed as a named variable,
 and this was the expected number of pairs). An ``_`` in ``f`` is refused, as
-no event binds it. The result variable joins the head of the rule, as the
-probability of ``PROB`` does.
+no event binds it. The result variable is a column only if the head of the
+rule lists it, as for the probability of ``PROB``.
 
 .. nl-repl::
 
-    ans(n) :- EXPECT[1 | selected_study(s), mentions(s, t)] = n
+    ans(n) :- EXPECT[1; selected_study(s), mentions(s, t)] = n
 
 Exactly one study is selected in each possible world, so this is the
 expected number of terms the selected study mentions, the mean over the
@@ -747,28 +822,28 @@ studies of their number of terms. The sum is over the pairs
 
 .. nl-repl::
 
-    ans(r, n) :- EXPECT[1 | selected_study(s), mentions(s, t), destrieux_activated(r, s)] = n
+    ans(r, n) :- EXPECT[1; selected_study(s), mentions(s, t), destrieux_activated(r, s)] = n
 
-**Counting distinct values.** ``EXPECT[COUNT(x) | a(g, x, y)] = n`` is the
+**Counting distinct values.** ``EXPECT[COUNT(x; a(g, x, y))] = n`` is the
 expected number of distinct values of ``x`` for which the event holds: the
 other variables of the event than the groups, ``y``, are projected, as
-``PROB[COUNT(x) >= k | event]`` (5.2.1) projects them. It is written
-``EXPECT[1 | exists(y; a(g, x, y))] = n``, which counts ``x`` alone, where
-``EXPECT[1 | a(g, x, y)]`` counts the pairs :math:`(x, y)`:
+``PROB[COUNT(x; event) >= k]`` (5.2.1) projects them. It is written
+``EXPECT[1; exists(y; a(g, x, y))] = n``, which counts ``x`` alone, where
+``EXPECT[1; a(g, x, y)]`` counts the pairs :math:`(x, y)`:
 
 .. nl-repl::
 
-    ans(n) :- EXPECT[1 | selected_study(s), mentions(s, t)] = n
-    ans(n) :- EXPECT[COUNT(s) | selected_study(s), mentions(s, t)] = n
+    ans(n) :- EXPECT[1; selected_study(s), mentions(s, t)] = n
+    ans(n) :- EXPECT[COUNT(s; selected_study(s), mentions(s, t))] = n
 
 The first is the expected number of pairs (study, term), the mean number of
 terms of the selected study; the second is the expected number of studies
 that mention a term, the probability that the selected study mentions one,
 as the studies are counted once however many terms they mention. The counted
-variable occurs nowhere else in the rule (``EXPECT[COUNT(x) | ...]`` counts
+variable occurs nowhere else in the rule (``EXPECT[COUNT(x; ...)]`` counts
 a single variable), ``//`` conditions as in ``EXPECT``, and
-``EXPECT_NORM[COUNT(x) | ...]`` is refused: the count divided by its own
-expectation is 1 whenever the event can hold. For ``EXPECT[COUNT(x) | ...]``
+``EXPECT_NORM[COUNT(x; ...)]`` is refused: the count divided by its own
+expectation is 1 whenever the event can hold. For ``EXPECT[COUNT(x; ...)]``
 see also the proof in :doc:`probabilistic_lifting`.
 
 **Why it is right.** Let :math:`S_g(W) = \{x : W \models a(g, x)\}` be the
@@ -797,7 +872,7 @@ rewrites a conditional query, the rule
 
 .. code-block:: neurolang
 
-    ans(g, e) :- EXPECT[f(g, x) | a(g, x)] = e
+    ans(g, e) :- EXPECT[f(g, x); a(g, x)] = e
 
 into one ``PROB`` rule, which the lifted solvers plan as any other, and
 one aggregation over its answers (an ``ans`` query reads a rule that holds
@@ -822,10 +897,10 @@ one inside ``PROB``, ``MARG`` or ``AGGREGATE`` is refused when the program
 is read, the others when the rule is added. ``f`` is deterministic: it is
 built of the variables, constants,
 arithmetic and builtin functions; a relation, probabilistic or not, called
-in ``f`` (``EXPECT[score(x) | a(x)]`` with ``score`` a relation) is refused
+in ``f`` (``EXPECT[score(x); a(x)]`` with ``score`` a relation) is refused
 when the program is solved, with an error that says that a relation cannot
 be called inside an expression. For the value of a relation write it in the
-event, ``EXPECT[v | a(x), score(x, v)]``. From Python, ``nl.expect(f, a, e)``
+event, ``EXPECT[v; a(x), score(x, v)]``. From Python, ``nl.expect(f, a, e)``
 builds the same expectation (:doc:`tutorial_python`); the head of its rule
 is the one written, the result does not join it.
 
@@ -842,21 +917,23 @@ the expected sum over the answers of ``a`` knowing ``c``:
 
 .. nl-repl::
 
-    ans(r, n) :- EXPECT[1 | selected_study(s), destrieux_activated(r, s) // selected_study(u), mentions(u, 'face')] = n
+    ans(r, n) :- EXPECT[1; selected_study(s), destrieux_activated(r, s) // selected_study(u), mentions(u, 'face')] = n
 
 A variable that ``c`` shares with ``a`` is a variable of the answer, and
 it is the event of each :math:`(g, x)` that conditions its own term, as in
 ``PROB``; a variable of ``c`` that ``a`` does not have is projected,
 unless it occurs elsewhere in the rule as above, where it is a grouping
-variable (``ans(r, e) :- EXPECT[w | sel(s), size(s, w) // sel(t), act(t,
+variable (``ans(r, e) :- EXPECT[w; sel(s), size(s, w) // sel(t), act(t,
 r)] = e`` has one expectation per ``r``). To know an event about the
 same random outcome without tying the values, name the variables of
-``c`` apart: in ``EXPECT[1 | active(l, s) // close('fear', t)]`` the
-study ``s`` of the answers is the chosen study and ``close('fear', t)`` says that the chosen study is close to fear, so the
-expectation is the expected number of regions that the chosen study
-activates, knowing it is close to fear.
+``c`` apart: in ``EXPECT[1; active(l, s) // close('fear', t)]`` the
+study ``s`` of the answers is the chosen study and ``close('fear', t)``
+says that the chosen study is close to fear, so the expectation is the
+expected number of regions that the chosen study activates, knowing it is
+close to fear.
+The engine warns of a variable that is summed and that ``c`` has too.
 
-**Normalised expectation.** ``EXPECT_NORM[f | a] = e`` is the average of
+**Normalised expectation.** ``EXPECT_NORM[f; a] = e`` is the average of
 ``f`` under the distribution of :math:`x` that ``a`` defines,
 
 .. math::
@@ -884,9 +961,9 @@ A choice of three values and an event on them make the difference visible:
     value(2, 0.3).
     value(4, 0.5).
     roll(x) ^ p :- value(x, p).
-    ans[mean](e) :- EXPECT[x | roll(x)] = e
-    ans[above](e) :- EXPECT[x | roll(x), (x > 1)] = e
-    ans[above_norm](e) :- EXPECT_NORM[x | roll(x), (x > 1)] = e
+    ans[mean](e) :- EXPECT[x; roll(x)] = e
+    ans[above](e) :- EXPECT[x; roll(x), (x > 1)] = e
+    ans[above_norm](e) :- EXPECT_NORM[x; roll(x), (x > 1)] = e
 
 The three answers are :math:`0.2 + 0.6 + 2.0 = 2.8`, :math:`0.6 + 2.0 =
 2.6` and :math:`2.6 / 0.8 = 3.25`, the expected value of the roll knowing
@@ -897,9 +974,9 @@ that it is above 1. With independent facts the sum is the expected sum:
     0.5 :: item(1).
     0.5 :: item(2).
     0.5 :: item(3).
-    ans(e) :- EXPECT[x | item(x)] = e
+    ans(e) :- EXPECT[x; item(x)] = e
 
-is :math:`0.5 (1 + 2 + 3) = 3`, and ``EXPECT[1 | item(x)]`` is the expected
+is :math:`0.5 (1 + 2 + 3) = 3`, and ``EXPECT[1; item(x)]`` is the expected
 number of items, 1.5.
 
 **Worked example: expected number of approved drugs.** On the tables of the
@@ -921,7 +998,7 @@ variable and the projected ones are written under an ``exists``:
 
 .. code-block:: neurolang
 
-    ans(s) :- EXPECT[1 | listed(u), drug_approved(u),
+    ans(s) :- EXPECT[1; listed(u), drug_approved(u),
                      exists(g, d; drug_target(u, g), test_evidence(d, g, 'PD'))] = s
 
 (``listed`` is the deterministic rule of the drugs of the mesh heading.)
@@ -937,8 +1014,8 @@ written with two of them,
 
 .. code-block:: neurolang
 
-    ans(g, v) :- EXPECT_NORM[f(g, x) * f(g, x) | a(g, x)] = m2,
-                 EXPECT_NORM[f(g, x) | a(g, x)] = m1, (v == (m2 - m1 * m1))
+    ans(g, v) :- EXPECT_NORM[f(g, x) * f(g, x); a(g, x)] = m2,
+                 EXPECT_NORM[f(g, x); a(g, x)] = m1, (v == (m2 - m1 * m1))
 
 For ``EXPECT`` over independent tuples the variance of the sum is
 :math:`\sum_x f^2\,P(1 - P)`, which is a different quantity (it needs the
@@ -1001,9 +1078,8 @@ Datalog rules support arithmetic expressions with ``+``, ``-``, ``*``,
 
     (bf == (p_rt / p_r) / ((p_t - p_rt) / (1.0 - p_r)))
 
-Parentheses control grouping, and the whole comparison is itself enclosed in
-parentheses.  The ``==`` operator binds the result of the expression to the
-variable on the left.
+Parentheses control grouping.  The ``==`` operator binds the result of the
+expression to the variable on the left.
 
 7.2 The Complete Bayes Factor Rule
 ------------------------------------
@@ -1047,8 +1123,7 @@ the browser, a click on the column's header does it.
 --------------------------------
 
 The ``(r == 'R G oc temp lat fusifor')`` filter uses the equality comparison
-operator.  Text Datalog supports the full comparison suite (always written
-between parentheses in a rule body):
+operator.  Text Datalog supports the full comparison suite:
 
 ========= =================
 Operator  Meaning
@@ -1222,10 +1297,14 @@ Supported functions: ``count``, ``sum``, ``max``, ``min``, ``mean``,
 ``count(y)`` counts the distinct values of ``y`` in each group, and
 ``count(y, z)`` the distinct pairs: ``count(s)`` over
 ``schaefer_activated(l, s)`` counts each study once, however many parcels
-``l`` it activates.  The other functions take a value per row of the body:
+``l`` it activates.  There is no ``count()``: a count names what it counts.
+The other functions take a value per row of the body:
 ``sum(w)`` over ``weight(s, w)`` adds the weights of all the studies ``s``,
 equal or not, and ``mean(v)`` over the replicates ``rep(b, v)`` of a
 resampling averages all of them.
+The rows are the bindings of the free variables of the body, those of an
+``exists`` left out: ``sum(w)`` over ``exists(s; weight(s, w))`` adds each
+weight once.
 
 Example — count studies per region:
 
@@ -1240,6 +1319,24 @@ Global aggregation (no group-by) uses empty brackets:
 
     total_studies(cnt) :-
         AGGREGATE[](study(s) @ count(s)) = cnt.
+
+``AGGREGATE`` is a conjunct of the body as any other, once or several times,
+and is compared directly as ``PROB`` is (5.2):
+
+.. code-block:: neurolang
+
+    often(r, cnt) :-
+        cortical(r), AGGREGATE[r](activates(s, r) @ count(s)) = cnt, cnt > 100.
+    more_than_the_mean(r) :-
+        AGGREGATE[r](activates(s, r) @ count(s))
+        > AGGREGATE[](study_count(q, n) @ mean(n)).
+
+A variable inside the parentheses that is not in the brackets, as ``s``, is
+of that ``AGGREGATE`` only: used elsewhere in the rule, it is refused, to be
+added to the brackets or renamed, but for a constant of the session.
+``AGGREGATE`` cannot be under ``~``, ``|`` or ``exists``, nor inside another
+bracket. A group without rows has no result: ``AGGREGATE[r](...) < 5`` leaves
+out the regions of no study.
 
 An aggregation can also be written directly in the head of a rule, the
 variables of the head being the group-by variables.  This form accepts
@@ -1256,11 +1353,16 @@ the scores of each query:
 Percentiles are linearly interpolated and ties are kept, so the top 10%
 can hold slightly more than 10% of the rows.
 
+The argument of an aggregation may be an expression: ``sum(x * w)`` is
+``sum(v)`` with ``v == x * w`` in the body, so a function is applied to one
+value at a time, and the expression holds no aggregation, as in
+``sum(x - mean(x))``, which is refused.
+
 Arithmetic in the head of a rule, ``ans(x, n / 2) :- r(x, n)``, is not an
 aggregation, and is refused: a value computed from each row is computed in
 the body, and named in the head,
 ``ans(x, v) :- r(x, n), (v == n / 2)``; a value computed from an
-aggregation, by a rule of its own over the aggregation's rule.
+aggregation of the head, by a rule of its own over the aggregation's rule.
 
 10.2 Existential Predicates
 ----------------------------
@@ -1278,7 +1380,13 @@ This is equivalent to:
 
     has_activations(r) :- region(r), activates(s, r).
 
+but not in the body of an aggregation, which reads a value for each ``s`` of
+the second (§10.1).
+
 The ``;`` separates the existential variable from the body predicates.
+The variable is that of its ``exists`` alone: a rule that uses the name
+outside of it too, as ``exists(s; a(s)), b(s)``, has two variables, and a
+warning shows how it is read, ``exists(s1; a(s1)) ∧ b(s)``.
 Multiple existential variables can be stacked:
 
 .. code-block:: neurolang
@@ -1354,8 +1462,7 @@ and commands, as if its statements were written in its place:
 
 Any other command (for instance ``.set_backend('polars')``) is rejected with
 an ``UnsupportedProgramError``.  To change the relational algebra backend
-(``'pandas'`` or ``'polars'``) from Datalog code, use the SQUALL
-``#set_backend`` directive, or Python (:doc:`tutorial_python`); see
+(``'pandas'`` or ``'polars'``), use Python (:doc:`tutorial_python`); see
 :doc:`performance`.
 Note that the backend is a process-wide setting.
 
@@ -1368,7 +1475,8 @@ Explicit probabilistic facts can be written inline:
 
     0.9 :: noisy_region('fusiform').
 
-This creates a probabilistic fact with probability 0.9.
+This creates a probabilistic fact with probability 0.9. The probability is a
+number, as ``0.9`` or ``1``, or constant arithmetic, as ``1/3``.
 
 Probabilistic rules (with a probability expression instead of a fixed
 probability) also exist:
@@ -1376,6 +1484,9 @@ probability) also exist:
 .. code-block:: neurolang
 
     p(x) :: exp(-d / 5.0) :- a(x, d), (d < 0.8).
+
+A tuple has one probability: if ``a`` has several ``d`` for an ``x``, the rule
+is an error. Aggregate them, as with ``p(x) :: max(exp(-d / 5.0)) :- ...``.
 
 
 10.6 Probabilistic Choices
@@ -1447,6 +1558,11 @@ Bayes factor above 4, in under a minute: ``ffa``, 8.92 [5.96, 13.64];
 ``face ffa``, 8.43 [5.40, 13.23]; ``fusiform gyri``, 7.50 [4.90, 11.28];
 ``fusiform face``, 7.34 [5.39, 10.23]; ``visual stream``, 4.50 [2.92, 7.09];
 ``fusiform``, 4.18 [3.73, 4.69].
+
+``RESAMPLE[perm_studies, n_T](pred(x)) = b`` takes the replicates of a
+subsample of ``n_T`` studies, such as the ``n_T`` studies of a term, from an
+engine's ``perm_studies`` of scheme ``subsample``: their measures are the
+permutation null of the measure of that set of studies.
 
 The replicates of a resampling are the same in every query, so that two
 measures computed on them can be compared replicate by replicate, joining
@@ -1523,7 +1639,7 @@ an engine of the registry or one with relations of your own: see
 Appendix B: Querying from the Command Line
 ============================================
 
-The ``neurolang-query`` command-line tool lets you run Datalog (or SQUALL)
+The ``neurolang-query`` command-line tool lets you run Datalog
 queries without writing Python code.  It picks up a preconfigured engine from
 the :ref:`engine registry <neurolang-engine-registry>` and executes the query
 directly.
@@ -1564,8 +1680,8 @@ its brain image in the viewer of the interactive mode, as the REPL's
   the engine's template.  The voxels are the columns of the result of a
   sort the engine declares as voxel indices, or as millimetres, such as
   ``i, j, k``; the value of a voxel is its probability or its one other
-  numeric column, such as a count, else 1.  A SQUALL program of several
-  ``obtain`` statements gives a file per statement.
+  numeric column, such as a count, else 1.  A program of several named queries
+  (``ans[name]``) gives a file per query.
 * ``--view`` writes the viewer's HTML page, prints its path and opens it
   in a browser when the standard error is a terminal.
 
@@ -1679,8 +1795,7 @@ For instance::
     ├─ reports(s, i, j, k) ‹447,477 rows›
     └─ schaefer_voxels(i, j, k, l) ‹132,032 rows›
 
-From Python, pass ``show_ra=True`` to ``execute_datalog_program``,
-``execute_squall_program`` or ``query``, or a
+From Python, pass ``show_ra=True`` to ``execute_datalog_program`` or ``query``, or a
 :class:`~neurolang.frontend.show_ra.ShowRAOptions` such as
 ``ShowRAOptions(collapse=False, analyze=True)``.
 

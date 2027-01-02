@@ -1,6 +1,6 @@
 """
 Sessions of the REPL page, each in a process of its own, for the users of
-``neurolang-repl-serve --local --users FILE``.
+``neurolang-repl-serve --users FILE``.
 
 The server's process answers the pages; a *coordinator* process, started
 fresh (``spawn``) before the server answers anything, starts a *builder*
@@ -644,12 +644,16 @@ class Session:
             failed=bool(reply.get("failed")), seconds=round(seconds, 3),
             cpu=cpu, memory=memory, tokens_in=tokens.get("input"),
             tokens_out=tokens.get("output"),
+            llm_calls=tokens.get("calls"),
             llm=tokens and f"{tokens.get('provider')}/{tokens.get('model')}"
             or None, llm_key=tokens.get("key"), cost=tokens.get("cost"),
         )
 
     def set_llm(self, **options) -> None:
         return self._call("set_llm", **options)
+
+    def page_key(self) -> bool:
+        return self._call("page_key")
 
     def rate(self, **options) -> dict:
         return self._call("rate", **options)

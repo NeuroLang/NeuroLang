@@ -39,7 +39,7 @@ from ...relational_algebra_provenance import (
     IndependentProjection
 )
 from ...utils.relational_algebra_set import NamedRelationalAlgebraFrozenSet
-from .. import dalvi_suciu_lift, transforms
+from .. import dalvi_suciu_lift, ranking, shattering, transforms
 from ..cplogic import testing
 from ..cplogic.program import CPLogicProgram
 from ..probabilistic_ra_utils import (
@@ -1383,6 +1383,52 @@ def test_normal_form_beyond_the_bound_is_declined():
     ) == 100
 
 
+@pytest.mark.parametrize("negated", (False, True))
+def test_dnf_beyond_the_bound_is_declined(negated):
+    """The ranking of the atoms declines a query with a disjunctive
+    normal form of 128 conjunctions: a conjunction of 7 disjunctions of 2
+    atoms, or the negation of a disjunction of 7 conjunctions of 2 atoms,
+    whose negations move to the atoms."""
+    x = Symbol("x")
+    outer, inner = Conjunction, Disjunction
+    if negated:
+        outer, inner = inner, outer
+    query = outer(tuple(
+        inner((Symbol(f"R{i}")(x), Symbol(f"S{i}")(x)))
+        for i in range(7)
+    ))
+    if negated:
+        query = Negation(query)
+    with pytest.raises(NonLiftableException, match="more than 64"):
+        ranking.rank_query(query, symbol_table={})
+
+
+def test_checks_do_not_distribute_the_matrix():
+    """The shattering and the check of the ranking need no normal form of
+    the matrix: they do not decline a large one."""
+    x = Symbol("x")
+    query = Negation(Disjunction(tuple(
+        Conjunction((Symbol(f"R{i}")(x), Symbol(f"S{i}")(x)))
+        for i in range(12)
+    )))
+    assert shattering.sets_per_symbol(query) == {}
+    assert ranking.verify_that_the_query_is_ranked(query)
+
+
+def test_negation_of_a_projected_union_beyond_the_bound_is_declined():
+    """¬∃y of a union of 7 conjunctions of 2 atoms: the negation moves
+    through the quantifier to the atoms, giving 128 conjunctions."""
+    x, y = Symbol("x"), Symbol("y")
+    union = Disjunction(tuple(
+        Conjunction((Symbol(f"R{i}")(x, y), Symbol(f"S{i}")(x, y)))
+        for i in range(7)
+    ))
+    with pytest.raises(NonLiftableException, match="more than 64"):
+        dalvi_suciu_lift.dalvi_suciu_lift(
+            Negation(ExistentialPredicate(y, union)), {}
+        )
+
+
 @pytest.mark.parametrize("unate", ("on", "off"))
 def test_union_with_a_negated_component_is_not_planned(request, unate):
     """∃y R(x, y) ∨ ¬T(x): the union of a negation is not planned, rather
@@ -1533,7 +1579,7 @@ def test_independent_components_apart_when_one_is_not_liftable(
     """
     ∃x, y R(x) ∧ S(x, y) ∧ T(y), which is #P-hard, with independent atoms
     ∃z U_i(z) and other cores on other relations: the components are
-    lifted apart, a number of times linear in their number, and not the
+    lifted apart, each once and none after the first core, and not the
     2^(clauses) subsets that inclusion–exclusion enumerates. The query
     stays declined: a component that is not liftable makes it so.
     """
@@ -1555,6 +1601,60 @@ def test_independent_components_apart_when_one_is_not_liftable(
         conjuncts.append(U(z))
         z = Symbol.fresh()
     query = Implication(Symbol("ans")(), Conjunction(tuple(conjuncts)))
-    _declined_in_at_most(
-        monkeypatch, 4 * (cores + atoms) + 4, query, cpl_program
+    # the query and a core, and each ∃z U_i(z) and its U_i(z)
+    _declined_in_at_most(monkeypatch, 2 + 2 * atoms, query, cpl_program)
+
+
+def test_deterministic_union_with_an_existential_in_one_disjunct():
+    """(∃y B(x, y) ∨ A(x)) ∧ S(x), with A and B deterministic: the union
+    is of the disjuncts projected on x, not of relations of different
+    columns."""
+    A, B, S, Z, ans = (Symbol(n) for n in ("A", "B", "S", "Z", "ans"))
+    x, y = Symbol("x"), Symbol("y")
+    cpl_program = CPLogicProgram()
+    cpl_program.add_extensional_predicate_from_tuples(A, [("a",)])
+    cpl_program.add_extensional_predicate_from_tuples(
+        B, [("a", "c"), ("b", "c"), ("b", "d")]
     )
+    cpl_program.add_probabilistic_facts_from_tuples(
+        S, [(0.5, "a"), (0.3, "b")]
+    )
+    cpl_program.walk(Union((
+        Implication(Z(x), Conjunction((A(x), S(x)))),
+        Implication(Z(x), Conjunction((B(x, y), S(x)))),
+    )))
+    query = Implication(ans(x), Z(x))
+    result = dalvi_suciu_lift.solve_succ_query(query, cpl_program)
+    assert testing.eq_prov_relations(result, testing.make_prov_set(
+        [(0.5, "a"), (0.3, "b")], ("_p_", "x")
+    ))
+
+
+def test_deterministic_nested_union_under_an_existential():
+    """∃y (B(x, y) ∧ (C(y, y) ∨ D(x))) ∧ S(x), with B, C and D
+    deterministic: x is in Z when it has a B-successor y with C(y, y), or
+    when D(x) holds and it has any B-successor. Here a (y=c) and b (y=d)
+    hold through C, and c through D, so P(a) = 0.5, P(b) = 0.3 and
+    P(c) = 0.2."""
+    B, C, D, S, Z, ans = (Symbol(n) for n in ("B", "C", "D", "S", "Z", "ans"))
+    x, y = Symbol("x"), Symbol("y")
+    cpl_program = CPLogicProgram()
+    cpl_program.add_extensional_predicate_from_tuples(
+        B, [("a", "c"), ("b", "d"), ("c", "e"), ("e", "f")]
+    )
+    cpl_program.add_extensional_predicate_from_tuples(
+        C, [("c", "c"), ("d", "d")]
+    )
+    cpl_program.add_extensional_predicate_from_tuples(D, [("c",)])
+    cpl_program.add_probabilistic_facts_from_tuples(
+        S, [(0.5, "a"), (0.3, "b"), (0.2, "c"), (0.1, "e")]
+    )
+    cpl_program.walk(Union((
+        Implication(Z(x), Conjunction((B(x, y), C(y, y), S(x)))),
+        Implication(Z(x), Conjunction((B(x, y), D(x), S(x)))),
+    )))
+    query = Implication(ans(x), Z(x))
+    result = dalvi_suciu_lift.solve_succ_query(query, cpl_program)
+    assert testing.eq_prov_relations(result, testing.make_prov_set(
+        [(0.5, "a"), (0.3, "b"), (0.2, "c")], ("_p_", "x")
+    ))

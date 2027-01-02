@@ -11,17 +11,25 @@ from nl_expr.expressions import Constant, Symbol
 from nl_expr.logic import (
     Conjunction,
     Disjunction,
+    ExistentialPredicate,
+    FALSE,
     Implication,
     Negation,
     Union,
+    UniversalPredicate,
 )
+from ...relational_algebra import int2columnint_constant
 from ...relational_algebra_provenance import DisjointProjection
 from .. import dalvi_suciu_lift
 from ..cplogic.program import CPLogicProgram
 from ..expression_processing import ChoicesGivenAsserted
 from ..probabilistic_ra_utils import (
+    DeterministicFactSet,
+    ProbabilisticChoiceSet,
+    ProbabilisticFactSet,
     generate_probabilistic_symbol_table_for_query,
 )
+from ..query_resolution import generate_provenance_query_solver
 from .test_lifted_negation import (
     answer_probabilities,
     assert_probabilities_equal,
@@ -255,6 +263,250 @@ def test_two_column_choice():
     )
 
 
+@pytest.mark.parametrize("disjuncts", [
+    [(C(a), R(x)), (C(b), S(x))],
+    [(C(a), R(x)), (C(b), S(x)), (C(c), D(x, a))],
+    [(C(a), R(x)), (C(a), S(x)), (C(b), S(x))],
+])
+def test_union_in_a_conjunction(monkeypatch, disjuncts):
+    """A(y) ∧ ∃x ((K₁ ∨ … ∨ Kₙ) ∧ B(x)), behind two negations, is planned
+    by outcome, without inclusion-exclusion."""
+    monkeypatch.setattr(
+        dalvi_suciu_lift, "inclusion_exclusion_conjunction", None
+    )
+    A, B, P, V, y = map(Symbol, "ABPVy")
+
+    def holds(atom, value, db):
+        return tuple(
+            value if arg == x else arg.value for arg in atom.args
+        ) in db[atom.functor]
+
+    check(
+        {
+            C: C3,
+            D: {(0.1, "a", "a"), (0.2, "a", "b"), (0.3, "c", "a"),
+                (0.4, "c", "b")},
+        },
+        {A: {(0.8, 1), (0.3, 2)}, B: {(0.5, "a"), (0.4, "c")}, R: R1, S: S1},
+        [
+            Implication(P(x), Conjunction(disjunct)) for disjunct in disjuncts
+        ] + [
+            Implication(Q(), Conjunction((P(x), B(x)))),
+            Implication(V(y), Conjunction((A(y), Negation(Q())))),
+        ],
+        Implication(ans(y), Conjunction((A(y), Negation(V(y))))),
+        lambda db: db[A] if any(
+            (value,) in db[B] and
+            any(all(holds(atom, value, db) for atom in k) for k in disjuncts)
+            for value in "abc"
+        ) else set(),
+    )
+
+
+def symbol_table_of(choices, facts):
+    return {
+        symbol: set_type(
+            Symbol(f"r{symbol.name}"), int2columnint_constant(0)
+        )
+        for symbols, set_type in (
+            (choices, ProbabilisticChoiceSet), (facts, ProbabilisticFactSet)
+        )
+        for symbol in symbols
+    }
+
+
+@pytest.mark.parametrize("choices", ["CDEFGH", "CCCCCC"])
+def test_outcomes_of_a_conjunction_are_not_multiplied(monkeypatch, choices):
+    """The conjunction of the unions (C(a) ∧ Aᵢ(x)) ∨ (C(b) ∧ Bᵢ(x)) has
+    2 ** 6 disjuncts. The unions are planned apart when their choices are
+    different, and only two disjuncts are possible when it is the same."""
+    choices = [Symbol(name) for name in choices]
+    facts = [Symbol(f"{n}{i}") for n in "AB" for i in range(len(choices))]
+    calls = []
+    lift = dalvi_suciu_lift.dalvi_suciu_lift
+
+    def counting_lift(*args):
+        calls.append(args)
+        return lift(*args)
+
+    monkeypatch.setattr(dalvi_suciu_lift, "dalvi_suciu_lift", counting_lift)
+    plan = dalvi_suciu_lift.dalvi_suciu_lift(
+        Conjunction(tuple(
+            Disjunction((
+                Conjunction((choice(a), fact_a(x))),
+                Conjunction((choice(b), fact_b(x))),
+            ))
+            for choice, fact_a, fact_b in zip(
+                choices, facts, facts[len(choices):]
+            )
+        )),
+        symbol_table_of(choices, facts)
+    )
+    assert dalvi_suciu_lift.is_pure_lifted_plan(plan)
+    assert len(calls) < 2 ** len(choices)
+
+
+def test_a_negated_conjunct_is_not_planned_apart():
+    """A(x) ∧ ¬(B(a) ∧ ¬((C(a) ∧ R(x)) ∨ (C(b) ∧ S(x)))): only A(x) binds
+    x in the negation, which has no plan alone."""
+    A, B = map(Symbol, "AB")
+    with pytest.raises(dalvi_suciu_lift.NonLiftableException):
+        dalvi_suciu_lift.dalvi_suciu_lift(
+            Conjunction((A(x), Negation(Conjunction((
+                B(a),
+                Negation(Disjunction((
+                    Conjunction((C(a), R(x))), Conjunction((C(b), S(x)))
+                )))
+            ))))),
+            symbol_table_of([C], [A, B, R, S])
+        )
+
+
+def test_a_universal_of_a_negation_is_not_planned_apart():
+    """((C(a) ∧ R(a)) ∨ (C(b) ∧ S(a))) ∧ ∀v ¬D(v), D deterministic: the
+    universal, a negation, has no plan alone."""
+    symbol_table = symbol_table_of([C], [R, S])
+    symbol_table[D] = DeterministicFactSet(Symbol("rD"))
+    plan = dalvi_suciu_lift.dalvi_suciu_lift(
+        Conjunction((
+            Disjunction((
+                Conjunction((C(a), R(a))), Conjunction((C(b), S(a)))
+            )),
+            UniversalPredicate(v, Negation(D(v)))
+        )),
+        symbol_table
+    )
+    assert dalvi_suciu_lift.is_pure_lifted_plan(plan)
+
+
+def test_a_disjunct_with_a_conjunct_and_its_negation_is_dropped():
+    """((C(a) ∧ R(a) ∧ ¬R(a)) ∨ (C(b) ∧ S(a))) ∧ E(a): the first disjunct
+    is false."""
+    E = Symbol("E")
+    plan = dalvi_suciu_lift.dalvi_suciu_lift(
+        Conjunction((
+            Disjunction((
+                Conjunction((C(a), R(a), Negation(R(a)))),
+                Conjunction((C(b), S(a)))
+            )),
+            E(a)
+        )),
+        symbol_table_of([C], [R, S, E])
+    )
+    assert dalvi_suciu_lift.is_pure_lifted_plan(plan)
+
+
+def test_a_true_conjunct_is_not_planned_apart():
+    """(⊤ ∨ S(a)) ∧ (C(a) ∨ C(b)): the first conjunct, true, is not a part
+    of the plan, of probability P[C(a)] + P[C(b)]."""
+    cpl = CPLogicProgram()
+    cpl.add_probabilistic_choice_from_tuples(C, C3)
+    cpl.add_probabilistic_facts_from_tuples(S, S1)
+    formula = Conjunction((
+        Disjunction((Conjunction(()), S(a))), Disjunction((C(a), C(b)))
+    ))
+    symbol_table = generate_probabilistic_symbol_table_for_query(
+        cpl, formula
+    )
+    plan = dalvi_suciu_lift.dalvi_suciu_lift(formula, symbol_table)
+    solver = generate_provenance_query_solver(
+        symbol_table, True,
+        solver_class=dalvi_suciu_lift.ExtendedRAPToRAWalker
+    )
+    result = solver.walk(
+        dalvi_suciu_lift.ReplaceAllSymbolsButConstantSets(symbol_table)
+        .walk(plan)
+    )
+    column = result.provenance_column.value
+    assert [row._asdict()[column] for row in result.relation.value] == (
+        pytest.approx([.7])
+    )
+
+
+def test_the_plan_ends_at_the_first_group_not_lifted(monkeypatch):
+    """(C(a) ∧ R(x)) ∨ (C(b) ∧ S(x)) with groups declined: one is asked."""
+    asked = []
+    lift = dalvi_suciu_lift.dalvi_suciu_lift
+
+    def declined(formula, symbol_table):
+        asked.append(formula)
+        return dalvi_suciu_lift.NonLiftable(formula)
+
+    monkeypatch.setattr(dalvi_suciu_lift, "dalvi_suciu_lift", declined)
+    lift(
+        Disjunction((
+            Conjunction((C(a), R(x))), Conjunction((C(b), S(x)))
+        )),
+        symbol_table_of([C], [R, S])
+    )
+    assert len(asked) == 1
+
+
+def lifts_of(formula, symbol_table, monkeypatch):
+    """The formulas lifted by `dalvi_suciu_lift` of `formula`, and the
+    plan."""
+    lifted = []
+    lift = dalvi_suciu_lift.dalvi_suciu_lift
+
+    def counting_lift(formula, symbol_table):
+        lifted.append(formula)
+        return lift(formula, symbol_table)
+
+    monkeypatch.setattr(dalvi_suciu_lift, "dalvi_suciu_lift", counting_lift)
+    return lifted, counting_lift(formula, symbol_table)
+
+
+def test_conjuncts_planned_apart_are_not_planned_again(monkeypatch):
+    """The conjunctive normal form of ((C(a) ∧ A(x)) ∨ (C(b) ∧ B(x))) ∧
+    ∃y∃w R(y) ∧ S(y, w) ∧ T(w), which has no plan, as the rules recurse on
+    it: its clauses are the conjuncts planned apart, and no conjunction of
+    clauses is lifted twice (the outcomes of C lift the atoms and ∃y∃w ...
+    again)."""
+    A, B, T, y, w = map(Symbol, "ABTyw")
+    query = dalvi_suciu_lift.core.convert_ucq_to_ccq(Conjunction((
+        Disjunction((Conjunction((C(a), A(x))), Conjunction((C(b), B(x))))),
+        ExistentialPredicate(y, ExistentialPredicate(
+            w, Conjunction((R(y), S(y, w), T(w)))
+        ))
+    )), transformation='CNF')
+    lifted, plan = lifts_of(
+        query, symbol_table_of([C], [A, B, R, S, T]), monkeypatch
+    )
+    assert not dalvi_suciu_lift.is_pure_lifted_plan(plan)
+    assert all(
+        lifted.count(formula) == 1
+        for formula in lifted if isinstance(formula, Conjunction)
+    )
+
+
+def test_the_disjunctive_normal_form_is_made_once(monkeypatch):
+    """((C(a) ∧ R(x)) ∨ (C(b) ∧ S(x))) ∧ ∃y∃w R(y) ∧ U(y, w) ∧ T(w), which
+    has no plan: its disjunctive normal form, split by outcome, is the one
+    the rules below use."""
+    T, U, y, w = map(Symbol, "TUyw")
+    query = Conjunction((
+        Disjunction((Conjunction((C(a), R(x))), Conjunction((C(b), S(x))))),
+        ExistentialPredicate(y, ExistentialPredicate(
+            w, Conjunction((R(y), U(y, w), T(w)))
+        ))
+    ))
+    converted = []
+    convert = dalvi_suciu_lift.core.convert_ucq_to_ccq
+
+    def counting_convert(rule, transformation='CNF'):
+        converted.append((rule, transformation))
+        return convert(rule, transformation)
+
+    monkeypatch.setattr(
+        dalvi_suciu_lift.core, "convert_ucq_to_ccq", counting_convert
+    )
+    plan = dalvi_suciu_lift.dalvi_suciu_lift(
+        query, symbol_table_of([C], [R, S, T, U])
+    )
+    assert not dalvi_suciu_lift.is_pure_lifted_plan(plan)
+    assert converted.count((query, 'DNF')) == 1
+
+
 def test_disjuncts_with_the_same_tuple_are_one_group():
     """(C('a') ∧ R('a')) ∨ (C('a') ∧ S('a')) is a single group."""
     cpl = CPLogicProgram()
@@ -318,6 +570,57 @@ def test_asserted_choice_decides_its_other_atoms():
     assert walker.walk(kept) == kept
 
 
+def test_asserted_atom_decides_its_other_occurrences():
+    """R(a) ∧ φ ≡ R(a) ∧ φ[⊤/R(a)]: other tuples of a relation that is
+    not a choice are kept."""
+    walker = ChoicesGivenAsserted(set())
+    assert walker.walk(Conjunction((
+        R(a), Disjunction((
+            Conjunction((Negation(Conjunction((R(a), S(a)))), R(b))),
+            Conjunction((Negation(R(a)), S(b))),
+        ))
+    ))) == Conjunction((R(a), Conjunction((Negation(S(a)), R(b)))))
+
+
+def test_asserted_negated_atom_decides_its_other_occurrences():
+    """¬R(a) ∧ φ ≡ ¬R(a) ∧ φ[⊥/R(a)]: a disjunct asserting R(a), here
+    with a negated existential, is dropped, and one asserting ¬R(a) is
+    true. A negated atom of a choice decides only itself."""
+    walker = ChoicesGivenAsserted({C})
+    assert walker.walk(Conjunction((
+        S(a), Negation(R(a)), Disjunction((Negation(Q(a)), Negation(R(a))))
+    ))) == Conjunction((S(a), Negation(R(a))))
+    assert walker.walk(Conjunction((
+        Negation(R(a)), Disjunction((
+            Conjunction((S(b), Negation(R(a)))),
+            Conjunction((R(a), Negation(ExistentialPredicate(
+                x, Conjunction((S(x), Q(x)))
+            )))),
+        ))
+    ))) == Conjunction((Negation(R(a)), S(b)))
+    assert walker.walk(Conjunction((R(a), Negation(R(a)), S(x)))) == FALSE
+    assert walker.walk(Conjunction((C(a), C(b), Negation(R(x))))) == FALSE
+    kept = Conjunction((Negation(C(a)), Disjunction((C(b), S(a)))))
+    assert walker.walk(kept) == kept
+
+
+def test_event_given_a_negated_atom_it_repeats():
+    """S(a) ∧ ¬R(b) ∧ E, E being (S(a) ∧ ¬Q(b)) ∨ (S(a) ∧ ¬R(b)): E is
+    true given the other conjuncts, and the query is S(a) ∧ ¬R(b)."""
+    E, Joint = Symbol("E"), Symbol("Joint")
+    rules = [
+        Implication(E(), Conjunction((S(a), Negation(Q(b))))),
+        Implication(E(), Conjunction((S(a), Negation(R(b))))),
+        Implication(Joint(), Conjunction((S(a), Negation(R(b)), E()))),
+    ]
+    check(
+        {}, {Q: {(0.5, "b")}, R: {(0.4, "b")}, S: {(0.9, "a")}}, rules,
+        Implication(ans(), Joint()),
+        lambda db: {()} if ("a",) in db[S] and ("b",) not in db[R]
+        else set(),
+    )
+
+
 def test_asserted_choice_in_rules():
     """C('a') ∧ ((C('b') ∧ R('a')) ∨ S('a')), the union of the rules of
     P, is C('a') ∧ S('a')."""
@@ -368,3 +671,55 @@ def test_random_unions_given_a_choice(seed):
         )
     except UnsupportedSolverError:
         pass
+
+
+def test_a_union_with_different_columns_is_not_split_by_outcome():
+    """C(a) ∨ (C(b) ∧ R(y)): the disjuncts do not have the same columns,
+    so their plans cannot be added."""
+    y = Symbol("y")
+    plan = dalvi_suciu_lift.dalvi_suciu_lift(
+        Disjunction((C(a), Conjunction((C(b), R(y))))),
+        symbol_table_of([C], [R])
+    )
+    assert not isinstance(plan, DisjointProjection)
+
+
+def test_a_union_of_false_disjuncts_is_left_to_the_other_rules():
+    """A(y) ∧ ((C(a) ∧ C(b) ∧ R(y)) ∨ (C(b) ∧ C(c) ∧ S(y))) ∧ T(y): every
+    disjunct is false, none is dropped."""
+    A, T, y = Symbol("A"), Symbol("T"), Symbol("y")
+    plan = dalvi_suciu_lift.dalvi_suciu_lift(
+        Conjunction((
+            A(y),
+            Disjunction((
+                Conjunction((C(a), C(b), R(y))),
+                Conjunction((C(b), C(c), S(y))),
+            )),
+            T(y),
+        )),
+        symbol_table_of([C], [A, R, S, T])
+    )
+    assert dalvi_suciu_lift.is_pure_lifted_plan(plan)
+
+
+def test_the_split_by_outcome_declined_leaves_the_other_rules(monkeypatch):
+    """A(y) ∧ ∃x (((C(a) ∧ R(x)) ∨ (C(b) ∧ S(x))) ∧ T(x)) is lifted by the
+    other rules when the split by outcome raises."""
+    from ..dalvi_suciu_lift import core
+
+    class Declined:
+        def walk(self, expression):
+            raise dalvi_suciu_lift.NonLiftableException("declined")
+
+    monkeypatch.setattr(core, "GC", Declined())
+    A, T, y = Symbol("A"), Symbol("T"), Symbol("y")
+    plan = dalvi_suciu_lift.dalvi_suciu_lift(
+        Conjunction((A(y), ExistentialPredicate(x, Conjunction((
+            Disjunction((
+                Conjunction((C(a), R(x))), Conjunction((C(b), S(x)))
+            )),
+            T(x),
+        ))))),
+        symbol_table_of([C], [A, R, S, T])
+    )
+    assert dalvi_suciu_lift.is_pure_lifted_plan(plan)

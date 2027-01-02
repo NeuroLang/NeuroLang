@@ -1,5 +1,10 @@
 """Tests for QueryBuilderDatalog's public API."""
 
+import pytest
+
+from neurolang.frontend import NeurolangDL, NeurolangPDL
+from nl_expr.exceptions import ForbiddenExpressionError, NeuroLangWarning
+
 
 def test_querybuilder_accepts_show_ra():
     """
@@ -14,6 +19,21 @@ def test_querybuilder_accepts_show_ra():
     nl = NeurolangPDL()
     nl.add_tuple_set([(1,), (2,)], name="P")
     nl.execute_datalog_program("ans(x) :- P(x).", show_ra=True)
+
+
+def test_execute_datalog_program_takes_the_expression_of_a_program():
+    """The result of the parsed program is that of its text."""
+    from neurolang.frontend import NeurolangDL
+
+    program = "p(x) :- e(x, y)\nans(x) :- p(x), (x > 1)"
+    results = []
+    for code in (program, None):
+        nl = NeurolangDL()
+        nl.add_tuple_set([(1, 2), (2, 3), (3, 4)], name="e")
+        results.append(set(nl.execute_datalog_program(
+            code or nl.datalog_parser(program)
+        )))
+    assert results[0] == results[1] == {(2,), (3,)}
 
 
 def test_show_ra_deterministic_frontend_reports_wrong_arity_error():
@@ -126,7 +146,7 @@ def test_rules_of_a_second_query_are_added_with_a_warning():
             warnings.simplefilter("error")
             first = nl.execute_datalog_program(_near_query("first", frontend))
         assert _near_count(first, frontend) == 158
-        with pytest.warns(UserWarning, match="near already defined"):
+        with pytest.warns(NeuroLangWarning, match="near already defined"):
             second = nl.execute_datalog_program(
                 _near_query("second", frontend)
             )
@@ -183,3 +203,117 @@ def test_a_query_of_an_atom_and_a_quantified_formula():
                 (e.x,), e.a[e.x] & ~nl.exists(e.y, e.b[e.x, e.y])
             )
         assert [tuple(row) for row in result] == [(2,)]
+
+
+DATA = "d('a', 1)\nd('a', 2)\nd('b', 1)\n"
+PROBABILISTIC_DATA = "0.5::p('a')\n0.25::p('b')\n"
+
+
+@pytest.mark.parametrize("frontend", [NeurolangDL, NeurolangPDL])
+@pytest.mark.parametrize("program, expected", [
+    ("ans('found', x) :- d('a', x)", {("found", 1), ("found", 2)}),
+    ("ans(x, 1, 'k') :- d(x, y)", {("a", 1, "k"), ("b", 1, "k")}),
+    ("ans('found') :- d(x, y)", {("found",)}),
+    ("ans('found') :- d('zz', y)", set()),
+    ("ans(('a', 1), x) :- d(x, y)", {(("a", 1), "a"), (("a", 1), "b")}),
+    ("h(x) :- d(x, y)\nans('found', x) :- h(x)",
+     {("found", "a"), ("found", "b")}),
+])
+def test_constant_in_the_head_of_a_query(frontend, program, expected):
+    answer = frontend().execute_datalog_program(DATA + program)
+    assert set(answer) == expected
+
+
+@pytest.mark.parametrize("program, expected", [
+    ("ans('found', w) :- PROB[p('a')] = w", {("found", 0.5)}),
+    ("ans(x, 1, w) :- PROB[p(x)] = w", {("a", 1, 0.5), ("b", 1, 0.25)}),
+    ("h(x, PROB) :- p(x)\nans('found', x) :- h(x, w)",
+     {("found", "a"), ("found", "b")}),
+])
+def test_constant_in_the_head_of_a_probabilistic_query(program, expected):
+    answer = NeurolangPDL().execute_datalog_program(
+        PROBABILISTIC_DATA + program
+    )
+    assert set(answer) == expected
+
+
+@pytest.mark.parametrize("program, expected", [
+    ("ans('a', PROB) :- p('a')", {("a", 0.5)}),
+    ("ans('t', x, PROB(x), 1) :- p(x)",
+     {("t", "a", 0.5, 1), ("t", "b", 0.25, 1)}),
+    ("k(1)\nans('a', PROB) :- k(x)", {("a", 1.0)}),
+    ("k('a')\nans('t', x, PROB) :- p(x) // k(x)", {("t", "a", 0.5)}),
+    ("ans('t', PROB) :- p('a') | p('b')", {("t", 0.625)}),
+    ("r('found', PROB) :- p('a')\nans(x, w) :- r(x, w)", {("found", 0.5)}),
+])
+def test_constant_beside_a_probability_in_a_head(program, expected):
+    answer = NeurolangPDL().execute_datalog_program(
+        PROBABILISTIC_DATA + program
+    )
+    assert set(answer) == expected
+
+
+@pytest.mark.parametrize("head", ["ans('t', PROB(x))", "ans('t', y, PROB(x))"])
+def test_variables_beside_a_probability_and_a_constant(head):
+    """They are those of ``PROB(...)``, as without the constant."""
+    with pytest.raises(ForbiddenExpressionError, match="the same variables"):
+        NeurolangPDL().execute_datalog_program(
+            PROBABILISTIC_DATA + DATA + head + " :- p(x), d(x, y)"
+        )
+
+
+@pytest.mark.parametrize("program, expected", [
+    ("ans(x, x, PROB) :- p(x)", {("a", "a", 0.5), ("b", "b", 0.25)}),
+    ("ans(x, PROB(x), x, 1) :- p(x)",
+     {("a", 0.5, "a", 1), ("b", 0.25, "b", 1)}),
+    ("ans(x, x, PROB) :- p(x), d(x, 2)", {("a", "a", 0.5)}),
+    ("k('a')\nans(x, x, PROB) :- p(x) // k(x)", {("a", "a", 0.5)}),
+    ("r(x, x, PROB) :- p(x)\nans(x, w) :- r(x, y, w)",
+     {("a", 0.5), ("b", 0.25)}),
+    ("ans(x, x, w) :- PROB[p(x)] = w", {("a", "a", 0.5), ("b", "b", 0.25)}),
+])
+def test_repeated_variable_beside_a_probability_in_a_head(program, expected):
+    answer = NeurolangPDL().execute_datalog_program(
+        PROBABILISTIC_DATA + DATA + program
+    )
+    assert set(answer) == expected
+
+
+@pytest.mark.parametrize("frontend", [NeurolangDL, NeurolangPDL])
+@pytest.mark.parametrize("program, columns, expected", [
+    ("h(x) :- d(x, y)\nans(x, x) :- h(x)", ("x", "x_1"),
+     {("a", "a"), ("b", "b")}),
+    ("ans(x, x) :- d(x, 1) | d(x, 2)", ("x", "x_1"),
+     {("a", "a"), ("b", "b")}),
+    ("ans(x, x, sum(y)) :- d(x, y)", ("x", "x_1", "sum"),
+     {("a", "a", 3), ("b", "b", 1)}),
+    ("ans(x, x, percentile(y, 100)) :- d(x, y)", ("x", "x_1", "percentile"),
+     {("a", "a", 2), ("b", "b", 1)}),
+    ("h(x, x, sum(y)) :- d(x, y)\nans(x, y, z) :- h(x, y, z)",
+     ("x", "y", "z"), {("a", "a", 3), ("b", "b", 1)}),
+])
+def test_repeated_variable_in_a_head(frontend, program, columns, expected):
+    answer = frontend().execute_datalog_program(DATA + program)
+    assert answer.columns == columns
+    assert set(answer) == expected
+
+
+@pytest.mark.parametrize("frontend", [NeurolangDL, NeurolangPDL])
+def test_constant_in_the_head_of_named_queries(frontend):
+    answers = frontend().execute_datalog_program(
+        DATA + "ans[one]('found', x) :- d('a', x)\nans[two](x, 1) :- d(x, 2)"
+    )
+    assert set(answers["one"]) == {("found", 1), ("found", 2)}
+    assert set(answers["two"]) == {("a", 1)}
+
+
+@pytest.mark.parametrize("frontend", [NeurolangDL, NeurolangPDL])
+def test_constant_in_the_head_of_a_query_of_the_builder(frontend):
+    """The variables name their columns, each constant has a name apart."""
+    nl = frontend()
+    nl.add_tuple_set([("a", 1), ("b", 2)], name="d")
+    with nl.scope as e:
+        answer = nl.query(("k", e.x, "k"), e.d[e.x, e.y])
+    assert set(answer) == {("k", "a", "k"), ("k", "b", "k")}
+    first, second, third = answer.columns
+    assert second == "x" and first != third

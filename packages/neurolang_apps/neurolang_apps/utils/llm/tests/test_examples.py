@@ -40,18 +40,18 @@ def test_bm25_ranks_the_matching_document_first():
 def test_select_examples():
     examples = [
         Example(
-            "Which studies mention pain?", {"squall": "a", "datalog": "b"}
+            "Which studies mention pain?", {"datalog": "a"}
         ),
-        Example("How many studies are there?", {"datalog": "c"}),
-        Example("Which voxels do pain studies report?", {"squall": "d"}),
+        Example("How many studies are there?", {}),
+        Example("Which voxels do pain studies report?", {"datalog": "d"}),
     ]
-    chosen = select_examples(examples, "voxels of pain", "squall", 1)
+    chosen = select_examples(examples, "voxels of pain", "datalog", 1)
     assert chosen == [examples[2]]
-    assert select_examples(examples, "count", "squall", 5) == [
+    assert select_examples(examples, "count", "datalog", 5) == [
         examples[0], examples[2]
     ]
     assert select_examples(
-        examples, "pain", "squall", 5, exclude=examples[0].question
+        examples, "pain", "datalog", 5, exclude=examples[0].question
     ) == [examples[2]]
 
 
@@ -61,14 +61,17 @@ def test_banks_load(engine):
     assert len(examples) >= 5
     for example in examples:
         assert example.question and example.queries
-        assert set(example.queries) <= {"squall", "datalog"}
+        assert set(example.queries) <= {"datalog"}
 
 
 def test_banks_are_inherited():
     # Both engines extend coordinate_meta_analysis and share its bank;
-    # neurostore adds examples of its own after it.
+    # each adds examples of its own after it.
     shared = load_examples("coordinate_meta_analysis")
-    assert load_examples("neurosynth") == shared
+    for engine in ("neurosynth", "neurostore"):
+        bank = load_examples(engine)
+        assert bank[:len(shared)] == shared
+        assert len(bank) > len(shared)
     # ...which begins with those of the connectivities it extends
     # (those of the atlases they both extend, connectivity_atlases, once)
     connectivity = []
@@ -78,9 +81,6 @@ def test_banks_are_inherited():
             connectivity.append(example)
     assert shared[:len(connectivity)] == connectivity
     assert len(shared) > len(connectivity)
-    neurostore = load_examples("neurostore")
-    assert neurostore[:len(shared)] == shared
-    assert len(neurostore) > len(shared)
 
 
 ANSWER_HEAD = re.compile(r"^\s*ans\s*(?:\[\s*\w+\s*\])?\s*\(([^)]*)\)", re.M)

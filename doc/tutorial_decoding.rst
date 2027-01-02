@@ -57,9 +57,9 @@ page offers the two decodings, *Decode as z-scores* and *Decode as a mask
 query.  *Only the cortex*, checked,
 decodes the cortex of the image alone (``--cortex``, below).  A
 server reads none of its own files for its users, so an image must be
-uploaded there.  The engine of the page in the browser leaves out the peaks
-of the studies' activations (``activated``) to fit in a tab: it loads and
-shows the image, and decodes it with ``?engine=full`` added to the address.
+uploaded there.  A server started with ``--light`` leaves out the peaks of
+the studies' activations (``activated``): it loads and shows the image, but
+cannot decode it.
 
 The largest image taken, 256 MB uncompressed, is ``image.max_mb`` in the
 ``viewer.yaml`` of ``neurolang_apps.utils.tui``.

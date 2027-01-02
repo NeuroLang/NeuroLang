@@ -1,22 +1,29 @@
 import logging
 import operator
 import typing
+import warnings
+from functools import partial
 from typing import AbstractSet, Tuple
 
 from ..datalog.aggregation import is_builtin_aggregation_functor
 from ..datalog.expression_processing import (
     EQ,
     conjunct_formulas,
-    extract_logic_free_variables
+    extract_logic_atoms,
+    extract_logic_free_variables,
+    reachable_code,
 )
 from ..datalog.instance import MapInstance, WrappedRelationalAlgebraFrozenSet
+from ..datalog.range_restriction import check_range_restriction
 from nl_expr.config import config
+from nl_expr.exceptions import NeuroLangWarning, UnsupportedSolverError
 from nl_expr.expression_pattern_matching import add_match
 from nl_expr.expression_walker import (
     ChainedWalker,
     ExpressionWalker,
     PatternWalker,
     WalkExpressionsOnceMixin,
+    expression_iterator,
 )
 from nl_expr.expressions import (
     Constant,
@@ -24,12 +31,20 @@ from nl_expr.expressions import (
     FunctionApplication,
     Symbol,
 )
-from nl_expr.logic import TRUE, Conjunction, Implication, Union
+from nl_expr.logic import (
+    TRUE,
+    Conjunction,
+    Implication,
+    Negation,
+    Union,
+    UniversalPredicate,
+)
 from ..relational_algebra import (
     EliminateTrivialProjections,
     ExtendedProjection,
     FunctionApplicationListMember,
     Materialise,
+    NamedRelationalAlgebraFrozenSet,
     NaturalJoin,
     Projection,
     PushInSelections,
@@ -52,15 +67,20 @@ from ..relational_algebra_provenance import (
     ProvenanceAlgebraSet
 )
 from .cplogic.program import CPLogicProgram
-from .exceptions import RepeatedTuplesInProbabilisticRelationError
 from .expression_processing import (
     build_probabilistic_fact_set,
+    check_probabilities,
     construct_within_language_succ_result,
     is_query_based_probpredicate,
     is_within_language_prob_query,
+    random_predicate_symbols,
     within_language_succ_query_to_intensional_rule
 )
-from .expressions import Condition, ProbabilisticPredicate
+from .expressions import (
+    CONDITION_ADORNMENT,
+    Condition,
+    ProbabilisticPredicate,
+)
 from .probabilistic_ra_utils import (
     DeterministicFactSet,
     ProbabilisticChoiceSet,
@@ -138,17 +158,50 @@ def _qbased_probfact_needs_translation(formula: Implication) -> bool:
     elif (
         isinstance(formula.antecedent, Conjunction)
         and len(formula.antecedent.formulas) == 1
+        and isinstance(formula.antecedent.formulas[0], FunctionApplication)
     ):
         antecedent_pred = formula.antecedent.formulas[0]
     else:
         return True
-    return not (
-        isinstance(antecedent_pred.functor, Symbol)
-        and antecedent_pred.functor.is_fresh
+    # A rule already translated has a fresh probability too: an AGGREGATE
+    # of the body is an atom of a fresh symbol
+    return not all(
+        isinstance(symbol, Symbol) and symbol.is_fresh
+        for symbol in (
+            antecedent_pred.functor, formula.consequent.probability
+        )
     )
 
 
 LOG = logging.getLogger(__name__)
+
+
+def empty_succ_answer(query):
+    """The SUCC answer without any row, over the head variables of `query`."""
+    head_var_names = tuple(
+        term.name for term in query.consequent.args
+        if isinstance(term, Symbol)
+    )
+    return ProvenanceAlgebraSet(
+        Constant[AbstractSet](
+            NamedRelationalAlgebraFrozenSet(("_p_",) + head_var_names)
+        ),
+        str2columnstr_constant("_p_"),
+    )
+
+
+def certain_succ_answer():
+    """The SUCC answer of a query true in every possible world: the empty
+    tuple, with probability 1."""
+    probability_column = Symbol.fresh().name
+    return ProvenanceAlgebraSet(
+        Constant[AbstractSet](
+            NamedRelationalAlgebraFrozenSet(
+                (probability_column,), [(1.0,)]
+            )
+        ),
+        str2columnstr_constant(probability_column),
+    )
 
 
 class QueryBasedProbFactToDetRule(PatternWalker):
@@ -219,16 +272,15 @@ class QueryBasedProbFactToDetRule(PatternWalker):
                 prob_symb, *impl.consequent.body.args
             )
             prob_antecedent = det_consequent
+            det_antecedent = conjunct_formulas(impl.antecedent, eq_formula)
         else:
-            assert len(impl.consequent.probability.args) == 1
-            eq_formula = EQ(prob_symb, impl.consequent.probability.args[0])
             det_consequent = det_pred_symb(
-                agg_functor(prob_symb), *impl.consequent.body.args
+                impl.consequent.probability, *impl.consequent.body.args
             )
             prob_antecedent = det_pred_symb(
                 prob_symb, *impl.consequent.body.args
             )
-        det_antecedent = conjunct_formulas(impl.antecedent, eq_formula)
+            det_antecedent = impl.antecedent
         det_rule = Implication(det_consequent, det_antecedent)
         prob_consequent = impl.consequent.apply(
             prob_symb, impl.consequent.body
@@ -249,7 +301,45 @@ class QueryBasedProbFactToDetRule(PatternWalker):
         return impl.consequent.probability.functor
 
 
-def _solve_within_language_prob_query(
+def _has_negation(rule, cpl):
+    """Whether the body of `rule`, or of a rule it reaches, has a negation."""
+    intensional_database = cpl.intensional_database()
+    rules = tuple(
+        reached_rule
+        for atom in extract_logic_atoms(rule.antecedent)
+        if isinstance(atom.functor, Symbol)
+        and isinstance(intensional_database.get(atom.functor), Union)
+        for reached_rule in intensional_database[atom.functor].formulas
+    )
+    if rules:
+        rules = reachable_code(rules, cpl).formulas
+    return any(
+        isinstance(expression, (Negation, UniversalPredicate))
+        for formula in (rule, *rules)
+        for _, expression in expression_iterator(formula.antecedent)
+    )
+
+
+def _possible_conditions(provset, rule, cpl):
+    """The tuples of `provset`, the probabilities of the conditions of a
+    conditional query, of a possible condition, given which alone a
+    conditional probability is defined. A negation gives an impossible
+    condition a probability of 0 only up to rounding."""
+    tolerance = 0.
+    if _has_negation(rule, cpl):
+        tolerance = config.getfloat(
+            "PROBABILISTIC_SOLVER", "min_condition_probability"
+        )
+    return ProvenanceAlgebraSet(
+        Selection(
+            provset.relation,
+            GT(provset.provenance_column, Constant(tolerance)),
+        ),
+        provset.provenance_column,
+    )
+
+
+def solve_within_language_prob_query(
     cpl: CPLogicProgram,
     rule: Implication,
     succ_prob_solver: typing.Callable,
@@ -259,7 +349,12 @@ def _solve_within_language_prob_query(
     if isinstance(rule.antecedent, Condition):
         provset = marg_prob_solver(query, cpl)
     else:
+        # magic sets gave the rule the values that its callers bind
+        check_range_restriction(query, cpl.symbol_table, query=True)
         provset = succ_prob_solver(query, cpl)
+        adornment = getattr(rule.consequent.functor, "adornment", None)
+        if adornment == CONDITION_ADORNMENT:
+            provset = _possible_conditions(provset, query, cpl)
     relation = construct_within_language_succ_result(provset, rule)
     return relation
 
@@ -273,18 +368,60 @@ def _solve_for_probabilistic_rule(
     return provset.relation
 
 
+def solve_with_first_solver(solvers, solve):
+    """Return ``solve`` of the first solver not raising
+    :class:`UnsupportedSolverError`, nor :class:`RecursionError` on a query
+    too deep for it; the last one's error propagates."""
+    for solver in solvers[:-1]:
+        try:
+            return solve(solver)
+        except (UnsupportedSolverError, RecursionError):
+            pass
+    return solve(solvers[-1])
+
+
+def warn_of_certain_condition(rule, cpl):
+    """
+    Warn when *rule* is the condition of a conditional query, none of its
+    atoms is random and it projects a variable. Its probability is then 1,
+    and ``PROB[a(x) // c(x)]`` is ``PROB[a(x), c(x)]``, over every x at once.
+    """
+    if getattr(
+        rule.consequent.functor, "adornment", None
+    ) != CONDITION_ADORNMENT:
+        return
+    atoms = extract_logic_atoms(rule.antecedent)
+    projected = {
+        arg for atom in atoms for arg in atom.args if isinstance(arg, Symbol)
+    } - set(rule.consequent.args)
+    functors = {atom.functor for atom in atoms}
+    if projected and not functors & random_predicate_symbols(cpl):
+        names = ", ".join(sorted({
+            functor.name for functor in functors
+            if isinstance(functor, Symbol) and not functor.is_fresh
+        }))
+        warnings.warn(
+            f"What is known after // ({names}) holds in every possible world: "
+            "it is not probabilistic, so it changes no probability and is "
+            "read as part of the event, over all its values at once. For a "
+            "randomly chosen element, add its probabilistic choice after //, "
+            "as chosen in PROB[a(x) // chosen(x)].", NeuroLangWarning
+        )
+
+
 def compute_probabilistic_solution(
     det_edb,
     pfact_db,
     pchoice_edb,
     prob_idb,
-    succ_prob_solver,
-    marg_prob_solver,
+    solvers,
     check_qbased_pfact_tuple_unicity=False,
     builtins=None,
 ):
+    """Solve each probabilistic query with the first of ``solvers``, pairs of
+    a SUCC and a MARG solver by priority, that does not decline it."""
     solution = MapInstance()
-    cpl, prob_idb = _build_probabilistic_program(
+    cpl, prob_idb = build_probabilistic_program(
         det_edb,
         pfact_db,
         pchoice_edb,
@@ -294,8 +431,12 @@ def compute_probabilistic_solution(
     )
     for rule in prob_idb.formulas:
         if is_within_language_prob_query(rule):
-            relation = _solve_within_language_prob_query(
-                cpl, rule, succ_prob_solver, marg_prob_solver
+            warn_of_certain_condition(rule, cpl)
+            relation = solve_with_first_solver(
+                solvers,
+                lambda pair: solve_within_language_prob_query(
+                    cpl, rule, *pair
+                ),
             )
             solution[rule.consequent.functor] = Constant[AbstractSet](
                 relation.value.to_unnamed()
@@ -345,8 +486,12 @@ def lift_solve_marg_query(rule, cpl, succ_solver):
     denominator_rule = Implication(
         Symbol.fresh()(*denominator_logic_variables), denominator_antecedent
     )
-    denominator_provset = succ_solver(
-        denominator_rule, cpl, run_relational_algebra_solver=False
+    denominator_provset = _possible_conditions(
+        succ_solver(
+            denominator_rule, cpl, run_relational_algebra_solver=False
+        ),
+        denominator_rule,
+        cpl,
     )
     query_solver = generate_provenance_query_solver({}, True)
     provset = query_solver.walk(
@@ -395,32 +540,16 @@ def _add_to_probabilistic_program(
             ).value
         elif impl.antecedent.functor in det_edb:
             ra_set = det_edb[impl.antecedent.functor].value
-            if check_qbased_pfact_tuple_unicity:
-                _check_tuple_prob_unicity(ra_set)
         else:
             ra_set = WrappedRelationalAlgebraFrozenSet.dum()
     add_fun(pred_symb, ra_set.unwrap())
-
-
-def _check_tuple_prob_unicity(ra_set: Constant[AbstractSet]) -> None:
-    length = len(ra_set)
-    proj_cols = list(ra_set.columns)[1:]
-    length_without_probs = len(ra_set.projection(*proj_cols))
-    if length_without_probs != length:
-        n_repeated_tuples = length - length_without_probs
-        raise RepeatedTuplesInProbabilisticRelationError(
-            n_repeated_tuples,
-            length,
-            "Some tuples have multiple probability labels. "
-            f"Found {n_repeated_tuples} tuple repetitions, out of "
-            f"{length} total tuples. If your query-based probabilistic fact "
-            "leads to multiple probabilities for the same tuple, you might "
-            "want to consider aggregating these probabilities by taking their "
-            "maximum or average.",
+    if isinstance(expr, Union):
+        check_probabilities(
+            pred_symb, ra_set, unique=check_qbased_pfact_tuple_unicity
         )
 
 
-def _build_probabilistic_program(
+def build_probabilistic_program(
     det_edb,
     pfact_db,
     pchoice_edb,
@@ -436,8 +565,13 @@ def _build_probabilistic_program(
         cpl.symbol_table[symbol] = function
     db_to_add_fun = [
         (det_edb, cpl.add_extensional_predicate_from_tuples),
-        (pfact_db, cpl.add_probabilistic_facts_from_tuples),
-        (pchoice_edb, cpl.add_probabilistic_choice_from_tuples),
+        # checked when added to the engine's program, not at each query
+        (pfact_db, partial(
+            cpl.add_probabilistic_facts_from_tuples, check=False
+        )),
+        (pchoice_edb, partial(
+            cpl.add_probabilistic_choice_from_tuples, check=False
+        )),
     ]
     for database, add_fun in db_to_add_fun:
         for pred_symb, expr in database.items():

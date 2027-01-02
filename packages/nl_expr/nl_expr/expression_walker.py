@@ -38,6 +38,7 @@ __all__ = [
     "WalkExpressionsOnceMixin",
     "WalkSharedExpressionsOnceMixin",
     "ReplaceSymbolWalker",
+    "ReplaceVariables",
     "ReplaceSymbolsByConstants",
     "ReplaceExpressionsByValues",
     "TypedSymbolTableEvaluator",
@@ -344,7 +345,9 @@ class ReplaceExpressionWalker(ExpressionWalker):
             if isinstance(arg, Expression):
                 new_arg = self.walk(arg)
                 changed |= new_arg is not arg
-            elif isinstance(arg, tuple):
+            elif isinstance(arg, tuple) and isinstance(
+                next(iter(arg), None), Expression
+            ):
                 new_arg, change = self.process_iterable_argument(arg)
                 changed |= change
             elif arg is Ellipsis:
@@ -368,6 +371,18 @@ class ReplaceExpressionWalker(ExpressionWalker):
             return self.replace_expression(expression)
 
 
+class ReplaceVariables(ReplaceExpressionWalker):
+    """
+    φ[y/x], the variables of a formula replaced. The predicate of an atom
+    is not a variable, so it keeps its name: ``b(b)[y/b]`` is ``b(y)``, and
+    ∃b b(b) ≡ ∃y b(y).
+    """
+    @add_match(FunctionApplication(Symbol, ...))
+    def atom(self, atom):
+        args, changed = self.process_iterable_argument(atom.args)
+        return atom.apply(atom.functor, args) if changed else atom
+
+
 class ReplaceSymbolsByConstants(ExpressionWalker):
     def __init__(self, symbol_table):
         self.symbol_table = symbol_table
@@ -382,18 +397,18 @@ class ReplaceSymbolsByConstants(ExpressionWalker):
 
     @add_match(Constant[typing.AbstractSet])
     def process_constant_abstract_set(self, constant_abstract_set):
-        return constant_abstract_set.__class__(
-            type(constant_abstract_set.value)(
-                self.walk(expression)
-                for expression in constant_abstract_set.value
-            )
+        values, changed = self.process_iterable_argument(
+            constant_abstract_set.value
+        )
+        return (
+            constant_abstract_set.__class__(values)
+            if changed else constant_abstract_set
         )
 
     @add_match(Constant[typing.Tuple])
     def process_constant_tuple(self, constant_tuple):
-        return constant_tuple.__class__(
-            tuple(self.walk(expression) for expression in constant_tuple.value)
-        )
+        values, changed = self.process_iterable_argument(constant_tuple.value)
+        return constant_tuple.__class__(values) if changed else constant_tuple
 
 
 class ReplaceExpressionsByValues(ExpressionWalker):
@@ -482,13 +497,14 @@ class TypedSymbolTableEvaluatorMixin(
     def statement(self, statement):
         rhs = self.walk(statement.rhs)
         return_type = unify_types(statement.type, rhs.type)
-        rhs.change_type(return_type)
-        statement.lhs.change_type(return_type)
-        if rhs is statement.rhs:
-            self.symbol_table[statement.lhs] = rhs
+        # cast rather than change_type: rhs may be the value of a symbol
+        rhs = rhs.cast(return_type)
+        lhs = statement.lhs.cast(return_type)
+        if rhs is statement.rhs and lhs is statement.lhs:
+            self.symbol_table[lhs] = rhs
             return statement
         else:
-            return self.walk(Statement[statement.type](statement.lhs, rhs))
+            return self.walk(Statement[statement.type](lhs, rhs))
 
 
 class TypedSymbolTableEvaluator(
@@ -602,10 +618,9 @@ class FunctionApplicationToPythonLambda(PatternWalker):
         str_eval = (
             f"lambda {', '.join(param_sym)}: {fun_sym}({', '.join(arg_sym)})"
         )
-        gs = globals()
-        ls = locals()
-        gs.update(arg_dict)
-        lambda_f = eval(str_eval, gs, ls)
+        # A namespace of its own: in the module's, each compiled function
+        # would keep alive what it closes over, such as a whole solver.
+        lambda_f = eval(str_eval, arg_dict)
         if hasattr(e.functor.value, "__annotations__"):
             for p in param_sym | {"return"}:
                 if p in e.functor.value.__annotations__:

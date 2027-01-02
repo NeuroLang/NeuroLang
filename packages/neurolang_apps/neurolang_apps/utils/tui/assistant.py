@@ -13,28 +13,33 @@ ReAct agent for one question. ``.llm`` alone, ``.llm provider NAME``,
 and change the provider, the strategy and the steps of the assistant.
 When sharing is on (see :mod:`neurolang_apps.utils.llm.feedback`), each
 answer is posted to a feedback server, and ``.rate`` and ``.refine``
-rate and correct the last one there.
+rate and correct the last one there; ``.rate`` keeps the rating in a file
+of the user's configuration directory when sharing is off, and ``.refine``
+always puts the last query in the prompt.
 
 The assistant needs the ``llm`` extra; the REPL works without it.
 """
 
+import json
 from dataclasses import dataclass, replace
+from datetime import datetime
 from typing import NamedTuple, Optional
 
 from rich.markup import escape
 from rich.panel import Panel
 from rich.text import Text
 
+from neurolang.confine import confined_roots
 from neurolang_apps.utils import query_highlight
 
 from .commands import HELP_TOPICS, command, uses_predicates
 from .interrupt import call_interruptibly
 
 LLM_DEPENDENCIES = ("httpx",)
-LANGUAGE_FLAGS = {"--squall": "squall", "--datalog": "datalog"}
+LANGUAGE_FLAGS = {"--datalog": "datalog"}
 STRATEGY_FLAGS = {"--icl": "icl", "--react": "react"}
 ASK_USAGE = (
-    ".ask [--squall|--datalog] [--icl|--react] [--steps N] [--refine] "
+    ".ask [--datalog] [--icl|--react] [--steps N] [--refine] "
     "QUESTION"
 )
 LLM_SETTINGS_USAGE = (
@@ -76,7 +81,7 @@ class AssistantState:
     # (question, result, provider, strategy).
     last_run: Optional[tuple] = None
     # The REPL's last query when the last answer was made, to tell whether
-    # a query ran since (see :func:`_previous`).
+    # a query ran since (see :func:`previous_attempt`).
     last_ran: Optional[tuple] = None
 
     def config(self):
@@ -154,8 +159,7 @@ def parse_ask(arg: str, usage: str = ASK_USAGE) -> AskRequest:
     """
     Return the request of ``.ask`` *arg*: its options and its question.
 
-    The options come first: ``--squall``/``--datalog``,
-    ``--icl``/``--react``, ``--steps N`` and ``--refine``. The question is
+    The options come first: ``--datalog``, ``--icl``/``--react``, ``--steps N`` and ``--refine``. The question is
     the rest of the line, as typed.
     """
     language = strategy = steps = None
@@ -179,12 +183,12 @@ def parse_ask(arg: str, usage: str = ASK_USAGE) -> AskRequest:
 
 
 def _target_language(app, flag: Optional[str], config) -> str:
-    """Return the language of the query: flag, configuration or mode."""
+    """Return the language of the query: flag, configuration or Datalog."""
     if flag:
         return flag
     if config.assistant.language != "auto":
         return config.assistant.language
-    return "squall" if app.settings.squall else "datalog"
+    return "datalog"
 
 
 # The rich styles of the kinds of fragments of a query, as the prompt
@@ -206,9 +210,7 @@ def query_text(query: str, language: str, indent: str = "") -> Text:
         if n:
             text.append("\n")
         text.append(indent)
-        for kind, fragment in query_highlight.tokens(
-            line, language == "squall"
-        ):
+        for kind, fragment in query_highlight.tokens(line):
             text.append(fragment, style=QUERY_STYLES.get(kind, ""))
     return text
 
@@ -288,25 +290,12 @@ def _done_event(result) -> dict:
     }
 
 
-def _switch_language(app, language: str) -> None:
-    """Switch the REPL to *language*, if it is not its mode, and say so."""
-    squall = language == "squall"
-    if app.settings.squall != squall:
-        app.settings.squall = squall
-        app.console.print(
-            f"[yellow]Switched to {'SQUALL' if squall else 'Datalog'} "
-            "mode for the query.[/yellow]"
-        )
-
-
 def runnable_query(result) -> str:
     """
     Return the query of the agent's *result* to run: with its comment
-    lines in Datalog, which ignores them, without them in SQUALL.
+    lines, which Datalog ignores.
     """
-    if result.commented and result.language == "datalog":
-        return result.commented
-    return result.query
+    return result.commented or result.query
 
 
 def _show_summary(app, result) -> None:
@@ -376,7 +365,6 @@ def _show_result(app, result) -> None:
         usage += f", ${result.usage['cost']:.4f}"
     app.err_console.print(f"[dim]{usage}[/dim]")
     if result.query:
-        _switch_language(app, result.language)
         app.pending_input = runnable_query(result)
         shown = False
         if result.valid and result.frames is not None:
@@ -416,11 +404,13 @@ def _make_agent(app, provider, assistant, language, strategy, **options):
     return make_agent(
         app._nl, provider, assistant, language, strategy,
         engine_name=app.settings.engine_name, loaded=app.loaded_relations,
-        **_without_left_out(app), **options,
+        ontologies=app.loaded_ontologies,
+        ontology_descriptions=app.ontology_descriptions,
+        **without_left_out(app), **options,
     )
 
 
-def _without_left_out(app) -> dict:
+def without_left_out(app) -> dict:
     """
     Return the guidance and the examples of the assistant on an engine
     leaving out predicates (``left_out_predicates``): the engine's, told
@@ -463,7 +453,7 @@ def _rows_text(block) -> str:
     )
 
 
-def _run_outcome(app) -> str:
+def run_outcome(app) -> str:
     """
     Return what the last query that ran gave: its error, or its rows, and
     the notes it gave, such as a predicate that has no facts or rules.
@@ -488,7 +478,7 @@ def _attempt_outcome(result) -> str:
     return ""
 
 
-def _previous(app):
+def previous_attempt(app):
     """
     Return the :class:`~.llm.agent.Previous` to refine, or None: the last
     query that ran, if one ran since the assistant's last answer (it may
@@ -501,7 +491,7 @@ def _previous(app):
     asked = state.last_run[0] if state.last_run else ""
     ran = app.last_query
     if ran is not None and ran is not state.last_ran:
-        return Previous(asked, ran[0], _run_outcome(app))
+        return Previous(asked, ran[0], run_outcome(app))
     if state.last_run and state.last_run[1].query:
         result = state.last_run[1]
         return Previous(asked, result.query, _attempt_outcome(result))
@@ -514,7 +504,7 @@ def _run_request(app, request, language, strategy) -> None:
     *language* and with the *strategy* the command gives; with ``--refine``
     it changes the last query for the question, if there is one.
     """
-    previous = _previous(app) if request.refine else None
+    previous = previous_attempt(app) if request.refine else None
     if request.refine and previous is None:
         app.failed = True
         app.console.print(
@@ -537,7 +527,7 @@ def _run_assistant(
 
     *language*, *strategy* and *steps* (the most steps of the ReAct
     agent) override those of the session and of the configuration when
-    given. With a *previous* attempt (see :func:`_previous`), the agent
+    given. With a *previous* attempt (see :func:`previous_attempt`), the agent
     changes its query, and what happened to it, for the question instead of
     starting afresh.
     """
@@ -598,19 +588,18 @@ def _run_assistant(
     state.last_run = (question, result, provider, agent.strategy)
     state.last_ran = app.last_query
     feedback = state.feedback(_say(app))
-    if feedback:
-        answer = feedback.share(
-            question, result, provider, agent.strategy,
-            app.settings.engine_name,
+    answer = feedback and feedback.share(
+        question, result, provider, agent.strategy,
+        app.settings.engine_name,
+    )
+    state.last_answer = {
+        "id": answer, "query": result.query, "ran": app.last_query,
+    }
+    if answer:
+        app.err_console.print(
+            f"[dim]Shared as {answer}: rate it with .rate good|bad|"
+            "unsure \\[comment], correct it with .refine.[/dim]"
         )
-        state.last_answer = {
-            "id": answer, "query": result.query, "ran": app.last_query,
-        }
-        if answer:
-            app.err_console.print(
-                f"[dim]Shared as {answer}: rate it with .rate good|bad|"
-                "unsure \\[comment], correct it with .refine.[/dim]"
-            )
 
 
 @command(
@@ -631,14 +620,13 @@ def cmd_explain(app, arg: str) -> None:
         return
     if not _llm_available(app):
         return
-    program, squall = app.last_query
+    (program,) = app.last_query
     state = app.assistant
     try:
         config = state.config()
         provider = state.provider_config()
         agent = _make_agent(
-            app, provider, config.assistant,
-            "squall" if squall else "datalog", state.strategy,
+            app, provider, config.assistant, "datalog", state.strategy,
             client=state.client,
         )
         english = call_interruptibly(
@@ -715,6 +703,15 @@ def cmd_llm(app, arg: str) -> None:
     from neurolang_apps.utils.llm import LLMConfigError
     value = value.strip()
     state = app.assistant
+    if action in ("provider", "reload") and confined_roots() is not None:
+        # On a server the assistant is the user's (their account, or the
+        # key the page gives), not one of the server's own configuration.
+        app.failed = True
+        app.console.print(
+            "[yellow]On this server the assistant is set in the page's "
+            "assistant settings, not with .llm provider or reload[/yellow]"
+        )
+        return
     try:
         if action == "provider" and value:
             state.config().provider(value)
@@ -761,7 +758,9 @@ assistant. Turn it on in the LLM configuration (llm.yaml):
 
 or with the environment variable NEUROLANG_LLM_FEEDBACK_URL.
 
-  .rate good|bad|unsure [COMMENT]     rate the last answer
+  .rate good|bad|unsure [COMMENT]     rate the last answer (with sharing
+                                      off, kept in ratings.jsonl beside
+                                      llm.yaml)
   .rate ID good|bad|unsure [COMMENT]  rate the answer ID
   .refine                             put the last answer's query in the
                                       prompt: edit it and run it
@@ -777,8 +776,9 @@ RATE_USAGE = ".rate [ID] good|bad|unsure [COMMENT]"
 REFINE_USAGE = ".refine [submit [COMMENT]]"
 
 
-def _feedback_or_explain(app):
-    """Return the feedback client, or say how to turn sharing on."""
+def _feedback_or_explain(app, explain=True):
+    """Return the feedback client, or say how to turn sharing on (unless
+    not *explain*)."""
     from neurolang_apps.utils.llm import LLMConfigError
     try:
         feedback = app.assistant.feedback(_say(app))
@@ -790,24 +790,56 @@ def _feedback_or_explain(app):
             "LLM configuration or NEUROLANG_LLM_FEEDBACK_URL (.help "
             "feedback)."
         )
-    if feedback is None:
+    if feedback is None and explain:
         app.failed = True
         app.console.print(message, style="yellow", markup=False)
     return feedback
 
 
+def _last_answer(app):
+    """Return the last answer, or say there is none."""
+    answer = app.assistant.last_answer
+    if not answer:
+        app.failed = True
+        app.console.print(
+            "No answer to rate: ask a question with .ask or .llm first.",
+            style="yellow", markup=False,
+        )
+    return answer
+
+
 def _last_answer_id(app):
     """Return the id of the last shared answer, or say there is none."""
-    answer = app.assistant.last_answer
-    if answer and answer["id"]:
-        return answer["id"]
-    app.failed = True
+    answer = _last_answer(app)
+    if answer and not answer["id"]:
+        app.failed = True
+        app.console.print(
+            "The last answer was not shared.", style="yellow", markup=False
+        )
+    return answer and answer["id"]
+
+
+def _keep_rating(app, verdict, comment):
+    """Append the rating of the last answer to the ratings file, as a
+    line of JSON, and say where."""
+    from neurolang_apps.utils.llm.config import ratings_path
+
+    answer = _last_answer(app)
+    if not answer:
+        return
+    path = ratings_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    record = {
+        "id": answer["id"], "question": app.assistant.last_run[0],
+        "query": answer["query"], "verdict": verdict, "comment": comment,
+        "time": datetime.now().astimezone().isoformat(timespec="seconds"),
+    }
+    with path.open("a", encoding="utf-8") as ratings:
+        ratings.write(json.dumps(record) + "\n")
     app.console.print(
-        "The last answer was not shared." if answer else
-        "No answer to rate: ask a question with .ask or .llm first.",
-        style="yellow", markup=False,
+        f"Thank you: the answer is rated {verdict}, in {path}.",
+        markup=False,
     )
-    return None
 
 
 def _post_rating(app, feedback, answer_id, verdict, comment, *corrected):
@@ -835,13 +867,15 @@ def cmd_rate(app, arg: str) -> None:
         app.failed = True
         app.console.print(f"[yellow]Usage: {escape(RATE_USAGE)}[/yellow]")
         return
-    feedback = _feedback_or_explain(app)
+    feedback = _feedback_or_explain(app, explain=answer_id is not None)
+    verdict = VERDICTS[words[0].lower()]
+    comment = words[1] if len(words) > 1 else ""
+    if feedback is None and answer_id is None:
+        _keep_rating(app, verdict, comment)
+        return
     answer_id = feedback and (answer_id or _last_answer_id(app))
     if answer_id:
-        comment = words[1] if len(words) > 1 else ""
-        _post_rating(
-            app, feedback, answer_id, VERDICTS[words[0].lower()], comment
-        )
+        _post_rating(app, feedback, answer_id, verdict, comment)
 
 
 @command(
@@ -860,18 +894,23 @@ def cmd_refine(app, arg: str) -> None:
         app.failed = True
         app.console.print(f"[yellow]Usage: {escape(REFINE_USAGE)}[/yellow]")
         return
+    if not action:
+        answer = _last_answer(app)
+        if answer:
+            app.pending_input = answer["query"]
+            app.console.print(
+                "The query is in the prompt: correct it and run it with "
+                "Enter" + (
+                    ", then share it with .refine submit [comment]."
+                    if _feedback_or_explain(app, explain=False) else "."
+                ), markup=False,
+            )
+        return
     feedback = _feedback_or_explain(app)
     answer_id = feedback and _last_answer_id(app)
     if not answer_id:
         return
     answer = app.assistant.last_answer
-    if not action:
-        app.pending_input = answer["query"]
-        app.console.print(
-            "The query is in the prompt: correct it, run it with Enter, "
-            "then share it with .refine submit [comment].", markup=False,
-        )
-        return
     if app.last_query is answer["ran"] or (
         app.last_query[0].split() == answer["query"].split()
     ):
@@ -882,8 +921,8 @@ def cmd_refine(app, arg: str) -> None:
         )
         return
     from neurolang_apps.utils.llm.validation import check_query, run_preview
-    program, squall = app.last_query
-    language = "squall" if squall else "datalog"
+    (program,) = app.last_query
+    language = "datalog"
     check = check_query(app._nl, program, language)
     if not check.ok:
         app.failed = True

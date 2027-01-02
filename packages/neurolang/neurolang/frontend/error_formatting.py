@@ -1,7 +1,7 @@
 """
 Error formatting and reporting for NeuroLang frontend.
 
-Provides readable error messages for Datalog and SQUALL parse and semantic
+Provides readable error messages for Datalog parse and semantic
 errors, with source context, location pointers and actionable suggestions.
 """
 
@@ -19,12 +19,11 @@ from lark.exceptions import (
 )
 
 from nl_expr.exceptions import (
+    LostPredicateError,
     NeuroLangException,
-    SquallSemanticError,
     SymbolNotFoundError,
     WrongArgumentsInPredicateError,
 )
-from .datalog.squall_syntax_lark import compiled_grammar as _squall_grammar
 from .datalog.standard_syntax import compiled_grammar as _datalog_grammar
 
 # ── Terminal colour support ────────────────────────────────────────────────
@@ -142,16 +141,16 @@ _HINTS = {
          "    instead of 'SELECT x FROM predicate'."),
         (re.compile(r"\bwhere\b", re.IGNORECASE),
          "In Datalog, conditions go in the rule body separated by commas, "
-         "not\n    with WHERE. Example: ans(x) :- R(x), (x > 0)"),
+         "not\n    with WHERE. Example: ans(x) :- R(x), x > 0"),
         (re.compile(r"\bnot\b", re.IGNORECASE),
          "Use '~' for negation in Datalog, not 'not'.\n"
          "    Correct: ans(x) :- R(x), ~S(x)"),
-    ),
-    "SQUALL": tuple(
-        (re.compile(rf"\b{word}\b", re.IGNORECASE),
-         f"Use 'obtain' instead of '{word}' in SQUALL.\n"
-         "    Correct: obtain every X that ...")
-        for word in ("select", "get", "find")
+        (re.compile(
+            r"(?:~|(?<!:)//)[^()\[\]]*(?:==|!=|<|>)"
+            r"|(?:==|!=|<|>)[^()\[\]]*(?<!:)//"
+        ),
+         "A comparison after '~', or on a side of the '//' of a rule, goes "
+         "in\n    parentheses. Correct: ans(x) :- R(x), ~(x > 0)"),
     ),
 }
 
@@ -186,11 +185,34 @@ _MAX_EXPECTED = 8
 
 _QUOTED_WORD = re.compile(r"'\w+'")
 
-_GRAMMARS = {"Datalog": _datalog_grammar, "SQUALL": _squall_grammar}
+_GRAMMARS = {"Datalog": _datalog_grammar}
+
+# What to call the terminals of the Datalog grammar that are not one text
+_TERMINAL_WORDS = {
+    "$END": "the end of the program",
+    "CHOICE_OP": "'^'",
+    "CMD_IDENTIFIER": "a name",
+    "COMPARISON_OPERATOR": "a comparison operator",
+    "EXISTS_WORD": "'exists'",
+    "FALSE": "'False'",
+    "FLOAT": "a number",
+    "IDENTIFIER_REGEXP": "a name",
+    "IMPLICATION": "':-'",
+    "INT": "a number",
+    "IRI": "an IRI",
+    "OR_SYMBOL": "'|'",
+    "RIGHT_IMPLICATION": "'-:'",
+    "SUCC_INNER": "a formula",
+    "TEXT": "a text",
+    "TRUE": "'True'",
+    "TUPLE_LPAR": "'('",  # written by the parser, never by the user
+}
 
 
-def _describe_terminal(grammar, name: str) -> str:
-    """Return the literal text of terminal *name*, or *name* itself."""
+def describe_terminal(grammar, name: str) -> str:
+    """Return *name* in words, or its literal text, or *name* itself."""
+    if name in _TERMINAL_WORDS:
+        return _TERMINAL_WORDS[name]
     try:
         pattern = grammar.get_terminal(name).pattern
     except KeyError:
@@ -201,10 +223,10 @@ def _describe_terminal(grammar, name: str) -> str:
 def _format_expected(ctx: _Context, names: Iterable[str]) -> str:
     """Render a capped, de-duplicated list of expected terminals."""
     grammar = _GRAMMARS.get(ctx.language, _datalog_grammar)()
-    # Quoted keywords first: they are the most readable alternatives.
+    # Words, then quoted keywords: they are the most readable alternatives.
     shown = sorted(
-        {_describe_terminal(grammar, n) for n in names},
-        key=lambda e: (not _QUOTED_WORD.fullmatch(e), e),
+        {describe_terminal(grammar, n) for n in names},
+        key=lambda e: (e.startswith("'"), not _QUOTED_WORD.fullmatch(e), e),
     )
     if len(shown) > _MAX_EXPECTED:
         shown = shown[:_MAX_EXPECTED] + ["…"]
@@ -213,11 +235,46 @@ def _format_expected(ctx: _Context, names: Iterable[str]) -> str:
 
 def _lark_error_details(exc: UnexpectedInput) -> tuple:
     """Return (kind, found text, expected terminal names) of a Lark error."""
+    # "accepts", which only an error of the parser has, leaves out what
+    # another context takes
+    expected = getattr(exc, "accepts", None) or getattr(exc, "expected", None)
     if isinstance(exc, UnexpectedToken) and exc.token.type != "$END":
-        return "unexpected token", repr(str(exc.token)), exc.expected
+        # TUPLE_LPAR stands for the "(" of the program
+        found = "(" if exc.token.type == "TUPLE_LPAR" else str(exc.token)
+        if exc.token.type == "SUCC_INNER":  # the longest match, not a word
+            found = re.match(r"\w+|.", found)[0]
+        return "unexpected token", repr(found), expected
     if isinstance(exc, UnexpectedCharacters):
         return "unexpected character", repr(exc.char), exc.allowed
-    return "unexpected end of input", None, getattr(exc, "expected", None)
+    return "unexpected end of input", None, expected
+
+
+def lark_error_message(exc: UnexpectedInput) -> str:
+    """Return a Lark parse error in one line, without its source."""
+    kind, found, expected = _lark_error_details(exc)
+    message = " ".join(filter(None, (kind.capitalize(), found)))
+    message += f" at line {exc.line}, column {exc.column}."
+    if expected:
+        ctx = _Context([], "Datalog", (), _plain)
+        message += f" Expected: {_format_expected(ctx, expected)}"
+    tip = _reserved_word_tip(exc)
+    return f"{message}\n{tip}" if tip else message
+
+
+def _reserved_word_tip(exc: UnexpectedInput) -> Optional[str]:
+    """Return the tip for a reserved word used as a name at *exc*, if any."""
+    kind, _, expected = _lark_error_details(exc)
+    if kind != "unexpected token":
+        return None
+    word = str(exc.token)
+    if word == ")" and "SUCH_THAT_WORD" in expected:
+        return "exists is a reserved word, written exists(x; p(x))"
+    if (
+        exc.token.type == "SUCC_INNER"  # the x of "3x", no word of the grammar
+        or "CMD_IDENTIFIER" not in expected or not word.isidentifier()
+    ):
+        return None
+    return f"{word} is a reserved word, not a name for a predicate or variable"
 
 
 def _format_lark_error(exc: UnexpectedInput, ctx: _Context) -> str:
@@ -234,6 +291,7 @@ def _format_lark_error(exc: UnexpectedInput, ctx: _Context) -> str:
         parts.append(ctx.label(
             "yellow", "Expected:", "one of " + _format_expected(ctx, expected)
         ))
+    parts += _tip_block(ctx, _reserved_word_tip(exc))
     return "\n".join(parts + _suggestions_block(ctx, line))
 
 
@@ -272,22 +330,6 @@ def _format_symbol_not_found(exc: SymbolNotFoundError, ctx: _Context) -> str:
     return "\n".join(parts)
 
 
-def _format_squall_semantic_error(
-    exc: SquallSemanticError, ctx: _Context
-) -> str:
-    """Format a SquallSemanticError with source context."""
-    context_lines = 1
-    if not ctx.source_lines and exc.source_line and exc.line:
-        # Only the offending line is known: show it alone.
-        padding = [""] * (exc.line - 1)
-        ctx = ctx._replace(source_lines=padding + [exc.source_line])
-        context_lines = 0
-    parts = [ctx.paint("bold", "SQUALL semantic error")]
-    parts += _location_block(ctx, exc.line, exc.column, context_lines)
-    parts.append(ctx.label("red", "Error:", exc.message))
-    return "\n".join(parts)
-
-
 def _format_neurolang_error(
     exc: NeuroLangException, ctx: _Context, title: Optional[str] = None
 ) -> str:
@@ -314,8 +356,11 @@ def _format_unexpected_error(exc: BaseException, ctx: _Context) -> str:
 #: Formatter of each exception type; the most specific class in the MRO
 #: of the exception wins.
 _FORMATTERS = {
-    SquallSemanticError: _format_squall_semantic_error,
     SymbolNotFoundError: _format_symbol_not_found,
+    LostPredicateError: partial(
+        _format_neurolang_error,
+        title="Internal error — NeuroLang lost a predicate",
+    ),
     WrongArgumentsInPredicateError: partial(
         _format_neurolang_error,
         title="Arity mismatch — wrong number of arguments",
@@ -356,8 +401,8 @@ def format_error(
     source_lines : list, optional
         Pre-split source lines. If not provided, derived from source_text.
     language : str
-        "Datalog" or "SQUALL": the parser that produced the error. Used
-        in error headers and to select the syntax hints.
+        "Datalog": the parser that produced the error. Used in error
+        headers and to select the syntax hints.
     known_symbols : iterable of str
         Symbol names defined in the engine, used for "Did you mean"
         suggestions on undefined symbols.
@@ -404,7 +449,7 @@ def print_formatted_error(
     source_lines : list, optional
         Pre-split source lines.
     language : str
-        "Datalog" or "SQUALL", see :func:`format_error`.
+        "Datalog", see :func:`format_error`.
     known_symbols : iterable of str
         Symbol names defined in the engine, see :func:`format_error`.
     file : file-like, optional

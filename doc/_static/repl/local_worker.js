@@ -1,10 +1,9 @@
-// The worker of the page when NeuroLang runs in the Python of this machine
-// (neurolang-repl-serve --local, whose bundle.json says "backend": "local").
-// It takes the messages of the page as worker.js does, and has the server
-// answer them (neurolang_apps.utils.tui.local_backend): the engine is built
-// there, from its data directory, rather than in this tab with Pyodide. What
-// the server tells while it works (the steps of a build, of the assistant)
-// comes as events.
+// The worker of the page: NeuroLang runs in the Python of this machine
+// (neurolang-repl-serve, whose bundle.json says "backend": "local"). It takes
+// the messages of the page and has the server answer them
+// (neurolang_apps.utils.tui.local_backend): the engine is built there, from
+// its data directory. What the server tells while it works (the steps of a
+// build, of the assistant) comes as events.
 
 const API = "/api/";
 // The session of the page's tab, on a server that keeps one per tab.

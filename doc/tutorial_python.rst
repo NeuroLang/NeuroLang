@@ -7,7 +7,7 @@ The rest of this documentation types queries into the REPL (:doc:`repl`).
 The same engine is a Python object, for scripts and notebooks, for data
 that is not in an engine, and for functions of your own. This page shows how,
 in this order: an engine of the registry, Datalog text, your own relations
-and probabilistic choices, SQUALL text, the syntax embedded in Python, and
+and probabilistic choices, the syntax embedded in Python, and
 what the REPL's dot-commands do in Python.
 
 The examples with a ``>>>`` prompt run on small relations they build, and
@@ -144,6 +144,19 @@ does:
     >>> 0 < low < 2 / 3 < high < 1
     True
 
+The ``"subsample"`` scheme keeps ``size`` studies of each replicate, the
+permutation null of a set of that many studies.  Declared without a size, it
+is a template, and the size is written in the query:
+
+    >>> _ = nl.add_resampling(
+    ...     "perm_studies", choice="selected_study", n=200, scheme="subsample"
+    ... )
+    >>> result = nl.execute_datalog_program(
+    ...     "ans(b, p) :- RESAMPLE[perm_studies, 2](p_a(p)) = b"
+    ... )
+    >>> sorted({round(float(p), 6) for _, p in result.as_pandas_dataframe().itertuples(index=False)})
+    [0.5, 1.0]
+
 ``add_probabilistic_facts_from_tuples`` and
 ``add_probabilistic_choice_from_tuples`` add probabilistic facts and choices
 with probabilities of their own, the first column holding the probability.
@@ -178,292 +191,6 @@ that page then run on any frontend:
     )
 
 
-.. _part-9-appendix-a:
-
-SQUALL from Python
-------------------
-
-All of the SQUALL syntax of :doc:`tutorial_squall` can be executed from
-Python, as the text of ``execute_squall_program``.  The general workflow is:
-
-1. Create a ``NeurolangPDL`` engine.
-2. Register EDB facts with ``add_tuple_set``.
-3. Execute a SQUALL program string with ``execute_squall_program``.
-4. Inspect results via the direct return from ``obtain`` queries or with
-   ``solve_all()``.
-
-Registering facts and running a simple rule
-...........................................
-
-    >>> nl = NeurolangPDL()
-    >>> _ = nl.add_tuple_set(
-    ...     [("alice",), ("bob",), ("carol",)], name="person"
-    ... )
-    >>> _ = nl.add_tuple_set(
-    ...     [("alice",), ("carol",)], name="plays"
-    ... )
-    >>> nl.execute_squall_program(
-    ...     "define as Active every person that plays."
-    ... )
-    >>> sorted(
-    ...     nl.solve_all()["active"].as_pandas_dataframe().iloc[:, 0].tolist()
-    ... )
-    ['alice', 'carol']
-
-
-Querying with ``obtain`` (direct return)
-........................................
-
-    >>> result = nl.execute_squall_program(
-    ...     "obtain every person that plays."
-    ... )
-    >>> sorted(result.as_pandas_dataframe().iloc[:, 0].tolist())
-    ['alice', 'carol']
-
-
-Multiple rules and an obtain clause in one program
-..................................................
-
-    >>> result = nl.execute_squall_program(
-    ...     "define as Player every person that plays. "
-    ...     "define as Runner every person that runs. "
-    ...     "obtain every Player."
-    ... )
-    >>> sorted(result.as_pandas_dataframe().iloc[:, 0].tolist())
-    ['alice', 'carol']
-
-
-Transitive verbs and binary predicates
-......................................
-
-    >>> nl = NeurolangPDL()
-    >>> _ = nl.add_tuple_set([("alice",), ("bob",)], name="person")
-    >>> _ = nl.add_tuple_set([("jazz",)], name="genre")
-    >>> _ = nl.add_tuple_set([("alice", "jazz")], name="sings")
-    >>> nl.execute_squall_program(
-    ...     "define as Performer every person that sings a Genre."
-    ... )
-    >>> sorted(nl.solve_all()["performer"].as_pandas_dataframe().iloc[:, 0].tolist())
-    ['alice']
-
-
-Quantifiers: every, a, no
-.........................
-
-**Every**
-
-    >>> nl = NeurolangPDL()
-    >>> _ = nl.add_tuple_set([("alice",), ("bob",)], name="person")
-    >>> _ = nl.add_tuple_set([("alice",)], name="plays")
-    >>> nl.execute_squall_program("define as Active every person that plays.")
-    >>> sorted(nl.solve_all()["active"].as_pandas_dataframe().iloc[:, 0].tolist())
-    ['alice']
-
-**A / an / some**
-
-    >>> nl = NeurolangPDL()
-    >>> _ = nl.add_tuple_set([("a",), ("b",), ("c",)], name="item")
-    >>> _ = nl.add_tuple_set([("a", 1), ("b", 2)], name="item_count")
-    >>> result = nl.execute_squall_program(
-    ...     "obtain every item ?i that has an item_count ?c."
-    ... )
-    >>> sorted(result.as_pandas_dataframe().iloc[:, 0].tolist())
-    ['a', 'b']
-
-**No**
-
-    >>> nl = NeurolangPDL()
-    >>> _ = nl.add_tuple_set([("a",), ("b",), ("c",)], name="item")
-    >>> _ = nl.add_tuple_set([("a", 1), ("b", 2)], name="item_count")
-    >>> result = nl.execute_squall_program(
-    ...     "obtain every item ?i that has no item_count ?c."
-    ... )
-    >>> sorted(result.as_pandas_dataframe().iloc[:, 0].tolist())
-    ['c']
-
-
-Relative clauses and negation
-.............................
-
-    >>> nl = NeurolangPDL()
-    >>> _ = nl.add_tuple_set([("alice",), ("bob",)], name="person")
-    >>> _ = nl.add_tuple_set([("alice",)], name="plays")
-    >>> nl.execute_squall_program(
-    ...     "define as NotPlaying every person that does not plays."
-    ... )
-    >>> sorted(nl.solve_all()["notplaying"].as_pandas_dataframe().iloc[:, 0].tolist())
-    ['bob']
-
-
-Tuple (multi-dimensional) subjects
-..................................
-
-    >>> nl = NeurolangPDL()
-    >>> _ = nl.add_tuple_set(
-    ...     [("v1", 0, 0, 1), ("v2", 1, 2, 3)], name="voxel"
-    ... )
-    >>> nl.execute_squall_program(
-    ...     "define as active every voxel (?v; ?x; ?y; ?z)."
-    ... )
-    >>> solution = nl.solve_all()
-    >>> sorted(solution["active"].as_pandas_dataframe().apply(tuple, axis=1).tolist())
-    [('v1', 0, 0, 1), ('v2', 1, 2, 3)]
-
-Anonymous wildcard ``_``::
-
-    >>> nl = NeurolangPDL()
-    >>> _ = nl.add_tuple_set(
-    ...     [(10, 20, 30, "s1"), (11, 21, 31, "s2")], name="peak_reported"
-    ... )
-    >>> nl.execute_squall_program(
-    ...     "define as Activation every Peak_reported (?i; ?j; ?k; _)."
-    ... )
-    >>> solution = nl.solve_all()
-    >>> sorted(solution["activation"].as_pandas_dataframe().apply(tuple, axis=1).tolist())
-    [(10, 20, 30), (11, 21, 31)]
-
-
-Compound quantifiers and anaphora
-.................................
-
-    >>> nl = NeurolangPDL()
-    >>> _ = nl.add_tuple_set([("A",), ("B",)], name="region")
-    >>> _ = nl.add_tuple_set([("x",), ("y",)], name="term")
-    >>> _ = nl.add_tuple_set([("s1",), ("s2",), ("s3",)], name="selected_study")
-    >>> _ = nl.add_tuple_set([("s1", "A"), ("s2", "A"), ("s3", "B")], name="activates")
-    >>> _ = nl.add_tuple_set([("s1", "x"), ("s2", "y"), ("s3", "x")], name="mentions")
-    >>> nl.execute_squall_program(
-    ...     "define as Cooccurrence "
-    ...     "for every Region and for every Term "
-    ...     "where a Selected_study activates the Region and mentions the Term."
-    ... )
-    >>> sorted(
-    ...     nl.solve_all()["cooccurrence"]
-    ...     .as_pandas_dataframe().apply(tuple, axis=1).tolist()
-    ... )
-    [('A', 'x'), ('A', 'y'), ('B', 'x')]
-
-
-Probabilistic n-ary rules
-.........................
-
-    >>> nl = NeurolangPDL()
-    >>> _ = nl.add_tuple_set([("A",), ("B",)], name="region")
-    >>> _ = nl.add_tuple_set([("x",), ("y",)], name="term")
-    >>> _ = nl.add_tuple_set([("s1",), ("s2",), ("s3",), ("s4",)], name="study")
-    >>> _ = nl.add_tuple_set(
-    ...     [("s1", "A"), ("s2", "A"), ("s3", "B")], name="activates"
-    ... )
-    >>> _ = nl.add_tuple_set(
-    ...     [("s1", "x"), ("s2", "y"), ("s3", "x")], name="mentions"
-    ... )
-    >>> result = nl.execute_squall_program(
-    ...     "define as Selected_study as an equiprobable choice over every Study. "
-    ...     "define as Cooccurrence "
-    ...     "for every Region and for every Term "
-    ...     "where a Selected_study activates the Region and mentions the Term. "
-    ...     "define as Joint_prob with inferred probability "
-    ...     "every Cooccurrence (?r; ?t). "
-    ...     "obtain every Joint_prob (?r; ?t; ?p) as P."
-    ... )
-    >>> df = result.as_pandas_dataframe()
-    >>> df.columns = ["r", "t", "p"]
-    >>> sorted(df.itertuples(index=False, name=None))
-    [('A', 'x', 0.25), ('A', 'y', 0.25), ('B', 'x', 0.25)]
-
-Each region–term pair co-occurs in exactly one of the four equiprobable
-studies, hence the probability 1/4.
-
-
-Probabilistic choice (SQUALL)
-.............................
-
-An equiprobable choice can be defined directly in SQUALL, avoiding the
-need for ``add_uniform_probabilistic_choice_over_set`` in Python:
-
-    >>> from neurolang.expressions import Symbol
-    >>>
-    >>> nl = NeurolangPDL()
-    >>> _ = nl.add_tuple_set([("s1",), ("s2",), ("s3",)], name="study")
-    >>> nl.execute_squall_program(
-    ...     "define as Selected_study "
-    ...     "as an equiprobable choice over every Study."
-    ... )
-    >>> sym = Symbol("selected_study")
-    >>> sym in nl.program_ir.pchoice_pred_symbs
-    True
-
-
-Filtering with comparisons
-..........................
-
-    >>> nl = NeurolangPDL()
-    >>> _ = nl.add_tuple_set(
-    ...     [("a",), ("b",), ("c",), ("d",)], name="item"
-    ... )
-    >>> _ = nl.add_tuple_set(
-    ...     [("a", 0), ("a", 1), ("b", 2), ("c", 3)], name="item_count"
-    ... )
-    >>> nl.execute_squall_program(
-    ...     "define as Large every Item "
-    ...     "that has an item_count greater equal than 2."
-    ... )
-    >>> sorted(nl.solve_all()["large"].as_pandas_dataframe().iloc[:, 0].tolist())
-    ['b', 'c']
-
-
-Aggregations
-............
-
-    >>> nl = NeurolangPDL()
-    >>> _ = nl.add_tuple_set(
-    ...     [("a",), ("b",), ("c",), ("d",)], name="item"
-    ... )
-    >>> _ = nl.add_tuple_set(
-    ...     [("a", 0), ("a", 1), ("b", 2), ("c", 3)], name="item_count"
-    ... )
-    >>> _ = nl.add_tuple_set([(i,) for i in range(5)], name="quantity")
-    >>> nl.execute_squall_program(
-    ...     "define as max_items for every Item ?i ;"
-    ...     " where every Max of the Quantity where ?i item_count per ?i."
-    ... )
-    >>> solution = nl.solve_all()
-    >>> sorted(
-    ...     solution["max_items"].as_pandas_dataframe()
-    ...     .apply(tuple, axis=1).tolist()
-    ... )
-    [('a', 1), ('b', 2), ('c', 3)]
-
-
-Boolean connectives
-...................
-
-**Conjunction (and)**
-
-    >>> nl = NeurolangPDL()
-    >>> _ = nl.add_tuple_set([("alice",), ("bob",), ("carol",)], name="person")
-    >>> _ = nl.add_tuple_set([("alice",), ("carol",)], name="plays")
-    >>> _ = nl.add_tuple_set([("alice",), ("bob",)], name="runs")
-    >>> nl.execute_squall_program(
-    ...     "define as Player every person that plays. "
-    ...     "define as PlayAndRun every Player that runs."
-    ... )
-    >>> sorted(nl.solve_all()["playandrun"].as_pandas_dataframe().iloc[:, 0].tolist())
-    ['alice']
-
-**Disjunction (or)**
-
-    >>> nl = NeurolangPDL()
-    >>> _ = nl.add_tuple_set([("alice",), ("bob",), ("carol",)], name="person")
-    >>> _ = nl.add_tuple_set([("alice",)], name="plays")
-    >>> _ = nl.add_tuple_set([("bob",)], name="runs")
-    >>> nl.execute_squall_program(
-    ...     "define as PlayOrRun every person that plays or runs."
-    ... )
-    >>> sorted(nl.solve_all()["playorrun"].as_pandas_dataframe().iloc[:, 0].tolist())
-    ['alice', 'bob']
-
-
 The syntax embedded in Python
 -----------------------------
 
@@ -492,20 +219,14 @@ and queried:
 
     >>> with nl.environment as e:
     ...     res = nl.query((e.x, e.y), e.reachable(e.x, e.y))
-    >>> print(res)
-       x  y
-    0  0  1
-    1  0  2
-    2  0  3
-    3  1  2
-    4  1  3
-    5  2  3
+    >>> sorted(res.as_pandas_dataframe().itertuples(index=False, name=None))
+    [(0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)]
 
 ``&`` is a conjunction, ``|`` a disjunction and ``~`` a negation, as in the
 text syntax; ``with nl.scope as e:`` writes rules that are forgotten at the
 end of the block.
 
-``nl.expect(f, event, result)`` is the ``EXPECT[f | event] = result`` of the
+``nl.expect(f, event, result)`` is the ``EXPECT[f; event] = result`` of the
 text syntax (:doc:`tutorial_datalog`, 5.5), a conjunct of a rule's body, with
 ``known=`` for ``//`` and ``normalised=True`` for ``EXPECT_NORM``. The head
 of the rule is the one you write:
@@ -522,7 +243,7 @@ of the rule is the one you write:
 
 In the same way ``nl.prob(event, result)`` is ``PROB[event] = result``
 (``known=`` for ``//``), ``nl.prob_count(x, ">=", k, event, result)`` is
-``PROB[COUNT(x) >= k | event] = result`` and ``nl.rel_risk(event, given,
+``PROB[COUNT(x; event) >= k] = result`` and ``nl.rel_risk(event, given,
 result)`` is ``REL_RISK[event // given] = result``; they build the nodes
 the parser builds from the text:
 
@@ -544,7 +265,10 @@ Functions of your own
 .....................
 
 A Python function added with ``add_symbol`` is a function of the language,
-or an aggregation when it takes an iterable:
+or an aggregation when it takes an iterable. The annotations of its
+parameters say which: ``inc(x: int)`` gives a value for each row, also in the
+head of a rule, and cannot be in ``AGGREGATE``. In a head, a function without
+them is an aggregation:
 
     >>> from typing import Iterable
     >>> nl = NeurolangDL()
@@ -579,10 +303,14 @@ quantified. Every person has a parent, even if the data does not name it,
     ...     _ = nl.add_constraint(e.person[e.x], e.parent[e.y, e.x])
     ...     e.has_parent[e.x] = e.person[e.x] & e.parent[e.y, e.x]
     ...     res = nl.query((e.x,), e.has_parent(e.x))
-    >>> print(res)
-           x
-    0    Pat
-    1  Chris
+    >>> sorted(res.as_pandas_dataframe()["x"])
+    ['Chris', 'Pat']
+
+The antecedent is read as the body of a rule: it may have comparisons,
+negations and ``exists``:
+``nl.add_constraint(e.age[e.x, e.y] & (e.y >= 18), e.adult[e.x])``.
+Constraints need ``NeurolangPDL``, and only have deterministic predicates: with
+a probabilistic one, write a rule.
 
 
 The REPL's commands in Python
@@ -612,5 +340,4 @@ The REPL's commands in Python
        (:doc:`performance`)
 
 The gallery's examples (:doc:`auto_examples/index`) are complete Python
-scripts: atlases, Neurosynth meta-analyses, SQUALL programs, text
-embeddings.
+scripts: atlases, Neurosynth meta-analyses, text embeddings.

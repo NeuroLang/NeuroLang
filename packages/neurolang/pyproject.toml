@@ -46,7 +46,7 @@ dependencies = [
 
 [project.optional-dependencies]
 # The applications: command line, terminal interface, engines, assistant.
-apps = ["neurolang-apps"]
+apps = ["neurolang-apps[tui]"]
 tui = ["neurolang-apps[tui]"]
 llm = ["neurolang-apps[llm]"]
 mcp = ["neurolang-apps[mcp]"]

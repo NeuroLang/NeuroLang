@@ -64,14 +64,11 @@ to a query is the probability that the query holds in a randomly sampled world.
 Besides independent facts, NeuroLang supports **probabilistic choices**: a
 set of mutually exclusive tuples, exactly one of which holds in each possible
 world.  The typical example is a uniform choice over studies
-(``add_uniform_probabilistic_choice_over_set`` in Python, or ``define as
-Selected_study as an equiprobable choice over every Study`` in SQUALL), which
+(``add_uniform_probabilistic_choice_over_set`` in Python), which
 turns "the fraction of studies satisfying a property" into a probability.
-Probabilistic queries are written with ``PROB[…] = p`` (or ``MARG[…] = p``)
-in text Datalog and ``with inferred probability`` in SQUALL; adding a
-condition with ``//`` (``given`` / ``conditioned to`` in SQUALL) yields a
-conditional probability.  See :doc:`tutorial_datalog` (Part 5) and
-:doc:`tutorial_squall` (Part 5) for worked examples.
+Probabilistic queries are written with ``PROB[…] = p`` (or ``MARG[…] = p``);
+adding a condition with ``//`` yields a conditional probability.  See
+:doc:`tutorial_datalog` (Part 5) for worked examples.
 
 To compute these probabilities, :class:`~neurolang.frontend.NeurolangPDL`
 tries its solvers in order: first exact **lifted inference**
@@ -399,32 +396,9 @@ init script, add a corresponding :mod:`init` module under
 example, and the ``destrieux`` engine entry for a purely YAML-driven
 example.
 
+
 Architecture
--------------
+------------
 
-NeuroLang is structured in three layers::
-
-   ┌─────────────────────────────────────────────────────────┐
-   │                    User / Python                        │
-   │     NeurolangDL  /  NeurolangPDL  frontend              │
-   │           (packages/neurolang: neurolang.frontend)      │
-   └───────────────────────┬─────────────────────────────────┘
-                           │  Datalog/probabilistic program
-                           ▼
-   ┌─────────────────────────────────────────────────────────┐
-   │          Intermediate Representation (IR)               │
-   │   Expressions, symbol table, type system                │
-   │   (packages/nl_expr: nl_expr.expressions, .logic)       │
-   └───────────────────────┬─────────────────────────────────┘
-                           │  Relational algebra plan
-                           ▼
-   ┌─────────────────────────────────────────────────────────┐
-   │                     Solver                              │
-   │   Chase algorithm, relational algebra, SDD/WMC          │
-   │   (packages/nl_core: nl_core.datalog, .probabilistic)   │
-   └─────────────────────────────────────────────────────────┘
-
-The **frontend** layer translates Python expressions into an internal IR. The
-**IR layer** performs type inference and expression normalisation. The
-**solver** executes the query using a chase-based fixpoint algorithm (for
-deterministic queries) or a weighted model counter (for probabilistic queries).
+How the packages fit together, and the path of a query through them, are in
+:doc:`architecture`.

@@ -178,18 +178,19 @@ def test_plan_columns_use_rule_variable_names(capsys):
     """
     Check that plan columns of fresh rule variables match the rule.
 
-    SQUALL rules have fresh variables, displayed s₀, s₁, … in the rule;
-    the plan columns that are those variables must be displayed the same.
+    Anonymous variables are fresh variables, displayed s₀, s₁, … in the
+    rule; the plan columns that are those variables must be displayed the
+    same.
     """
     nl = build_engine()
     nl.add_tuple_set([("a",), ("b",)], name="person")
     nl.add_tuple_set([("a", "b")], name="knows")
-    nl.execute_squall_program(
-        "obtain every Person that knows a Person.", show_ra=True
+    nl.execute_datalog_program(
+        "ans(x) :- person(x), knows(x, _), person(_).", show_ra=True
     )
     (header, plan), = rule_blocks(capsys.readouterr().out)
-    assert "knows(s₀, s₁)" in header
-    assert "knows(s₀, s₁)" in plan
+    assert "knows(x, s₀)" in header
+    assert "knows(x, s₀)" in plan
     assert "fresh_" not in plan
 
 
@@ -201,31 +202,33 @@ NEUROSYNTH_INIT = (
 )
 
 FORWARD_INFERENCE = (
-    "define as Label_reports with inferred probability every "
-    "Schaefer_label that labels a Voxel in 3D that a Selected_study "
-    "reports given the Selected_study mentions 'memory'. "
-    "obtain every Label_reports ."
+    "label_reports(l, PROB) :- "
+    "(schaefer_label(l) & labels(l, _, _, _) & reports(_, _, _, _) "
+    "& selected_study(s)) // (selected_study(s) & mentions(s, 'memory'))\n"
+    "ans(l, p) :- label_reports(l, p)"
 )
 
 
 def forward_inference_output(capsys, show_ra=True):
-    """Display the plans of a SQUALL forward inference query."""
+    """Display the plans of a forward inference query."""
     nl = build_neurosynth_like_engine()
     nl.execute_datalog_program(NEUROSYNTH_INIT)
-    nl.execute_squall_program(FORWARD_INFERENCE, show_ra=show_ra)
+    nl.execute_datalog_program(FORWARD_INFERENCE, show_ra=show_ra)
     return capsys.readouterr().out
 
 
 def test_fresh_plan_columns_do_not_collide_with_rule_variables(capsys):
     """Check that fresh columns are not shown with their fresh names, nor
     with those of the rule variables they are not."""
-    blocks = rule_blocks(forward_inference_output(capsys))
+    out = forward_inference_output(capsys)
+    blocks = rule_blocks(out)
+    conditional = out.split("── conditional query ")[1].split(" ──\n")[0]
     probabilistic = [
         (header, plan) for header, plan in blocks if "PROB" in header
     ]
     assert len(probabilistic) == 2
     for header, plan in probabilistic:
-        rule_vars = set(re.findall(r"s[₀-₉]+", header))
+        rule_vars = set(re.findall(r"s[₀-₉]+", conditional))
         assert rule_vars
         assert set(re.findall(r"s[₀-₉]+", plan)) <= rule_vars
         assert "fresh_" not in plan
@@ -380,24 +383,46 @@ def test_wmc_plans_are_lineage_plans(capsys):
     assert "person(x) ‹2 rows›" in out
 
 
-def test_probabilistic_stratum_is_solved_by_one_solver(capsys):
-    """
-    Check that all queries of a stratum show the solver solving them all.
-
-    As in the evaluation, a query the small dichotomy solver can solve
-    is solved, with the others of its stratum, by the first solver that
-    solves them all (here WMC).
-    """
-    program = (
-        KNOWING
-        + "picking(x, PROB) :- chosen(x), person(x).\n"
-        + "both(x, q, r) :- knowing(x, q), picking(x, r).\n"
-        + "ans(x, q, r) :- both(x, q, r)."
+def test_recursive_wmc_plan_keeps_the_recursive_predicates(capsys):
+    """The plan of a query on a recursive predicate, which the weighted
+    model counting solver grounds once, shows the predicate as an atom."""
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, "a", "b"), (0.6, "b", "c")], name="edge"
     )
-    out = show_ra_output(capsys, program, engine=knows_engine())
-    assert out.count("[solver: weighted model counting") == 2
-    assert "small dichotomy" not in out
-    res = knows_engine().execute_datalog_program(program)
+    out = show_ra_output(
+        capsys,
+        "path(x, y) :- edge(x, y).\n"
+        "path(x, y) :- edge(x, z), path(z, y).\n"
+        "ans(x, y, PROB(x, y)) :- path(x, y).",
+        engine=nl,
+    )
+    assert (
+        "[solver: weighted model counting (knowledge compilation)]" in out
+    )
+    assert "lineage plan" in out
+    assert out.endswith("path(x, y)\n")
+
+
+MIXED_SOLVERS = (
+    KNOWING
+    + "picking(x, PROB) :- chosen(x), person(x).\n"
+    + "both(x, q, r) :- knowing(x, q), picking(x, r).\n"
+    + "ans(x, q, r) :- both(x, q, r)."
+)
+
+
+def test_probabilistic_queries_show_the_solver_solving_each(capsys):
+    """
+    Check that each query of a stratum shows the solver solving it.
+
+    As in the evaluation, a query the small dichotomy solver can solve is
+    solved by it, whatever the others of its stratum need (here WMC).
+    """
+    out = show_ra_output(capsys, MIXED_SOLVERS, engine=knows_engine())
+    assert out.count("[solver: weighted model counting") == 1
+    assert out.count("[solver: small dichotomy theorem") == 1
+    res = knows_engine().execute_datalog_program(MIXED_SOLVERS)
     assert len(res) == 1
 
 
@@ -612,12 +637,12 @@ def test_conditional_query_header_shares_variable_names(capsys):
     out = forward_inference_output(capsys)
     header = out.split("── conditional query ")[1].split(" ──\n")[0]
     # the rules are those rewritten with magic sets for 'memory'
-    assert header.startswith("label_reports_0(s₀, p) = P(\n")
-    assert "  | mentions^fb_0(s₁, 'memory'), selected_study(s₁)\n)" in header
-    assert "schaefer_label^b_0(s₀)" in header
+    assert header.startswith("label_reports_0(l, p) = P(\n")
+    assert "  | mentions^fb_0(s, 'memory'), selected_study(s)\n)" in header
+    assert "magic_schaefer_label^b_0(l)" in header
     assert "── rule label_reports_0^cond_den(PROB()) :-\n" \
-        "    mentions^fb_0(s₁, 'memory'),\n" \
-        "    selected_study(s₁) ──\n" in out
+        "    mentions^fb_0(s, 'memory'),\n" \
+        "    selected_study(s) ──\n" in out
 
 
 ANALYZE = ShowRAOptions(analyze=True)
@@ -664,6 +689,16 @@ def test_analyze_probabilistic_rows_match_evaluation(program, capsys):
     ]
     assert final[-1].endswith(f"‹{expected} rows›")
     assert "σ[p > 0.0] ‹" in out
+
+
+def test_analyze_mixed_solvers_rows_match_evaluation(capsys):
+    """Check analyzing queries of different solvers evaluates them all."""
+    out = show_ra_output(
+        capsys, MIXED_SOLVERS, show_ra=ANALYZE, engine=knows_engine()
+    )
+    assert out.count("[solver: small dichotomy theorem") == 1
+    assert out.count("[solver: weighted model counting") == 1
+    assert out.endswith("‹1 row›\n")
 
 
 def test_analyze_conditional_parts_rows(capsys):

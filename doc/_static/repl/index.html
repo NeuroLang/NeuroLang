@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NeuroLang interactive query REPL, in your browser</title>
-<meta name="description" content="NeuroLang's interactive query REPL, neurolang-query -i, running entirely in your browser: Datalog and probabilistic logic programming over the Neurosynth and NeuroStore databases, with nothing to install.">
+<meta name="description" content="NeuroLang's interactive query REPL, neurolang-query -i, in your browser: Datalog and probabilistic logic programming over the Neurosynth and NeuroStore databases.">
 <meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <script>
@@ -17,7 +17,7 @@
   })();
 </script>
 <meta property="og:title" content="NeuroLang interactive query REPL, in your browser">
-<meta property="og:description" content="Datalog and probabilistic logic programming over the Neurosynth and NeuroStore databases, running entirely in your browser.">
+<meta property="og:description" content="Datalog and probabilistic logic programming over the Neurosynth and NeuroStore databases, in your browser.">
 <link rel="icon" href="../logo/favicon/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="../logo/favicon/favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="../logo/favicon/apple-touch-icon.png">
@@ -53,9 +53,9 @@
   select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237d8daa' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
   button { display: inline-flex; align-items: center; gap: .4rem; min-height: 2rem; background: var(--raised); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius); padding: .3rem .8rem;
     font: 500 .8125rem/1.2 var(--sans); cursor: pointer; transition: background-color .15s, border-color .15s, color .15s, transform .1s; }
-  button:hover:not(:disabled) { background: var(--hover); border-color: var(--border-strong); }
-  button:active:not(:disabled) { transform: translateY(1px); }
-  button:disabled, textarea:disabled, input:disabled, select:disabled { opacity: .5; cursor: not-allowed; }
+  button:hover:not(:disabled):not([aria-disabled=true]) { background: var(--hover); border-color: var(--border-strong); }
+  button:active:not(:disabled):not([aria-disabled=true]) { transform: translateY(1px); }
+  button:disabled, button[aria-disabled=true], textarea:disabled, input:disabled, select:disabled { opacity: .5; cursor: not-allowed; }
   button.primary, #ask-run:not(.ghost), #ask-run.ghost ~ .ask-foot #key { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
   button.primary:hover:not(:disabled), #ask-run:not(.ghost):hover:not(:disabled), #ask-run.ghost ~ .ask-foot #key:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
   button.outline { background: transparent; color: var(--accent); border-color: var(--accent); }
@@ -206,6 +206,15 @@
   .toolbar { display: flex; gap: .45rem; align-items: center; flex-wrap: wrap; }
   #run { min-height: 2.25rem; padding-inline: 1rem 1.15rem; }
   .toolbar .spacer { flex: 1; }
+  #endpoint-form { display: grid; gap: .5rem; margin-top: .6rem; padding: .65rem .75rem; background: var(--accent-soft); border-radius: var(--radius); }
+  #endpoint-form[hidden] { display: none; }
+  #endpoint-form label { display: grid; gap: .2rem; font-size: .8125rem; }
+  #endpoint-form label.check { display: flex; align-items: center; gap: .4rem; }
+  #endpoint-form button { justify-self: start; }
+  #endpoint-form p { margin: 0; }
+  #endpoint-recent { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: end; }
+  #endpoint-recent[hidden] { display: none; }
+  #endpoint-recent select { min-width: 0; width: 100%; }
   #decode-offer { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .6rem; padding: .6rem .8rem; border: 1px solid var(--accent); border-radius: 8px; background: var(--accent-soft); }
   #decode-offer[hidden] { display: none; }
   #decode-offer p { margin: 0; flex-basis: 100%; }
@@ -281,6 +290,10 @@
   .guide-list > li + li { border-top: 1px solid var(--border); }
   .guide-list > li { display: flex; flex-wrap: wrap; align-items: flex-start; }
   .guide-list > li.note { padding: .4rem .7rem; }
+  .guide-list.guide-group { max-height: none; overflow: visible; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: none; }
+  .guide-group-filter { display: block; width: calc(100% - 1.4rem); margin: .4rem .7rem; }
+  .guide-list > li > details { flex: 1 1 100%; }
+  .guide-list > li > details > summary { padding: .45rem .7rem; font-size: .8125rem; }
   .guide-list .guide-item { flex: 1 1 0; width: auto; min-width: 0; }
   .guide-item { all: unset; display: flex; justify-content: space-between; gap: .75rem; width: 100%; box-sizing: border-box; padding: .45rem .7rem; cursor: pointer; font: 12.5px/1.5 var(--mono); color: var(--text); white-space: pre-wrap; transition: background-color .12s; }
   .guide-item:hover, .guide-item:focus-visible { background: var(--hover); }
@@ -296,12 +309,10 @@
   .guide-doc .note { white-space: pre-wrap; }
   #guide-filter { width: 100%; margin-bottom: .45rem; }
 
-  /* The engine and the version. */
+  /* The engine. */
   #engine-details > summary { font-size: .8125rem; color: var(--muted); font-weight: 500; }
   #engine-details[open] { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; }
   #engine-details[open] > summary { margin-bottom: .1rem; }
-  #version { font-size: .8125rem; color: var(--muted); }
-  #version input { min-width: 0; flex: 1 1 9rem; }
   #banner { overflow: auto; max-height: 22rem; background: var(--term); border-radius: var(--radius); color: #e8eef9; } /* the engine's banner: its relations scroll */
   #banner > div { padding: .6rem .8rem; }
   #banner:empty { display: none; }
@@ -347,7 +358,7 @@
   #results.has { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; }
   #tabs { display: flex; gap: .2rem; border-bottom: 1px solid var(--border); }
   #tabs button { min-height: 2.25rem; margin-bottom: -1px; background: none; color: var(--muted); border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: .35rem .85rem; font-weight: 500; font-size: .875rem; }
-  #tabs button:hover { color: var(--text); background: none; }
+  #tabs button:hover:not(:disabled):not([aria-disabled=true]) { color: var(--text); background: none; }
   #results[data-tab=table] #tab-table, #results[data-tab=network] #tab-network, #results[data-tab=brain] #tab-brain, #results[data-tab=graph] #tab-graph { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
   #results:not([data-tab=table]) #table, #results:not([data-tab=network]) #network, #results:not([data-tab=brain]) #brain, #results:not([data-tab=graph]) #graph { display: none; }
   #table { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; }
@@ -514,13 +525,14 @@
     .menu-items, .rt-menu-items { position: static; } /* the others open in the flow, which has the room */
     .topbar-in { gap: .5rem .75rem; }
     .topbar { position: static; }
-    .topbar nav { margin-left: 0; width: 100%; gap: 1rem; }
+    .topbar nav { margin-left: 0; width: 100%; gap: .5rem 1rem; flex-wrap: wrap; } /* signed in, the links and the theme switch do not fit on one line */
     #theme { margin-left: auto; }
     #status { max-width: 100%; }
     input, select, textarea, .editor pre, .editor textarea, #question { font-size: 16px; }
     .card { padding: .85rem .8rem; border-radius: var(--radius); }
     #history { max-width: 9rem; }
     .rt-filter { flex-basis: 100%; }
+    #tabs button { padding-inline: .5rem; } /* Table, Network, Brain and Graph fit the card at 320 px */
     .empty { padding: 1.5rem .5rem 1.75rem; }
   }
   @media (hover: none), (pointer: coarse) { #run-help, #ask-help { display: none; } }
@@ -557,7 +569,7 @@
         </div>
         <button id="ask-run" class="ghost" disabled title="Add an API key to use the assistant">Ask</button>
         <div class="ask-foot">
-          <p id="ask-note" class="note">Asking needs your own API key from an AI provider. It stays in this tab: click <em>API key</em>.</p>
+          <p id="ask-note" class="note">Asking needs your own API key from an AI provider. It stays in this tab and goes to this server: click <em>API key</em>.</p>
           <select id="assistant-choice" hidden aria-label="AI assistant" title="The AI assistant that answers"></select>
           <button id="key" type="button" class="ghost" title="Your API key">API key</button>
           <button id="refine-run" type="button" class="ghost" hidden title="Change the last query for this question, keeping what the assistant and the engine said about it">Refine</button>
@@ -589,7 +601,7 @@
           <button class="primary" disabled>Use</button>
           <button id="llm-forget" type="button" class="quiet">Forget</button>
           <p id="llm-error" role="alert" hidden></p>
-          <p class="note">The key stays in this tab (or on this device, if you ask) and goes only to the provider, with your question, the engine's relations and previews of query rows. <code>.ask</code> puts the query it writes in the box below.</p>
+          <p class="note">The key stays in this tab (or on this device, if you ask) and is sent to this REPL's server, which calls the provider with your question, the engine's relations and previews of query rows. <code>.ask</code> puts the query it writes in the box below.</p>
         </form>
       </details>
       <details id="live" class="disclosure" hidden>
@@ -606,7 +618,6 @@
       <form id="code">
         <div class="card-head">
           <h2 id="code-title">Query</h2>
-          <select id="mode" aria-label="Language"><option value="datalog">Datalog</option><option value="squall">SQUALL (deprecated)</option></select>
           <select id="history" aria-label="History"><option value="">History</option></select>
         </div>
         <section id="summary" hidden aria-label="What the query does">
@@ -625,10 +636,11 @@
         <div class="toolbar">
           <button id="run" class="primary" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>Run</button>
           <button id="stop" type="button" hidden title="Stop the query: the engine restarts, with your rules">Stop</button>
-          <button id="view" type="button" class="ghost" disabled title="Show the last result in the brain viewer">Brain</button>
+          <button id="view" type="button" class="ghost" disabled title="Show the last result in the brain viewer" aria-describedby="no-brain">Brain</button><span id="no-brain" class="sr-only"></span>
           <button id="explain" type="button" class="ghost" hidden title="Read the last query in English, with the assistant">Explain</button>
           <button id="share" type="button" class="ghost" title="Copy a link to this query: it is in the address after the #, which the server never gets">Copy link</button>
-          <button id="upload" type="button" class="ghost" title="Upload a table (.csv, .tsv), a NIfTI image (.nii, .nii.gz) or a tractogram (.trk, .tck)">Upload data</button>
+          <button id="upload" type="button" class="ghost" title="Upload a table (.csv, .tsv), a NIfTI image (.nii, .nii.gz), a tractogram (.trk, .tck) or an ontology (.owl, .rdf, .ttl, .nt, .n3, .jsonld)">Upload data</button>
+          <button id="endpoint" type="button" class="ghost" aria-expanded="false" aria-controls="endpoint-form" title="Load an ontology from a SPARQL endpoint: the triples of a CONSTRUCT query">SPARQL endpoint</button>
           <details class="menu"><summary>More</summary>
             <div class="menu-items">
               <label class="menu-check" title="A result with regions, voxels or a network of them opens in the brain viewer by itself"><input id="auto-brain" type="checkbox"> Show such results in the brain</label>
@@ -642,7 +654,7 @@
             </div>
           </details>
           <input id="session-file" type="file" accept=".json,application/json" hidden>
-          <input id="upload-file" type="file" accept=".csv,.tsv,.gz,.nii,.nii.gz,.trk,.tck,text/csv,text/tab-separated-values" hidden>
+          <input id="upload-file" type="file" accept=".csv,.tsv,.gz,.nii,.nii.gz,.trk,.tck,.owl,.rdf,.ttl,.nt,.n3,.jsonld,text/csv,text/tab-separated-values" hidden>
           <span class="spacer"></span>
           <span id="run-help" class="note"><kbd class="mod">Ctrl</kbd> <kbd>Enter</kbd> runs</span>
         </div>
@@ -661,8 +673,20 @@
             <tbody id="uploaded-list"></tbody>
           </table>
           <p id="uploads-status" class="note" role="status" hidden></p>
-          <p id="uploaded-note" class="note">These files go with the session: Download saves one, Remove deletes it, and the relations loaded from it stay until <code>.drop</code>. <code>.load NAME</code> loads a table again, <code>.image NAME</code> an image or a tractogram. On an engine of tractography, Index puts a tractogram in place of the one the rules of the bundles select from; the engine's own, listed first, is not removed.</p>
+          <p id="uploaded-note" class="note">These files go with the session: Download saves one, Rename gives a relation loaded from it a new name (the assistant knows it by that name), Remove deletes it, and the relations loaded from it stay until <code>.drop</code>. <code>.load NAME</code> loads a table again, <code>.image NAME</code> an image or a tractogram. On an engine of tractography, Index puts a tractogram in place of the one the rules of the bundles select from; the engine's own, listed first, is not removed. A file loaded as an ontology has no Remove: <code>.clear</code> unloads it.</p>
         </details>
+      </form>
+      <form id="endpoint-form" hidden aria-label="Load an ontology from a SPARQL endpoint">
+        <label>Preset <select id="endpoint-preset-menu"><option value="">Choose one to fill the form</option></select></label>
+        <div id="endpoint-recent" hidden><label>Recent endpoints <select id="endpoint-recent-menu"><option value="">Choose one to fill the form</option></select></label> <button id="endpoint-forget" type="button" class="ghost" title="Forget the endpoint chosen in the menu">Forget</button></div>
+        <label>Endpoint <input id="endpoint-url" type="url" required placeholder="https://example.org/sparql" spellcheck="false"></label>
+        <label>CONSTRUCT query <textarea id="endpoint-query" rows="4" spellcheck="false" placeholder="required for a live load; without one, a copy asks the endpoint's object properties and class hierarchy (its rdfs:subClassOf triples)"></textarea></label>
+        <label>Records <input id="endpoint-records" type="number" min="1" step="1" required title="The solutions asked at most (the query's LIMIT, unless it has one)"></label>
+        <label>File name <input id="endpoint-name" placeholder="optional, the endpoint's by default" spellcheck="false"></label>
+        <label>Description for the assistant <textarea id="endpoint-description" rows="3" placeholder="optional, e.g. Anatomy of the human brain: its classes are regions, subClassOf nests them"></textarea><span class="note">The assistant reads it to know what the ontology is about and what its classes and properties mean.</span></label>
+        <label class="check"><input id="endpoint-live" type="checkbox"> Live: the session asks the endpoint at each query, instead of a copy</label>
+        <div class="toolbar"><button id="endpoint-load" class="primary">Load</button> <button id="endpoint-cancel" type="button" class="ghost">Cancel</button></div>
+        <p class="note">Your browser asks the endpoint (it must allow it, CORS), and uploads the triples as an ontology file, which <code>.ontology NAME</code> loads: its classes and properties become predicates. <em>Live</em> runs <code>.ontology ENDPOINT --query … --live</code> instead: on a server, which asks the endpoint for the classes and properties, then for their rows at each query, if the endpoint is one its admins allow. <em>Records</em> limits the triples of a copy; a live load needs its query and has no <em>Records</em>: the server's <code>max_rows</code> caps the rows of each live relation.</p>
       </form>
     </section>
 
@@ -700,16 +724,10 @@
 
     <section class="card">
       <details id="engine-details" class="disclosure">
-        <summary>Engine and version</summary>
-        <p class="note">The engine here leaves out the precomputed analyses <code>lift</code>, <code>relative_risk</code>, <code>uniformity</code> and <code>ratios</code>: they need several GB, more than a browser tab is given. Add <code>?engine=full</code> to the address to build them on a machine with the memory; the terminal command has them. The first query using <code>query_similarity</code> downloads the SPECTER2 query model and the embeddings of the studies, about 310 MB.</p>
-        <p class="note"><strong>Neurosynth + tracts</strong> (<code>?engine=neurosynth_iit</code>) adds to the studies of Neurosynth the whole-brain tractogram of the IIT Human Brain Atlas v3, 15,000 of its 37,980 streamlines chosen at random and thinned, indexed by the atlas's Desikan&ndash;Killiany wmparc (labels of FreeSurfer's colour LUT), and tract_querier's bundles (<code>uf</code>, <code>af</code>, <code>cst</code>&hellip;) as Datalog rules. Its licence, and the sources of the data of every engine, are in the <a href="credits.html#neurosynth_iit">credits</a>.</p>
+        <summary>Engine</summary>
+        <p class="note"><strong>Neurosynth + tracts</strong> (<code>?engine=neurosynth_iit</code>) adds to the studies of Neurosynth the whole-brain tractogram of the IIT Human Brain Atlas v3, indexed by the atlas's Desikan&ndash;Killiany wmparc (labels of FreeSurfer's colour LUT), and tract_querier's bundles (<code>uf</code>, <code>af</code>, <code>cst</code>&hellip;) as Datalog rules. Its licence, and the sources of the data of every engine, are in the <a href="credits.html#neurosynth_iit">credits</a>.</p>
         <div id="banner"></div>
-        <form id="version" class="row">
-          NeuroLang from <input name="repo" value="NeuroLang/NeuroLang" aria-label="GitHub repository" spellcheck="false">
-          at <input name="ref" placeholder="branch, tag or commit" aria-label="Branch, tag or commit" spellcheck="false">
-          <button class="ghost">Run this version</button>
-          <span id="version-summary" class="note"></span>
-        </form>
+        <p class="note">NeuroLang runs in the Python of this machine.</p>
       </details>
     </section>
   </div>
@@ -724,7 +742,7 @@
     <div class="empty">
       <div id="boot">
         <div class="boot-track" aria-hidden="true"></div>
-        <p class="note">The first start takes about 30 s: it loads Python, the engine and its data (Neurosynth, Neurosynth + tracts or NeuroStore, as the selector at the top says), which the browser keeps for the next visit.</p>
+        <p class="note">The first start can take a while: the server loads the engine and its data (Neurosynth, Neurosynth + tracts or NeuroStore, as the selector at the top says).</p>
       </div>
       <div class="empty-ready">
         <div class="empty-busy"><h3>Running…</h3><p>The answer comes here as a table. If it has regions or studies, the Brain tab then shows it on the brain. The status above says how long it has lasted.</p></div>
@@ -739,7 +757,7 @@
     <p id="failed" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg><span id="failed-text"></span></p>
     <div id="out" aria-live="polite"></div>
     <section id="results" data-tab="table">
-      <div id="tabs" role="tablist" aria-label="Result view"><button id="tab-table" type="button" role="tab" aria-controls="table" aria-selected="true">Table</button><button id="tab-network" type="button" role="tab" aria-controls="network" aria-selected="false" tabindex="-1" hidden title="The answer as a network: an edge a row, between its two values of the same sort">Network</button><button id="tab-brain" type="button" role="tab" aria-controls="brain" aria-selected="false" tabindex="-1" hidden>Brain</button><button id="tab-graph" type="button" role="tab" aria-controls="graph" aria-selected="false" tabindex="-1" hidden title="Where the answer of the query comes from: its data, rules and probabilities">Graph</button></div>
+      <div id="tabs" role="tablist" aria-label="Result view"><button id="tab-table" type="button" role="tab" aria-controls="table" aria-selected="true">Table</button><button id="tab-network" type="button" role="tab" aria-controls="network" aria-selected="false" tabindex="-1" hidden title="The answer as a network: an edge a row, between its two values of the same sort">Network</button><button id="tab-brain" type="button" role="tab" aria-controls="brain" aria-selected="false" tabindex="-1" hidden aria-describedby="no-brain">Brain</button><button id="tab-graph" type="button" role="tab" aria-controls="graph" aria-selected="false" tabindex="-1" hidden title="Where the answer of the query comes from: its data, rules and probabilities">Graph</button></div>
       <div id="table" role="tabpanel" aria-labelledby="tab-table"></div>
       <div id="network" role="tabpanel" aria-labelledby="tab-network"></div>
       <div id="brain" role="tabpanel" aria-labelledby="tab-brain"></div>

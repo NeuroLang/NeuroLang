@@ -14,7 +14,8 @@ from ..datalog.expression_processing import (
     extract_logic_atoms,
     extract_logic_predicates,
     is_ground_predicate,
-    reachable_code
+    reachable_code,
+    rule_variables
 )
 from ..datalog.magic_sets import random_predicate_symbols
 from nl_expr.exceptions import (
@@ -22,7 +23,9 @@ from nl_expr.exceptions import (
     UnexpectedExpressionError,
 )
 from nl_expr.expression_walker import (
+    ExpressionBasicEvaluator,
     PatternWalker,
+    ReplaceExpressionsByValues,
     ReplaceExpressionWalker,
     add_match
 )
@@ -52,11 +55,16 @@ from nl_expr.logic.transformations import (
     RemoveExistentialOnVariables,
     RemoveTrivialOperationsMixin,
     SimplifyTruthValuesMixin,
-    _rewrite_given_asserted
+    existential_variables_and_body,
+    rewrite_given_asserted,
 )
 from ..relational_algebra import Projection, RelationalAlgebraSolver
 from nl_expr.utils.orderedset import OrderedSet
-from .exceptions import DistributionDoesNotSumToOneError
+from .exceptions import (
+    DistributionDoesNotSumToOneError,
+    MalformedProbabilisticTupleError,
+    RepeatedTuplesInProbabilisticRelationError,
+)
 from .expressions import (
     PROB,
     ProbabilisticChoice,
@@ -126,14 +134,15 @@ def group_probabilistic_facts_by_pred_symb(
 
 def const_or_symb_as_python_type(exp):
     if isinstance(exp, Constant):
-        return exp.value
+        return ReplaceExpressionsByValues({}).walk(exp)
     else:
         return exp.name
 
 
 def probabilistic_fact_tuples(pfacts):
+    evaluate = ExpressionBasicEvaluator().walk
     return [
-        (const_or_symb_as_python_type(pf.consequent.probability),)
+        (const_or_symb_as_python_type(evaluate(pf.consequent.probability)),)
         + tuple(
             const_or_symb_as_python_type(arg)
             for arg in pf.consequent.body.args
@@ -198,6 +207,60 @@ def check_probabilistic_choice_set_probabilities_sum_to_one(ra_set):
         raise DistributionDoesNotSumToOneError(
             "Probability labels of a probabilistic choice should sum to 1. "
             f"Got {probs_sum} instead."
+        )
+
+
+def check_probabilities(pred_symb, ra_set, unique=True):
+    """
+    Check that the first column of the set of tuples `ra_set` of `pred_symb`
+    holds probabilities: values in [0, 1], up to rounding, and no NaN; and,
+    if `unique`, a single one for each tuple of the other columns.
+
+    Raises
+    ------
+    MalformedProbabilisticTupleError
+        If one is not.
+    RepeatedTuplesInProbabilisticRelationError
+        If a tuple has several.
+
+    """
+    if ra_set.is_empty():
+        return
+    values = ra_set.as_pandas_dataframe().iloc[:, 0].to_numpy(dtype=float)
+    # 1 + p, as the tolerance is relative and none is left around p = 0
+    invalid = values[
+        ~numpy.isclose(1 + values, 1 + numpy.clip(values, 0, 1))
+    ]
+    if len(invalid) > 0:
+        raise MalformedProbabilisticTupleError(
+            f"`{pred_symb.name}` has a tuple of probability {invalid[0]}: "
+            "a probability is between 0 and 1."
+        )
+    if unique:
+        _check_tuple_prob_unicity(pred_symb, ra_set)
+
+
+def _check_tuple_prob_unicity(pred_symb, ra_set):
+    length = len(ra_set)
+    proj_cols = list(ra_set.columns)[1:]
+    # without columns, there is a single tuple, ()
+    length_without_probs = (
+        len(ra_set.projection(*proj_cols)) if proj_cols else min(length, 1)
+    )
+    if length_without_probs != length:
+        n_repeated_tuples = length - length_without_probs
+        rows = ra_set.as_pandas_dataframe().iloc[:, 1:]
+        repeated = next(
+            rows[rows.duplicated()].itertuples(index=False, name=None)
+        ) if proj_cols else ()
+        raise RepeatedTuplesInProbabilisticRelationError(
+            n_repeated_tuples,
+            length,
+            f"`{pred_symb.name}` has the tuple {repeated} with several "
+            f"probabilities ({n_repeated_tuples} tuple repetitions, out of "
+            f"{length} total tuples). If a rule gives them, aggregate them "
+            "in its head: max(w) or mean(w) for a probability w, sum(w) in "
+            "a choice.",
         )
 
 
@@ -471,6 +534,11 @@ def lift_optimization_for_choice_predicates(query, program):
     """
     if len(program.pchoice_pred_symbs) == 0:
         return query
+    if not isinstance(query, Disjunction):
+        # A disjunction within an existential is seen as one outside of it.
+        query = GuaranteeConjunction().walk(
+            existential_variables_and_body(query, nested=True)[1]
+        )
     # Two atoms of a choice are the same tuple only when they are true
     # together, in a conjunction: the disjuncts of a disjunction are
     # optimised apart, and the atoms of a conjunction are not unified with
@@ -516,6 +584,8 @@ def lift_optimization_for_choice_predicates(query, program):
             unifier = UnifyVariableEqualities()
             rule = Implication(Symbol.fresh()(), conj)
             unified_antecedent = unifier.walk(rule).antecedent
+            if unified_antecedent == FALSE:
+                return FALSE
             unified_conj = GuaranteeConjunction().walk(unified_antecedent)
             # The atoms of the choice not unified into one are different
             # tuples, which are not true together
@@ -562,7 +632,7 @@ class UnifyChoicesInNegationsMixin(PatternWalker):
     )
     def conjunction(self, conjunction):
         formulas = tuple(
-            self.walk(formula) for formula in _rewrite_given_asserted(
+            self.walk(formula) for formula in rewrite_given_asserted(
                 conjunction, Negation, self._unify_choice
             )
         )
@@ -669,14 +739,19 @@ def are_exclusive(atoms, other_atoms):
 
 class ChoicesGivenAssertedMixin(PatternWalker):
     """
-    Decide, in the other conjuncts of a conjunction, the atoms of a
-    probabilistic choice C of `choice_symbols` that a ground conjunct
-    C(ā) decides: at most one tuple of C is true, so
+    Decide, in the other conjuncts of a conjunction, the atoms that a
+    ground atom conjunct A(ā) decides, wherever they are in them:
+
+        A(ā) ∧ φ ≡ A(ā) ∧ φ[⊤/A(ā)],    ¬A(ā) ∧ φ ≡ ¬A(ā) ∧ φ[⊥/A(ā)]
+
+    and, for a probabilistic choice C of `choice_symbols`, of which at
+    most one tuple is true,
 
         C(ā) ∧ φ ≡ C(ā) ∧ φ[⊤/C(ā), ⊥/C(t̄)]
 
     for every atom C(t̄) with a constant different from that of ā at a
-    position, wherever it is in φ, and ⊤ ∨ φ ≡ ⊤.
+    position, and ⊤ ∨ φ ≡ ⊤. Each conjunct is decided by the others: a
+    conjunct ¬A(ā) is kept, and A(ā) ∧ ¬A(ā), like C(ā) ∧ C(t̄), is false.
     """
 
     @add_match(
@@ -689,12 +764,16 @@ class ChoicesGivenAssertedMixin(PatternWalker):
     def conjunction(self, conjunction):
         asserted = {
             formula for formula in conjunction.formulas
-            if getattr(formula, "functor", None) in self.choice_symbols
-            and is_ground_predicate(formula)
+            for atom in (
+                formula.formula if isinstance(formula, Negation) else formula,
+            )
+            if isinstance(atom, FunctionApplication)
+            and is_ground_predicate(atom)
         }
         formulas = tuple(
-            formula if formula in asserted
-            else self.walk(_decided_choice_atoms(formula, asserted))
+            self.walk(_decided_choice_atoms(
+                formula, asserted - {formula}, self.choice_symbols
+            ))
             for formula in conjunction.formulas
         )
         if formulas == conjunction.formulas:
@@ -702,17 +781,25 @@ class ChoicesGivenAssertedMixin(PatternWalker):
         return self.walk(Conjunction(formulas))
 
 
-def _decided_choice_atoms(formula, asserted):
-    """*formula* with the atoms the *asserted* ground choice atoms decide
-    replaced by their truth values, see `ChoicesGivenAssertedMixin`."""
+def _decided_choice_atoms(formula, asserted, choice_symbols):
+    """*formula* with the atoms the *asserted* ground atoms and negated
+    ground atoms decide replaced by their truth values, see
+    `ChoicesGivenAssertedMixin`."""
     decided = {}
     for atom in extract_logic_atoms(formula):
         for other in asserted:
+            if isinstance(other, Negation):
+                if atom == other.formula:
+                    decided[atom] = FALSE
+                continue
             if atom.functor != other.functor:
                 continue
             if atom == other:
                 decided[atom] = TRUE
-            elif differ_by_a_constant(atom, other):
+            elif (
+                other.functor in choice_symbols
+                and differ_by_a_constant(atom, other)
+            ):
                 decided[atom] = FALSE
     return ReplaceExpressionWalker(decided).walk(formula) if decided \
         else formula
@@ -729,6 +816,83 @@ class ChoicesGivenAsserted(
 
     def __init__(self, choice_symbols):
         self.choice_symbols = choice_symbols
+
+
+def _constants_to_merge(union):
+    """The first position of the heads of the rules of `union` at which
+    some only differ by their constant, with the groups of them, each rule
+    with its generalisation, or None if there is none."""
+    for position in range(len(union.formulas[0].consequent.args)):
+        groups = collections.defaultdict(list)
+        for rule in union.formulas:
+            if isinstance(rule.consequent.args[position], Constant):
+                general = _generalise(rule, position)
+                groups[_rename(general)].append((rule, general))
+        groups = [group for group in groups.values() if len(group) > 1]
+        if groups:
+            return position, groups
+    return None
+
+
+def _generalise(rule, position):
+    """The rule with a variable for the constant of its head at
+    `position`, and for it in its body."""
+    args = rule.consequent.args
+    variable = Symbol.fresh()
+    return Implication(
+        rule.consequent.functor(
+            *args[:position], variable, *args[position + 1:]
+        ),
+        ReplaceExpressionWalker({args[position]: variable}).walk(
+            rule.antecedent
+        )
+    )
+
+
+def _rename(rule):
+    """The rule with its variables named after their order in it."""
+    return ReplaceExpressionWalker({
+        variable: Symbol(str(i))
+        for i, variable in enumerate(rule_variables(rule))
+    }).walk(rule)
+
+
+class MergeRulesOfConstants(PatternWalker):
+    """
+    The rules of a predicate which only differ by the constant at a
+    position of their heads, and by it in their bodies, as one rule with a
+    relation of these constants. As x = c ∧ φ(c) ≡ x = c ∧ φ(x),
+
+        ⋁ᵢ (x = cᵢ ∧ φ(cᵢ)) ≡ φ(x) ∧ D(x),  D = {c₁, …, cₙ}.
+
+    `relations` holds the symbol of the relation of each set of constants.
+    """
+
+    def __init__(self):
+        self.relations = {}
+
+    @add_match(Union, lambda union: _constants_to_merge(union) is not None)
+    def merge(self, union):
+        position, groups = _constants_to_merge(union)
+        merged = {rule for group in groups for rule, _ in group}
+        return self.walk(Union(tuple(
+            rule for rule in union.formulas if rule not in merged
+        ) + tuple(self._merge(group, position) for group in groups)))
+
+    @add_match(Union)
+    def merged(self, union):
+        return union
+
+    def _merge(self, group, position):
+        constants = frozenset(
+            rule.consequent.args[position] for rule, _ in group
+        )
+        relation = self.relations.setdefault(constants, Symbol.fresh())
+        general = group[0][1]
+        return Implication(general.consequent, conjunct_formulas(
+            general.antecedent,
+            relation(general.consequent.args[position])
+        ))
 
 
 def is_probabilistic_predicate_symbol(pred_symb, program):

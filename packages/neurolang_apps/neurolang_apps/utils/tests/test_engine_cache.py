@@ -38,7 +38,7 @@ def engine(tmp_path, monkeypatch):
         "        predicate_name: parcels\n"
         "        activated: {predicate_name: activated, radius_mm: 3}\n"
     )
-    monkeypatch.setattr(engine_registry, "_ENGINES_YAML", path)
+    monkeypatch.setattr(engine_registry, "ENGINES_YAML", path)
     python_init = engine_registry._phase_python_init
 
     def with_peaks(nl, cfg, mask, data_dir):
@@ -347,7 +347,7 @@ def test_the_build_tells_what_it_is_about_to_load(engine):
 def test_an_engine_without_such_steps_tells_nothing(tmp_path, monkeypatch):
     path = tmp_path / "engines.yaml"
     path.write_text("engines:\n  bare:\n    description: nothing to load\n")
-    monkeypatch.setattr(engine_registry, "_ENGINES_YAML", path)
+    monkeypatch.setattr(engine_registry, "ENGINES_YAML", path)
     told = []
     engine_registry.build_engine("bare", tmp_path, progress=told.append)
     assert told == []
@@ -389,7 +389,7 @@ def deriving(tmp_path, monkeypatch):
         "engines:\n  d:\n    datalog_init: |\n      "
         + CLOSE.format(radius=1.5) + "\n"
     )
-    monkeypatch.setattr(engine_registry, "_ENGINES_YAML", path)
+    monkeypatch.setattr(engine_registry, "ENGINES_YAML", path)
     peaks = {"rows": list(SOURCE_PEAKS)}
 
     def sources(nl, cfg, mask, data_dir):
@@ -565,11 +565,11 @@ def test_the_tables_of_an_atlas_are_read_mapped_by_the_next_build(
     assert not np.asarray(container.iloc[:, 1].array).flags.writeable
 
 
-def test_prebuild_writes_the_tables_of_the_browser_the_arrow_files_hold(
+def test_prebuild_writes_the_tables_the_arrow_files_hold(
     engine, finds
 ):
-    """The tables of the browser's bundle are all written, even those of
-    which an Arrow file is kept, which the browser does not read."""
+    """The tables are all written, even those of which an Arrow file is
+    kept, which the prebuild does not read."""
     engine_registry.build_engine("e", engine)
     engine_cache.clear(engine, "e")
     assert len(engine_cache.prebuild("e", engine)) == 2
@@ -585,7 +585,7 @@ def test_a_relation_file_is_read_mapped_until_it_changes(
     path.write_text(
         f"engines:\n  r:\n    relations:\n      rows: {rows}\n"
     )
-    monkeypatch.setattr(engine_registry, "_ENGINES_YAML", path)
+    monkeypatch.setattr(engine_registry, "ENGINES_YAML", path)
     reads = []
     read = engine_registry.read_relation_file
     monkeypatch.setattr(
@@ -615,7 +615,7 @@ def test_a_table_is_computed_without_a_program_keeping_tables(tmp_path):
         pass
 
     program = Program()
-    # nor are its parameters computed (in a browser)
+    # nor are its parameters computed
     assert engine_cache.keep_table(
         program, "t", [], lambda: pytest.fail("named"), lambda: frame
     ) is frame

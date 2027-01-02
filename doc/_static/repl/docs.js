@@ -1,4 +1,4 @@
-// Where the syntax of the languages is documented: the pages of the
+// Where the syntax of Datalog is documented: the pages of the
 // documentation, and what to tell about the keyword under the cursor.
 import { tokens } from "./highlight.js";
 
@@ -6,7 +6,6 @@ export const DOCS_URL = "https://neurolang.github.io/";
 
 export const PAGES = [
   ["Datalog tutorial", "tutorial_datalog.html"],
-  ["SQUALL tutorial (deprecated)", "tutorial_squall.html"],
   ["The query assistant", "query_assistant.html"],
   ["Concepts", "concepts.html"],
   ["All the documentation", ""],
@@ -17,13 +16,13 @@ const DATALOG = "tutorial_datalog.html";
 // explains them (a test checks the headings exist).
 export const TOPICS = {
   PROB: ["PROB[query] = p is the probability of a query over a probabilistic choice", `${DATALOG}#prob-marginal-probability`],
-  COUNT: ["PROB[COUNT(x) >= k | event] = p is the probability that the event holds for at least k values of x", `${DATALOG}#prob-count-probability-of-a-count`],
-  EXPECT: ["EXPECT[f | event] = e is the expected value of f summed over the answers of a probabilistic event; EXPECT[COUNT(x) | event] = n the expected number of values of x", `${DATALOG}#expect-expected-values`],
-  EXPECT_NORM: ["EXPECT_NORM[f | event] = e is that expected value divided by the sum of the probabilities of the answers", `${DATALOG}#expect-expected-values`],
+  COUNT: ["PROB[COUNT(x; event) >= k] = p is the probability that the event holds for at least k values of x", `${DATALOG}#prob-count-probability-of-a-count`],
+  EXPECT: ["EXPECT[f; event] = e is the expected value of f summed over the answers of a probabilistic event; EXPECT[COUNT(x; event)] = n the expected number of values of x", `${DATALOG}#expect-expected-values`],
+  EXPECT_NORM: ["EXPECT_NORM[f; event] = e is that expected value divided by the sum of the probabilities of the answers", `${DATALOG}#expect-expected-values`],
   MARG: ["MARG[query] = p is the marginal probability of a conjunction", `${DATALOG}#marg-marginal-probability-of-a-conjunction`],
   SUCC: ["SUCC is the success probability of a query", `${DATALOG}#succ-success-probability`],
   REL_RISK: ["REL_RISK[a // b] = r is the relative risk P(a | b) / P(a | not b) of the event a given the event b", `${DATALOG}#rel-risk-relative-risk`],
-  RESAMPLE: ["RESAMPLE[boot](p(x)) = b is the relation p of each bootstrap resample b of the probabilistic relations", `${DATALOG}#confidence-intervals-by-resampling`],
+  RESAMPLE: ["RESAMPLE[boot](p(x)) = b is the relation p of each bootstrap resample b of the probabilistic relations; RESAMPLE[perm, k](p(x)) = b the replicates of a subsample of k outcomes", `${DATALOG}#confidence-intervals-by-resampling`],
   AGGREGATE: ["AGGREGATE[group](body @ f(x)) = r summarises x with count, sum, mean, percentile…", `${DATALOG}#aggregation`],
   exists: ["exists(x; p(x)) is an existential predicate", `${DATALOG}#existential-predicates`],
   EXISTS: ["EXISTS is an existential predicate", `${DATALOG}#existential-predicates`],
@@ -32,19 +31,18 @@ export const TOPICS = {
   "~": ["~ is negation", `${DATALOG}#negation`],
   "//": ["a // b conditions the probability of a on b", `${DATALOG}#prob-marginal-probability`],
 };
-const SQUALL_TOPIC = ["A keyword of SQUALL, the controlled English", "tutorial_squall.html"];
 
 // The [text, link] to show about the keyword or operator at *position* of *text*, if any.
-export function topicAt(text, position, squall = false) {
+export function topicAt(text, position) {
   let offset = 0;
   for (const line of text.split("\n")) {
     if (position <= offset + line.length) {
       const column = position - offset;
       let start = 0;
-      for (const [kind, fragment] of tokens(line, squall)) {
+      for (const [kind, fragment] of tokens(line)) {
         const end = start + fragment.length;
         if (start <= column && column <= end && (kind === "keyword" || kind === "operator")) {
-          const topic = squall ? SQUALL_TOPIC : TOPICS[fragment];
+          const topic = TOPICS[fragment];
           if (topic) return { word: fragment, text: topic[0], url: DOCS_URL + topic[1] };
         }
         start = end;
