@@ -16,6 +16,7 @@ from nl_expr.logic import (
     Disjunction,
     ExistentialPredicate,
     Implication,
+    Negation,
     Union,
     UniversalPredicate,
 )
@@ -180,3 +181,11 @@ def test_a_query_is_put_in_prenex_form_once(monkeypatch):
         {symbol: ProbabilisticFactSet(symbol, "p") for symbol in (R, S)}
     )
     assert converted.count(query) == 1
+
+
+def test_a_constant_is_not_a_separator_variable():
+    """¬S(a): separating on the constant a would give ¬S(a) again."""
+    variables, _ = dalvi_suciu_lift.find_separator_variables(
+        Negation(S(Constant("a"))), {S: ProbabilisticFactSet(S, "p")}
+    )
+    assert variables == set()

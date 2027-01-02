@@ -168,7 +168,8 @@ def find_separator_variables(query, symbol_table):
     all_atoms = extract_logic_atoms(query)
 
     separator_variables = set()
-    for var in candidates:
+    # A constant separates nothing: the query would be lifted again as is.
+    for var in (v for v in candidates if isinstance(v, Symbol)):
         atom_positions = {}
         for atom in all_atoms:
             if is_atom_a_deterministic_relation(atom, symbol_table):

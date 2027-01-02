@@ -925,8 +925,10 @@ Plans of many components
 Separator variable
    A variable :math:`z` is a separator variable of :math:`\exists z\,Q(z)`
    if it occurs in every atom and, for each relation, in the same position
-   of all of its atoms. The events :math:`Q(a)` for different values
-   :math:`a` then concern different tuples and are independent:
+   of all of its atoms; a constant is not one, as :math:`a` in
+   :math:`\neg S(a)`, which would be lifted again as it is. The events
+   :math:`Q(a)` for different values :math:`a` then concern different
+   tuples and are independent:
 
    .. math::
 
@@ -3228,9 +3230,8 @@ Exclusive disjuncts
    has replaced it by a formula with fewer components or fewer quantified
    variables. Without the disjuncts that are false :math:`Q` has fewer
    disjuncts, and each of its independent conjuncts is smaller than it.
-   When all are false none is dropped: the other rules can then recurse
-   without end, as they do on :math:`A \land \neg A` alone, and the next
-   solver answers (``RecursionError`` in ``query_resolution``).
+   When all are false none is dropped: the other rules then apply to it,
+   as to :math:`A \land \neg A` alone, which they decline.
 
 Exclusive views
    Let :math:`V` be a view of the query :math:`Q`, :math:`\mathcal R_V`
