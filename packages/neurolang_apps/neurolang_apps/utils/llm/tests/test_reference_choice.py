@@ -54,57 +54,57 @@ def test_the_reference_conditions_on_the_chosen_element(given, c):
     assert answer == pytest.approx(_of_the_chosen(c))
 
 
-def test_the_comparisons_of_the_reference_run():
+@pytest.mark.parametrize("shown, program, answer", [
+    (
+        "ans(a) :- author(a, _), ~exists(b; author(a, b), "
+        "tagged(b, 'poetry'))",
+        "{}", {("c",)},
+    ),
+    (
+        "(x, y) != ('a', 'b')",
+        "ans(x, y) :- author(x, y), {}", {("c", "d")},
+    ),
+    (
+        "ans(c) :- city(c), PROB[rainy(c)] > PROB[snowy(c)]",
+        "{}", {("Rome",)},
+    ),
+    (
+        "ans(c, w) :- forecast(c, w), (w > threshold)",
+        "threshold := 0.25\n{}", {("Rome", 0.9)},
+    ),
+    (
+        "ans(city, PROB) :- rainy(city)",
+        "{}", {("Rome", 0.9), ("Oslo", 0.1), ("Lima", 0.5)},
+    ),
+    (
+        "wet(c) :: w :- forecast(c, w)",
+        "{}\nans(PROB) :- wet(c)", {(0.91,)},
+    ),
+    (
+        "wet(c) ^ w :- forecast(c, w)",
+        "{}\nans(PROB) :- wet(c)", {(1.0,)},
+    ),
+])
+def test_the_examples_of_the_reference_run(shown, program, answer):
     from neurolang.frontend import NeurolangPDL
 
-    reference = " ".join(datalog_reference().split())
+    assert shown in " ".join(datalog_reference().split())
     nl = NeurolangPDL()
-    nl.add_tuple_set([("ann", "b1"), ("bob", "b2")], name="author")
-    nl.add_tuple_set([("b1", "poetry")], name="tagged")
-    nl.add_tuple_set([("Rome",), ("Oslo",)], name="city")
+    nl.add_tuple_set([("a", "b"), ("c", "d")], name="author")
+    nl.add_tuple_set([("b", "poetry")], name="tagged")
+    nl.add_tuple_set([("Rome",), ("Oslo",), ("Lima",)], name="city")
+    nl.add_tuple_set([("Rome", 0.9), ("Oslo", 0.1)], name="forecast")
     nl.add_probabilistic_facts_from_tuples(
-        [(0.9, "Rome"), (0.1, "Oslo")], name="rainy"
+        [(0.9, "Rome"), (0.1, "Oslo"), (0.5, "Lima")], name="rainy"
     )
     nl.add_probabilistic_facts_from_tuples(
         [(0.5, "Rome"), (0.5, "Oslo")], name="snowy"
     )
-    for start, answer in (
-        ("ans(a) :- author(a, _), ~", {("bob",)}),
-        ("ans(c) :- city(c), PROB", {("Rome",)}),
-    ):
-        program = re.search(
-            "`(" + re.escape(start) + "[^`]*)`", reference
-        ).group(1)
-        rows = nl.execute_datalog_program(program)
-        assert {tuple(row) for row in rows} == answer
-
-
-@pytest.mark.parametrize("examples, query, answer", [
-    (
-        ("threshold := 0.25", "ans(c, w) :- forecast(c, w), (w > threshold)"),
-        "", {"Rome": 0.9},
-    ),
-    (("ans(city, PROB) :- rainy(city)",), "", {"Rome": 0.9, "Oslo": 0.1}),
-    *(
-        (
-            (f"wet(c) {op} w :- forecast(c, w)",),
-            "ans(c, PROB) :- wet(c)", {"Rome": 0.9, "Oslo": 0.1},
-        )
-        for op in ("::", "^")
-    ),
-])
-def test_the_declarations_of_the_reference_run(examples, query, answer):
-    from neurolang.frontend import NeurolangPDL
-
-    reference = " ".join(datalog_reference().split())
-    assert all(example in reference for example in examples)
-    nl = NeurolangPDL()
-    nl.add_tuple_set([("Rome", 0.9), ("Oslo", 0.1)], name="forecast")
-    nl.add_probabilistic_facts_from_tuples(
-        [(0.9, "Rome"), (0.1, "Oslo")], name="rainy"
-    )
-    rows = nl.execute_datalog_program("\n".join((*examples, query)))
-    assert dict(rows) == pytest.approx(answer)
+    rows = nl.execute_datalog_program(program.format(shown))
+    assert {
+        tuple(round(v, 6) if isinstance(v, float) else v for v in row)
+        for row in rows
+    } == answer
 
 
 def test_the_reference_is_of_the_language_alone():

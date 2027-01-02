@@ -15,6 +15,8 @@ LANGUAGE_NAMES = {"datalog": "Datalog"}
 DATALOG_REFERENCE = """\
 NeuroLang Datalog: a program is a sequence of rules `head :- body`, one
 per line; the query is the rule whose head is `ans(...)`.
+- Several rules with the same head are a union, and a rule may be
+  recursive. `%` starts a comment.
 - The variables of `ans` name the columns of the answer: name them after
   what they hold, `ans(city, probability)`, not `ans(l, p)`. A
   column computed in a head (an aggregation, a percentile) has no name:
@@ -25,7 +27,8 @@ per line; the query is the rule whose head is `ans(...)`.
   `ans[books](book, probability) :- ...`.
 - Variables are lower-case identifiers; numbers are written as is.
 - `threshold := 0.25`, a line of its own, names a constant for the whole
-  program: `ans(c, w) :- forecast(c, w), (w > threshold)`.
+  program: `ans(c, w) :- forecast(c, w), (w > threshold)`. No variable
+  may then have that name.
 - In a rule, a variable cannot have the name of one of its predicates:
   `ans(b) :- book(b)`, not `ans(book) :- book(book)`.
 - {strings}.
@@ -39,9 +42,9 @@ per line; the query is the rule whose head is `ans(...)`.
 - Comparisons and arithmetic are body atoms: `w > 0.1`, `c != 0`,
   `bf == a / b` binds bf. After `~` they go in parentheses: `~(w > 0.1)`.
   Equality is `==`, never `=`, which only names the result of a bracket;
-  tuples compare too, `(x, y) != ('a', 'b')`.
+  tuples compare too, with `==` and `!=` only: `(x, y) != ('a', 'b')`.
 - `_` is a value that does not matter, as in `author(x, _)`; name the
-  variables that several atoms share under an `exists`:
+  variables that several negated atoms share under an `exists`:
   `ans(a) :- author(a, _), ~exists(b; author(a, b), tagged(b, 'poetry'))`.
 - Functions are called as predicates: `startswith('the', n)`.
 - `.import('dir/module.dl')`, a line of its own, adds the rules of a
@@ -78,13 +81,21 @@ per line; the query is the rule whose head is `ans(...)`.
   directly when its value is not asked: `ans(x) :- PROB[a(x)] > 0.3`; an x
   that cannot happen has no row, in `PROB[a(x)] < 0.3` neither. Two
   brackets compare too, as "more likely to rain than to snow":
-  `ans(c) :- city(c), PROB[rainy(c)] > PROB[snowy(c)]`.
+  `ans(c) :- city(c), PROB[rainy(c)] > PROB[snowy(c)]`. A c that cannot
+  happen on either side has no row, so this leaves out a city where it
+  never snows. No arithmetic on a bracket, `2 * PROB[b(x)]` is a syntax
+  error: bind both first, `PROB[a(x)] = p, PROB[b(x)] = q, p > 2 * q`.
 - In the head of a rule, PROB is the probability of the body for each row
-  of the other head variables: `ans(city, PROB) :- rainy(city)`.
+  of the other head variables: `ans(city, PROB) :- rainy(city)` is the
+  same as `ans(city, p) :- PROB[rainy(city)] = p`. Prefer the second: it
+  names its column, and is the only one of the two that works when the
+  program has several named queries.
 - A rule can define a probabilistic relation: `wet(c) :: w :-
   forecast(c, w)` makes each row a probabilistic fact of probability w,
   independent of the others, and `wet(c) ^ w :- forecast(c, w)` a
-  probabilistic choice among them, the w summing to 1.
+  probabilistic choice among them, the w summing to 1. Each row of the
+  head takes one w (otherwise aggregate it, as `max(w)` in `::` or
+  `sum(w)` in `^`), from plain, not probabilistic, relations.
 - In PROB, MARG, EXPECT, EXPECT_NORM and REL_RISK, `//` always means
   "given", and COUNT holds the event it counts: `PROB[a // b]`,
   `MARG[a // b]`, `PROB[COUNT(x; a) >= k // b]`, `EXPECT[f; a // b]`,
