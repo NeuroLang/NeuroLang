@@ -623,7 +623,7 @@ def test_probabilistic_query_disjunction_of_rewritings():
 ])
 @pytest.mark.parametrize("query", [
     "ans(x, PROB) :- c(x)", "ans(x) :- d(x)",
-    "ans[a](x) :- d(x)\nans[b](x) :- c(x)",
+    "h2(x) :- c(x)\nans[a](x) :- d(x)\nans[b](x) :- h2(x)",
 ])
 def test_a_constraint_with_a_probabilistic_predicate(program, query):
     """No query is answered."""
