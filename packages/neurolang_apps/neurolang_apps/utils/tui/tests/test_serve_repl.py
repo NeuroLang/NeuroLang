@@ -3762,8 +3762,8 @@ def test_the_defaults_of_the_options_are_those_of_their_file(serve):
     assert f"({defaults['hsts_seconds']}, a year; 0, do not)" in server
     assert f"of it ({defaults['login_attempts']}; 0," in server
     assert f"of its ({defaults['address_login_attempts']}; 0," in server
-    assert f"``--login-window-minutes M`` ({defaults['login_window_minutes']})" \
-        in server
+    window = defaults["login_window_minutes"]
+    assert f"``--login-window-minutes M`` ({window})" in server
     assert "``--session-memory-mb MB``" in server
     assert f"in DIR (``{defaults['uploads_dir']}``)" in server
     assert f"at most MB megabytes ({defaults['max_upload_mb']})" in server
