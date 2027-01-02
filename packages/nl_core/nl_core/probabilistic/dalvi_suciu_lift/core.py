@@ -546,7 +546,7 @@ def dalvi_suciu_lift(rule, symbol_table):
     '''
     #  rule = RemoveUniversalPredicates().walk(rule)
     rule = RTO.walk(rule)
-    if rule == Conjunction(()):
+    if rule in (TRUE, Conjunction(())):
         # True, as a minimised ⊤ ∨ ψ: the empty tuple of probability 1.
         return certain_succ_answer()
 
