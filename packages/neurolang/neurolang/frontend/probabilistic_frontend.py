@@ -561,6 +561,9 @@ class NeurolangPDL(QueryBuilderDatalog):
             object_properties=self._loaded_ontologies.object_properties
             | onto.object_properties(),
         )
+        # where a class with no instance has none
+        files = types_relation(self._type_predicate, "files").name
+        self.add_tuple_set(self._loaded_rows(files, {files}), name=files)
         if individuals:
             classes = set(self._class_names.values())
             for name, rows in facts.items():
@@ -800,9 +803,11 @@ class NeurolangPDL(QueryBuilderDatalog):
 
     def _stated_bridge(self, iri, name):
         stated = types_relation(self._type_predicate, "files")
-        if stated not in self.program_ir.symbol_table:
-            # no individuals were loaded: the types are those of the program
-            stated = Symbol(self._type_predicate)
+        types = Symbol(self._type_predicate)
+        symbols = self.program_ir.symbol_table
+        if symbols[stated].value.is_empty() and types in symbols:
+            # the files state no type: the types are those of the program
+            stated = types
         return self._type_bridge(stated, iri, name)
 
     def _type_bridge(self, types, iri, name):
@@ -828,12 +833,12 @@ class NeurolangPDL(QueryBuilderDatalog):
         instances from the data that type them, of whatever type their
         values are.
         """
-        types = Symbol(self._type_predicate)
         if (
-            types not in self.program_ir.symbol_table
+            self._type_predicate is None
             or "__constraints__" not in self.symbol_table
         ):
             return ()
+        types = Symbol(self._type_predicate)
         stated = types_relation(self._type_predicate, "files")
         read = set().union(*(e._symbols for e in (*bodies, *(
             rules for rules in self.program_ir.intensional_database().values()
@@ -842,7 +847,8 @@ class NeurolangPDL(QueryBuilderDatalog):
         if self.program_ir.open_world_predicates:
             # a negation of a class reads those disjoint with it
             read.update(*(names for _, names in self.program_ir.disjointness))
-        pending = list(read)
+        # with no types, only the classes without axioms need a rule
+        pending = list(read) if types in self.program_ir.symbol_table else []
         while pending:
             added = set().union(*(
                 sigma.antecedent._symbols for sigma in
@@ -850,6 +856,10 @@ class NeurolangPDL(QueryBuilderDatalog):
             )) - read
             read |= added
             pending += added
+        # each individual is an owl:Thing, none is known without types
+        thing = str(OWL.Thing)
+        if types not in self.program_ir.symbol_table:
+            read.discard(self._class_names.get(thing))
         classes = {
             iri: name for iri, name in self._class_names.items()
             if name in read
@@ -860,8 +870,6 @@ class NeurolangPDL(QueryBuilderDatalog):
             *self.program_ir.symbol_table,
             *self.program_ir.constraints()._symbols,
         }
-        # each individual is an owl:Thing
-        thing = str(OWL.Thing)
         stated_classes = {thing, *(iri for _, iri in self._stated_types)}
         bridges = [
             self._stated_bridge(iri, classes[iri])

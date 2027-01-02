@@ -320,6 +320,8 @@ Unreleased
 - An ``rdf:type`` relation added from Python after an ontology loaded with its
   individuals adds to their types, and to those of the rules of the program:
   ``rdf:type(x, k)`` lost them.
+- A class with no instance, of an ontology loaded without its individuals, has
+  no row, as with them; it was an unknown symbol.
 - The full IRI and the prefixed name of a class or property are read whatever
   ``names=`` the ontology is loaded with, as ``<http://ex.org/Dean>(x)`` or
   ``rdf:type(x, 'ex:Dean')``; they were unknown symbols, and the text
