@@ -95,8 +95,25 @@ Unreleased
 - The polars backend is experimental: for now it is neither tested nor
   benchmarked. Its tests run with ``pytest --runpolars``.
 
+**Improvements:**
+
+- A rule or query that uses the name of an ``exists`` outside of it, as ``r``
+  in ``PROB[exists(r; a(s, r)), b(r)]``, warns that the two are different
+  variables, and shows the rule as it is read:
+  ``PROB[exists(r1; a(s, r1)) ∧ b(r)]``.
+- The warnings that a program may not mean what it looks like are of one
+  class, ``nl_expr.exceptions.NeuroLangWarning``, to filter them or make them
+  errors.
+
 **Bug fixes:**
 
+- The lifted solvers answer a probability conditioned on exactly one of
+  several events when the query asserts one of them, as
+  ``PROB[a, ~b // ((a, ~b) | (~a, b))]``. They kept the whole condition
+  beside what the query asserts: with three events of two atoms each, that
+  unfolds into 48 conjunctions, and the lifted solvers alone ended in a
+  *RecursionError*. A ground atom the query asserts is now replaced by
+  *true* in the rest.
 - A module sees the values that the program importing it names below the
   import: with ``h(x) :- d(x), (x == w)`` in a module, ``.import("m.dl")``
   followed by ``w := 2`` gave all of ``d``.  A variable of the module with
@@ -147,6 +164,9 @@ Unreleased
   its rules are: ``0.5::p(1)`` and ``0.4::p(2)`` with a query left a relation
   ``p`` of two columns.  After ``.drop p``, for a ``p`` with probabilistic
   facts, every query failed.
+- With ``(r(x, y)) -: a(y)`` and ``(a(y), s(x)) -: r(w, v)``, and no facts of
+  ``r`` or ``a``, a query of ``a`` has no row; it raised a
+  *ForbiddenRecursivityError*.
 - A constraint of a predicate that also has a rule is applied: with
   ``(d(x)) -: c(x)`` and ``c(x) :- e(x)``, a query of ``c`` gave the rows of
   the rule only.
@@ -178,16 +198,34 @@ Unreleased
 - ``PROB[a(1), ~v()]`` with ``v() :- ~exists(x; q(x), c(x))`` and two rules of
   ``c`` over two outcomes of a choice gave no row: the outcomes were taken as
   true together.
+- ``PROB`` of an exclusive or of two events on its own,
+  ``PROB[((a() & ~b()) | (~a() & b()))]``, is lifted, as the sum of the
+  probabilities of the two sides: model counting solved it, in time and
+  memory exponential in the facts.
+- Model counting builds its decision diagram over the facts of the lineage of
+  the query only, facts conjoined in it next to each other: a query over two
+  events sharing facts, as their exclusive or, took time and memory
+  exponential in the facts.
 - A recursive predicate with a rule whose condition is only a negated
   probabilistic event, ``~exists(z; s(z), p('a'))``, has its rows; it gave
   none.
+- A function on the columns of a deterministic relation, as a text filter,
+  inside a counted or a negated event is lifted; the query was declined.
 - ``rdf:type(x, k)`` with a class named by its label has the instances of
   the subclasses also when another atom reads the class, as
   ``rdfs:label(k, l)``.
+- A count in ``PROB[...]`` over a relation with more than
+  ``max_copy_variables`` other columns is lifted; it was declined.
+- A count in ``PROB[...]`` of an event with a condition on none of the
+  counted values, ``COUNT(x; a(x), exists(t; b(t))) >= 2``, is lifted; it was
+  declined.
 - Several named queries, ``ans[a](x)`` and ``ans[b](x)``, and ``solve_all``
   read the instances that the files and ``rdf:type`` give a class, as a query
   does; they had none. A class without instances that is given in a query,
   ``p(x) // ex:Dean(x)``, has no row; it was an unknown symbol.
+- A count in ``PROB[...]`` of an event with a disjunction in a rule body, or
+  of a predicate with two rules, is lifted from one copy of the event; it was
+  declined. A ``|`` written inline in the counted event is not covered.
 - A class named in ``rdf:type(x, k)`` by its label, or by its IRI in the atom,
   ``rdf:type(x, <http://ex.org/Dean>)``, has the instances of the subclasses
   also with several such atoms, in ``PROB[...]`` and the other brackets, on

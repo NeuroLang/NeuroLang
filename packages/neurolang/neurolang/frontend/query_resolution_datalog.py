@@ -23,6 +23,7 @@ from nl_core.datalog.range_restriction import (
 from nl_expr.exceptions import (
     ForbiddenDisjunctionError,
     ForbiddenExpressionError,
+    NeuroLangWarning,
     UnsupportedProgramError,
 )
 from nl_expr.exceptions import UnboundVariablesError
@@ -77,6 +78,7 @@ from nl_core.utils.relational_algebra_set import (
 from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
 from nl_core.probabilistic.expressions import PROB, ProbabilisticPredicate
 from .resampling import uses_resampling
+from .datalog.quantified_names import warn_reused_quantified_names
 from .datalog.standard_syntax import (
     documentation_command,
     parser as datalog_parser,
@@ -204,7 +206,8 @@ def warn_session_constants(rules, symbol_table):
         if constants:
             warnings.warn(
                 f"{constants} in the rule for {name}, not a "
-                "variable: use another name for a variable.", stacklevel=3
+                "variable: use another name for a variable.",
+                NeuroLangWarning, stacklevel=3,
             )
 
 
@@ -385,7 +388,9 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
 
         resolve_types : bool
             whether its ``rdf:type`` atoms are still to be read, see
-            :meth:`_typed_rules`; those of a query to solve are not
+            :meth:`_typed_rules`; those of a query to solve are not. Such a
+            rule is one that a user writes, warned of by
+            `warn_reused_quantified_names`
 
         Returns
         -------
@@ -412,6 +417,10 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         antecedent = self.translate_expression_to_datalog.walk(
             antecedent.expression
         )
+        if resolve_types:
+            warn_reused_quantified_names(
+                logic.Implication(consequent, antecedent)
+            )
         rule = DesugarTuples(self.symbol_table).walk(
             datalog.Implication(consequent, antecedent)
         )
@@ -460,9 +469,10 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         antecedent = self.translate_expression_to_datalog.walk(
             antecedent.expression
         )
-        for rule in self._typed_rules(
-            (RightImplication(antecedent, consequent),)
-        ):  # its own, the last
+        rule = warn_reused_quantified_names(
+            RightImplication(antecedent, consequent)
+        )
+        for rule in self._typed_rules((rule,)):  # its own, the last
             self.program_ir.walk(rule)
         return rule
 
@@ -621,10 +631,10 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             answers = []
             for name, (head, body) in zip(names, heads_and_bodies):
                 print(f"── {name} ──")
-                answers.append(self.query(
+                answers.append(self._answer(
                     head, body, show_rewritten=show_rewritten,
                     dry_run=dry_run, show_ra=show_ra,
-                ))
+                )[0])
         else:
             answers = self._solve_queries(
                 heads_and_bodies, show_rewritten=show_rewritten,
@@ -746,7 +756,7 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
                 f"{', '.join(added)} already defined: the rules of the "
                 "query are added to the earlier ones, not replacing them; "
                 "rename them, or run the queries in `with nl.scope:` to "
-                "keep their rules local.", stacklevel=3,
+                "keep their rules local.", NeuroLangWarning, stacklevel=3,
             )
 
     def _walk_program(self, rules):
@@ -834,9 +844,11 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         """
         # All the following code before return is mandatory to retrieve
         # the query symbols without actually running the query
-        intermediate_representation = probabilities_as_rules(
-            self.datalog_parser(code), self.symbol_table
-        )
+        # the rules are only looked at: their run warns of them
+        with warnings.catch_warnings(action="ignore"):
+            intermediate_representation = probabilities_as_rules(
+                self.datalog_parser(code), self.symbol_table
+            )
         queries = [
             rule
             for rule in intermediate_representation.formulas
@@ -916,6 +928,16 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
                 head = (head,)
         else:
             raise ValueError("query takes 1 or 2 arguments")
+        if isinstance(predicate, fe.Expression):
+            atom = (
+                head if isinstance(head, fe.Expression)
+                else self.new_symbol()(*head)
+            )
+            warn_reused_quantified_names(logic.Implication(
+                *self.translate_expression_to_datalog.walk(
+                    (atom.expression, predicate.expression)
+                )
+            ))
         with self._typed_body(head, predicate) as predicate:
             answer, functor_orig = self._answer(
                 head, predicate, show_rewritten=show_rewritten,
