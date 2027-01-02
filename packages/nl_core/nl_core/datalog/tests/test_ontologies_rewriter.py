@@ -514,10 +514,13 @@ def test_renamed_constraint_variables_are_new():
 
 def test_chased_full_constraints_rewrite_atoms_out_of_the_head():
     """With ``chased``, ``Dept(x) → Unit(x)`` rewrites ``Unit(y)``, which
-    may stand for an unnamed value, and not ``Unit(x)`` in the head."""
-    Dept, Unit, headOf, q = S_("Dept"), S_("Unit"), S_("headOf"), S_("q")
+    may stand for an unnamed value, and not ``Unit(x)`` in the head, nor
+    any if no constraint makes a ``Dept`` of an unnamed value."""
+    Dean, Dept, Unit = S_("Dean"), S_("Dept"), S_("Unit")
+    headOf, q = S_("headOf"), S_("q")
     x, y = S_("x"), S_("y")
-    constraints = _categorize_constraints([RI_(Dept(x), Unit(x))])
+    full = RI_(Dept(x), Unit(x))
+    constraints = _categorize_constraints([full, RI_(Dean(x), Dept(y))])
 
     rule = I_(q(x), Unit(x))
     assert OntologyRewriter(
@@ -527,6 +530,9 @@ def test_chased_full_constraints_rewrite_atoms_out_of_the_head():
     assert len(OntologyRewriter(
         Union((rule,)), constraints, chased=True
     ).Xrewrite()) == 2
+    assert OntologyRewriter(
+        Union((rule,)), _categorize_constraints([full]), chased=True
+    ).Xrewrite() == {rule}
 
 
 def test_chase_rules():
