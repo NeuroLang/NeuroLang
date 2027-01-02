@@ -116,8 +116,8 @@ Unreleased
   head and in its body gives a warning: it is no variable.
 - The name that an aggregate is applied to is a variable, also if it is that of
   a constant of the session, in ``percentile(one, 50)`` and in the probability
-  ``h(x) :: max(one)`` as in ``max(one)``: with ``one`` = 1, both read the
-  value 1 only.
+  ``h(x) :: max(one)`` as in ``max(one)``: with ``one`` = 1, both read only
+  the rows with the value 1.
 - A stored rule keeps its variables when the session gives a value to the name
   of one later: with ``h(w, y) :- d2(w, y), d2(w, z)`` and then ``w := 2``,
   ``ans(v) :- h(1, v)`` had no row.
@@ -130,9 +130,9 @@ Unreleased
 - The negation of a class or property in the body of a constraint
   follows the option ``negation="open"`` of its ontology, as in a rule; it
   was read as ``closed``.
-- A constraint does not rewrite an atom within a negation:
-  ``ans(y) :- b(x), r(x, y), ~a(x)`` with ``(b(x)) -: a(x)`` and
-  ``(a(x), c(x)) -: b(x)`` did not end.
+- A query with the negation of an atom that two constraints derive from each
+  other ends: ``ans(y) :- b(x), r(x, y), ~a(x)`` with ``(b(x)) -: a(x)`` and
+  ``(a(x), c(x)) -: b(x)`` did not, nor with ``~(a(x), c(x))``.
 - A constraint rewrites an atom of a query also when another atom of the same
   predicate cannot be: with ``(d(x)) -: r(x, z)``, the query
   ``ans(x) :- r(x, y), r(v, 8)`` lacked the rows of ``d``.
@@ -158,8 +158,8 @@ Unreleased
   ``(d(x)) -: c(x)`` and ``c(x) :- e(x)``, a query of ``c`` gave the rows of
   the rule only.
 - So is one of a predicate that is the result of a ``PROB``: with
-  ``w(x, PROB) :- p(x)`` and ``(e(x, v)) -: w(x, v)``, several named queries
-  and ``solve_all`` lacked rows of ``w``, and a query of it was refused.
+  ``w(x, PROB) :- p(x)`` and ``(e(x, v)) -: w(x, v)``, a query of ``w`` was
+  refused, and ``solve_all`` lacked the rows that a rule reads in it.
 - A constraint that reads the relation of another constraint is applied, as
   ``(has(x, z)) -: g(x)`` after ``(d(x)) -: has(x, z)``; it gave no row.
 - An aggregate over a predicate of a constraint reads a value once per
@@ -200,13 +200,16 @@ Unreleased
   ``p(x) // ex:Dean(x)``, has no row; it was an unknown symbol.
 - ``rdf:type(x, k), rdfs:label(k, l), (l == 'work')`` has the instances of the
   subclasses, as with ``rdfs:label(k, 'work')``; it had only the types stated.
-- ``rdf:type(x, <http://ex.org/Dean>) :- w(x, v)`` gives the class its
-  instances also when ``w`` is the result of a ``PROB``; it gave none. With
-  a ``w`` that nothing defines, it is an unknown symbol, as in any rule.
+  So has a class named in a module that ``.import`` reads.
+- In one of several queries, the variable of ``exists(k; r(x, k))`` is not the
+  constant of the session of its name.
 - A class named in ``rdf:type(x, k)`` by its label, or by its IRI in the atom,
   ``rdf:type(x, <http://ex.org/Dean>)``, has the instances of the subclasses
   also with several such atoms, in ``PROB[...]`` and the other brackets, on
   each side of ``//``, in ``|`` and in ``~``. It had only the types stated.
+- ``rdf:type(x, <http://ex.org/Dean>) :- w(x, v)`` gives the class its
+  instances also when ``w`` is the result of a ``PROB``; it gave none. With
+  a ``w`` that nothing defines, it is an unknown symbol, as in any rule.
 - A class that a query, a rule or a constraint written in Python names by its
   label has the instances of its subclasses, as in the text of a program.
 - ``why`` explains a row of a predicate with an aggregate and other rules

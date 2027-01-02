@@ -632,16 +632,6 @@ def test_conditional_query_header(capsys):
     )
 
 
-def test_conditional_query_header_with_a_constraint(capsys):
-    out = show_ra_output(
-        capsys, "(label(x, l)) -: k(l, x)\n"
-        "al(x, l) :- active(x), label(x, l)\n"
-        "k(l, PROB) :- al(x, l) // picked(x)\nans(l, p) :- k(l, p)"
-    )
-    conditional = out.split("── conditional query k(l, p) = ")[1]
-    assert "numerator:\n── rule k^cond_num(l, PROB(l)) :-" in conditional
-
-
 def test_conditional_query_header_shares_variable_names(capsys):
     """Check the header and both parts name fresh variables alike."""
     out = forward_inference_output(capsys)

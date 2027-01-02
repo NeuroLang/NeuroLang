@@ -1391,6 +1391,10 @@ class TranslateProbabilisticQueryMixin(ew.PatternWalker):
         ),
     )
     def probability_beside_a_constant(self, implication):
+        return tuple(map(self.walk, self.probability_apart(implication)))
+
+    @classmethod
+    def probability_apart(cls, implication):
         """
         Translate ``P('a', x, x, PROB(x)) :- Q(x)``, whose constant is no
         variable of the event and whose ``x`` is a single one, to the
@@ -1408,11 +1412,11 @@ class TranslateProbabilisticQueryMixin(ew.PatternWalker):
         ))
         p = Symbol.fresh()
         return (
-            self.walk(Implication(variables, implication.antecedent)),
-            self.walk(Implication(
-                self._replace_prob_query_arg_by_var(head, p),
-                self._replace_prob_query_arg_by_var(variables, p),
-            )),
+            Implication(variables, implication.antecedent),
+            Implication(
+                cls._replace_prob_query_arg_by_var(head, p),
+                cls._replace_prob_query_arg_by_var(variables, p),
+            ),
         )
 
     @ew.add_match(
@@ -1483,7 +1487,8 @@ class TranslateProbabilisticQueryMixin(ew.PatternWalker):
 
         return (new_num, new_denum, new_impl)
 
-    def _replace_prob_query_arg_by_var(self, expr, var):
+    @staticmethod
+    def _replace_prob_query_arg_by_var(expr, var):
         new_args = tuple(
             arg if not isinstance(arg, ProbabilisticQuery) else var
             for arg in expr.args

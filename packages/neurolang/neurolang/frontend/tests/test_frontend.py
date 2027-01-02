@@ -1635,6 +1635,7 @@ def test_session_constant_beside_an_aggregate(
 @pytest.mark.parametrize("rule, expected", [
     ("h(w, count(y)) :- d2(w, y)", {(2,)}),
     ("h(w, y) :- d2(w, y), d2(w, z)", {(1,), (2,)}),
+    ("h(x, percentile(w, 50)) :- d2(x, w)", {(1.5,)}),
 ])
 def test_variable_named_as_a_later_session_constant(
     frontend_class, rule, expected
