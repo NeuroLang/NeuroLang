@@ -87,11 +87,17 @@ class Attempts:
         self.made = {}
         self.lock = threading.Lock()
 
+    @staticmethod
+    def _digest(key: str) -> bytes:
+        """What is kept of *key*: a name may be as long as a request."""
+        return hashlib.sha256(key.encode("utf-8", "surrogatepass")).digest()
+
     def take(self, key: str) -> bool:
         """Count an attempt of *key*, before it is checked, so that those
         made at once count too; False if it may make none."""
         if not self.most:
             return True
+        key = self._digest(key)
         now = time.monotonic()
         with self.lock:
             for other, times in list(self.made.items()):
@@ -105,7 +111,9 @@ class Attempts:
         return True
 
     def give_back(self, key: str) -> None:
-        """Uncount the last attempt of *key*, which succeeded."""
+        """Uncount the last attempt of *key*, which succeeded or was
+        not made."""
+        key = self._digest(key)
         with self.lock:
             if self.made.get(key):
                 self.made[key].pop()

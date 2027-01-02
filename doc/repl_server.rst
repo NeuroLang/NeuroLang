@@ -235,17 +235,22 @@ Who may use it
 ``--hsts-seconds N``
    Over HTTPS (``--cert`` or ``--secure-cookie``): tell browsers, with
    `Strict-Transport-Security <https://www.rfc-editor.org/rfc/rfc6797>`_,
-   to reach the server's name over HTTPS only for N seconds (31536000, a
-   year; 0, do not).
+   to reach the server's name over HTTPS only for N seconds (a year,
+   31536000, is the recommended value; 0, the default, not said).  It
+   covers all the ports of the name, and browsers keep it until it expires:
+   a server rolled back to HTTP does not undo it.
 ``--login-attempts N``, ``--address-login-attempts N``
    Refuse the password of a name after N failed sign-ins of it (10; 0,
    never), and of an address after N of its (30; 0, never), each failure
    counting for ``--login-window-minutes M`` (15), as `OWASP advises
    <https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html>`_.
    Whoever knows a name can so keep it from signing in with its password;
-   those logged in stay so, and ORCID still signs in.  Behind a reverse
-   proxy every request comes from its address: limit there, and give
-   ``--address-login-attempts 0``.
+   those logged in by a cookie stay so, and ORCID still signs in.  A refused
+   address signs in with neither a password nor ORCID, its HTTP Basic
+   clients included.  A loopback address is not counted: behind a reverse
+   proxy on this machine every request comes from one, so limit there.
+   Behind a proxy on another host, every request comes from its address:
+   limit there, and give ``--address-login-attempts 0``.
 ``--secure-cookie``
    With ``--users`` behind a reverse proxy of HTTPS (no ``--cert``): the
    login cookie goes over HTTPS only, as it does with ``--cert``.

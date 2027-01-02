@@ -135,8 +135,9 @@ def parse_args(argv=None):
         "--hsts-seconds", type=int, default=DEFAULTS["hsts_seconds"],
         metavar="N",
         help="over HTTPS (--cert or --secure-cookie), tell browsers to reach "
-        "this name over HTTPS only for N seconds (0: do not; default: "
-        "%(default)s)",
+        "this name over HTTPS only for N seconds (a year, 31536000, is the "
+        "recommended value; 0: do not; default: %(default)s). It covers all "
+        "the ports of the name, and browsers keep it until it expires",
     )
     parser.add_argument(
         "--login-attempts", type=int, default=DEFAULTS["login_attempts"],
@@ -147,8 +148,9 @@ def parse_args(argv=None):
     parser.add_argument(
         "--address-login-attempts", type=int,
         default=DEFAULTS["address_login_attempts"], metavar="N",
-        help="the same, of an address; behind a reverse proxy all come from "
-        "the proxy's (0: never; default: %(default)s)",
+        help="the same, of an address, a loopback one (a reverse proxy on "
+        "this machine) not counted; all come from the address of a proxy on "
+        "another host: give 0 (0: never; default: %(default)s)",
     )
     parser.add_argument(
         "--login-window-minutes", type=float,

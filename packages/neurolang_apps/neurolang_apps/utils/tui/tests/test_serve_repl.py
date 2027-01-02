@@ -2918,7 +2918,10 @@ def test_the_headers_of_the_pages(serve, tmp_path, secure):
     ({"login_attempts": 2}, 200),  # of the name: another may sign in
     ({"address_login_attempts": 2}, 429),  # of the address: no one may
 ])
-def test_failed_sign_ins_are_limited(serve, tmp_path, limits, other):
+def test_failed_sign_ins_are_limited(serve, tmp_path, monkeypatch, limits,
+                                     other):
+    # the tests come from this machine: count it as another
+    monkeypatch.setattr(serve.handlers, "is_loopback", lambda address: False)
     users = _users(serve, tmp_path, ann=("ann-pw", ["admin"]),
                    bob=("bob-pw", ["lab"]))
     server = serve.make_server(tmp_path, "127.0.0.1", 0, users=users,
@@ -2943,6 +2946,90 @@ def test_failed_sign_ins_are_limited(serve, tmp_path, limits, other):
     finally:
         server.shutdown()
         server.server_close()
+
+
+@contextmanager
+def _limited(serve, tmp_path, **limits):
+    """A server of the users ann and bob and of the ORCID user of
+    ORCID_ANN with *limits* of failed sign-ins: its port."""
+    (tmp_path / "bundle.json").write_text("{}")
+    users = _users(serve, tmp_path, ann=("ann-pw", ["admin"]),
+                   bob=("bob-pw", ["lab"]))
+    users.change(ORCID_ANN, groups=["lab"], create=True)
+    fake = _FakeOrcid({"c-ann": (ORCID_ANN, "Josiah Carberry")})
+    fake.error = serve.orcid.OrcidError
+    server = serve.make_server(tmp_path, "127.0.0.1", 0, users=users,
+                               orcid_client=fake, login_window_minutes=5,
+                               **limits)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield server.server_address[1]
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_the_password_guesses_of_the_account_page_are_limited(serve,
+                                                              tmp_path):
+    with _limited(serve, tmp_path, login_attempts=2) as port:
+        _, cookie = _login(port, "ann", "ann-pw")
+
+        def change(current):
+            return _http(port, "POST", "/account/api/password",
+                         {"Cookie": cookie},
+                         {"current": current, "new": "long-enough"})
+
+        assert [change("no")[0] for _ in range(2)] == [403, 403]
+        status, headers = change("ann-pw")
+        assert status == 429 and headers["Retry-After"] == "300"
+
+
+def test_the_password_guesses_of_a_merge_are_limited(serve, tmp_path):
+    with _limited(serve, tmp_path, login_attempts=2) as port:
+        _, back = _sign_in(port, "c-ann", "/")
+        mine = {"Cookie": _cookie_of(back, "neurolang_login")}
+
+        def merge(password):
+            return _http(port, "POST", "/account/api/merge-into", mine,
+                         {"name": "bob", "password": password})
+
+        assert [merge("no")[0] for _ in range(2)] == [403, 403]
+        status, headers = merge("bob-pw")
+        assert status == 429 and headers["Retry-After"] == "300"
+
+
+def test_a_refused_name_does_not_count_against_its_address(
+    serve, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(serve.handlers, "is_loopback", lambda address: False)
+    with _limited(serve, tmp_path, login_attempts=1,
+                  address_login_attempts=2) as port:
+        assert _login(port, "ann", "no")[0] == 403
+        assert [_login(port, "ann", "ann-pw")[0]
+                for _ in range(3)] == [429] * 3
+        assert _login(port, "bob", "bob-pw")[0] == 200
+
+
+def test_the_failures_of_this_machine_do_not_refuse_its_address(serve,
+                                                                tmp_path):
+    """Behind a reverse proxy every visitor comes from a loopback
+    address."""
+    with _limited(serve, tmp_path, address_login_attempts=2) as port:
+        assert [_login(port, "ann", "no")[0] for _ in range(3)] == [403] * 3
+        assert _login(port, "bob", "bob-pw")[0] == 200
+    for address in ("127.0.0.1", "127.1.2.3", "::1", "::ffff:127.0.0.1"):
+        assert serve.handlers.is_loopback(address), address
+    for address in ("192.0.2.1", "2001:db8::1", "::ffff:192.0.2.1"):
+        assert not serve.handlers.is_loopback(address), address
+
+
+def test_a_long_name_is_not_kept(serve):
+    attempts = serve.accounts.Attempts(1, 60)
+    name = "a" * 10000
+    assert attempts.take(name) and not attempts.take(name)
+    assert all(len(key) <= 32 for key in attempts.made)
+    attempts.give_back(name)
+    assert attempts.take(name)
 
 
 def _json_at(port, method, path, headers=None, body=None):
@@ -3778,7 +3865,8 @@ def test_the_defaults_of_the_options_are_those_of_their_file(serve):
     assert f"({defaults['guest_questions']}; 0, never)" in server
     assert f"HOST ({defaults['smtp_host']})" in server
     assert f"PORT ({defaults['smtp_port']})" in server
-    assert f"({defaults['hsts_seconds']}, a year; 0, do not)" in server
+    assert "a year, 31536000, is the recommended value; " \
+        f"{defaults['hsts_seconds']}, the default, not said" in server
     assert f"of it ({defaults['login_attempts']}; 0," in server
     assert f"of its ({defaults['address_login_attempts']}; 0," in server
     window = defaults["login_window_minutes"]
