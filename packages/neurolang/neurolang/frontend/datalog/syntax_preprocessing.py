@@ -189,12 +189,20 @@ class ProbFol2DatalogMixin(PatternWalker):
         - extract_logic_free_variables(constraint.consequent)
     ))
     def constraint_that_projects(self, constraint):
-        """φ(x, y) → c(x, z) ≡ b(x) → c(x, z), b(x) ← φ(x, y)."""
+        """φ(x, y) → c(x, z) ≡ b(x) → c(x, z), b(x) ← φ(x, y).
+        The rule reads named values only: with φ of atoms, the constraint
+        φ(x, y) → b(x) reads the unnamed ones."""
         body = Symbol.fresh()(*(
             extract_logic_free_variables(constraint.antecedent)
             & extract_logic_free_variables(constraint.consequent)
         ))
         self.walk(Implication(body, constraint.antecedent))
+        if all(
+            map(is_relational_atom, extract_conjuncts(constraint.antecedent))
+        ):
+            self.add_logic_constraint(
+                constraint.apply(constraint.antecedent, body)
+            )
         return self.walk(constraint.apply(body, constraint.consequent))
 
     @add_match(RightImplication, lambda constraint: not all(
