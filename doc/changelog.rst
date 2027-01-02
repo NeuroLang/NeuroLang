@@ -329,6 +329,8 @@ Unreleased
 - ``rdf:type(x, k), rdfs:label(k, 'dean')`` names the class also for an ontology
   loaded without ``individuals=True``, where it gave no row, and for a live
   endpoint, where it was an error.
+- The relations that the engine makes for ``rdf:type`` are no longer in the
+  lists of the REPL: ``.idb``, ``.predicates``, ``.sets`` and ``.clear``.
 - ``why`` explains a row of a predicate with an aggregate and other rules
   by a rule that gives this row, not by the aggregate when it does not.
 - ``exists`` in the body of a rule with a computed probability,

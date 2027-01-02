@@ -905,6 +905,19 @@ def test_ontology_loads_a_file_into_the_session(app, ontology):
     assert "Employee" not in _output(app)[before:]
 
 
+def test_the_relations_of_the_types_are_not_listed(app, ontology):
+    """Those that the engine makes of an ontology for ``rdf:type``."""
+    app._handle_dot_command(f".ontology {ontology}")
+    rdf_type = "<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>"
+    app._execute_and_display(
+        f"{rdf_type}(x, <http://example.org/Manager>) :- person(x)"
+    )
+    app._execute_and_display(f"t(x, k) :- {rdf_type}(x, k)")
+    app._execute_and_display("ans(x, k) :- t(x, k)")
+    for command in (".idb", ".sets", ".predicates", ".clear"):
+        assert "@" not in _command(app, command)
+
+
 def test_ontology_prints_the_warnings_of_each_load(app, ontology):
     ontology.write_text(ONTOLOGY + """
 ex:Member a owl:Class ; rdfs:subClassOf [ a owl:Class ;

@@ -55,6 +55,12 @@ NE = Constant(ne)
 LOADED_ONTOLOGIES = Symbol("__loaded_ontologies__")
 
 
+def types_relation(type_predicate, rows):
+    """The symbol of the relation that the engine makes of *rows* of the
+    ontologies for the types, of a private name: no listing shows it."""
+    return Symbol(f"_{type_predicate}@{rows}")
+
+
 class ResolveTypes(ExpressionWalker):
     """
     Rewrite the atoms ``type(x, k)`` of a program whose class ``k`` is known
@@ -372,7 +378,7 @@ class ResolveTypesMixin(PatternWalker):
             return (rule,)
         loaded = self.symbol_table[LOADED_ONTOLOGIES]
         type_predicate = Symbol(loaded.value.type_predicate)
-        all_types = Symbol(f"{type_predicate.name}@all")
+        all_types = types_relation(type_predicate.name, "all")
         head = getattr(rule.consequent, "functor", None)
         if head == all_types:
             return (rule,)
@@ -415,16 +421,18 @@ class ResolveTypesMixin(PatternWalker):
         """``rdfs:label``, and the relation of the labels of the classes,
         defined the first time that a rule reads them."""
         loaded = self.symbol_table[LOADED_ONTOLOGIES].value
-        return Symbol(loaded.iri_names.get(str(RDFS.label))), Symbol(
-            f"{loaded.type_predicate}@labelled"
-        )
+        return Symbol(
+            loaded.iri_names.get(str(RDFS.label))
+        ), types_relation(loaded.type_predicate, "labelled")
 
     def define_class_labels(self, label, labels):
         """Those of the files, and those of the rules or the relation of
         *label*: a live one, which would be asked for all, is left out."""
         types = self.symbol_table[LOADED_ONTOLOGIES].value.type_predicate
         k, v, rows = Symbol.fresh(), Symbol.fresh(), Symbol.fresh()
-        self.walk(Implication(labels(k, v), Symbol(f"{types}@labels")(k, v)))
+        self.walk(Implication(
+            labels(k, v), types_relation(types, "labels")(k, v)
+        ))
         stated = self.symbol_table[label]
         if not isinstance(stated, Constant):
             for rule in stated.formulas:
@@ -446,7 +454,7 @@ class ResolveTypesMixin(PatternWalker):
         """The types of an individual and the named classes above them, the
         first time that a rule reads them."""
         x, j, k = Symbol.fresh(), Symbol.fresh(), Symbol.fresh()
-        above = Symbol(f"{types.name}@above")
+        above = types_relation(types.name, "above")
         self.walk(Union((
             Implication(all_types(x, k), types(x, k)),
             Implication(all_types(x, k), Conjunction(
