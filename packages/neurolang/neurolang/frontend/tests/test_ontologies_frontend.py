@@ -3891,6 +3891,55 @@ def test_the_superclasses_of_a_later_load_and_of_the_types_of_a_program():
     ) == {(f"http://ex.org/{x}",) for x in ("Dean", "Professor", "Person")}
 
 
+THINGS_TTL = HIERARCHY_TTL + (
+    ":ana a owl:NamedIndividual . :eva a owl:Thing . :juan :knows :leo ."
+)
+THINGS = {"juan", "zoe", "logic", "ana", "eva"}
+
+
+@pytest.mark.parametrize("names", ["local", "prefixed", "label"])
+@pytest.mark.parametrize("body, answer", [
+    ("rdf:type(x, owl:Thing)", THINGS),
+    ("rdf:type(x, 'owl:Thing')", THINGS),
+    ("rdf:type(x, k), (k == owl:Thing)", THINGS),
+    ("rdf:type(x, k), (k == owl:Thing | k == <http://ex.org/Dean>)", THINGS),
+    ("owl:Thing(x)", THINGS),
+    ("rdf:type(x, owl:Thing), ~rdf:type(x, <http://ex.org/Person>)",
+     {"logic", "ana", "eva"}),
+    ("exists(y; <http://ex.org/knows>(x, y)), ~rdf:type(x, owl:Thing)",
+     set()),
+])
+def test_each_individual_with_a_type_is_a_thing(body, answer, names):
+    body = body.replace(
+        "owl:Thing)", "<http://www.w3.org/2002/07/owl#Thing>)"
+    ).replace("owl:Thing |", "<http://www.w3.org/2002/07/owl#Thing> |")
+    assert _soundness_answers(
+        THINGS_TTL, f"ans(x) :- {body}", individuals=True, names=names
+    ) == {(f"http://ex.org/{x}",) for x in answer}
+
+
+@pytest.mark.parametrize("program", [
+    "rdf:type(x, <http://ex.org/Dean>) :- new(x)\nans(x) :- owl:Thing(x)",
+    "(new(x)) -: owl:Thing(x)\nans(x) :- owl:Thing(x)",
+    # the things of the files
+    "rdf:type(x, <http://ex.org/Dean>) :- owl:Thing(x) | new(x)\n"
+    "ans(x) :- ex:Professor(x)",
+])
+def test_the_things_of_a_program_with_types(program):
+    facts = {"new": [("http://ex.org/mia",)]}
+    assert _soundness_answers(
+        EX_TTL, program, facts, individuals=True
+    ) == {(f"http://ex.org/{x}",) for x in ("mia", "juan", "ana")}
+
+
+def test_an_instance_of_a_constraint_alone_is_not_listed_as_a_thing():
+    nl, _ = _load_soundness(EX_TTL, {"new": ["mia"], "all": ["mia", "zoe"]})
+    nl.add_tuple_set([("zoe", "http://ex.org/Dean")], name="rdf:type")
+    assert set(nl.execute_datalog_program(
+        "(new(x)) -: ex:Dean(x)\nans(x) :- all(x), owl:Thing(x)"
+    )) == {("zoe",)}
+
+
 def test_the_version_iri_of_an_ontology_is_no_collision():
     ttl = (
         "<http://ex.org/o> a owl:Ontology ; "

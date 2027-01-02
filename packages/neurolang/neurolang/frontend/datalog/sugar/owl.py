@@ -9,6 +9,8 @@ ones that the constraints of the ontologies apply to.
 from functools import lru_cache
 from operator import ne
 
+from rdflib import OWL
+
 from nl_core.datalog.aggregation import computes_a_value
 from nl_core.datalog.constraints_representation import RightImplication
 from nl_core.datalog.expression_processing import (
@@ -333,6 +335,7 @@ class ResolveTypesMixin(PatternWalker):
             class_names = {
                 iri: name for iri, name in class_names.items()
                 if name in self.categorized_constraints
+                or iri == str(OWL.Thing)
             }
         resolver = ResolveTypes(
             type_predicate, all_types, class_names, self.symbol_table,

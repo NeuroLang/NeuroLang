@@ -393,14 +393,14 @@ class OntologyParser:
     def class_axiom_names(self):
         """The name of the predicate of each named class of an axiom, read
         or not, by its IRI: a class the file does not declare is one of the
-        ontology all the same."""
+        ontology all the same, and ``owl:Thing`` of each one."""
         return {str(c): self._parse_name(c) for c in self._axiom_classes()}
 
     def _axiom_classes(self):
-        """The named classes of the axioms between classes
+        """``owl:Thing``, the named classes of the axioms between classes
         (``CLASS_AXIOMS``) and those that others have as a value."""
         graph = self.rdfGraph
-        return {
+        return {OWL.Thing} | {
             iri for axiom in CLASS_AXIOMS
             for pair in graph.subject_objects(axiom) for iri in pair
             if not isinstance(iri, BNode)
