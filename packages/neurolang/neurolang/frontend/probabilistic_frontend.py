@@ -1698,17 +1698,8 @@ class NeurolangPDL(QueryBuilderDatalog):
             readers, kept = prob_idb.formulas + postprob_idb.formulas, ()
             if "__constraints__" in self.symbol_table:
                 # the ontology's constraints rewrite the deterministic
-                # rules, and its connector's rules are added to them
-                # (_solve_deterministic_stratum): neither is restricted
+                # rules, which are not restricted
                 kept = self.program_ir.constraints()._symbols
-                if getattr(self, "connector_symbol", None) is not None:
-                    readers += tuple(
-                        rule for rule in get_list_of_intensional_rules(
-                            self.program_ir
-                        )
-                        if self.connector_symbol.expression
-                        in rule.antecedent._symbols
-                    )
             det_idb = self._restricted_rules(
                 det_idb,
                 query if isinstance(query, (list, tuple)) else (query,),
@@ -1739,9 +1730,6 @@ class NeurolangPDL(QueryBuilderDatalog):
         `current_program_rewritten` to provide a way to access this
         information.
 
-        In case connector_symbol has been defined, all rules derived
-        from the ontology parsing are included in the program
-
         Parameters
         ----------
         det_idb : typing.Union
@@ -1752,13 +1740,6 @@ class NeurolangPDL(QueryBuilderDatalog):
         Result obtained after resolution of the deterministic stratum
         '''
         if "__constraints__" in self.symbol_table:
-            if self.connector_symbol is not None:
-                connector_rules = tuple(
-                    [q
-                    for q in get_list_of_intensional_rules(self.program_ir)
-                    if self.connector_symbol.expression in q.antecedent._symbols
-                ])
-                det_idb = Union(det_idb.formulas + connector_rules)
             self.current_program_rewritten = det_idb
         chase = self.chase_class(self.program_ir, rules=det_idb)
         return chase.build_chase_solution()
@@ -2046,9 +2027,8 @@ class NeurolangPDL(QueryBuilderDatalog):
         warning of its cut, if any, and the heads of the cut rewriting,
         cached with it so that every query using it warns.
 
-        Only the Xrewrite step is cached. The connector_rules scan that follows
-        in _solve_deterministic_stratum accesses live program_ir and is NOT
-        cached, so EDB added after load_ontology() remains visible.
+        Only the Xrewrite step is cached: EDB added after load_ontology()
+        remains visible.
         Cache is invalidated when the constraints change (an ontology is
         loaded, a scope is popped).
         """
