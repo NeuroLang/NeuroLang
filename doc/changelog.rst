@@ -278,7 +278,9 @@ Unreleased
 - A class has the instances of an ``rdf:type`` that is a relation added from
   Python, or a rule in a program whose ontology is loaded without its
   individuals, and ``rdf:type(x, C)`` has those of a class that the files only
-  name in an axiom. They were missing.
+  name in an axiom. They were missing. The ``rdfs:subClassOf`` of a class that
+  the files do not declare is read, and a type can come from a relation that a
+  constraint only reads.
 - The full IRI and the prefixed name of a class or property are read whatever
   ``names=`` the ontology is loaded with, as ``<http://ex.org/Dean>(x)`` or
   ``rdf:type(x, 'ex:Dean')``; they were unknown symbols, and the text

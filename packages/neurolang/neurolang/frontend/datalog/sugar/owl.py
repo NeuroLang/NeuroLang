@@ -243,27 +243,50 @@ class ResolveTypes(ExpressionWalker):
         return self.rules[disjunction][0].consequent
 
 
+class OntologyTerms(ReplaceSymbolWalker):
+    """Replace the names of predicates, and the prefixed name of the class
+    of an ``rdf:type`` atom by its IRI."""
+
+    def __init__(self, names, loaded):
+        super().__init__(names)
+        self.type_predicate = loaded.type_predicate
+        self.iris = loaded.term_iris
+
+    @add_match(FunctionApplication(Symbol, (..., Constant[str])))
+    def type_of_class(self, atom):
+        x, c = atom.args
+        iri = self.iris.get(c.value, c.value)
+        if atom.functor != self.type_predicate or iri == c.value:
+            return self.process_expression(atom)
+        return atom.apply(atom.functor, (x, Constant[str](iri)))
+
+
 class OntologyNamesMixin(PatternWalker):
     """<http://ex.org/Dean>(x) ≡ ex:Dean(x) ≡ C(x), C the predicate that the
-    ontologies give to Dean, for the names that are not in the program."""
+    ontologies give to Dean, for the names that are not in the program, and
+    rdf:type(x, 'ex:Dean') ≡ rdf:type(x, <http://ex.org/Dean>)."""
 
     def walk(self, expression):
-        if isinstance(expression, (Implication, RightImplication)):
+        if isinstance(expression, (Implication, RightImplication, Union)):
             expression = self.with_ontology_names(expression)
         return super().walk(expression)
 
     def with_ontology_names(self, expression):
         """*expression* with the predicates of the ontologies."""
         loaded = self.symbol_table.get(LOADED_ONTOLOGIES)
-        names = loaded.value.term_names if loaded else {}
+        if loaded is None:
+            return expression
+        names = loaded.value.term_names
         replacements = {
             symbol.name: Symbol(names[symbol.name])
             for symbol in expression._symbols if symbol not in self.symbol_table
             and names.get(symbol.name, symbol.name) != symbol.name
         }
-        if not replacements:
+        if not replacements and (
+            loaded.value.type_predicate not in expression._symbols
+        ):
             return expression
-        return ReplaceSymbolWalker(replacements).walk(expression)
+        return OntologyTerms(replacements, loaded.value).walk(expression)
 
 
 class ResolveTypesMixin(PatternWalker):
