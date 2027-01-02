@@ -366,6 +366,10 @@ Unreleased
 - The probability of a rule where only an equality is left under an ``exists``,
   as a rule ``s(z, 1) :- b(z)`` leaves in ``s(x, y), s(1, w)``, is computed; it
   was an *AttributeError*.
+- The negation of deterministic relations alone in a part of an event, as
+  ``COUNT(z; q(z), ~nc()) != 1`` with ``nc() :- ~exists(z; n(z))``, is computed,
+  and an unsafe one is refused as *not safe range*; both were internal errors,
+  some of them only with some orders of the names.
 - ``EXPECT[...]`` can stand beside ``rdf:type(x, k)`` in a body, as
   ``PROB[...]`` does; it was refused with *No match for EXPECT*.
 - ``contains(roi, v)`` with a region of the session can be used in a rule with

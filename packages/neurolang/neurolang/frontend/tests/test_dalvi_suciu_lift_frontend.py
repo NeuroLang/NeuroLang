@@ -8,7 +8,10 @@ import pytest
 
 from nl_core.probabilistic import dalvi_suciu_lift
 from nl_core.relational_algebra_provenance import DisjointProjection
-from nl_expr.exceptions import UnsupportedSolverError
+from nl_expr.exceptions import (
+    NegativeFormulaNotSafeRangeException,
+    UnsupportedSolverError,
+)
 
 
 @pytest.mark.parametrize("rules, expected", [
@@ -2217,3 +2220,50 @@ def test_a_count_above_the_bound_is_planned_from_one_copy_only(monkeypatch):
             "ans(p) :- PROB[COUNT(g; q(g)) >= 7] = p"
         )
     assert shattered == []
+
+
+def _with_negations(program, solvers=None):
+    from .. import NeurolangPDL
+
+    nl = NeurolangPDL(**(solvers or {}))
+    nl.add_probabilistic_facts_from_tuples([(.5, 1), (.3, 2)], name="q")
+    nl.add_probabilistic_facts_from_tuples([(.5, 1)], name="r")
+    nl.add_probabilistic_choice_from_tuples([(.4, 1), (.6, 2)], name="g")
+    nl.add_tuple_set([(3,)], name="n")
+    nl.add_tuple_set([(1,), (2,)], name="d")
+    return [p for p, in nl.execute_datalog_program(program)]
+
+
+@pytest.mark.parametrize("solvers", [{}, LIFTED_ONLY])
+def test_a_deterministic_negation_alone_beside_a_count(solvers):
+    """It is the difference of the certain answer and the relation."""
+    assert _with_negations(
+        "nc() :- ~exists(z; n(z))\n"
+        "ans(p) :- PROB[COUNT(z; q(z), ~nc()) != 1] = p", solvers
+    ) == [pytest.approx(0.5)]
+
+
+def test_a_deterministic_negation_alone_beside_another():
+    """It was an error with some hash seeds, the order of the names."""
+    assert _with_negations(
+        "u(y) :- r(y)\nc(z) :- d(z)\nc(z) :- q(z)\n"
+        "nc() :- ~exists(z; c(z))\n"
+        "ans(p) :- PROB[nc(), ~exists(y; u(y)) // r(1)] = p"
+    ) == []
+
+
+@pytest.mark.parametrize("event, expected", [
+    ("s(1, w)", [pytest.approx(1)]),
+    ("~exists(w; s(1, w))", []),
+])
+def test_an_event_that_a_deterministic_fact_makes_certain(event, expected):
+    assert _with_negations(
+        "s(z, 1) :- d(z)\ns(x, y) :- q(x), g(y)\n"
+        f"ans(p) :- PROB[{event}] = p"
+    ) == expected
+
+
+@pytest.mark.parametrize("negated", ["d(x)", "d(x), n(x)"])
+def test_an_unsafe_deterministic_negation_alone(negated):
+    with pytest.raises(NegativeFormulaNotSafeRangeException):
+        _with_negations(f"c(x) :- g(1), ~({negated})\nans(p) :- PROB[c(x)] = p")

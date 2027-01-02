@@ -2699,6 +2699,11 @@ The probabilistic model
    checks when the choice is added to the program. The variables of
    different relations are independent, and a possible world is a value
    for all of them. Deterministic relations are the same in every world.
+   A formula over these alone is translated to relational algebra, and its
+   answers have probability 1. A negation alone, :math:`\neg\varphi` without
+   free variables, is the difference of the certain answer, the empty tuple,
+   and the plan of :math:`\varphi`; one with free variables is not safe, and
+   is declined.
 
    For a formula :math:`\varphi` and a tuple :math:`\theta` of values for
    its free variables, the answer variables being constants, the event

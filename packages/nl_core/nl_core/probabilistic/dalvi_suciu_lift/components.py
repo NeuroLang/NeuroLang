@@ -50,7 +50,7 @@ from .dependent_negations import (
     are_different_tuples_when_different,
     bind_negations,
 )
-from .helpers import RTO
+from .helpers import GC, RTO, RUP
 from .separators import is_separator_variable
 
 
@@ -222,7 +222,10 @@ def symbol_or_deterministic_plan(rule, symbol_table):
     ):
         free_vars = extract_logic_free_variables(rule)
         try:
-            result = TranslateToNamedRA().walk(matrix)
+            # without the ∀ that the lifting makes, and as a conjunction: a
+            # negation alone is no relation, and is refused if it has free
+            # variables
+            result = TranslateToNamedRA().walk(GC.walk(RUP.walk(matrix)))
         except NegativeFormulaNotSafeRangeException as error:
             raise NonLiftableException(str(error), rule) from error
         proj_cols = tuple(Constant(ColumnStr(v.name)) for v in free_vars)
