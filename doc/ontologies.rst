@@ -684,22 +684,17 @@ that list every member of a class, a closed world, keep ``closed``.
 Ontologies and probabilities
 ----------------------------
 
-The constraints apply to the deterministic rules of a program, solved
-before its probabilistic ones.  A probabilistic rule reads an ontology
-predicate through a deterministic rule that queries it.  On (I), with the
-probabilistic fact ``funded`` holding Juan with probability 0.5 and Ana with
-0.2,
+The constraints apply to the rules of a program, probabilistic ones also.  On
+(I), with the probabilistic fact ``funded`` holding Juan with probability 0.5
+and Ana with 0.2,
 
 .. code-block:: neurolang
 
-   leads(x) :- headOf(x, y), Unit(y)
-   ans(x, PROB(x)) :- funded(x), leads(x)
+   ans(x, PROB(x)) :- funded(x), headOf(x, y), Unit(y)
 
-gives Juan 0.5 and Ana 0.2.  Written directly, ``ans(x, PROB(x)) :-
-funded(x), headOf(x, y)`` gives only Ana, because the body of a
-probabilistic rule is not rewritten.  The ontology thus acts as certain
-knowledge: it defines deterministic relations, and the probabilistic layer
-of [Zanitti2023]_ reasons on top of them.
+gives Juan 0.5 and Ana 0.2.  The ontology thus acts as certain knowledge: it
+defines deterministic relations, and the probabilistic layer of
+[Zanitti2023]_ reasons on top of them.
 
 A constraint, of an ontology or written with ``-:``, only has deterministic
 predicates: with probabilistic facts or a choice for one of them, or a rule
