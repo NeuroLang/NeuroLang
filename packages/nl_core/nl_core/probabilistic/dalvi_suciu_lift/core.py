@@ -27,7 +27,6 @@ from nl_expr.logic import (
     Negation,
 )
 from nl_expr.logic.expression_processing import (
-    ExtractRelationalAtoms,
     extract_conjuncts,
     extract_logic_atoms,
     extract_logic_free_variables,
@@ -70,6 +69,8 @@ from ..query_resolution import (
     lift_solve_marg_query,
 )
 from ..containment import is_contained
+from ..count_comparison import refuse_plan
+from ..expressions import count_comparison
 from ..non_repeating_lift import is_non_repeating, non_repeating_plan
 from ..ranking import (
     partially_rank_query,
@@ -109,6 +110,7 @@ from .dependent_negations import (
     counted_disjunction,
     counted_disjunction_plan,
     lift_with_dependent_negations,
+    solve_independent_counts,
 )
 from .disjoint_separator import disjoint_separator
 from .helpers import AACN, GC, PQD, RTO, RUP
@@ -158,7 +160,12 @@ def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
     merged program is first when each predicate merged is left with one
     rule, and second when some rules of one stay apart.
 
+    The comparison of two counts is lifted by `solve_independent_counts`.
+
     """
+    if count_comparison(query) is not None:
+        refuse_plan(run_relational_algebra_solver)
+        return solve_independent_counts(query, cpl_program, solve_succ_query)
     programs, whole = (cpl_program,), True
     merged = program_with_merged_rules(query, cpl_program)
     if merged is not None:
@@ -263,8 +270,6 @@ def _lift_flat_query(
             existential_variables_and_body(flat_query_body, nested=True)[1]
         ):
             return empty_succ_answer(query)
-        if not ExtractRelationalAtoms().walk(flat_query_body):
-            raise UnsupportedSolverError("Query without a relation")
         flat_query = Implication(query.consequent, flat_query_body)
         lift = partial(
             _normal_form_plan, cpl_program=cpl_program,
@@ -541,7 +546,7 @@ def dalvi_suciu_lift(rule, symbol_table):
     '''
     #  rule = RemoveUniversalPredicates().walk(rule)
     rule = RTO.walk(rule)
-    if rule == Conjunction(()):
+    if rule in (TRUE, Conjunction(())):
         # True, as a minimised ⊤ ∨ ψ: the empty tuple of probability 1.
         return certain_succ_answer()
 

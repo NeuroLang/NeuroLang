@@ -66,6 +66,7 @@ from nl_core.probabilistic.expressions import (
     CONDITION_ADORNMENT,
     PROB,
     Condition,
+    CountComparison,
     EventStatistic,
     Expectation,
     ProbabilisticFact,
@@ -77,6 +78,7 @@ from nl_core.probabilistic.expressions import (
     RelativeRisk,
     contains_expectation,
     contains_probability,
+    count_comparison,
 )
 from nl_core.probabilistic.transforms import add_existentials_except
 from nl_expr.type_system import (
@@ -491,6 +493,14 @@ class RefuseExpectationMixin(ew.PatternWalker):
             "PROB, MARG and REL_RISK need probabilistic relations and this "
             "engine has none, so a probability cannot be computed here."
         )
+
+    @ew.add_match(
+        Implication(FunctionApplication, ...),
+        lambda implication: count_comparison(implication) is not None,
+    )
+    def refuse_count_comparison(self, implication):
+        """The rule that a comparison of two counts has become."""
+        self.refuse_probability(implication)
 
     @ew.add_match(RightImplication)
     def refuse_constraint(self, constraint):
@@ -1083,6 +1093,83 @@ def relative_risk_rules(relative_risk, outside):
     return [rule_a, rule_b, rule_ab] + rules, ratio(*group, result_var)
 
 
+class CountNodeRules(ew.PatternWalker):
+    """
+    The rules of a ``ProbabilityOfCount`` node and the atom of its result,
+    *outside* being the variables that occur outside of the node.
+    """
+
+    def __init__(self, outside):
+        self.outside = outside
+
+    @ew.add_match(ProbabilityOfCount(
+        FunctionApplication(..., (..., Condition)), ..., ..., ...
+    ))
+    def two_counts(self, probability):
+        """
+        Rules of ``PROB[COUNT(x; a) θ COUNT(y; b) // c] = p``, the
+        probability, knowing ``c``, of the worlds where the number of values
+        of ``x`` for which ``a`` holds compares to that of ``y`` for which
+        ``b`` does.
+
+        Each event is a rule of its own, and the last one compares them::
+
+            a'(g_a, x) :- a       b'(g_b, y) :- b
+            p(g, PROB(g)) :- a'(g_a, x), b'(g_b, y), θ(x, y) // c
+
+        ``g_a`` and ``g_b`` being the variables of each that occur *outside*,
+        ``g`` those and the ones of ``c``. The last rule is a conditional
+        query as any other, whose event has a
+        :class:`~nl_core.probabilistic.expressions.CountComparison`: the
+        solvers read it, the body is not a conjunction of events, but names
+        them (:mod:`nl_core.probabilistic.count_comparison`). Projecting the
+        other variables of an event is the definition of a count of distinct
+        values.
+        As with one count, a projected variable of ``a`` that ``c`` has too is
+        one: ``a`` is then ``a, c``, knowing ``c``. Returns the rules and the
+        atom ``p(g, result_var)``.
+        """
+        first, second = probability.count.args
+        second, second_event = second.unapply()
+        known = probability.known
+        if isinstance(known, Condition):
+            raise NeuroLangFrontendException(
+                "a comparison of two counts knows no count after //, but an "
+                "event, as in "
+                "PROB[COUNT(x; a(x)) > COUNT(y; b(y)) // c(z)] = p"
+            )
+        group = set(extract_logic_free_variables(known)) & self.outside
+        rules, atoms, values = [], [], []
+        counted = (first, probability.event), (second, second_event)
+        for count, event in counted:
+            (x,) = count.args
+            if known != TRUE:
+                # *known* keeps its names, for the other count and its part
+                event, _ = join_known_to_counted(
+                    x, event, known, self.outside
+                )
+            of_event, _ = count_groups(x, event, None, self.outside)
+            group |= set(of_event)
+            # each atom ends with a variable of its own, that θ names
+            predicate, value = Symbol.fresh(), Symbol.fresh()
+            rules.append(Implication(predicate(*of_event, x), event))
+            atoms.append(predicate(*of_event, value))
+            values.append(value)
+        atoms.append(
+            CountComparison(probability.count.functor, tuple(values))
+        )
+        p, rule = probability_rule(
+            tuple(sorted(group, key=lambda v: v.name)),
+            Conjunction(tuple(atoms)), known
+        )
+        atom = p(*rule.consequent.args[:-1], probability.result)
+        return rules + [rule], atom
+
+    @ew.add_match(ProbabilityOfCount)
+    def count_and_integer(self, probability):
+        return count_probability_rules(probability, self.outside)
+
+
 class TranslateProbabilityMixin(ew.PatternWalker):
     """
     Translate a rule with ``PROB[a // c] = p`` (or ``MARG``) or
@@ -1116,7 +1203,8 @@ class TranslateProbabilityMixin(ew.PatternWalker):
     )
     def rewrite_probability_of_count(self, implication):
         return translate_body_nodes(
-            self, implication, ProbabilityOfCount, count_probability_rules
+            self, implication, ProbabilityOfCount,
+            lambda node, outside: CountNodeRules(outside).walk(node),
         )
 
     @ew.add_match(Implication(..., Conjunction), has_conjunct(RelativeRisk))
@@ -1423,11 +1511,11 @@ class TranslateProbabilisticQueryMixin(ew.PatternWalker):
 
     @ew.add_match(
         Implication(..., Condition),
-        lambda implication: len(
-            extract_logic_free_variables(implication.consequent)
-            & extract_logic_free_variables(implication.antecedent.conditioning)
-        )
-        >= 0,
+        # without PROB in the head, the program refuses it
+        lambda implication: any(
+            isinstance(arg, ProbabilisticQuery)
+            for arg in implication.consequent.args
+        ),
     )
     def rewrite_conditional_query(self, impl):
         """
