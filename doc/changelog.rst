@@ -308,6 +308,32 @@ Unreleased
 - A rule beside one with ``PROB`` in its head, ``h(x, PROB) :- p(x)`` and then
   ``h(x, y) :- t(x, y)``, is refused as in the other order; ``solve_all()`` lacked
   its rows. ``h(x, w) :- PROB[p(x)] = w`` can be beside others.
+- A class of two ontologies loaded with a different ``names=`` keeps the name
+  that the first load gave it; it had a name for each, and a query on one
+  lacked the rows of the other.
+- A class has the instances of an ``rdf:type`` that is a relation added from
+  Python, or a rule in a program whose ontology is loaded without its
+  individuals, and ``rdf:type(x, C)`` has those of a class that the files only
+  name in an axiom. They were missing. The ``rdfs:subClassOf`` of a class that
+  the files do not declare is read, and a type can come from a relation that a
+  constraint only reads.
+- The full IRI and the prefixed name of a class or property are read whatever
+  ``names=`` the ontology is loaded with, as ``<http://ex.org/Dean>(x)`` or
+  ``rdf:type(x, 'ex:Dean')``; they were unknown symbols, and the text
+  ``'ex:Dean'`` gave no row.
+- ``rdfs:subClassOf(a, c)`` gives all the classes above ``a``, as
+  ``rdfs:subPropertyOf`` the properties, and ``rdf:type(x, k)`` with a free ``k``
+  the types of ``x`` and the classes above them, as RDF says; they had only the
+  pairs and the types written in the files. ``neurolang:subClassOf`` still has the
+  pairs of the files.
+- ``rdf:type(x, owl:Thing)``, with the IRI of ``owl:Thing``, gives the individuals
+  with a type, and those declared ``owl:NamedIndividual``; it gave only those
+  that the files state to be a thing.
+- ``rdf:type(x, k), rdfs:label(k, 'dean')`` names the class also for an ontology
+  loaded without ``individuals=True``, where it gave no row, and for a live
+  endpoint, where it was an error.
+- The relations that the engine makes for ``rdf:type`` are no longer in the
+  lists of the REPL: ``.idb``, ``.predicates``, ``.sets`` and ``.clear``.
 - ``why`` explains a row of a predicate with an aggregate and other rules
   by a rule that gives this row, not by the aggregate when it does not.
 - ``exists`` in the body of a rule with a computed probability,

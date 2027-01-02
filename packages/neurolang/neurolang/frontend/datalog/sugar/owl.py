@@ -1,10 +1,15 @@
 """
-The classes that a formula names, as in ``rdf:type(x, k), rdfs:label(k,
-'dean')``: their atoms, ``Dean(x)``, are the ones that the constraints of the
-ontologies apply to.
+The sugar of the ontologies: each rewriting is a mixin, and `OWLSugarMixin`
+has them all. `OntologyNamesMixin` reads the IRI of a class or property, and
+its name with the prefix of the files, as its name in the program.
+`ResolveTypes` gives the classes that a formula names, as in
+``rdf:type(x, k), rdfs:label(k, 'dean')``: their atoms, ``Dean(x)``, are the
+ones that the constraints of the ontologies apply to.
 """
 from functools import lru_cache
 from operator import ne
+
+from rdflib import OWL, RDFS
 
 from nl_core.datalog.aggregation import computes_a_value
 from nl_core.datalog.constraints_representation import RightImplication
@@ -19,10 +24,13 @@ from nl_core.datalog.magic_sets import (
     random_predicate_symbols,
 )
 from nl_core.datalog.range_restriction import binds_its_variables
+from nl_core.datalog.wrapped_collections import OnDemandRelationalAlgebraSet
 from nl_core.probabilistic.expressions import PROB, Condition, EventStatistic
 from nl_expr.expression_walker import (
     ExpressionWalker,
     PatternWalker,
+    ReplaceExpressionWalker,
+    ReplaceSymbolWalker,
     add_match,
     expression_iterator,
 )
@@ -47,6 +55,12 @@ NE = Constant(ne)
 LOADED_ONTOLOGIES = Symbol("__loaded_ontologies__")
 
 
+def types_relation(type_predicate, rows):
+    """The symbol of the relation that the engine makes of *rows* of the
+    ontologies for the types, of a private name: no listing shows it."""
+    return Symbol(f"_{type_predicate}@{rows}")
+
+
 class ResolveTypes(ExpressionWalker):
     """
     Rewrite the atoms ``type(x, k)`` of a program whose class ``k`` is known
@@ -60,14 +74,16 @@ class ResolveTypes(ExpressionWalker):
       disjunct only if there are other values.
 
     The disjuncts are *rules* of their own, by their disjunction. A class
-    that no l names stays a variable, of the types stated.
+    that no l names stays a variable, of the types stated and the classes
+    above them, *all_types* (rdfs9 of the RDF 1.1 Semantics).
     """
 
     def __init__(
-        self, type_predicate, class_names, symbol_table, values_of,
+        self, type_predicate, all_types, class_names, symbol_table, values_of,
         probabilistic=frozenset(),
     ):
         self.type_predicate = type_predicate
+        self.all_types = all_types
         self.class_names = class_names
         self.symbol_table = symbol_table
         self.probabilistic = probabilistic
@@ -130,11 +146,12 @@ class ResolveTypes(ExpressionWalker):
     @add_match(FunctionApplication(Symbol, (..., ...)))
     def atom(self, atom):
         x, k = atom.args
-        if (
-            atom.functor != self.type_predicate
-            or not isinstance(k, Constant)
-            or k.value not in self.class_names
-        ):
+        if atom.functor != self.type_predicate:
+            return atom
+        if isinstance(k, Symbol):
+            # a conjunct beside it would have named k
+            return self.all_types(x, k)
+        if not isinstance(k, Constant) or k.value not in self.class_names:
             return atom
         return Symbol(self.class_names[k.value])(x)
 
@@ -197,7 +214,7 @@ class ResolveTypes(ExpressionWalker):
     def cases(self, k, formulas, naming):
         """The conjuncts for the values of k in *naming* that are classes,
         of one or those of several as rules; none if no value is one."""
-        values = self.values_of(k, conjunct_if_needed(naming))
+        values = self.values_of(k, self.walk(conjunct_if_needed(naming)))
         classes = [Constant[str](iri) for iri in sorted(
             values & self.class_names.keys()
         )]
@@ -234,7 +251,98 @@ class ResolveTypes(ExpressionWalker):
         return self.rules[disjunction][0].consequent
 
 
-class OWLSugarMixin(PatternWalker):
+class LabelsOfClasses(ExpressionWalker):
+    """Replace *label* by *labels* in the atoms of a ``k`` that an atom
+    ``rdf:type(x, k)`` beside them has; the ``k`` of an exists is another."""
+
+    def __init__(self, type_predicate, label, labels):
+        self.type_predicate = type_predicate
+        self.label = label
+        self.labels = labels
+
+    @add_match(Conjunction)
+    def conjunction(self, conjunction):
+        formulas = self.beside(conjunction.formulas)
+        return self.process_expression(
+            conjunction if formulas == conjunction.formulas
+            else conjunction.apply(formulas)
+        )
+
+    @add_match(Condition)
+    def condition(self, condition):
+        parts = self.beside(condition.unapply())
+        return self.process_expression(
+            condition if parts == condition.unapply()
+            else condition.apply(*parts)
+        )
+
+    def beside(self, formulas):
+        # by another name, the free variables are not those of an exists
+        free = extract_logic_free_variables(Conjunction(formulas))
+        names = {v: v.fresh() for v in free}
+        formulas = ReplaceFreeSymbolWalker(names).walk(formulas)
+        atoms = extract_logic_atoms(Conjunction(formulas))
+        classes = {
+            atom.args[1] for atom in atoms
+            if atom.functor == self.type_predicate
+            and atom.args[1]._symbols <= set(names.values())
+        }
+        formulas = ReplaceExpressionWalker({
+            atom: self.labels(*atom.args) for atom in atoms
+            if atom.functor == self.label and atom.args[0] in classes
+        }).walk(formulas)
+        return ReplaceSymbolWalker(
+            {fresh: v for v, fresh in names.items()}
+        ).walk(formulas)
+
+
+class OntologyTerms(ReplaceSymbolWalker):
+    """Replace the names of predicates, and the prefixed name of the class
+    of an ``rdf:type`` atom by its IRI."""
+
+    def __init__(self, names, loaded):
+        super().__init__(names)
+        self.type_predicate = loaded.type_predicate
+        self.iris = loaded.term_iris
+
+    @add_match(FunctionApplication(Symbol, (..., Constant[str])))
+    def type_of_class(self, atom):
+        x, c = atom.args
+        iri = self.iris.get(c.value, c.value)
+        if atom.functor != self.type_predicate or iri == c.value:
+            return self.process_expression(atom)
+        return atom.apply(atom.functor, (x, Constant[str](iri)))
+
+
+class OntologyNamesMixin(PatternWalker):
+    """<http://ex.org/Dean>(x) ≡ ex:Dean(x) ≡ C(x), C the predicate that the
+    ontologies give to Dean, for the names that are not in the program, and
+    rdf:type(x, 'ex:Dean') ≡ rdf:type(x, <http://ex.org/Dean>)."""
+
+    def walk(self, expression):
+        if isinstance(expression, (Implication, RightImplication, Union)):
+            expression = self.with_ontology_names(expression)
+        return super().walk(expression)
+
+    def with_ontology_names(self, expression):
+        """*expression* with the predicates of the ontologies."""
+        loaded = self.symbol_table.get(LOADED_ONTOLOGIES)
+        if loaded is None:
+            return expression
+        names = loaded.value.term_names
+        replacements = {
+            symbol.name: Symbol(names[symbol.name])
+            for symbol in expression._symbols if symbol not in self.symbol_table
+            and names.get(symbol.name, symbol.name) != symbol.name
+        }
+        if not replacements and (
+            loaded.value.type_predicate not in expression._symbols
+        ):
+            return expression
+        return OntologyTerms(replacements, loaded.value).walk(expression)
+
+
+class ResolveTypesMixin(PatternWalker):
     """`ResolveTypes` on the rules and constraints added to a program, with
     the ontologies of its symbol table and *values_of*, which the frontend
     that solves the program gives."""
@@ -251,7 +359,10 @@ class OWLSugarMixin(PatternWalker):
         *cases, rule = self.with_classes(expression)
         for case in cases:
             self.walk(case)
-        return super().walk(rule)
+        walked = super().walk(rule)
+        if LOADED_ONTOLOGIES in self.symbol_table:
+            self.add_class_labels(rule)
+        return walked
 
     def reads_types(self, expression):
         """Whether *expression* has the ``rdf:type`` of the ontologies."""
@@ -267,17 +378,90 @@ class OWLSugarMixin(PatternWalker):
             return (rule,)
         loaded = self.symbol_table[LOADED_ONTOLOGIES]
         type_predicate = Symbol(loaded.value.type_predicate)
+        all_types = types_relation(type_predicate.name, "all")
+        head = getattr(rule.consequent, "functor", None)
+        if head == all_types:
+            return (rule,)
+        if all_types not in self.symbol_table:
+            self.define_all_types(type_predicate, all_types)
         class_names = loaded.value.class_names
-        if getattr(rule.consequent, "functor", None) == type_predicate:
+        if head == type_predicate:
             # only those with instances that a constraint gives, which a
             # rule of rdf:type cannot read
             class_names = {
                 iri: name for iri, name in class_names.items()
                 if name in self.categorized_constraints
+                or iri == str(OWL.Thing)
             }
         resolver = ResolveTypes(
-            type_predicate, class_names, self.symbol_table, self.values_of,
-            random_predicate_symbols(self),
+            type_predicate, all_types, class_names, self.symbol_table,
+            self.values_of, random_predicate_symbols(self),
         )
-        rule = resolver.walk(rule)
+        rule = resolver.walk(self.with_class_labels(rule))
         return (*resolver.rules.values(), rule)
+
+    def with_class_labels(self, rule):
+        """*rule* with the labels of the classes that its types read: loaded
+        without individuals, ``rdfs:label`` has those of the instances. The
+        labels that a rule or a relation gives add to them."""
+        label, labels = self.label_predicates()
+        if (
+            label.name not in self.categorized_constraints
+            or label not in rule._symbols
+        ):
+            return rule
+        if labels not in self.symbol_table:
+            self.define_class_labels(label, labels)
+        return LabelsOfClasses(
+            self.symbol_table[LOADED_ONTOLOGIES].value.type_predicate,
+            label, labels
+        ).walk(rule)
+
+    def label_predicates(self):
+        """``rdfs:label``, and the relation of the labels of the classes,
+        defined the first time that a rule reads them."""
+        loaded = self.symbol_table[LOADED_ONTOLOGIES].value
+        return Symbol(
+            loaded.iri_names.get(str(RDFS.label))
+        ), types_relation(loaded.type_predicate, "labelled")
+
+    def define_class_labels(self, label, labels):
+        """Those of the files, and those of the rules or the relation of
+        *label*: a live one, which would be asked for all, is left out."""
+        types = self.symbol_table[LOADED_ONTOLOGIES].value.type_predicate
+        k, v, rows = Symbol.fresh(), Symbol.fresh(), Symbol.fresh()
+        self.walk(Implication(
+            labels(k, v), types_relation(types, "labels")(k, v)
+        ))
+        stated = self.symbol_table[label]
+        if not isinstance(stated, Constant):
+            for rule in stated.formulas:
+                self.add_class_labels(rule)
+        elif not isinstance(stated.value, OnDemandRelationalAlgebraSet):
+            self.symbol_table[rows] = stated
+            self.walk(Implication(labels(k, v), rows(k, v)))
+
+    def add_class_labels(self, rule):
+        """The rule of the labels of the classes for one of ``rdfs:label``."""
+        label, labels = self.label_predicates()
+        if (
+            isinstance(rule, Implication) and labels in self.symbol_table
+            and getattr(rule.consequent, "functor", None) == label
+        ):
+            self.walk(ReplaceSymbolWalker({label: labels}).walk(rule))
+
+    def define_all_types(self, types, all_types):
+        """The types of an individual and the named classes above them, the
+        first time that a rule reads them."""
+        x, j, k = Symbol.fresh(), Symbol.fresh(), Symbol.fresh()
+        above = types_relation(types.name, "above")
+        self.walk(Union((
+            Implication(all_types(x, k), types(x, k)),
+            Implication(all_types(x, k), Conjunction(
+                (types(x, j), above(j, k))
+            )),
+        )))
+
+
+class OWLSugarMixin(OntologyNamesMixin, ResolveTypesMixin):
+    """The rewritings of this module, for the mixins of a solver."""
