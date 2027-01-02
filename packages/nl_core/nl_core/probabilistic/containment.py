@@ -193,7 +193,7 @@ def is_contained(q1, q2):
     d1 if the free variables of d1 are included in those of d2 and
     ∃(fv(d2) - fv(d1)) d2 implies d1. This test is sound, and complete
     when the queries have the same free variables in every disjunct.
-    No containment is found for a query with a negated ∃.
+    No containment is searched for a query with a negated ∃.
     '''
     if not all(q.computed_once(_is_existential) for q in (q1, q2)):
         return False
@@ -209,8 +209,8 @@ def is_contained(q1, q2):
 
 
 def _is_existential(query):
-    """Whether *query* has no negated ∃, whose rules, which no containment
-    is found for, can be exponential in its size."""
+    """Whether *query* has no negated ∃, whose rules can be exponential in
+    its size."""
     return not any(
         isinstance(formula, UniversalPredicate)
         for _, formula in expression_iterator(convert_to_pnf(query))

@@ -318,7 +318,7 @@ def test_a_rule_with_the_head_it_is_tested_with_is_not_copied(monkeypatch):
 
 
 def test_a_negated_existential_is_not_expanded(monkeypatch):
-    """No containment is found for it, and its disjunctive normal form is
+    """No containment is searched for it, as its disjunctive normal form is
     exponential: that of 30 conjunctions of 2 atoms has 2^30 disjuncts."""
     monkeypatch.setattr(
         containment, "_datalog_rules", lambda query: pytest.fail("expanded")
