@@ -53,15 +53,22 @@ kind. Paths are relative to `original/`.
 
 ## Cost, ledger and hard stop
 
-Figures are in `deepseek_draft/ds_estimate.txt`, written by `deepseek_draft/ds_estimate.py` from stored Qwen records
-(no DeepSeek record exists for these questions). Scored run, both arms, 544 questions each:
+Figures are in `deepseek_draft/ds_estimate.txt`, written by `deepseek_draft/ds_estimate.py` (run with the earlier
+probe results folder as its argument) from stored Qwen records; no DeepSeek record exists for these questions, and no
+scored record of this experiment is on this machine. Scored run, both arms, 544 questions each:
 
-* **Working estimate (A)**, from the 40 smoke records of this harness (20 per arm, 5 distinct development items):
-  about $2.4 at the pinned host, $3.8 at list price.
-* **Conservative estimate (B)**, the larger per arm of those and of the probabilistic-benchmark records that
+* **A**, from the 40 smoke records of this harness (20 per arm: 5 distinct development items, 5 of the 38 templates,
+  on 4 builds): about $2.4 at the pinned host, $3.8 at list price.
+* **A2, the working estimate:** A times 1.17, the largest ratio, in earlier runs on 20 or 40 templates of these
+  questions (another model and harness, used for the ratio only), of the mean input per question over all templates
+  to the mean over the 5 smoke templates (ratios 0.92 to 1.17 in 8 files): about $2.8 at the pinned host, **$4.4 at
+  list price**. The Qwen scored run's time per question (from `RUN_LOG.md`) is near the smoke records', far from the
+  probabilistic records', which supports A2 over B.
+* **B, conservative:** the larger per arm of the smoke records and of the probabilistic-benchmark records that
   `plan.py` uses: about $15 at the pinned host, $25 at list price. With twice the output (C): $19 and $32.
-* **Proposed hard stop: $40** for the whole DeepSeek arm of this experiment on OpenRouter (both arms, any gate calls),
-  1.6 times B at list price. Albert calls are free and not counted.
+* **Proposed hard stop: $8** for the whole DeepSeek arm of this experiment on OpenRouter (both arms, any gate calls),
+  1.8 times A2 at list price. Alternative if the owner prefers the conservative reading: **$40** (1.6 times B).
+  Albert calls are free and not counted.
 * **Ledger:** each OpenRouter call's cost, as the API returns it (or its tokens at list price when it returns none),
   is appended to a ledger file of this experiment under a file lock; before each call the ledger is summed, and at or
   past the stop the process ends with no record and no question starts again. This is the mechanism of the sister
@@ -80,7 +87,8 @@ Figures are in `deepseek_draft/ds_estimate.txt`, written by `deepseek_draft/ds_e
   experiment's lanes are idle (their stated worst case is already 56 GB of the 64). It needs a venv of engine
   `e8c166cac` with the packages of `venv_freeze.txt` (DuckDB 2.0.1), the tables checked against
   `results/tables.sha256`, and `data/` fetched (`fetch_questions.py`, `make_smoke.py`); none of these is on this Mac now.
-* **Recommended:** both arms on the cluster, as for Qwen (same machine type for both arms, one ledger). Running S here
+* **Recommended:** both arms on the cluster, as for Qwen (same machine type for both arms, one ledger). To check when
+  the cluster is back: that its compute nodes reach OpenRouter (only the ILAAS endpoint is known to work from them). Running S here
   and N there would differ from Qwen's setup and would need the stop split between two ledgers.
 * The shake-down (5 development items, small queries) can run on this Mac for S, and for N as a harness check only.
 
@@ -119,6 +127,8 @@ the same way; still no scored question.
    the pin, reasoning and seed; the header is the generic one; each call is written to the ledger; at the stop the
    process ends and writes no record.
 5. **A secondary-reading note** at the freeze: `analysis.py deepseek41f-or-orig`, as frozen, plus the ledger summary.
+   `analysis.py` (line 242) writes the same macro prefix `\bo` for every tag: the DeepSeek `analysis.tex` lands in its
+   own folder, but its macros must be renamed (by a new script) before both are used in one document.
 6. **Before any scored call:** a short protocol file, its `.at` and a hash list for the new files, as for the first two
    freezes.
 
@@ -127,8 +137,8 @@ local shake-down, about 45 minutes more.
 
 ## Open choices for the owner
 
-1. Yes or no to the scored OpenRouter run, and the hard stop ($40 proposed from B; $8 would be 2 times the working
-   estimate A, which rests on 5 development items only).
+1. Yes or no to the scored OpenRouter run, and the hard stop: $8 (from the working estimate A2) or $40 (from the
+   conservative B).
 2. Own ledger and stop for this experiment (proposed), or one shared with the sister experiment's $10.
 3. Both arms on the cluster (proposed), or S on this Mac.
 4. Reasoning at `effort: medium` (as the sister experiment) or the model's default with no field (as Qwen).

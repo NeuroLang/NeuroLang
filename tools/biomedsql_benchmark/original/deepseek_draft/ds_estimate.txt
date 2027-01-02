@@ -1,4 +1,5 @@
 # Written by deepseek_draft/ds_estimate.py (DRAFT, NOT FROZEN; no model call)
+# EARLIER records: given (scratch/probe/results of the probe checkout)
 
 ## Records used (Qwen qwen-3.8-27b on ILAAS; tokens per question = one agent run)
 
@@ -31,7 +32,20 @@ Qwen scored run of the second freeze (RUN_LOG.md times, 2 clients per arm): S 7.
   N: HARNESS records 58 s, PROB records 265 s
   S: HARNESS records 5 s, PROB records 70 s
 At Qwen's pace with 2 clients per arm, the 544 questions take about 2.2 h (N) and 0.6 h (S); DeepSeek's pace on OpenRouter is not known before it runs.
-The scored run is nearer the HARNESS records than the PROB records in both arms: scenario A is the working estimate, B a conservative one.
+The scored run is nearer the HARNESS records than the PROB records in both arms: A (or A2) is the working estimate, B a conservative one.
+
+## Are the smoke items lighter than a typical question? (EARLIER records, ratios only)
+
+file (in the earlier results folder) | records | templates | records of the 5 smoke templates | input ratio all / smoke templates | calls ratio
+bench/dev_A_1.jsonl | 80 | 20 | 20 | 0.93 | 0.91
+bench/dev_B_1.jsonl | 79 | 20 | 20 | 1.17 | 1.09
+bench/dev_C_1.jsonl | 80 | 20 | 20 | 1.09 | 0.89
+strat/A_1.jsonl | 157 | 40 | 20 | 0.93 | 0.90
+strat/A_2.jsonl | 159 | 40 | 20 | 0.93 | 0.90
+strat/A_3.jsonl | 159 | 40 | 20 | 0.92 | 0.90
+strat/S1.jsonl | 159 | 40 | 20 | 1.02 | 0.97
+strat/S2.jsonl | 158 | 40 | 20 | 0.97 | 0.96
+Largest input ratio: 1.17; scenario A2 scales A by it.
 
 ## Cost of the scored run, 544 questions per arm, one run, OpenRouter V4.1 Flash
 
@@ -39,6 +53,9 @@ scenario | arm | input M | output M | USD at pinned host deepinfra/fp8 ($0.098 i
 A: HARNESS means | N | 15.95 | 0.38 | 1.67 | 2.62
 A: HARNESS means | S | 6.49 | 0.28 | 0.72 | 1.14
 A: HARNESS means | N+S | 22.44 | 0.65 | 2.39 | 3.76
+A2: A times the largest coverage ratio | N | 18.68 | 0.44 | 1.96 | 3.07
+A2: A times the largest coverage ratio | S | 7.60 | 0.33 | 0.84 | 1.34
+A2: A times the largest coverage ratio | N+S | 26.29 | 0.77 | 2.80 | 4.40
 B: the larger of HARNESS and PROB means, per arm | N | 81.87 | 4.98 | 9.49 | 15.27
 B: the larger of HARNESS and PROB means, per arm | S | 39.90 | 6.32 | 5.77 | 9.78
 B: the larger of HARNESS and PROB means, per arm | N+S | 121.77 | 11.29 | 15.25 | 25.04
@@ -56,4 +73,5 @@ If the same items were later run once on OpenRouter as a gate, at list price: 0.
 
 ## Proposed hard stop
 
-Conservative estimate (scenario B) at list price: 25.04 USD for both arms. 1.5 to 2 times that is 37.56 to 50.08 USD. Proposed hard stop: **40 USD** in total for this arm, OpenRouter calls of both arms together (gate calls included), summed from a ledger before each call. It is 10.6 times the working estimate (A) at list price and 1.3 times scenario C. Scenario D (133.91 USD at list price) is a bound, not an expectation; if the run reaches the stop, the arm is partial: the questions done are a random subset of the 544 (the fixed order of seed 26).
+Basis: scenario A2 at list price, 4.40 USD for both arms; 1.5 to 2 times that is 6.60 to 8.81 USD. Proposed hard stop: **8 USD** in total for this arm, OpenRouter calls of both arms together (gate calls included), summed from a ledger before each call. It is 2.1 times A and 1.8 times the basis.
+Alternative, from the conservative scenario B (25.04 USD at list price): 40 USD, 1.3 times scenario C. Scenario D (133.91 USD at list price) is a bound, not an expectation; if the run reaches the stop, the arm is partial: the questions done are a random subset of the 544 (the fixed order of seed 26).
