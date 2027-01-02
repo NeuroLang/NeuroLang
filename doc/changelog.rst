@@ -104,6 +104,8 @@ Unreleased
 
 **Bug fixes:**
 
+- ``neurolang-repl-serve --dashboard`` waits until Datasette takes connections:
+  a request just after the start could fail with *Connection refused*.
 - The lifted solvers answer a probability conditioned on exactly one of
   several events when the query asserts one of them, as
   ``PROB[a, ~b // ((a, ~b) | (~a, b))]``. They kept the whole condition
