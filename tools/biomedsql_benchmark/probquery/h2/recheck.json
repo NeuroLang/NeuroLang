@@ -53,26 +53,31 @@
   "qwen provsql": {
    "right answers": 63,
    "all copies": {
-    "holds": 50,
-    "fails": 11,
+    "holds": 42,
+    "fails": 19,
     "no verdict": 2
    },
    "first 81": {
-    "holds": 52,
-    "fails": 9,
+    "holds": 44,
+    "fails": 17,
     "no verdict": 2
    },
    "dense copies": {
-    "holds": 52,
-    "fails": 9,
+    "holds": 48,
+    "fails": 13,
     "no verdict": 2
    },
    "refusals wrong": {
-    "holds": 50,
-    "fails": 11,
+    "holds": 42,
+    "fails": 19,
     "no verdict": 2
    },
    "tolerance 1e-6": {
+    "holds": 42,
+    "fails": 19,
+    "no verdict": 2
+   },
+   "1 for 0 left out": {
     "holds": 50,
     "fails": 11,
     "no verdict": 2
@@ -110,6 +115,11 @@
     "fails": 97,
     "no verdict": 20
    },
+   "1 for 0 left out": {
+    "holds": 51,
+    "fails": 187,
+    "no verdict": 20
+   },
    "only probabilities": {
     "holds": 141,
     "fails": 97,
@@ -131,8 +141,8 @@
     "no verdict": 20
    },
    "only hierarchy": {
-    "holds": 207,
-    "fails": 31,
+    "holds": 203,
+    "fails": 35,
     "no verdict": 20
    },
    "90% of copies": {
@@ -141,8 +151,8 @@
     "no verdict": 20
    },
    "half of copies": {
-    "holds": 98,
-    "fails": 140,
+    "holds": 97,
+    "fails": 141,
     "no verdict": 20
    }
   },
@@ -182,61 +192,71 @@
   "sonnet provsql": {
    "right answers": 110,
    "all copies": {
-    "holds": 88,
-    "fails": 18,
+    "holds": 67,
+    "fails": 39,
     "no verdict": 4
    },
    "first 81": {
-    "holds": 88,
-    "fails": 18,
+    "holds": 67,
+    "fails": 39,
     "no verdict": 4
    },
    "dense copies": {
-    "holds": 89,
-    "fails": 17,
+    "holds": 79,
+    "fails": 27,
     "no verdict": 4
    },
    "refusals wrong": {
-    "holds": 88,
-    "fails": 18,
+    "holds": 67,
+    "fails": 39,
     "no verdict": 4
    },
    "tolerance 1e-6": {
-    "holds": 87,
-    "fails": 19,
+    "holds": 66,
+    "fails": 40,
+    "no verdict": 4
+   },
+   "1 for 0 left out": {
+    "holds": 86,
+    "fails": 20,
     "no verdict": 4
    }
   },
   "sonnet sql": {
    "right answers": 118,
    "all copies": {
-    "holds": 64,
-    "fails": 45,
+    "holds": 61,
+    "fails": 48,
     "no verdict": 9
    },
    "first 81": {
-    "holds": 64,
-    "fails": 45,
+    "holds": 61,
+    "fails": 48,
     "no verdict": 9
    },
    "dense copies": {
-    "holds": 69,
-    "fails": 40,
+    "holds": 67,
+    "fails": 42,
     "no verdict": 9
    },
    "refusals wrong": {
-    "holds": 64,
-    "fails": 45,
+    "holds": 61,
+    "fails": 48,
     "no verdict": 9
    },
    "tolerance 1e-6": {
-    "holds": 63,
-    "fails": 46,
+    "holds": 60,
+    "fails": 49,
     "no verdict": 9
    },
    "probabilities, 5": {
     "holds": 107,
     "fails": 2,
+    "no verdict": 9
+   },
+   "1 for 0 left out": {
+    "holds": 61,
+    "fails": 48,
     "no verdict": 9
    },
    "only probabilities": {
@@ -265,15 +285,47 @@
     "no verdict": 9
    },
    "90% of copies": {
-    "holds": 69,
-    "fails": 40,
+    "holds": 67,
+    "fails": 42,
     "no verdict": 9
    },
    "half of copies": {
-    "holds": 80,
-    "fails": 29,
+    "holds": 81,
+    "fails": 28,
     "no verdict": 9
    }
+  }
+ },
+ "same verdict as the first labels (faithful.json, recount.py)": {
+  "qwen neurolang": {
+   "programs": 172,
+   "same": 172,
+   "failed before, holds now": 0
+  },
+  "qwen provsql": {
+   "programs": 61,
+   "same": 61,
+   "failed before, holds now": 0
+  },
+  "qwen sql": {
+   "programs": 237,
+   "same": 229,
+   "failed before, holds now": 8
+  },
+  "sonnet neurolang": {
+   "programs": 70,
+   "same": 70,
+   "failed before, holds now": 0
+  },
+  "sonnet provsql": {
+   "programs": 106,
+   "same": 105,
+   "failed before, holds now": 1
+  },
+  "sonnet sql": {
+   "programs": 108,
+   "same": 95,
+   "failed before, holds now": 12
   }
  },
  "sql without verdict": {
@@ -295,8 +347,8 @@
    "number of rows typed": 2
   },
   "sonnet": {
+   "formula that holds only for the rows at hand": 17,
    "copies from the tables: name": 16,
-   "formula that holds only for the rows at hand": 14,
    "fails only where a part has no row": 10,
    "number of rows typed": 5
   }
@@ -304,6 +356,7 @@
  "gaps, points": {
   "qwen neurolang - sql": {
    "answers": {
+    "questions": 120,
     "neurolang": 0.503,
     "sql": 0.717,
     "points": -21.4,
@@ -313,6 +366,7 @@
     ]
    },
    "all copies, no verdict = right": {
+    "questions": 120,
     "neurolang": 0.419,
     "sql": 0.197,
     "points": 22.2,
@@ -322,6 +376,7 @@
     ]
    },
    "all copies, no verdict = wrong": {
+    "questions": 120,
     "neurolang": 0.394,
     "sql": 0.142,
     "points": 25.3,
@@ -331,6 +386,7 @@
     ]
    },
    "first 81, no verdict = right": {
+    "questions": 120,
     "neurolang": 0.419,
     "sql": 0.228,
     "points": 19.2,
@@ -340,6 +396,7 @@
     ]
    },
    "first 81, no verdict = wrong": {
+    "questions": 120,
     "neurolang": 0.394,
     "sql": 0.172,
     "points": 22.2,
@@ -349,6 +406,7 @@
     ]
    },
    "dense copies, no verdict = right": {
+    "questions": 120,
     "neurolang": 0.425,
     "sql": 0.242,
     "points": 18.3,
@@ -358,6 +416,7 @@
     ]
    },
    "dense copies, no verdict = wrong": {
+    "questions": 120,
     "neurolang": 0.4,
     "sql": 0.186,
     "points": 21.4,
@@ -367,6 +426,7 @@
     ]
    },
    "refusals wrong, no verdict = right": {
+    "questions": 120,
     "neurolang": 0.397,
     "sql": 0.197,
     "points": 20.0,
@@ -376,6 +436,7 @@
     ]
    },
    "refusals wrong, no verdict = wrong": {
+    "questions": 120,
     "neurolang": 0.372,
     "sql": 0.142,
     "points": 23.1,
@@ -385,6 +446,7 @@
     ]
    },
    "tolerance 1e-6, no verdict = right": {
+    "questions": 120,
     "neurolang": 0.419,
     "sql": 0.189,
     "points": 23.1,
@@ -394,6 +456,7 @@
     ]
    },
    "tolerance 1e-6, no verdict = wrong": {
+    "questions": 120,
     "neurolang": 0.394,
     "sql": 0.133,
     "points": 26.1,
@@ -403,6 +466,7 @@
     ]
    },
    "probabilities, 5, no verdict = right": {
+    "questions": 120,
     "neurolang": 0.492,
     "sql": 0.447,
     "points": 4.4,
@@ -412,6 +476,7 @@
     ]
    },
    "probabilities, 5, no verdict = wrong": {
+    "questions": 120,
     "neurolang": 0.456,
     "sql": 0.392,
     "points": 6.4,
@@ -423,226 +488,271 @@
   },
   "qwen provsql - sql": {
    "answers": {
-    "provsql": 0.525,
-    "sql": 0.717,
-    "points": -19.2,
+    "questions": 82,
+    "provsql": 0.768,
+    "sql": 0.683,
+    "points": 8.5,
     "ci": [
-     -39.2,
-     -0.3
+     -4.0,
+     20.4
     ]
    },
    "all copies, no verdict = right": {
-    "provsql": 0.433,
-    "sql": 0.197,
-    "points": 23.6,
+    "questions": 82,
+    "provsql": 0.537,
+    "sql": 0.191,
+    "points": 34.6,
     "ci": [
-     3.6,
-     42.8
+     14.1,
+     53.6
     ]
    },
    "all copies, no verdict = wrong": {
-    "provsql": 0.417,
-    "sql": 0.142,
-    "points": 27.5,
+    "questions": 82,
+    "provsql": 0.512,
+    "sql": 0.138,
+    "points": 37.4,
     "ci": [
-     8.9,
-     45.6
+     17.5,
+     55.8
     ]
    },
    "first 81, no verdict = right": {
-    "provsql": 0.45,
-    "sql": 0.228,
-    "points": 22.2,
+    "questions": 82,
+    "provsql": 0.561,
+    "sql": 0.236,
+    "points": 32.5,
     "ci": [
-     2.8,
-     41.4
+     12.1,
+     51.6
     ]
    },
    "first 81, no verdict = wrong": {
-    "provsql": 0.433,
-    "sql": 0.172,
-    "points": 26.1,
+    "questions": 82,
+    "provsql": 0.537,
+    "sql": 0.183,
+    "points": 35.4,
     "ci": [
-     7.8,
-     44.2
+     15.4,
+     54.0
     ]
    },
    "dense copies, no verdict = right": {
-    "provsql": 0.45,
-    "sql": 0.242,
-    "points": 20.8,
+    "questions": 82,
+    "provsql": 0.61,
+    "sql": 0.256,
+    "points": 35.4,
     "ci": [
-     1.7,
-     39.7
+     16.3,
+     53.6
     ]
    },
    "dense copies, no verdict = wrong": {
-    "provsql": 0.433,
-    "sql": 0.186,
-    "points": 24.7,
+    "questions": 82,
+    "provsql": 0.585,
+    "sql": 0.203,
+    "points": 38.2,
     "ci": [
-     6.7,
-     42.2
+     20.4,
+     55.2
     ]
    },
    "refusals wrong, no verdict = right": {
-    "provsql": 0.433,
-    "sql": 0.197,
-    "points": 23.6,
+    "questions": 82,
+    "provsql": 0.537,
+    "sql": 0.191,
+    "points": 34.6,
     "ci": [
-     3.6,
-     42.8
+     14.1,
+     53.6
     ]
    },
    "refusals wrong, no verdict = wrong": {
-    "provsql": 0.417,
-    "sql": 0.142,
-    "points": 27.5,
+    "questions": 82,
+    "provsql": 0.512,
+    "sql": 0.138,
+    "points": 37.4,
     "ci": [
-     8.9,
-     45.6
+     17.5,
+     55.8
     ]
    },
    "tolerance 1e-6, no verdict = right": {
-    "provsql": 0.433,
-    "sql": 0.189,
-    "points": 24.4,
+    "questions": 82,
+    "provsql": 0.537,
+    "sql": 0.187,
+    "points": 35.0,
     "ci": [
-     5.0,
-     43.3
+     14.2,
+     54.4
     ]
    },
    "tolerance 1e-6, no verdict = wrong": {
-    "provsql": 0.417,
-    "sql": 0.133,
-    "points": 28.3,
+    "questions": 82,
+    "provsql": 0.512,
+    "sql": 0.134,
+    "points": 37.8,
     "ci": [
-     10.3,
-     46.1
+     17.6,
+     56.3
+    ]
+   },
+   "1 for 0 left out, no verdict = right": {
+    "questions": 82,
+    "provsql": 0.634,
+    "sql": 0.191,
+    "points": 44.3,
+    "ci": [
+     25.2,
+     61.5
+    ]
+   },
+   "1 for 0 left out, no verdict = wrong": {
+    "questions": 82,
+    "provsql": 0.61,
+    "sql": 0.138,
+    "points": 47.2,
+    "ci": [
+     29.3,
+     63.4
     ]
    }
   },
   "sonnet neurolang - sql": {
    "answers": {
-    "neurolang": 0.592,
-    "sql": 0.983,
-    "points": -39.2,
+    "questions": 98,
+    "neurolang": 0.724,
+    "sql": 0.99,
+    "points": -26.5,
     "ci": [
-     -57.5,
-     -21.7
+     -44.5,
+     -10.2
     ]
    },
    "all copies, no verdict = right": {
-    "neurolang": 0.433,
-    "sql": 0.608,
-    "points": -17.5,
+    "questions": 98,
+    "neurolang": 0.531,
+    "sql": 0.561,
+    "points": -3.1,
     "ci": [
-     -43.3,
-     9.2
+     -33.3,
+     26.5
     ]
    },
    "all copies, no verdict = wrong": {
-    "neurolang": 0.425,
-    "sql": 0.533,
-    "points": -10.8,
+    "questions": 98,
+    "neurolang": 0.52,
+    "sql": 0.52,
+    "points": 0.0,
     "ci": [
-     -35.8,
-     14.2
+     -30.4,
+     29.4
     ]
    },
    "first 81, no verdict = right": {
-    "neurolang": 0.433,
-    "sql": 0.608,
-    "points": -17.5,
+    "questions": 98,
+    "neurolang": 0.531,
+    "sql": 0.561,
+    "points": -3.1,
     "ci": [
-     -43.3,
-     9.2
+     -33.3,
+     26.5
     ]
    },
    "first 81, no verdict = wrong": {
-    "neurolang": 0.425,
-    "sql": 0.533,
-    "points": -10.8,
+    "questions": 98,
+    "neurolang": 0.52,
+    "sql": 0.52,
+    "points": 0.0,
     "ci": [
-     -35.8,
-     14.2
+     -30.4,
+     29.4
     ]
    },
    "dense copies, no verdict = right": {
-    "neurolang": 0.442,
-    "sql": 0.65,
-    "points": -20.8,
+    "questions": 98,
+    "neurolang": 0.541,
+    "sql": 0.622,
+    "points": -8.2,
     "ci": [
-     -43.3,
-     2.5
+     -34.7,
+     17.6
     ]
    },
    "dense copies, no verdict = wrong": {
-    "neurolang": 0.433,
-    "sql": 0.575,
-    "points": -14.2,
+    "questions": 98,
+    "neurolang": 0.531,
+    "sql": 0.582,
+    "points": -5.1,
     "ci": [
-     -36.7,
-     8.3
+     -31.6,
+     20.4
     ]
    },
    "refusals wrong, no verdict = right": {
-    "neurolang": 0.383,
-    "sql": 0.608,
-    "points": -22.5,
+    "questions": 98,
+    "neurolang": 0.469,
+    "sql": 0.561,
+    "points": -9.2,
     "ci": [
-     -45.8,
-     1.7
+     -36.7,
+     18.4
     ]
    },
    "refusals wrong, no verdict = wrong": {
-    "neurolang": 0.375,
-    "sql": 0.533,
-    "points": -15.8,
+    "questions": 98,
+    "neurolang": 0.459,
+    "sql": 0.52,
+    "points": -6.1,
     "ci": [
-     -39.2,
-     7.5
+     -33.7,
+     21.4
     ]
    },
    "tolerance 1e-6, no verdict = right": {
-    "neurolang": 0.433,
-    "sql": 0.6,
-    "points": -16.7,
+    "questions": 98,
+    "neurolang": 0.531,
+    "sql": 0.551,
+    "points": -2.0,
     "ci": [
-     -42.5,
-     10.8
+     -32.7,
+     27.7
     ]
    },
    "tolerance 1e-6, no verdict = wrong": {
-    "neurolang": 0.425,
-    "sql": 0.525,
-    "points": -10.0,
+    "questions": 98,
+    "neurolang": 0.52,
+    "sql": 0.51,
+    "points": 1.0,
     "ci": [
-     -35.8,
-     15.8
+     -29.6,
+     30.6
     ]
    },
    "probabilities, 5, no verdict = right": {
-    "neurolang": 0.592,
-    "sql": 0.967,
-    "points": -37.5,
+    "questions": 98,
+    "neurolang": 0.724,
+    "sql": 0.969,
+    "points": -24.5,
     "ci": [
-     -55.0,
-     -20.8
+     -41.2,
+     -8.8
     ]
    },
    "probabilities, 5, no verdict = wrong": {
-    "neurolang": 0.558,
-    "sql": 0.892,
-    "points": -33.3,
+    "questions": 98,
+    "neurolang": 0.684,
+    "sql": 0.929,
+    "points": -24.5,
     "ci": [
-     -50.8,
-     -15.8
+     -41.8,
+     -8.5
     ]
    }
   },
   "sonnet provsql - sql": {
    "answers": {
+    "questions": 120,
     "provsql": 0.917,
     "sql": 0.983,
     "points": -6.7,
@@ -652,93 +762,123 @@
     ]
    },
    "all copies, no verdict = right": {
-    "provsql": 0.767,
-    "sql": 0.608,
-    "points": 15.8,
+    "questions": 120,
+    "provsql": 0.592,
+    "sql": 0.583,
+    "points": 0.8,
     "ci": [
-     -2.5,
-     35.0
+     -21.7,
+     24.2
     ]
    },
    "all copies, no verdict = wrong": {
-    "provsql": 0.733,
-    "sql": 0.533,
-    "points": 20.0,
+    "questions": 120,
+    "provsql": 0.558,
+    "sql": 0.508,
+    "points": 5.0,
     "ci": [
-     1.7,
-     38.3
+     -18.3,
+     28.3
     ]
    },
    "first 81, no verdict = right": {
-    "provsql": 0.767,
-    "sql": 0.608,
-    "points": 15.8,
+    "questions": 120,
+    "provsql": 0.592,
+    "sql": 0.583,
+    "points": 0.8,
     "ci": [
-     -2.5,
-     35.0
+     -21.7,
+     24.2
     ]
    },
    "first 81, no verdict = wrong": {
-    "provsql": 0.733,
-    "sql": 0.533,
-    "points": 20.0,
+    "questions": 120,
+    "provsql": 0.558,
+    "sql": 0.508,
+    "points": 5.0,
     "ci": [
-     1.7,
-     38.3
+     -18.3,
+     28.3
     ]
    },
    "dense copies, no verdict = right": {
-    "provsql": 0.775,
-    "sql": 0.65,
-    "points": 12.5,
+    "questions": 120,
+    "provsql": 0.692,
+    "sql": 0.633,
+    "points": 5.8,
     "ci": [
-     -3.3,
-     29.2
+     -11.7,
+     24.2
     ]
    },
    "dense copies, no verdict = wrong": {
-    "provsql": 0.742,
-    "sql": 0.575,
-    "points": 16.7,
+    "questions": 120,
+    "provsql": 0.658,
+    "sql": 0.558,
+    "points": 10.0,
     "ci": [
-     0.8,
-     33.3
+     -7.5,
+     27.5
     ]
    },
    "refusals wrong, no verdict = right": {
-    "provsql": 0.767,
-    "sql": 0.608,
-    "points": 15.8,
+    "questions": 120,
+    "provsql": 0.592,
+    "sql": 0.583,
+    "points": 0.8,
     "ci": [
-     -2.5,
-     35.0
+     -21.7,
+     24.2
     ]
    },
    "refusals wrong, no verdict = wrong": {
-    "provsql": 0.733,
-    "sql": 0.533,
-    "points": 20.0,
+    "questions": 120,
+    "provsql": 0.558,
+    "sql": 0.508,
+    "points": 5.0,
     "ci": [
-     1.7,
-     38.3
+     -18.3,
+     28.3
     ]
    },
    "tolerance 1e-6, no verdict = right": {
-    "provsql": 0.758,
-    "sql": 0.6,
-    "points": 15.8,
+    "questions": 120,
+    "provsql": 0.583,
+    "sql": 0.575,
+    "points": 0.8,
     "ci": [
-     -3.3,
-     35.8
+     -23.3,
+     25.0
     ]
    },
    "tolerance 1e-6, no verdict = wrong": {
-    "provsql": 0.725,
-    "sql": 0.525,
-    "points": 20.0,
+    "questions": 120,
+    "provsql": 0.55,
+    "sql": 0.5,
+    "points": 5.0,
     "ci": [
-     0.8,
-     40.0
+     -19.2,
+     29.2
+    ]
+   },
+   "1 for 0 left out, no verdict = right": {
+    "questions": 120,
+    "provsql": 0.75,
+    "sql": 0.583,
+    "points": 16.7,
+    "ci": [
+     -1.7,
+     35.8
+    ]
+   },
+   "1 for 0 left out, no verdict = wrong": {
+    "questions": 120,
+    "provsql": 0.717,
+    "sql": 0.508,
+    "points": 20.8,
+    "ci": [
+     2.5,
+     39.2
     ]
    }
   }

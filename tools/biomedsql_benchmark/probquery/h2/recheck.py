@@ -3,7 +3,7 @@
     python h2/recheck.py families DBS FAM      # FAM/<family>-<n>: the stored tables with one kind of alteration only
     python h2/recheck.py world DBS OUT         # a second gold: sampled worlds, from the wording of the questions
     python h2/recheck.py values OUT DIR...     # SQL programs and exact gold on each database directory
-    python h2/recheck.py report OUT WORLD DBS NEUROLANG...   # recheck.json
+    python h2/recheck.py report OUT WORLD DBS FAM NEUROLANG...   # recheck.json
 
 It reads the stored records themselves (results/*.jsonl), runs the SQL again and takes no label of faithful.json. A SQL
 program is the last query whose result held the agent's answer, and its value is the cell that held it: label.py took the
@@ -233,7 +233,7 @@ def run(out, *dirs):
 
 # ------------------------------------------------------------------ the recount
 TOL = 1e-3                                     # the tolerance of the benchmark, for answers and for programs
-CONDITIONAL = ("H12", "H13", "H14", "H15", "P6a", "P6c")
+CONDITIONAL = {"H12": None, "H13": None, "H14": None, "H15": None, "P6a": "blood", "P6c": "brain"}   # organ of the condition
 NO_PROGRAM, WIDE = "no query printed the answer", "reads tables that the copies lack"
 REFUSED = ("timeout", "InterruptException", "NonLiftableException")
 UNCERTAIN_NAMES = {"dataset name": ("dataset_reliable", "dataset"), "heading": ("indication_success", "mesh_heading"),
@@ -247,8 +247,10 @@ def near(v, g, tol=TOL):
 
 
 class Recount:
-    def __init__(self, values):
-        self.gold, self.val = {}, collections.defaultdict(dict)
+    def __init__(self, values, *tops):
+        self.gold, self.val, self.top, self.sure = {}, collections.defaultdict(dict), tops, {}
+        self.params = {q: o["params"] for q, o in QUESTIONS.items()} | {
+            o["id"]: o["params"] for o in json.load(open(H / "candidates.json")) if o["set"] != "hard"}
         for r in map(json.loads, open(values)):
             if "gold" in r:
                 self.gold[r["db"]] = r["gold"]
@@ -262,9 +264,20 @@ class Recount:
         self.family = {f: [d for d in self.gold if d.startswith(f + "-")] for f in FAMILIES}
 
     def defined(self, d, q, t):
-        """The question has a value: also not when its condition is impossible, where gold is 0 or NaN."""
+        """The question has a value: not when its condition is impossible, where gold is 0 or NaN."""
         g = self.gold[d].get(q)
-        return g is not None and g == g and not (g == 0 and t in CONDITIONAL)
+        return g is not None and g == g and not (g == 0 and t in CONDITIONAL and not self.possible(d, q, t))
+
+    def possible(self, d, q, t):
+        """The condition of a question holds when every row of database *d* holds: each condition is "at least one"."""
+        if (d, q) not in self.sure:
+            if d not in self.sure:
+                w = self.sure[d] = Worlds(next(Path(p) / d for p in self.top if (Path(p) / d).exists()), 1, 0)
+                w.hold = lambda key, p: np.ones(1, bool)
+            w, p = self.sure[d], self.params[q]
+            self.sure[d, q] = bool((w.some(p.get("g0", p.get("g")), p["dis"], organ=CONDITIONAL[t], reliable=False)
+                                    if CONDITIONAL[t] else asked(w, t, p)[1]).all())
+        return self.sure[d, q]
 
     def places(self, text, a):
         return [(i, j) for i, row in enumerate(self.val[text]["db00"].get("out", [])) for j, c in enumerate(row) if printed(c, a)]
@@ -328,24 +341,34 @@ def labels(files):
     return out
 
 
-def label(c, rec, q, t, dbs, strict=False, tol=TOL):
-    """True or False for a NeuroLang or ProvSQL program, None without a value; *strict* counts a refusal as wrong."""
+def label(c, rec, q, t, dbs, strict=False, tol=TOL, one_for_zero=False):
+    """True or False for a NeuroLang or ProvSQL program, None without a value; *strict* counts a refusal as wrong.
+
+    ProvSQL prints 1 for a conditional probability whose event is impossible; *one_for_zero* leaves these databases out."""
     seen = [rec[d] for d in dbs if d in rec and c.defined(d, q, t)]
     if not strict:
         seen = [r for r in seen if not any(e in r.get("error", "") for e in REFUSED)]
+    if one_for_zero:
+        seen = [r for r in seen if not (c.gold[r["db"]][q] == 0 and r.get("value") == 1)]
     return all("value" in r and near(r["value"], c.gold[r["db"]][q], tol) for r in seen) if seen else None
 
 
 def interval(D, model, a, b, col, unknown, repeats):
-    """Difference of accuracy in points, bootstrap over the 20 templates; *unknown*: programs without verdict are right."""
-    T = sorted({q.split("-")[0] for q in QUESTIONS})
+    """Difference of accuracy in points, bootstrap over the templates; *unknown*: programs without verdict are right.
+
+    The questions are those with a record of arm *a*: two arms stopped before the end, and their other questions never ran."""
+    asked_a = {x["id"] for f in D[(D.model == model) & (D.lang == a)].run.unique() for x in records(f)}
+    D = D[D.question.isin(asked_a)]
+    T = sorted({q.split("-")[0] for q in asked_a})
+    size = np.array([sum(q.split("-")[0] == t for q in asked_a) for t in T])
     def per(l):
         x = D[(D.model == model) & (D.lang == l)]
         ok = x.right & (True if col is None else (x[col].isna() & unknown) | (x[col] == True))  # noqa: E712
-        return ok.groupby(x.question.str.split("-").str[0]).sum().reindex(T).fillna(0).values / 6 / repeats[l]
-    x, y = per(a), per(b)
-    w = np.random.default_rng(0).multinomial(len(T), [1 / len(T)] * len(T), 10_000) @ (x - y) / len(T)
-    return {a: round(x.mean(), 3), b: round(y.mean(), 3), "points": round(100 * (x - y).mean(), 1),
+        return ok.groupby(x.question.str.split("-").str[0]).sum().reindex(T).fillna(0).values / repeats[l]
+    x, y, n = per(a), per(b), len(asked_a)
+    w = np.random.default_rng(0).multinomial(len(T), [1 / len(T)] * len(T), 10_000)
+    w = w @ (x - y) / (w @ size)
+    return {"questions": n, a: round(x.sum() / n, 3), b: round(y.sum() / n, 3), "points": round(100 * (x - y).sum() / n, 1),
             "ci": [round(100 * v, 1) for v in np.percentile(w, [2.5, 97.5])]}
 
 
@@ -354,6 +377,9 @@ def verdicts(c, tables, probability_runs):
     gold = json.load(open(P / "gold_hard.json"))
     few = sorted({d for x in probability_runs.values() for d in x})
     dbs = {"all copies": c.copies, "first 81": c.copies[:81], "dense copies": c.copies[1:41]}
+    found, later = json.load(open(H / "faithful.json")), json.load(open(H / "right_by_luck_posthoc.json"))["newly wrong"]
+    first = lambda k: None if k not in found else found[k] == "faithful" and not any(k in v for v in later.values())
+    programs = {o["id"][2:]: o["programs"]["sql"] for o in json.load(open(H / "candidates.json")) if o["set"] == "hard"}
     rows = []
     for m, runs in RUNS.items():
         for f in runs:
@@ -368,10 +394,11 @@ def verdicts(c, tables, probability_runs):
                         bad = c.wrong(r, text, c.copies)
                         n = sum(c.defined(d, r["id"], r["template"]) for d in c.copies)
                         row |= {k: not c.wrong(r, text, v) for k, v in dbs.items()}
-                        row |= {"refusals wrong": not bad, "tolerance 1e-6": not c.wrong(r, text, c.copies, 1e-6),
+                        row |= {"refusals wrong": not bad, "1 for 0 left out": not bad, "tolerance 1e-6": not c.wrong(r, text, c.copies, 1e-6),
                                 "probabilities, 5": not c.wrong(r, text, few), "90% of copies": len(bad) <= .1 * n,
                                 "half of copies": len(bad) <= .5 * n}
                         row |= {"only " + k: not c.wrong(r, text, v) for k, v in c.family.items()}
+                        row["first labels"] = first(next((f"h:{r['id']}|sql|{j}" for j, p in enumerate(programs[r["id"]]) if p["run"] == f), None))
                         row["cause"] = cause(c, r, text, bad, tables) if bad else None
                 rows.append(row)
     stored = labels([H / "labels/stored.jsonl.gz", H / "labels/stored_tangled.jsonl.gz"])
@@ -381,8 +408,11 @@ def verdicts(c, tables, probability_runs):
                 k, q, t = f"{o['id']}|{lang}|{j}", o["id"][2:], o["template"]
                 v = {n: label(c, stored[k], q, t, d) for n, d in dbs.items()}
                 v |= {"refusals wrong": label(c, stored[k], q, t, c.copies, True), "tolerance 1e-6": label(c, stored[k], q, t, c.copies, tol=1e-6)}
-                if lang == "neurolang":
+                if lang == "provsql":
+                    v["1 for 0 left out"] = label(c, stored[k], q, t, c.copies, one_for_zero=True)
+                else:
                     v["probabilities, 5"] = label(c, probability_runs[k], q, t, few)
+                v["first labels"] = first(k)
                 rows.append({"model": p["run"].split("-")[0].rstrip("0123456789"), "lang": lang, "question": q, "run": p["run"],
                              "right": p["right"], **(v if p["right"] else {})})
     return pd.DataFrame(rows), few
@@ -392,8 +422,8 @@ def count(x):
     return {"holds": int((x == True).sum()), "fails": int((x == False).sum()), "no verdict": int(x.isna().sum())}  # noqa: E712
 
 
-def report(values, world, dbs, *neurolang):
-    c = Recount(values)
+def report(values, world, dbs, fam, *neurolang):
+    c = Recount(values, dbs, fam)
     tables = {f.stem: pd.read_parquet(f) for f in (Path(dbs) / "db00").glob("*.parquet")}
     D, few = verdicts(c, tables, labels(neurolang))
     out = {"note": "Post hoc, 2027-01-02. No model call. Right: within 0.001 of the true value."}
@@ -401,12 +431,17 @@ def report(values, world, dbs, *neurolang):
          for g in [c.gold[r["db"]][r["id"]]] if r["n"] and g is not None and 1e-3 < g < 1 - 1e-3]
     out["true values against sampled worlds"] = {"compared": len(z), "largest |z|": round(max(map(abs, z)), 2), "sd of z": round(float(np.std(z)), 3)}
     R = D[D.right]
-    criteria = ["all copies", "first 81", "dense copies", "refusals wrong", "tolerance 1e-6", "probabilities, 5"]
+    criteria = ["all copies", "first 81", "dense copies", "refusals wrong", "tolerance 1e-6", "probabilities, 5", "1 for 0 left out"]
     alone = ["only " + f for f in FAMILIES] + ["90% of copies", "half of copies"]
     out["databases"] = {"all copies": len(c.copies), "one alteration only": len(next(iter(c.family.values()))), "probabilities, 5": few}
     out["right answers"] = {f"{m} {l}": {"right answers": len(x), **{k: count(x[k]) for k in criteria if x[k].notna().any()},
                                          **({k: count(x[k]) for k in alone} if l == "sql" else {})}
                             for (m, l), x in R.groupby(["model", "lang"])}
+    both = R[R["first labels"].notna() & R["all copies"].notna()]
+    out["same verdict as the first labels (faithful.json, recount.py)"] = {
+        f"{m} {l}": {"programs": len(x), "same": int((x["first labels"] == x["all copies"]).sum()),
+                     "failed before, holds now": int(((x["first labels"] == False) & (x["all copies"] == True)).sum())}  # noqa: E712
+        for (m, l), x in both.groupby(["model", "lang"])}
     S = R[R.lang == "sql"]
     out["sql without verdict"] = {m: x.unknown.value_counts().to_dict() for m, x in S.groupby("model")}
     out["sql causes"] = {m: x.cause.value_counts().to_dict() for m, x in S.groupby("model")}
@@ -415,7 +450,7 @@ def report(values, world, dbs, *neurolang):
         n = {"sql": len(RUNS[m]), "neurolang": len(RUNS[m]), "provsql": 1}
         out["gaps, points"][f"{m} {l} - sql"] = {"answers": interval(D, m, l, "sql", None, True, n)} | {
             f"{k}, no verdict = {u}": interval(D, m, l, "sql", k, u == "right", n)
-            for k in criteria if l == "neurolang" or k != "probabilities, 5" for u in ("right", "wrong")}
+            for k in criteria if l == "neurolang" or k != "probabilities, 5" if l == "provsql" or k != "1 for 0 left out" for u in ("right", "wrong")}
     out["easier sets, qwen sql"] = {}
     for s, f in EASIER.items():
         qs, n = easier(s), collections.Counter()
