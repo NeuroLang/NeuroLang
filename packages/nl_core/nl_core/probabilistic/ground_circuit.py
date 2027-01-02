@@ -213,6 +213,9 @@ class Evaluate(WalkExpressionsOnceMixin, PatternWalker):
     def atom(self, atom):
         return self.values.get(atom)
 
+    def prepare(self, program, roots):
+        """Called before `roots` and the rules of `program` are evaluated."""
+
     def finalize(self, values):
         """The result of the values of the rows."""
         return values

@@ -318,6 +318,47 @@ def test_asserted_choice_decides_its_other_atoms():
     assert walker.walk(kept) == kept
 
 
+def test_asserted_atom_decides_its_other_occurrences():
+    """R(a) ∧ φ ≡ R(a) ∧ φ[⊤/R(a)]: other tuples of a relation that is
+    not a choice are kept."""
+    walker = ChoicesGivenAsserted(set())
+    assert walker.walk(Conjunction((
+        R(a), Disjunction((
+            Conjunction((Negation(Conjunction((R(a), S(a)))), R(b))),
+            Conjunction((Negation(R(a)), S(b))),
+        ))
+    ))) == Conjunction((R(a), Conjunction((Negation(S(a)), R(b)))))
+
+
+def test_one_of_three_events_given_as_asserted():
+    """B ∧ ¬N ∧ ¬W ∧ "exactly one of B, N and W", each event being the
+    conjunction of two facts, as in the numerator of a probability
+    conditioned on exactly one of them."""
+    B, N, W, One, Joint = map(Symbol, ("B", "N", "W", "One", "Joint"))
+    facts = {
+        R: {(0.5, "a"), (0.4, "b"), (0.3, "c")},
+        S: {(0.9, "a"), (0.8, "b"), (0.7, "c")},
+    }
+    rules = [
+        Implication(event(), Conjunction((R(constant), S(constant))))
+        for event, constant in ((B, a), (N, b), (W, c))
+    ] + [
+        Implication(One(), Conjunction((
+            holds(), Negation(first()), Negation(second())
+        )))
+        for holds, first, second in ((B, N, W), (N, B, W), (W, B, N))
+    ]
+    rules.append(Implication(
+        Joint(), Conjunction((B(), One(), Negation(N()), Negation(W())))
+    ))
+    check(
+        {}, facts, rules, Implication(ans(), Joint()),
+        lambda db: {()} if [
+            (name,) in db[R] and (name,) in db[S] for name in "abc"
+        ] == [True, False, False] else set(),
+    )
+
+
 def test_asserted_choice_in_rules():
     """C('a') ∧ ((C('b') ∧ R('a')) ∨ S('a')), the union of the rules of
     P, is C('a') ∧ S('a')."""

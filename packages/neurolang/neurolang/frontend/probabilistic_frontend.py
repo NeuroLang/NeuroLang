@@ -1378,6 +1378,7 @@ class NeurolangPDL(QueryBuilderDatalog):
             body for _, predicate in queries
             for body in self._query_bodies(predicate)
         ]), self.scope:
+            self._check_constraints()
             prepared = []
             for head, body in queries:
                 self._check_not_probabilistic(body.expression)
@@ -1453,10 +1454,20 @@ class NeurolangPDL(QueryBuilderDatalog):
         return bool(idbs.get("probabilistic", Union(tuple())).formulas)
 
     def _check_not_probabilistic(self, atom):
-        """Raise the error of a query on a probabilistic predicate."""
+        """Raise the error of a query on a probabilistic predicate, as
+        rewritten with the ontology when there are probabilistic facts."""
         functor = getattr(atom, "functor", None)
-        if is_probabilistic_predicate_symbol(functor, self.program_ir):
-            raise self._probabilistic_query_error(atom)
+        program = self.program_ir
+        rules = tuple(iter_implications(program.symbol_table.get(functor)))
+        with (
+            self._rewritten_with_ontology(rules)
+            if rules and (
+                program.pfact_pred_symbs or program.pchoice_pred_symbs
+            )
+            else contextlib.nullcontext()
+        ):
+            if is_probabilistic_predicate_symbol(functor, program):
+                raise self._probabilistic_query_error(atom)
 
     def _probabilistic_query_error(self, atom):
         """
