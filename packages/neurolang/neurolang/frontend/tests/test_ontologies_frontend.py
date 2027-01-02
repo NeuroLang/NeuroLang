@@ -3643,6 +3643,8 @@ def test_the_types_of_a_class_the_files_only_use_in_an_axiom():
     (":Lab owl:equivalentClass :Dept . :mind a :Lab .", "Dept"),
     (":hosts rdfs:domain :Dept . :mind :hosts :x .", "Dept"),
     (":hosts rdfs:range :Dept . :x :hosts :mind .", "Dept"),
+    (":Lab rdfs:subClassOf [ a owl:Class ; "
+     "owl:intersectionOf ( :Unit :Dept ) ] . :mind a :Lab .", "Dept"),
 ])
 def test_an_axiom_of_a_class_the_files_do_not_declare_applies(ttl, name):
     nl, _ = _load_soundness(ttl, individuals=True)
