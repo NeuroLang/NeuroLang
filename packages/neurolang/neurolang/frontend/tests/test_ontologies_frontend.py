@@ -1849,7 +1849,7 @@ def test_the_classes_of_two_labels_in_one_exists():
      "x, l", "professor"),
     ("rdfs:label(k, 'professor'), rdfs:subClassOf(j, k)", "x, j",
      "http://ex.org/Dean"),
-    # no atom names the class: each one is its own, as before
+    # no atom names the class: each one stated, and those above it
     ("rdfs:label(k, l)", "x, l", None),
 ])
 def test_the_label_of_a_class_beside_its_type(body, head, expected):
@@ -1859,7 +1859,8 @@ def test_the_label_of_a_class_beside_its_type(body, head, expected):
     rows = _rows(nl, TYPED_BY_LABEL + f"ans({head}) :- rdf:type(x, k), {body}")
     juan = "http://ex.org/Juan"
     if expected is None:
-        expected = {("Ana", "dean"), ("Luis", "professor"), (juan, "dean")}
+        expected = {("Ana", "dean"), ("Luis", "professor"), (juan, "dean"),
+                    ("Ana", "professor"), (juan, "professor")}
     else:
         expected = {(x, expected) for x in ("Ana", "Luis", juan)}
     assert rows == expected
@@ -2108,9 +2109,9 @@ def test_the_class_that_rdf_type_names_in_a_module(tmp_path):
     ("(rdf:type(x, k)) -: leads(x, k)\nans(x) :- leads(x, y)", PEOPLE),
     ("r(x) :- rdf:type(x, k)\nans(count(x)) :- r(x)", {(3,)}),
     ("ans((x, count(k))) :- rdf:type(x, k), staff(x, n)",
-     {(("Ana", 1),), (("Luis", 1),)}),
+     {(("Ana", 2),), (("Luis", 1),)}),
     ("ans(x, total(k)) :- rdf:type(x, k), staff(x, n)",
-     {("Ana", 1), ("Luis", 1)}),
+     {("Ana", 2), ("Luis", 1)}),
     ("ans(shout(k), count(x)) :- rdf:type(x, k)",
      {("http://ex.org/Professor!", 3)}),
 ])
@@ -3028,16 +3029,16 @@ def test_open_negation_of_a_class_only_in_axioms():
 
 
 def test_open_negation_of_an_undeclared_subclass():
-    """A, never declared, is the subject of a subclass axiom, which is not
-    read: it is one of the ontology all the same, of which nothing is
-    certainly not an A, where the closed world answers all but the A."""
+    """A, never declared, is the subject of a subclass axiom: it is one of
+    the ontology all the same, and only the D are certainly not an A, where
+    the closed world answers all but the A."""
     ontology = """
     @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
     @prefix owl: <http://www.w3.org/2002/07/owl#> .
     @prefix : <http://ex.org/> .
     :A rdfs:subClassOf :C . :C owl:disjointWith :D .
     """
-    for negation, expected in (("open", set()), ("closed", {"b", "c"})):
+    for negation, expected in (("open", {"c"}), ("closed", {"b", "c"})):
         nl = NeurolangPDL()
         nl.load_ontology(
             io.StringIO(ontology), format="turtle", negation=negation
@@ -3495,6 +3496,8 @@ SOUNDNESS_PREFIXES = """
 @prefix : <http://ex.org/> .
 """
 
+LOCAL_TYPE = "22-rdf-syntax-ns:type"
+
 
 def _load_soundness(ttls, facts=None, **kwargs):
     """A frontend with the ontologies *ttls*, loaded one after the other,
@@ -3608,6 +3611,481 @@ def test_an_iri_keeps_the_name_an_earlier_load_gave_it():
     assert _soundness_answers(ttls, "ans(x) :- Criminal(x)", facts) == {
         ("juan",)
     }
+
+
+@pytest.mark.parametrize("styles, name, type_name", [
+    (("prefixed", "local"), "ex:Professor", "rdf:type"),
+    (("local", "prefixed"), "Professor", f"`{LOCAL_TYPE}`"),
+    (("local", "label"), "Professor", f"`{LOCAL_TYPE}`"),
+    (("label", "local"), "ex_professor", "rdf_type"),
+])
+def test_an_iri_keeps_its_name_in_a_later_load_of_another_style(
+    styles, name, type_name
+):
+    ttls = (
+        ":Dean a owl:Class ; rdfs:subClassOf :Professor . "
+        ":Professor a owl:Class ; rdfs:label 'Professor' . "
+        ":Juan a :Dean . :Zoe a :Professor .",
+        ":Chair a owl:Class ; rdfs:subClassOf :Professor . "
+        ":Professor a owl:Class ; rdfs:label 'Professor' . :Bea a :Chair .",
+    )
+    nl = NeurolangPDL()
+    for ttl, names in zip(ttls, styles):
+        nl.load_ontology(
+            io.StringIO(
+                SOUNDNESS_PREFIXES + "@prefix ex: <http://ex.org/> . " + ttl
+            ), format="turtle", individuals=True, names=names,
+        )
+    everyone = {(f"http://ex.org/{x}",) for x in ("Juan", "Zoe", "Bea")}
+    assert set(nl.execute_datalog_program(f"ans(x) :- {name}(x)")) == everyone
+    assert set(nl.execute_datalog_program(
+        f"ans(x) :- {type_name}(x, 'http://ex.org/Professor')"
+    )) == everyone
+
+
+def test_the_types_of_a_class_the_files_only_use_in_an_axiom():
+    ttl = ":Dept a owl:Class ; rdfs:subClassOf :Unit . :mind a :Dept ."
+    nl, _ = _load_soundness(ttl, individuals=True)
+    unit = "http://ex.org/Unit"
+    for query in (
+        "ans(x) :- `{t}`(x, '{c}')", "ans(x) :- `{t}`(x, k), (k == '{c}')"
+    ):
+        assert set(nl.execute_datalog_program(
+            query.format(t=LOCAL_TYPE, c=unit)
+        )) == {("http://ex.org/mind",)}
+    assert unit not in nl.ontology_names[0]
+
+
+@pytest.mark.parametrize("ttl, name", [
+    (":Lab rdfs:subClassOf :Dept . :mind a :Lab .", "Dept"),
+    (":Lab owl:equivalentClass :Dept . :mind a :Lab .", "Dept"),
+    (":hosts rdfs:domain :Dept . :mind :hosts :x .", "Dept"),
+    (":hosts rdfs:range :Dept . :x :hosts :mind .", "Dept"),
+    (":Lab rdfs:subClassOf [ a owl:Class ; "
+     "owl:intersectionOf ( :Unit :Dept ) ] . :mind a :Lab .", "Dept"),
+])
+def test_an_axiom_of_a_class_the_files_do_not_declare_applies(ttl, name):
+    nl, _ = _load_soundness(ttl, individuals=True)
+    for query in (
+        f"ans(x) :- {name}(x)",
+        f"ans(x) :- `{LOCAL_TYPE}`(x, 'http://ex.org/{name}')",
+    ):
+        assert set(nl.execute_datalog_program(query)) == {
+            ("http://ex.org/mind",)
+        }
+
+
+def test_types_from_a_relation_that_a_constraint_reads():
+    """Only what a constraint derives cannot state a type."""
+    program = (
+        f"`{LOCAL_TYPE}`(x, k) :- mine(x, k)\n"
+        "ans(x) :- Professor(x)"
+    )
+    rows = {"mine": [("zoe", "http://ex.org/Dean")]}
+    assert _soundness_answers(
+        TYPED_TTL, f"(mine(x, k)) -: vip(x)\n{program}", rows
+    ) == {("zoe",)}
+    with pytest.raises(NeuroLangException, match="constrains"):
+        _soundness_answers(
+            TYPED_TTL, f"(other(x, k)) -: mine(x, k)\n{program}", rows
+        )
+
+
+TYPED_TTL = (
+    ":Dean a owl:Class ; rdfs:subClassOf :Professor . "
+    ":Professor a owl:Class . :Empty a owl:Class . :juan a :Dean ."
+)
+
+
+@pytest.mark.parametrize("individuals", [False, True])
+@pytest.mark.parametrize("program", [
+    "ans(x) :- Professor(x)",
+    f"ans(x) :- `{LOCAL_TYPE}`(x, 'http://ex.org/Professor')",
+])
+@pytest.mark.parametrize("name", [LOCAL_TYPE, "mine"])
+def test_types_of_a_relation_or_a_rule(name, program, individuals):
+    """``rdf:type`` of a relation added from Python, or of a rule, with or
+    without the individuals of the files."""
+    rows = {name: [("zoe", "http://ex.org/Dean")]}
+    if name == "mine":
+        program = f"`{LOCAL_TYPE}`(x, k) :- mine(x, k)\n{program}"
+    juan = {("http://ex.org/juan",)} if individuals else set()
+    assert _soundness_answers(
+        TYPED_TTL, program, rows, individuals=individuals
+    ) == {("zoe",)} | juan
+
+
+@pytest.mark.parametrize("individuals", [False, True])
+def test_a_probabilistic_relation_of_the_types_is_refused(individuals):
+    nl, _ = _load_soundness(TYPED_TTL, individuals=individuals)
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, "zoe", "http://ex.org/Dean")], name=LOCAL_TYPE
+    )
+    with pytest.raises(UnsupportedProgramError, match=LOCAL_TYPE):
+        nl.execute_datalog_program("ans(x, PROB) :- Professor(x)")
+
+
+EX_TTL = f"@prefix ex: <http://ex.org/> . {TYPED_TTL} :ana a :Professor ."
+
+
+@pytest.mark.parametrize("names", ["local", "prefixed", "label"])
+@pytest.mark.parametrize("program, answer", [
+    ("ans(x) :- <http://ex.org/Professor>(x)", {"juan", "ana"}),
+    ("ans(x) :- ex:Professor(x), ~<http://ex.org/Dean>(x)", {"ana"}),
+    ("ans(x) :- rdf:type(x, 'ex:Professor')", {"juan", "ana"}),
+    ("ans(x) :- rdf:type(x, k), (k == 'ex:Professor')", {"juan", "ana"}),
+    ("ans(x) :- rdf:type(x, k), (k == 'ex:Dean' | k == 'ex:Professor')",
+     {"juan", "ana"}),
+    ("rdf:type(x, 'ex:Dean') :- new(x)\nans(x) :- ex:Professor(x)",
+     {"juan", "ana", "zoe"}),
+    ("(new(x)) -: ex:Dean(x)\nans(x) :- ex:Professor(x)",
+     {"juan", "ana", "zoe"}),
+])
+def test_a_term_is_named_by_its_iri_or_with_its_prefix(program, answer, names):
+    facts = {"new": [("http://ex.org/zoe",)]}
+    assert _soundness_answers(
+        EX_TTL, program, facts, individuals=True, names=names
+    ) == {(f"http://ex.org/{x}",) for x in answer}
+
+
+@pytest.mark.parametrize("names", ["local", "prefixed", "label"])
+def test_the_types_of_any_name_are_read_by_a_rule(names):
+    ttl = (
+        "@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> . "
+        ":Guest a owl:Class . :Vip a owl:Class ; rdfs:subClassOf "
+        ":Guest . :Host a owl:Class ; rdfs:subClassOf "
+        "[ a owl:Restriction ; owl:onProperty :knows ; "
+        "owl:someValuesFrom owl:Thing ] . :knows a owl:ObjectProperty . "
+        ":ana a :Guest ; :knows :eve . :eve a :Vip , :Host ; :knows :ana ."
+    )
+    query = (
+        "ans(x) :- <http://ex.org/knows>(x, y), "
+        "rdf:type(x, <http://ex.org/Guest>)"
+    )
+    assert _soundness_answers(
+        ttl, query, individuals=True, names=names
+    ) == {("http://ex.org/ana",), ("http://ex.org/eve",)}
+
+
+@pytest.mark.parametrize("individuals", [False, True])
+@pytest.mark.parametrize("query", ["ans", "ans[a]"])
+def test_a_class_beside_its_label_in_a_relation(query, individuals):
+    """The rules that magic sets write have their types resolved: a class
+    that they read is not looked up again."""
+    dean, professor = "http://ex.org/Dean", "http://ex.org/Professor"
+    program = f"{query}(x, k) :- cl(k, l), rdf:type(x, k), new(x)"
+    if query == "ans[a]":
+        program += "\nans[b](k) :- cl(k, 'dean')"
+    nl, _ = _load_soundness(EX_TTL, {
+        "cl": [(dean, "dean"), (professor, "professor")], "new": [("zoe",)],
+    }, individuals=individuals)
+    nl.add_tuple_set([("zoe", dean)], name="rdf:type")
+    answer = nl.execute_datalog_program(program)
+    if query == "ans[a]":
+        answer = answer["a"]
+    assert set(answer) == {("zoe", dean)} | (
+        {("zoe", professor)} if individuals else set()
+    )
+
+
+@pytest.mark.parametrize("names", ["local", "prefixed", "label"])
+def test_the_types_added_from_python_with_their_prefixed_name(names):
+    facts = {"rdf:type": [("zoe", "http://ex.org/Dean")]}
+    for program in (
+        "ans(x) :- ex:Professor(x)", "ans(x) :- rdf:type(x, 'ex:Professor')"
+    ):
+        assert _soundness_answers(EX_TTL, program, facts, names=names) == {
+            ("zoe",)
+        }
+
+
+@pytest.mark.parametrize("program", [
+    "rdf:type(x, 'ex:Dean') :- new(x)\nans(k) :- rdf:type('zoe', k)",
+    "rdf:type(x, 'ex:Empty') :- new(x)\n"
+    "rdf:type(x, 'ex:Dean') :- rdf:type(x, 'ex:Empty')\n"
+    "ans(k) :- rdf:type('zoe', k), (k != <http://ex.org/Empty>)",
+    "rdf:type(x, <http://ex.org/Dean>) :- new(x)\n"
+    "ans(k) :- rdf:type('zoe', k)",
+])
+def test_a_type_stated_with_a_prefix_is_that_of_its_iri(program):
+    assert _soundness_answers(EX_TTL, program, {"new": [("zoe",)]}) == {
+        ("http://ex.org/Dean",)
+    }
+
+
+@pytest.mark.parametrize("names", ["local", "prefixed", "label"])
+def test_a_module_names_the_class_in_a_later_rule(names, tmp_path):
+    module = tmp_path / "types.nl"
+    module.write_text(
+        "dean(x) :- rdf:type(x, k), named(k)\nnamed(k) :- term(k, 'dean')\n"
+    )
+    assert _soundness_answers(
+        EX_TTL, f".import('{module}')\nans(x) :- dean(x)",
+        {"term": [("http://ex.org/Dean", "dean")]},
+        individuals=True, names=names,
+    ) == {("http://ex.org/juan",)}
+
+
+def test_a_query_written_in_python_names_a_class_with_its_prefix():
+    nl, _ = _load_soundness(EX_TTL, individuals=True)
+    x, professor, dean = (
+        nl.new_symbol(name=name) for name in ("x", "ex:Professor", "ex:Dean")
+    )
+    assert set(nl.query((x,), professor(x) & ~dean(x))) == {
+        ("http://ex.org/ana",)
+    }
+
+
+def test_a_predicate_of_the_program_keeps_a_name_with_a_prefix():
+    nl, _ = _load_soundness(EX_TTL, {"ex:Dean": [("mine",)]}, individuals=True)
+    assert set(nl.execute_datalog_program("ans(x) :- ex:Dean(x)")) == {
+        ("mine",)
+    }
+    with pytest.raises(SymbolNotFoundError):
+        nl.execute_datalog_program("ans(x) :- ex_professor(x)")
+
+
+HIERARCHY_TTL = (
+    "@prefix ex: <http://ex.org/> . "
+    ":Dean a owl:Class ; rdfs:subClassOf :Professor , _:some . "
+    ":Professor a owl:Class ; rdfs:subClassOf :Person . "
+    ":Person a owl:Class . :Course a owl:Class . "
+    ":A a owl:Class ; rdfs:subClassOf :B . "
+    ":B a owl:Class ; rdfs:subClassOf :A . "
+    "_:some a owl:Restriction ; owl:onProperty :heads ; "
+    "owl:someValuesFrom :Course . :heads a owl:ObjectProperty ; "
+    "rdfs:subPropertyOf :worksFor . :worksFor a owl:ObjectProperty ; "
+    "rdfs:subPropertyOf :knows . :knows a owl:ObjectProperty . "
+    ":juan a :Dean . :zoe a :Professor . :logic a :Course ."
+)
+
+
+@pytest.mark.parametrize("query, answer", [
+    # transitive and not reflexive, but in a cycle, as rdfs:subClassOf+
+    ("ans(k) :- rdfs:subClassOf(<http://ex.org/Dean>, k), "
+     "rdf:type(k, owl:Class)", {("Professor",), ("Person",)}),
+    ("ans(k) :- rdfs:subClassOf(k, <http://ex.org/Person>)",
+     {("Professor",), ("Dean",)}),
+    ("ans(k) :- rdfs:subClassOf(<http://ex.org/A>, k)", {("A",), ("B",)}),
+    ("ans(k) :- rdfs:subPropertyOf(<http://ex.org/heads>, k)",
+     {("worksFor",), ("knows",)}),
+    ("ans(k) :- rdf:type(<http://ex.org/juan>, k)",
+     {("Dean",), ("Professor",), ("Person",)}),
+    ("ans(x, k) :- rdf:type(x, k), (x == <http://ex.org/zoe>)",
+     {("zoe", "Professor"), ("zoe", "Person")}),
+    ("ans(x) :- rdf:type(<http://ex.org/zoe>, k), rdf:type(x, k)",
+     {("zoe",), ("juan",)}),
+    ("ans(x) :- rdf:type(x, <http://ex.org/Dean>), "
+     "~exists(k; rdf:type(x, k), rdfs:subClassOf(k, <http://ex.org/Person>))",
+     set()),
+    # the most specific
+    ("ans(k) :- rdf:type(<http://ex.org/juan>, k), ~exists(j; "
+     "rdf:type(<http://ex.org/juan>, j), rdfs:subClassOf(j, k))",
+     {("Dean",)}),
+])
+def test_the_superclasses_stated_and_implied(query, answer):
+    query = query.replace(
+        "owl:Class", "<http://www.w3.org/2002/07/owl#Class>"
+    )
+    assert _soundness_answers(
+        HIERARCHY_TTL, query, individuals=True, names="prefixed"
+    ) == {tuple(f"http://ex.org/{x}" for x in row) for row in answer}
+
+
+def test_the_superclasses_of_a_later_load_and_of_the_types_of_a_program():
+    ttls = (
+        ":Dean a owl:Class ; rdfs:subClassOf :Professor .",
+        ":Professor a owl:Class ; rdfs:subClassOf :Person .",
+    )
+    program = (
+        "rdf:type(x, <http://ex.org/Dean>) :- new(x)\n"
+        "ans(k) :- rdf:type(x, k), new(x)"
+    )
+    assert _soundness_answers(
+        ttls, program, {"new": [("ana",)]}, individuals=True, names="prefixed"
+    ) == {(f"http://ex.org/{x}",) for x in ("Dean", "Professor", "Person")}
+
+
+THINGS_TTL = HIERARCHY_TTL + (
+    ":ana a owl:NamedIndividual . :eva a owl:Thing . :juan :knows :leo ."
+)
+THINGS = {"juan", "zoe", "logic", "ana", "eva"}
+
+
+@pytest.mark.parametrize("names", ["local", "prefixed", "label"])
+@pytest.mark.parametrize("body, answer", [
+    ("rdf:type(x, owl:Thing)", THINGS),
+    ("rdf:type(x, 'owl:Thing')", THINGS),
+    ("rdf:type(x, k), (k == owl:Thing)", THINGS),
+    ("rdf:type(x, k), (k == owl:Thing | k == <http://ex.org/Dean>)", THINGS),
+    ("owl:Thing(x)", THINGS),
+    ("rdf:type(x, owl:Thing), ~rdf:type(x, <http://ex.org/Person>)",
+     {"logic", "ana", "eva"}),
+    ("exists(y; <http://ex.org/knows>(x, y)), ~rdf:type(x, owl:Thing)",
+     set()),
+])
+def test_each_individual_with_a_type_is_a_thing(body, answer, names):
+    body = body.replace(
+        "owl:Thing)", "<http://www.w3.org/2002/07/owl#Thing>)"
+    ).replace("owl:Thing |", "<http://www.w3.org/2002/07/owl#Thing> |")
+    assert _soundness_answers(
+        THINGS_TTL, f"ans(x) :- {body}", individuals=True, names=names
+    ) == {(f"http://ex.org/{x}",) for x in answer}
+
+
+@pytest.mark.parametrize("program", [
+    "rdf:type(x, <http://ex.org/Dean>) :- new(x)\nans(x) :- owl:Thing(x)",
+    "(new(x)) -: owl:Thing(x)\nans(x) :- owl:Thing(x)",
+    # the things of the files
+    "rdf:type(x, <http://ex.org/Dean>) :- owl:Thing(x) | new(x)\n"
+    "ans(x) :- ex:Professor(x)",
+])
+def test_the_things_of_a_program_with_types(program):
+    facts = {"new": [("http://ex.org/mia",)]}
+    assert _soundness_answers(
+        EX_TTL, program, facts, individuals=True
+    ) == {(f"http://ex.org/{x}",) for x in ("mia", "juan", "ana")}
+
+
+LABELLED_TTL = (
+    ":Dean a owl:Class ; rdfs:label 'dean' ; rdfs:subClassOf :Professor . "
+    ":Professor a owl:Class ; rdfs:label 'professor' , 'prof' ."
+)
+
+
+@pytest.mark.parametrize("names", ["local", "prefixed", "label"])
+@pytest.mark.parametrize("before", [
+    "", ":Course a owl:Class ; rdfs:label 'course' . :logic a :Course ."
+])
+@pytest.mark.parametrize("query, answer", [
+    ("ans(x) :- rdf:type(x, k), rdfs:label(k, 'professor')", {("mia",)}),
+    ("ans(x, l) :- rdf:type(x, k), rdfs:label(k, 'prof'), rdfs:label(k, l)",
+     {("mia", "professor"), ("mia", "prof")}),
+    ("ans(x) :- new(x), ~exists(k; rdf:type(x, k), rdfs:label(k, 'dean'))",
+     set()),
+])
+def test_a_class_is_named_by_its_label_without_individuals(
+    query, answer, before, names
+):
+    nl = NeurolangPDL()
+    for ttl in (before, LABELLED_TTL):
+        nl.load_ontology(
+            io.StringIO(SOUNDNESS_PREFIXES + ttl), format="turtle",
+            individuals=ttl == before, names=names,
+        )
+    nl.add_tuple_set([("mia",)], name="new")
+    program = f"rdf:type(x, <http://ex.org/Dean>) :- new(x)\n{query}"
+    assert set(nl.execute_datalog_program(program)) == answer
+
+
+@pytest.mark.parametrize("names", ["local", "prefixed", "label"])
+@pytest.mark.parametrize("program", [
+    "rdfs:label(k, l) :- nick(k, l)\n"
+    "ans(x, l) :- rdf:type(x, k), rdfs:label(k, l)",
+    "rdfs:label(k, l) :- nick(k, l)\n"
+    "ans(x, l) :- rdf:type(x, k), rdfs:label(k, 'boss'), rdfs:label(k, l)",
+])
+def test_a_rule_adds_labels_to_those_of_the_classes(program, names):
+    nl = NeurolangPDL()
+    nl.load_ontology(
+        io.StringIO(SOUNDNESS_PREFIXES + LABELLED_TTL), format="turtle",
+        names=names,
+    )
+    nl.add_tuple_set([("mia",)], name="new")
+    nl.add_tuple_set([("http://ex.org/Dean", "boss")], name="nick")
+    assert set(nl.execute_datalog_program(
+        f"rdf:type(x, <http://ex.org/Dean>) :- new(x)\n{program}"
+    )) >= {("mia", "dean"), ("mia", "boss")}
+
+
+@pytest.mark.parametrize("programs, answer", [
+    # a label rule that reads a type that is no class of the files
+    (["rdfs:label(k, l) :- rdf:type(k, <http://www.w3.org/2002/07/owl#Class>)"
+      ", nick(k, l)", "ans(x, k) :- rdf:type(x, k)"],
+     {("mia", "http://ex.org/Dean")}),
+    # a label rule after the rule that reads the labels
+    (["q(x, l) :- rdf:type(x, k), rdfs:label(k, l)",
+      "rdfs:label(k, l) :- nick(k, l)", "ans(x, l) :- q(x, l)"],
+     {("mia", "dean"), ("mia", "boss")}),
+    # the k of the exists is another one
+    (["ans(k, l) :- new(k), rdfs:label(k, l),"
+      " (exists(k; rdf:type(x, k), x == 'mia') | nick(k, l))"],
+     {("mia", "dean")}),
+])
+def test_the_labels_of_the_classes_in_other_rules(programs, answer):
+    nl = NeurolangPDL()
+    nl.load_ontology(
+        io.StringIO(SOUNDNESS_PREFIXES + LABELLED_TTL), format="turtle",
+    )
+    nl.add_tuple_set([("mia",)], name="new")
+    nl.add_tuple_set([("http://ex.org/Dean", "boss")], name="nick")
+    nl.execute_datalog_program("rdf:type(x, <http://ex.org/Dean>) :- new(x)")
+    for program in programs:
+        result = nl.execute_datalog_program(program)
+    assert set(result) >= answer
+
+
+@pytest.mark.parametrize("files", [
+    [":Dean a owl:Class ; rdfs:label 'dean' ; rdfs:subClassOf :Unit . "
+     ":Unit rdfs:label 'unit' ."],
+    [":Dean a owl:Class ; rdfs:label 'dean' ; rdfs:subClassOf :Unit .",
+     ":Unit rdfs:label 'unit' ."],
+])
+def test_the_label_of_a_class_that_its_file_does_not_declare(files):
+    nl = NeurolangPDL()
+    for ttl in files:
+        nl.load_ontology(
+            io.StringIO(SOUNDNESS_PREFIXES + ttl), format="turtle",
+        )
+    nl.add_tuple_set([("mia",)], name="new")
+    assert set(nl.execute_datalog_program(
+        "rdf:type(x, <http://ex.org/Dean>) :- new(x)\n"
+        "ans(x) :- rdf:type(x, k), rdfs:label(k, 'unit')"
+    )) == {("mia",)}
+
+
+def test_the_label_of_a_class_is_kept_by_a_load_without_individuals():
+    """Also that of a class that the files do not declare."""
+    nl = NeurolangPDL()
+    for ttl, individuals in (
+        (":Lab rdfs:label 'lab' . :q a :Lab .", True), (LABELLED_TTL, False)
+    ):
+        nl.load_ontology(
+            io.StringIO(SOUNDNESS_PREFIXES + ttl), format="turtle",
+            individuals=individuals,
+        )
+    assert set(nl.execute_datalog_program(
+        "ans(x, l) :- rdf:type(x, k), rdfs:label(k, l)"
+    )) == {("http://ex.org/q", "lab")}
+
+
+@pytest.mark.parametrize("program, answer", [
+    ("ans(k, l) :- new(k), rdfs:label(k, l),"
+     " ~exists(x, k; rdf:type(x, k), rdfs:label(k, 'prof'), x == 'zoe')",
+     {("mia", "dean")}),
+    ("ans(k, x) :- new(k), exists(l; rdfs:label(k, l)),"
+     " exists(k; rdf:type(x, k), rdfs:label(k, 'dean'))", {("mia", "mia")}),
+])
+def test_the_labels_of_an_individual_beside_an_exists_with_types(
+    program, answer
+):
+    """The ``k`` of the ``exists`` is another one."""
+    nl = NeurolangPDL()
+    nl.load_ontology(
+        io.StringIO(SOUNDNESS_PREFIXES + LABELLED_TTL), format="turtle",
+    )
+    nl.add_tuple_set([("mia",)], name="new")
+    assert set(nl.execute_datalog_program(
+        f"rdf:type(x, <http://ex.org/Dean>) :- new(x)\n{program}"
+    )) >= answer
+
+
+def test_an_instance_of_a_constraint_alone_is_not_listed_as_a_thing():
+    nl, _ = _load_soundness(EX_TTL, {"new": ["mia"], "all": ["mia", "zoe"]})
+    nl.add_tuple_set([("zoe", "http://ex.org/Dean")], name="rdf:type")
+    assert set(nl.execute_datalog_program(
+        "(new(x)) -: ex:Dean(x)\nans(x) :- all(x), owl:Thing(x)"
+    )) == {("zoe",)}
 
 
 def test_the_version_iri_of_an_ontology_is_no_collision():
