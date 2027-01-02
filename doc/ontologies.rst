@@ -173,8 +173,17 @@ instances of ``C``: it gives a fact about ``C`` (``neurolang:p('C', 'v')``,
 or with ``individuals=True`` ``p('<IRI of C>', '<IRI of v>')``), and no
 constraint.  With ``names="local"`` or ``"label"``, the classes and
 properties of the files, or of an ontology loaded before, with the same local
-name are named by their full IRI, with a warning; an IRI keeps the name an
-earlier load gave it.
+name are named by their full IRI, with a warning.  An IRI keeps the name an
+earlier load gave it, also if the later load has another ``names``: after a load
+with ``names="prefixed"``, ``ex:Professor`` is still ``ex:Professor``.
+In a program, the full IRI and the name with the prefix of the files stand for
+that name, whatever ``names`` is, unless the program has a predicate of their
+own: ``<http://ex.org/Professor>(x)``, ``ex:Professor(x)`` and
+``rdf:type(x, 'ex:Professor')`` are read as ``Professor(x)``, and a relation
+``rdf:type`` added from Python has the types, by any of its names.  The local name
+and
+the name by label are read only with their own ``names``, as two IRIs can have
+the same.
 The name of a class is never an instance of it: the facts of the connector
 symbol ``connector('C', 'label')`` are the labels of the classes, and the
 rule ``C(x) :- connector(x, 'label'), ¬neurolang:class_label(x, 'label')``
@@ -838,8 +847,8 @@ the query.
      - Why
    * - Which task is each? ``rdf:type(e, t)``
      - e1 Stroop, e2 stop signal, e3 go/no-go; 0.6 s
-     - the same; 8.1 s
-     - our data
+     - the same, and ``COGPO_00049``, the class above the three; 8.1 s
+     - our data, and every one of these tasks is a behavioural one
    * - Has a contrast?
      - none; 0.4 s
      - e1, e2, e3; 3.0 s
@@ -1058,7 +1067,10 @@ Types
 
 ``rdf:type(x, C)`` makes ``x`` an instance of ``C``, whether a file states
 it, ``ex:our_experiment a cogat:CAO_00872``, or a rule of the program,
-``rdf:type(e, t) :- our_experiment(e, n), cogat_term(t, n)``.  The facts
+``rdf:type(e, t) :- our_experiment(e, n), cogat_term(t, n)``, or a relation
+``rdf:type`` added from Python, also for an ontology loaded without
+``individuals=True``.  ``C`` is a class that the files declare, or only name in
+an axiom, as ``:Dept rdfs:subClassOf :C``.  The facts
 of ``rdf:type`` the files state are kept in a relation of their own, which
 a rule of ``rdf:type`` reads, so that the rules of a program can add
 types.  At each query, NeuroLang finds the classes of which ``rdf:type``
@@ -1077,9 +1089,46 @@ with the IRI of the class.  NeuroLang finds the class before rewriting, in
 the queries and the rules of the program, wherever the atom and those that
 fix ``k`` stand side by side: within ``exists``, ``|``, ``~`` and brackets
 too.  A label of several classes gives a case for each, and a label of none
-gives no answer.  ``rdf:type(e, t)`` with ``t`` free reads the types stated,
-those of the files and of the rules; with ``k`` fixed, the instances of
-the class include those of its subclasses.
+gives no answer.  With ``k`` fixed, the instances of the class include those
+of its subclasses.
+
+Beside ``rdf:type(x, k)``, ``rdfs:label(k, l)`` of the same ``k`` reads the labels
+of the classes in the files, and those that rules of ``rdfs:label`` add, also of
+an ontology loaded without ``individuals=True``, whose ``rdfs:label`` is else that
+of the instances, or live: the endpoint is then asked for the instances of the
+class alone.  The two atoms are in the same part of the rule: both in the body,
+or both in the same ``exists`` or ``PROB[...]``.  A label read in another rule,
+``named(k) :- rdfs:label(k, 'dean')``, needs ``individuals=True``.
+
+``rdf:type(e, t)`` with ``t`` free gives the types stated, those of the files and
+of the rules, and the named classes above them, for an ontology loaded with
+``individuals=True``.  ``rdfs:subClassOf(a, c)`` and ``rdfs:subPropertyOf(p, q)``
+are transitive, as RDF says (`RDF 1.1 Semantics
+<https://www.w3.org/TR/rdf11-mt/#rdfs-interpretations>`_, *rdfs5*, *rdfs9* and
+*rdfs11*): they give the pairs of the files and those that they imply, computed
+once, when the files are loaded.  They are SPARQL's ``rdfs:subClassOf+``
+(`SPARQL 1.1, section 9 <https://www.w3.org/TR/sparql11-query/#propertypaths>`_):
+
+- A class is not listed above itself, unless the files have a cycle, ``a ⊑ b``
+  and ``b ⊑ a``.  W3C's relation is reflexive, SPARQL's ``*``, which is
+  ``(rdfs:subClassOf(a, c) | (c == a))`` for an ``a`` that another atom gives.
+- ``owl:Thing``, which is above each class, is listed only where the files state
+  it.
+
+``rdf:type(x, owl:Thing)``, with the IRI of ``owl:Thing``, and ``owl:Thing(x)``
+give the individuals with a type: an instance of a named class, in the files or
+by a rule of ``rdf:type``, or an ``owl:NamedIndividual``.  In OWL every
+individual is a thing; those with no type of their own, as a ``b`` known only
+from ``p(a, b)``, or an instance that only a constraint gives to a class, are not
+listed.
+
+The class nearest to an individual is the one with no other below it::
+
+   ans(e, t) :- rdf:type(e, t),
+       ~exists(s; rdf:type(e, s), rdfs:subClassOf(s, t))
+
+``neurolang:subClassOf('C', 'D')``, on the names of the classes, has only the
+pairs of the files.
 
 Writing such queries
 ~~~~~~~~~~~~~~~~~~~~
