@@ -3010,16 +3010,16 @@ def test_open_negation_of_a_class_only_in_axioms():
 
 
 def test_open_negation_of_an_undeclared_subclass():
-    """A, never declared, is the subject of a subclass axiom, which is not
-    read: it is one of the ontology all the same, of which nothing is
-    certainly not an A, where the closed world answers all but the A."""
+    """A, never declared, is the subject of a subclass axiom: it is one of
+    the ontology all the same, and only the D are certainly not an A, where
+    the closed world answers all but the A."""
     ontology = """
     @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
     @prefix owl: <http://www.w3.org/2002/07/owl#> .
     @prefix : <http://ex.org/> .
     :A rdfs:subClassOf :C . :C owl:disjointWith :D .
     """
-    for negation, expected in (("open", set()), ("closed", {"b", "c"})):
+    for negation, expected in (("open", {"c"}), ("closed", {"b", "c"})):
         nl = NeurolangPDL()
         nl.load_ontology(
             io.StringIO(ontology), format="turtle", negation=negation
@@ -3635,6 +3635,39 @@ def test_the_types_of_a_class_the_files_only_use_in_an_axiom():
             query.format(t=LOCAL_TYPE, c=unit)
         )) == {("http://ex.org/mind",)}
     assert unit not in nl.ontology_names[0]
+
+
+@pytest.mark.parametrize("ttl, name", [
+    (":Lab rdfs:subClassOf :Dept . :mind a :Lab .", "Dept"),
+    (":Lab owl:equivalentClass :Dept . :mind a :Lab .", "Dept"),
+    (":hosts rdfs:domain :Dept . :mind :hosts :x .", "Dept"),
+    (":hosts rdfs:range :Dept . :x :hosts :mind .", "Dept"),
+])
+def test_an_axiom_of_a_class_the_files_do_not_declare_applies(ttl, name):
+    nl, _ = _load_soundness(ttl, individuals=True)
+    for query in (
+        f"ans(x) :- {name}(x)",
+        f"ans(x) :- `{LOCAL_TYPE}`(x, 'http://ex.org/{name}')",
+    ):
+        assert set(nl.execute_datalog_program(query)) == {
+            ("http://ex.org/mind",)
+        }
+
+
+def test_types_from_a_relation_that_a_constraint_reads():
+    """Only what a constraint derives cannot state a type."""
+    program = (
+        f"`{LOCAL_TYPE}`(x, k) :- mine(x, k)\n"
+        "ans(x) :- Professor(x)"
+    )
+    rows = {"mine": [("zoe", "http://ex.org/Dean")]}
+    assert _soundness_answers(
+        TYPED_TTL, f"(mine(x, k)) -: vip(x)\n{program}", rows
+    ) == {("zoe",)}
+    with pytest.raises(NeuroLangException, match="constrains"):
+        _soundness_answers(
+            TYPED_TTL, f"(other(x, k)) -: mine(x, k)\n{program}", rows
+        )
 
 
 TYPED_TTL = (

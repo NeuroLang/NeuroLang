@@ -106,6 +106,10 @@ ALL_DISJOINT_AXIOMS = {
 CLASS_AXIOMS = (
     RDFS.subClassOf, OWL.equivalentClass, OWL.disjointWith, OWL.complementOf,
 )
+# The properties of an axiom whose value is a class.
+CLASS_VALUED = (
+    RDFS.domain, RDFS.range, OWL.someValuesFrom, OWL.allValuesFrom,
+)
 # The types of the properties of an ontology.
 PROPERTY_TYPES = (
     RDF.Property, OWL.ObjectProperty, OWL.DatatypeProperty,
@@ -252,7 +256,7 @@ class OntologyParser:
         that compose them.
         """
         all_classes = self._get_all_classes()
-        for class_name in list(all_classes):
+        for class_name in all_classes | self._axiom_classes():
 
             for entity, prop, value in self.rdfGraph.triples(
                 (class_name, None, None)
@@ -274,7 +278,7 @@ class OntologyParser:
                 elif prop == OWL.hasKey:
                     warnings.warn(NOT_IMPLEMENTED_HAS_KEY)
 
-                elif self.individuals:
+                elif self.individuals or class_name not in all_classes:
                     # Annotations of the class: facts about the class,
                     # which parse_individuals reads with all the triples.
                     continue
@@ -372,14 +376,22 @@ class OntologyParser:
         }
 
     def class_axiom_names(self):
-        """The name of the predicate of each named class of a class axiom
-        (``CLASS_AXIOMS``), read or not, by its IRI: a class the file
-        does not declare is one of the ontology all the same."""
+        """The name of the predicate of each named class of an axiom, read
+        or not, by its IRI: a class the file does not declare is one of the
+        ontology all the same."""
+        return {str(c): self._parse_name(c) for c in self._axiom_classes()}
+
+    def _axiom_classes(self):
+        """The named classes of the axioms between classes
+        (``CLASS_AXIOMS``) and those that others have as a value."""
+        graph = self.rdfGraph
         return {
-            str(iri): self._parse_name(iri)
-            for axiom in CLASS_AXIOMS
-            for pair in self.rdfGraph.subject_objects(axiom)
-            for iri in pair if not isinstance(iri, BNode)
+            iri for axiom in CLASS_AXIOMS
+            for pair in graph.subject_objects(axiom) for iri in pair
+            if not isinstance(iri, BNode)
+        } | {
+            iri for axiom in CLASS_VALUED for iri in graph.objects(None, axiom)
+            if not isinstance(iri, BNode) and not is_datatype(iri)
         }
 
     def property_names(self):

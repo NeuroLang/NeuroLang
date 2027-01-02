@@ -674,10 +674,13 @@ class NeurolangPDL(QueryBuilderDatalog):
     def _closed_world_rows(self, body, variables):
         """The rows of ``variables`` in ``body``, by the rules and facts of
         the program alone: the ontologies' constraints do not apply, and
-        none of their predicates may be reached."""
+        no predicate they derive, and no class, may be reached."""
+        constraints = self.program_ir.constraints()
         constrained = {
-            symbol for symbol in self.program_ir.constraints()._symbols
-        }
+            constraint.consequent.functor for constraint in constraints.formulas
+        } | {
+            Symbol(name) for name in self._class_names.values()
+        } & constraints._symbols
         with self.scope:
             fresh = Symbol.fresh()
             self._add_resolved_rules(Implication(fresh(*variables), body))
