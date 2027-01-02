@@ -317,6 +317,9 @@ Unreleased
   name in an axiom. They were missing. The ``rdfs:subClassOf`` of a class that
   the files do not declare is read, and a type can come from a relation that a
   constraint only reads.
+- An ``rdf:type`` relation added from Python after an ontology loaded with its
+  individuals adds to their types, and to those of the rules of the program:
+  ``rdf:type(x, k)`` lost them.
 - The full IRI and the prefixed name of a class or property are read whatever
   ``names=`` the ontology is loaded with, as ``<http://ex.org/Dean>(x)`` or
   ``rdf:type(x, 'ex:Dean')``; they were unknown symbols, and the text
