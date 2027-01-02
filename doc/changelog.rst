@@ -126,6 +126,17 @@ Unreleased
 
 **Bug fixes:**
 
+- A query or a rule with ``//`` and without ``PROB`` in its head, as
+  ``ans(x) :- a(x) // b(x)``, is refused saying that ``PROB`` is missing: it
+  failed with an internal or an unrelated error.
+- Among several queries, one without ``PROB`` on a conjunction, disjunction or
+  negation with a probabilistic predicate is refused, as it is alone: it
+  returned no rows.
+- Among several queries, ``ans[a](x, PROB) :- p(x)`` on a probabilistic
+  predicate ``p``, or with ``//``, is answered as it is alone: it was refused
+  or failed with an internal error.
+- A probabilistic choice rule, ``h(x) ^ w :- body``, whose body has a
+  probabilistic predicate is refused, as with ``::``: it returned no rows.
 - ``neurolang-repl-serve --dashboard`` waits until Datasette takes connections:
   a request just after the start could fail with *Connection refused*.
 - The lifted solvers answer a probability conditioned on exactly one of

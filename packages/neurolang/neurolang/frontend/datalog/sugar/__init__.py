@@ -1423,11 +1423,11 @@ class TranslateProbabilisticQueryMixin(ew.PatternWalker):
 
     @ew.add_match(
         Implication(..., Condition),
-        lambda implication: len(
-            extract_logic_free_variables(implication.consequent)
-            & extract_logic_free_variables(implication.antecedent.conditioning)
-        )
-        >= 0,
+        # without PROB in the head, the program refuses it
+        lambda implication: any(
+            isinstance(arg, ProbabilisticQuery)
+            for arg in implication.consequent.args
+        ),
     )
     def rewrite_conditional_query(self, impl):
         """
