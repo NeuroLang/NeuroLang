@@ -244,6 +244,54 @@ class ResolveTypes(ExpressionWalker):
         return self.rules[disjunction][0].consequent
 
 
+class LabelsOfClasses(ExpressionWalker):
+    """Replace *label* by *labels* in the atoms of a ``k`` that an atom
+    ``rdf:type(x, k)`` beside them has; the ``k`` of an exists is another."""
+
+    def __init__(self, type_predicate, label, labels):
+        self.type_predicate = type_predicate
+        self.label = label
+        self.labels = labels
+
+    @add_match(Conjunction)
+    def conjunction(self, conjunction):
+        formulas = self.beside(conjunction.formulas)
+        return self.process_expression(
+            conjunction if formulas == conjunction.formulas
+            else conjunction.apply(formulas)
+        )
+
+    @add_match(Condition)
+    def condition(self, condition):
+        parts = self.beside(condition.unapply())
+        return self.process_expression(
+            condition if parts == condition.unapply()
+            else condition.apply(*parts)
+        )
+
+    def beside(self, formulas):
+        def of(functor, column, formula):
+            free = extract_logic_free_variables(formula)
+            return {
+                atom: atom.args[column]
+                for atom in extract_logic_atoms(formula)
+                if atom.functor == functor
+                and atom.args[column]._symbols <= free
+            }
+
+        classes = {
+            k for formula in formulas
+            for k in of(self.type_predicate, 1, formula).values()
+        }
+        return tuple(
+            ReplaceExpressionWalker({
+                atom: self.labels(*atom.args)
+                for atom, k in of(self.label, 0, formula).items()
+                if k in classes
+            }).walk(formula) for formula in formulas
+        )
+
+
 class OntologyTerms(ReplaceSymbolWalker):
     """Replace the names of predicates, and the prefixed name of the class
     of an ``rdf:type`` atom by its IRI."""
@@ -347,21 +395,29 @@ class ResolveTypesMixin(PatternWalker):
 
     def with_class_labels(self, rule):
         """*rule* with the labels of the classes that its types read: loaded
-        without individuals, ``rdfs:label`` has those of the instances."""
+        without individuals, ``rdfs:label`` has those of the instances. The
+        labels that a rule or a relation gives add to them."""
         loaded = self.symbol_table[LOADED_ONTOLOGIES].value
         label = loaded.iri_names.get(str(RDFS.label))
         if label not in self.categorized_constraints:
             return rule
-        atoms = extract_logic_atoms(rule.antecedent)
-        classes = {
-            atom.args[1] for atom in atoms
-            if atom.functor == loaded.type_predicate
-        }
         labels = Symbol(f"{loaded.type_predicate}@labels")
-        return ReplaceExpressionWalker({
-            atom: labels(*atom.args) for atom in atoms
-            if atom.functor == label and atom.args[0] in classes
-        }).walk(rule)
+        stated = self.symbol_table[label]
+        if isinstance(stated, Constant):
+            rows = Symbol.fresh()
+            self.symbol_table[rows] = stated
+            k, v = Symbol.fresh(), Symbol.fresh()
+            stated = Union((Implication(Symbol(label)(k, v), rows(k, v)),))
+        rules = tuple(r for r in stated.formulas if isinstance(r, Implication))
+        if rules:
+            k, v, both = Symbol.fresh(), Symbol.fresh(), Symbol.fresh()
+            self.walk(ReplaceSymbolWalker({Symbol(label): both}).walk(Union((
+                Implication(both(k, v), labels(k, v)), *rules
+            ))))
+            labels = both
+        return LabelsOfClasses(
+            loaded.type_predicate, label, labels
+        ).walk(rule)
 
     def define_all_types(self, types, all_types):
         """The types of an individual and the named classes above them, the

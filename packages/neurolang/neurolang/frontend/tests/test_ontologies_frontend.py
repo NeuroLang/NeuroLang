@@ -3958,6 +3958,62 @@ def test_a_class_is_named_by_its_label_without_individuals(
     assert set(nl.execute_datalog_program(program)) == answer
 
 
+@pytest.mark.parametrize("names", ["local", "prefixed", "label"])
+@pytest.mark.parametrize("program", [
+    "rdfs:label(k, l) :- nick(k, l)\n"
+    "ans(x, l) :- rdf:type(x, k), rdfs:label(k, l)",
+    "rdfs:label(k, l) :- nick(k, l)\n"
+    "ans(x, l) :- rdf:type(x, k), rdfs:label(k, 'boss'), rdfs:label(k, l)",
+])
+def test_a_rule_adds_labels_to_those_of_the_classes(program, names):
+    nl = NeurolangPDL()
+    nl.load_ontology(
+        io.StringIO(SOUNDNESS_PREFIXES + LABELLED_TTL), format="turtle",
+        names=names,
+    )
+    nl.add_tuple_set([("mia",)], name="new")
+    nl.add_tuple_set([("http://ex.org/Dean", "boss")], name="nick")
+    assert set(nl.execute_datalog_program(
+        f"rdf:type(x, <http://ex.org/Dean>) :- new(x)\n{program}"
+    )) >= {("mia", "dean"), ("mia", "boss")}
+
+
+def test_the_label_of_a_class_is_kept_by_a_load_without_individuals():
+    """Also that of a class that the files do not declare."""
+    nl = NeurolangPDL()
+    for ttl, individuals in (
+        (":Lab rdfs:label 'lab' . :q a :Lab .", True), (LABELLED_TTL, False)
+    ):
+        nl.load_ontology(
+            io.StringIO(SOUNDNESS_PREFIXES + ttl), format="turtle",
+            individuals=individuals,
+        )
+    assert set(nl.execute_datalog_program(
+        "ans(x, l) :- rdf:type(x, k), rdfs:label(k, l)"
+    )) == {("http://ex.org/q", "lab")}
+
+
+@pytest.mark.parametrize("program, answer", [
+    ("ans(k, l) :- new(k), rdfs:label(k, l),"
+     " ~exists(x, k; rdf:type(x, k), rdfs:label(k, 'prof'), x == 'zoe')",
+     {("mia", "dean")}),
+    ("ans(k, x) :- new(k), exists(l; rdfs:label(k, l)),"
+     " exists(k; rdf:type(x, k), rdfs:label(k, 'dean'))", {("mia", "mia")}),
+])
+def test_the_labels_of_an_individual_beside_an_exists_with_types(
+    program, answer
+):
+    """The ``k`` of the ``exists`` is another one."""
+    nl = NeurolangPDL()
+    nl.load_ontology(
+        io.StringIO(SOUNDNESS_PREFIXES + LABELLED_TTL), format="turtle",
+    )
+    nl.add_tuple_set([("mia",)], name="new")
+    assert set(nl.execute_datalog_program(
+        f"rdf:type(x, <http://ex.org/Dean>) :- new(x)\n{program}"
+    )) >= answer
+
+
 def test_an_instance_of_a_constraint_alone_is_not_listed_as_a_thing():
     nl, _ = _load_soundness(EX_TTL, {"new": ["mia"], "all": ["mia", "zoe"]})
     nl.add_tuple_set([("zoe", "http://ex.org/Dean")], name="rdf:type")

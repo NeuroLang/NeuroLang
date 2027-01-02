@@ -1092,10 +1092,12 @@ too.  A label of several classes gives a case for each, and a label of none
 gives no answer.  With ``k`` fixed, the instances of the class include those
 of its subclasses.
 
-Beside ``rdf:type(x, k)``, ``rdfs:label(k, l)`` reads the labels of the classes
-in the files, also of an ontology loaded without ``individuals=True``, whose
-``rdfs:label`` is else that of the instances, or live: the endpoint is then asked
-for the instances of the class alone.  A label read in another rule,
+Beside ``rdf:type(x, k)``, ``rdfs:label(k, l)`` of the same ``k`` reads the labels
+of the classes in the files, and those that rules of ``rdfs:label`` add, also of
+an ontology loaded without ``individuals=True``, whose ``rdfs:label`` is else that
+of the instances, or live: the endpoint is then asked for the instances of the
+class alone.  The two atoms are in the same part of the rule: both in the body,
+or both in the same ``exists`` or ``PROB[...]``.  A label read in another rule,
 ``named(k) :- rdfs:label(k, 'dean')``, needs ``individuals=True``.
 
 ``rdf:type(e, t)`` with ``t`` free gives the types stated, those of the files and
