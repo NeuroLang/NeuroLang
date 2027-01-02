@@ -678,6 +678,11 @@ class NeurolangPDL(QueryBuilderDatalog):
         """The predicate of rdf:type (see _type_bridges)."""
         return self._loaded_ontologies.type_predicate
 
+    def _reads_types(self, expression):
+        return super()._reads_types(
+            self.program_ir.with_ontology_names(expression)
+        )
+
     @property
     def _class_names(self):
         """The predicate of each class of the ontologies, by its IRI and
