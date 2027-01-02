@@ -2876,6 +2876,25 @@ def _sign_in(port, code, next_page="/admin"):
     return status, back
 
 
+@pytest.mark.parametrize("secure", [False, True])
+def test_the_headers_of_the_pages(serve, tmp_path, secure):
+    """No frame of another site, no guessed type, and over HTTPS only
+    HTTPS from then on."""
+    users = _users(serve, tmp_path, ann=("ann-pw", ["admin"]))
+    server = serve.make_server(tmp_path, "127.0.0.1", 0, users=users,
+                               secure_cookie=secure, hsts_seconds=60)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        _, headers = _http(server.server_address[1], "GET", "/login")
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert headers["X-Content-Type-Options"] == "nosniff"
+    assert headers["Content-Security-Policy"] == "frame-ancestors 'self'"
+    assert headers["Strict-Transport-Security"] == (
+        "max-age=60" if secure else None)
+
+
 def _json_at(port, method, path, headers=None, body=None):
     request = urllib.request.Request(
         f"http://127.0.0.1:{port}{path}", method=method,
@@ -3709,6 +3728,8 @@ def test_the_defaults_of_the_options_are_those_of_their_file(serve):
     assert f"({defaults['guest_questions']}; 0, never)" in server
     assert f"HOST ({defaults['smtp_host']})" in server
     assert f"PORT ({defaults['smtp_port']})" in server
+    assert "a year, 31536000, is the recommended value; " \
+        f"{defaults['hsts_seconds']}, the default, not said" in server
     assert "``--session-memory-mb MB``" in server
     assert f"in DIR (``{defaults['uploads_dir']}``)" in server
     assert f"at most MB megabytes ({defaults['max_upload_mb']})" in server

@@ -38,6 +38,11 @@ Unreleased
   a path with no suffix too.
 - A confined session reads no context a JSON-LD ontology names: rdflib
   fetched it, from the server's files or from any address.
+- The assistant's ``claude-code`` provider loads none of the MCP servers of
+  whoever runs it (``--strict-mcp-config``).
+- The server's pages open in no frame of another site, are taken as the type
+  they say (``nosniff``), and over HTTPS can tell browsers to use HTTPS only
+  (``--hsts-seconds``, off by default).
 
 **Restored (merged before, but never reached master):**
 

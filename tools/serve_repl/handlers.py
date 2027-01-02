@@ -80,8 +80,19 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             raise ValueError(f"a line break in the header {keyword!r}")
         super().send_header(keyword, value)
 
+    #: Whether browsers reach the server over HTTPS, and for how many
+    #: seconds they are then to use nothing else (0: not said).
+    secure = False
+    hsts_seconds = 0
+
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        # in no frame of another site, whose page could draw clicks on ours
+        self.send_header("Content-Security-Policy", "frame-ancestors 'self'")
+        if self.secure and self.hsts_seconds:
+            self.send_header("Strict-Transport-Security",
+                             f"max-age={self.hsts_seconds}")
         super().end_headers()
 
     def log_message(self, format, *args):
@@ -1386,7 +1397,8 @@ def make_server(site: Path, host: str, port: int, backend=None,
                 max_guest_sessions: int = 2, secure_cookie: bool = False,
                 orcid_client=None, dashboard=None, engines=None,
                 mcp_results=None, guest_questions: int = 0, notify=None,
-                max_all_guest_sessions: int = 100, endpoints=None):
+                max_all_guest_sessions: int = 100, endpoints=None,
+                hsts_seconds: int = 0):
     """Return the HTTP server of *site* on *host*:*port*, answering the
     page with the REPL of *backend* if given, over HTTPS with the TLS
     context *tls* if given, to the requests giving the *password* (a str)
@@ -1414,6 +1426,7 @@ def make_server(site: Path, host: str, port: int, backend=None,
         "users": users,
         "login_secret": os.urandom(32) if users is not None else None,
         "secure": tls is not None or secure_cookie, "logged_out": {},
+        "hsts_seconds": hsts_seconds,
         "guests": guests, "max_guest_sessions": max_guest_sessions,
         "max_all_guest_sessions": max_all_guest_sessions,
         "guest_questions": guest_questions, "notify": None if notify is None

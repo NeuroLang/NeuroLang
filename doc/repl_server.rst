@@ -229,6 +229,13 @@ Who may use it
    With ``--users``: let visitors in as guests, without an
    account, each with at most N sessions at once, one for each tab (2), and
    all the guests at most N (100); see `Guests`_.
+``--hsts-seconds N``
+   Over HTTPS (``--cert`` or ``--secure-cookie``): tell browsers, with
+   `Strict-Transport-Security <https://www.rfc-editor.org/rfc/rfc6797>`_,
+   to reach the server's name over HTTPS only for N seconds (a year,
+   31536000, is the recommended value; 0, the default, not said).  It
+   covers all the ports of the name, and browsers keep it until it expires:
+   a server rolled back to HTTP does not undo it.
 ``--secure-cookie``
    With ``--users`` behind a reverse proxy of HTTPS (no ``--cert``): the
    login cookie goes over HTTPS only, as it does with ``--cert``.
@@ -1286,6 +1293,8 @@ Security
   password and the login cookie go over it.
 - The server takes a POST only from its own page (in JSON, from its origin),
   so that another site cannot make a logged-in browser change anything.
+- Its pages open in no frame of another site (``frame-ancestors``), and
+  browsers take each file as the type it says (``nosniff``).
 - There is no limit on the attempts to log in: give long passwords, or put
   the server behind a reverse proxy that limits them.
 - Keep the users file, ``--env-file``, the key and the feedback database

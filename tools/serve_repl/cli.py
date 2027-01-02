@@ -132,6 +132,14 @@ def parse_args(argv=None):
         "send the login cookie over HTTPS only",
     )
     parser.add_argument(
+        "--hsts-seconds", type=int, default=DEFAULTS["hsts_seconds"],
+        metavar="N",
+        help="over HTTPS (--cert or --secure-cookie), tell browsers to reach "
+        "this name over HTTPS only for N seconds (a year, 31536000, is the "
+        "recommended value; 0: do not; default: %(default)s). It covers all "
+        "the ports of the name, and browsers keep it until it expires",
+    )
+    parser.add_argument(
         "--max-guest-sessions", type=int,
         default=DEFAULTS["max_guest_sessions"], metavar="N",
         help="with --guests, the sessions each guest has at most at once, "
@@ -464,6 +472,8 @@ def parse_args(argv=None):
         parser.error("--orcid signs in the users of --users")
     if args.guests and not args.users:
         parser.error("--guests needs --users")
+    if args.hsts_seconds < 0:
+        parser.error("--hsts-seconds is 0 or more")
     if args.guest_questions < 0:
         parser.error("--guest-questions is 0 or more")
     if args.notify_email and not (args.orcid or "orcid" in args.secret):
@@ -881,7 +891,8 @@ def main(argv=None) -> None:
                              orcid.mail_request, args.smtp_host,
                              args.smtp_port, args.notify_email)
                          if args.notify_email else None,
-                         args.max_all_guest_sessions, endpoints)
+                         args.max_all_guest_sessions, endpoints,
+                         hsts_seconds=args.hsts_seconds)
     host = "localhost" if args.host in ("127.0.0.1", "0.0.0.0") else args.host
     scheme = "https" if tls else "http"
     url = (f"{scheme}://{host}:{server.server_address[1]}/"
