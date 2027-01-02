@@ -1333,7 +1333,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         try:
             magic_query, magic_rules = self._magic_rewrite_query(query)
             with self.scope:
-                self.program_ir.walk(magic_rules)
+                self._add_resolved_rules(*magic_rules.formulas)
                 if self._handle_rewritten_output(
                     magic_query, show_rewritten, dry_run
                 ):
@@ -1415,9 +1415,9 @@ class NeurolangPDL(QueryBuilderDatalog):
                     self._rewrite_or_keep(rule) for _, _, rule in prepared
                 ]
                 with self.scope:
-                    self.program_ir.walk(
-                        self._union_of_rules(rules for _, rules in rewritten)
-                    )
+                    self._add_resolved_rules(*self._union_of_rules(
+                        rules for _, rules in rewritten
+                    ).formulas)
                     goals = [goal for goal, _ in rewritten]
                     if self._handle_rewritten_output(
                         goals, show_rewritten, dry_run
@@ -1646,7 +1646,7 @@ class NeurolangPDL(QueryBuilderDatalog):
                 head.functor(*(Symbol.fresh() for _ in head.args)),
                 self.program_ir, seed_from_edb
             )
-            self.program_ir.walk(magic_rules)
+            self._add_resolved_rules(*magic_rules.formulas)
             magic_query = self.program_ir.symbol_table[goal].formulas[0]
             return probabilistic_postprocess_magic_rules(
                 self.program_ir, magic_query, magic_rules
@@ -1676,7 +1676,7 @@ class NeurolangPDL(QueryBuilderDatalog):
                 query, magic_query
             )
             with self.scope:
-                self.program_ir.walk(magic_rules)
+                self._add_resolved_rules(*magic_rules.formulas)
                 self._handle_rewritten_output(
                     magic_query, show_rewritten, dry_run, show_ra=True
                 )

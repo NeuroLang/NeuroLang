@@ -3747,6 +3747,27 @@ def test_the_types_of_any_name_are_read_by_a_rule(names):
     ) == {("http://ex.org/ana",), ("http://ex.org/eve",)}
 
 
+@pytest.mark.parametrize("individuals", [False, True])
+@pytest.mark.parametrize("query", ["ans", "ans[a]"])
+def test_a_class_beside_its_label_in_a_relation(query, individuals):
+    """The rules that magic sets write have their types resolved: a class
+    that they read is not looked up again."""
+    dean, professor = "http://ex.org/Dean", "http://ex.org/Professor"
+    program = f"{query}(x, k) :- cl(k, l), rdf:type(x, k), new(x)"
+    if query == "ans[a]":
+        program += "\nans[b](k) :- cl(k, 'dean')"
+    nl, _ = _load_soundness(EX_TTL, {
+        "cl": [(dean, "dean"), (professor, "professor")], "new": [("zoe",)],
+    }, individuals=individuals)
+    nl.add_tuple_set([("zoe", dean)], name="rdf:type")
+    answer = nl.execute_datalog_program(program)
+    if query == "ans[a]":
+        answer = answer["a"]
+    assert set(answer) == {("zoe", dean)} | (
+        {("zoe", professor)} if individuals else set()
+    )
+
+
 @pytest.mark.parametrize("names", ["local", "prefixed", "label"])
 def test_the_types_added_from_python_with_their_prefixed_name(names):
     facts = {"rdf:type": [("zoe", "http://ex.org/Dean")]}
