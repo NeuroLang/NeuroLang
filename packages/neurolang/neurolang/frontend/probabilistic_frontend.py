@@ -86,6 +86,7 @@ from nl_core.datalog.ontologies_rewriter import (
 
 from nl_expr.config import config
 from nl_expr.exceptions import (
+    ForbiddenExpressionError,
     NeuroLangException,
     UnsupportedQueryError,
     UnsupportedProgramError,
@@ -111,7 +112,7 @@ from nl_core.probabilistic import (
 )
 from nl_core.probabilistic.cplogic.program import CPLogicMixin
 from nl_core.probabilistic.expressions import (
-    PROB, Probability, ProbabilityOfCount, RelativeRisk,
+    PROB, Condition, Probability, ProbabilityOfCount, RelativeRisk,
     contains_expectation, contains_probability, expectation,
 )
 from .datalog.keywords import COUNT
@@ -1272,6 +1273,18 @@ class NeurolangPDL(QueryBuilderDatalog):
                 return None
             return self._solve(query), query.consequent.functor
 
+    def _head_and_body(self, query):
+        """
+        See :meth:`QueryBuilderDatalog._head_and_body`; a conditional
+        query needs a probability in its head.
+        """
+        head, body = super()._head_and_body(query)
+        if isinstance(query.body, Condition) and not _has_probability(head):
+            raise ForbiddenExpressionError(
+                "Missing probabilistic term in consequent's head"
+            )
+        return head, body
+
     def _execute_probabilistic_head_query(self, head, predicate, **options):
         """
         Answer a query whose head has a probability, as ``ans(x, PROB(x))``.
@@ -1317,6 +1330,10 @@ class NeurolangPDL(QueryBuilderDatalog):
                 else:
                     self._check_not_probabilistic(body.expression)
                     self._declare_query(fresh(*head), body)
+                    # refused, as alone, if what it reads is probabilistic
+                    self._check_not_probabilistic(
+                        self._declare_fresh_rule(body, head)[0]
+                    )
                 variables = tuple(self.new_symbol() for _ in head)
                 rule = self.program_ir.symbol_table[
                     fresh.expression
