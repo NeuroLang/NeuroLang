@@ -5,6 +5,20 @@ class NeuroLangException(Exception):
     suggestion = None
 
 
+class NeuroLangWarning(UserWarning):
+    """
+    Base class of the warnings on what a program means, with the *reading*
+    of the body of a rule by the engine, in Datalog, if it is shown.
+    """
+
+    def __init__(self, message, reading=None):
+        super().__init__(
+            message if reading is None
+            else f"{message} The body of the rule is read as: {reading}"
+        )
+        self.reading = reading
+
+
 class UnexpectedExpressionError(NeuroLangException):
     pass
 
