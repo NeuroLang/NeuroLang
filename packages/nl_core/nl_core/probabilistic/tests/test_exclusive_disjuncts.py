@@ -28,6 +28,7 @@ from ..probabilistic_ra_utils import (
     ProbabilisticFactSet,
     generate_probabilistic_symbol_table_for_query,
 )
+from ..query_resolution import generate_provenance_query_solver
 from .test_lifted_negation import (
     answer_probabilities,
     assert_probabilities_equal,
@@ -392,6 +393,33 @@ def test_a_disjunct_with_a_conjunct_and_its_negation_is_dropped():
         symbol_table_of([C], [R, S, E])
     )
     assert dalvi_suciu_lift.is_pure_lifted_plan(plan)
+
+
+def test_a_true_conjunct_is_not_planned_apart():
+    """(⊤ ∨ S(a)) ∧ (C(a) ∨ C(b)): the first conjunct, true, is not a part
+    of the plan, of probability P[C(a)] + P[C(b)]."""
+    cpl = CPLogicProgram()
+    cpl.add_probabilistic_choice_from_tuples(C, C3)
+    cpl.add_probabilistic_facts_from_tuples(S, S1)
+    formula = Conjunction((
+        Disjunction((Conjunction(()), S(a))), Disjunction((C(a), C(b)))
+    ))
+    symbol_table = generate_probabilistic_symbol_table_for_query(
+        cpl, formula
+    )
+    plan = dalvi_suciu_lift.dalvi_suciu_lift(formula, symbol_table)
+    solver = generate_provenance_query_solver(
+        symbol_table, True,
+        solver_class=dalvi_suciu_lift.ExtendedRAPToRAWalker
+    )
+    result = solver.walk(
+        dalvi_suciu_lift.ReplaceAllSymbolsButConstantSets(symbol_table)
+        .walk(plan)
+    )
+    column = result.provenance_column.value
+    assert [row._asdict()[column] for row in result.relation.value] == (
+        pytest.approx([.7])
+    )
 
 
 def test_the_plan_ends_at_the_first_group_not_lifted(monkeypatch):

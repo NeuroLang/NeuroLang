@@ -535,6 +535,9 @@ def dalvi_suciu_lift(rule, symbol_table):
     '''
     #  rule = RemoveUniversalPredicates().walk(rule)
     rule = RTO.walk(rule)
+    if rule == Conjunction(()):
+        # True, as a minimised ⊤ ∨ ψ: the empty tuple of probability 1.
+        return certain_succ_answer()
 
     has_safe_plan, res = symbol_or_deterministic_plan(rule, symbol_table)
     if has_safe_plan:

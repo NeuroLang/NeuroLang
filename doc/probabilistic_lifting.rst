@@ -870,7 +870,9 @@ Ranking
 Base cases
    A single atom is read from its relation; a subquery whose atoms are all
    deterministic is computed by ordinary relational algebra, with
-   probability 1.
+   probability 1. The empty conjunction, true, as a conjunct
+   :math:`\top \vee \psi` once minimised, is the empty tuple with
+   probability 1, true in every world.
 
 Minimisation
    Redundant atoms and disjuncts are removed with the containment test of
