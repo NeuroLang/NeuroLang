@@ -211,6 +211,8 @@ class LoadedOntologies(NamedTuple):
     type_predicate: Optional[str] = None
     #: the predicate of each class, by its IRI
     class_names: Mapping[str, str] = MappingProxyType({})
+    #: those of them that the files declare
+    declared_classes: Mapping[str, str] = MappingProxyType({})
     #: the predicate of each property, by its IRI
     property_names: Mapping[str, str] = MappingProxyType({})
     #: the predicate of each IRI they name, by its IRI
@@ -520,9 +522,15 @@ class NeurolangPDL(QueryBuilderDatalog):
             for e in expressions:
                 self.program_ir.walk(e)
         self._set_loaded_ontologies(
-            class_names=MappingProxyType(
-                {**self._class_names, **onto.class_names()}
-            ),
+            type_predicate=onto.type_name(),
+            class_names=MappingProxyType({
+                **self._class_names, **onto.class_axiom_names(),
+                **onto.class_names()
+            }),
+            declared_classes=MappingProxyType({
+                **self._loaded_ontologies.declared_classes,
+                **onto.class_names()
+            }),
             property_names=MappingProxyType({
                 **self._loaded_ontologies.property_names,
                 **onto.property_names()
@@ -534,7 +542,6 @@ class NeurolangPDL(QueryBuilderDatalog):
             | onto.object_properties(),
         )
         if individuals:
-            self._set_loaded_ontologies(type_predicate=onto.type_name())
             classes = set(self._class_names.values())
             for name, rows in facts.items():
                 if name in classes:
@@ -622,10 +629,10 @@ class NeurolangPDL(QueryBuilderDatalog):
 
     @property
     def ontology_names(self):
-        """The predicate of each class, and of each property, of the loaded
-        ontologies, each by its IRI."""
+        """The predicate of each class, and of each property, that the
+        loaded ontologies declare, each by its IRI."""
         loaded = self._loaded_ontologies
-        return loaded.class_names, loaded.property_names
+        return loaded.declared_classes, loaded.property_names
 
     @property
     def ontology_object_properties(self):
@@ -667,10 +674,13 @@ class NeurolangPDL(QueryBuilderDatalog):
     def _closed_world_rows(self, body, variables):
         """The rows of ``variables`` in ``body``, by the rules and facts of
         the program alone: the ontologies' constraints do not apply, and
-        none of their predicates may be reached."""
+        no predicate they derive, and no class, may be reached."""
+        constraints = self.program_ir.constraints()
         constrained = {
-            symbol for symbol in self.program_ir.constraints()._symbols
-        }
+            constraint.consequent.functor for constraint in constraints.formulas
+        } | {
+            Symbol(name) for name in self._class_names.values()
+        } & constraints._symbols
         with self.scope:
             fresh = Symbol.fresh()
             self._add_resolved_rules(Implication(fresh(*variables), body))
@@ -706,11 +716,15 @@ class NeurolangPDL(QueryBuilderDatalog):
         self._set_loaded_ontologies(type_predicate=type_predicate)
 
     def _stated_bridge(self, iri, name):
+        stated = Symbol(f"{self._type_predicate}@files")
+        if stated not in self.program_ir.symbol_table:
+            # no individuals were loaded: the types are those of the program
+            stated = Symbol(self._type_predicate)
+        return self._type_bridge(stated, iri, name)
+
+    def _type_bridge(self, types, iri, name):
         x = Symbol.fresh()
-        return Implication(
-            Symbol(name)(x),
-            Symbol(f"{self._type_predicate}@files")(x, Constant[str](iri)),
-        )
+        return Implication(Symbol(name)(x), types(x, Constant[str](iri)))
 
     def _type_bridges(self, bodies):
         """
@@ -718,7 +732,8 @@ class NeurolangPDL(QueryBuilderDatalog):
         ontologies from ``rdf:type``, RDF's meaning of it: ``C(x) :-
         rdf:type@files(x, <C>)`` for the types the files state, and, for a
         rule ``rdf:type(x, t) :- body`` of the program, ``C(x) :- body``
-        with ``t`` the IRI of ``C``.  Only for the classes of which they
+        with ``t`` the IRI of ``C``, or ``C(x) :- rdf:type(x, <C>)`` for a
+        relation added from Python.  Only for the classes of which they
         give an instance, as the rewriting drops the rewritings over the
         others, and for those that nothing defines: they have no row.  Only
         for the classes that the rules or the ``bodies`` of the query read,
@@ -726,8 +741,9 @@ class NeurolangPDL(QueryBuilderDatalog):
         instances from the data that type them, of whatever type their
         values are.
         """
+        types = Symbol(self._type_predicate)
         if (
-            self._type_predicate is None
+            types not in self.program_ir.symbol_table
             or "__constraints__" not in self.symbol_table
         ):
             return ()
@@ -763,9 +779,14 @@ class NeurolangPDL(QueryBuilderDatalog):
             for iri in sorted(classes)
             if iri in stated_classes or classes[iri] not in defined
         ]
-        rules = self.program_ir.symbol_table.get(
-            Symbol(self._type_predicate)
-        )
+        rules = self.program_ir.symbol_table.get(types)
+        if isinstance(rules, Constant):  # a relation added from Python
+            self._check_constraints()
+            iris = {iri for iri, in rules.value.projection(1).itervalues()}
+            bridges += [
+                self._type_bridge(types, iri, classes[iri])
+                for iri in sorted(classes.keys() & iris)
+            ]
         for rule in getattr(rules, "formulas", ()):
             if stated in rule.antecedent._symbols:
                 continue

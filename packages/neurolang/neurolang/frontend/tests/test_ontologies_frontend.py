@@ -3013,16 +3013,16 @@ def test_open_negation_of_a_class_only_in_axioms():
 
 
 def test_open_negation_of_an_undeclared_subclass():
-    """A, never declared, is the subject of a subclass axiom, which is not
-    read: it is one of the ontology all the same, of which nothing is
-    certainly not an A, where the closed world answers all but the A."""
+    """A, never declared, is the subject of a subclass axiom: it is one of
+    the ontology all the same, and only the D are certainly not an A, where
+    the closed world answers all but the A."""
     ontology = """
     @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
     @prefix owl: <http://www.w3.org/2002/07/owl#> .
     @prefix : <http://ex.org/> .
     :A rdfs:subClassOf :C . :C owl:disjointWith :D .
     """
-    for negation, expected in (("open", set()), ("closed", {"b", "c"})):
+    for negation, expected in (("open", {"c"}), ("closed", {"b", "c"})):
         nl = NeurolangPDL()
         nl.load_ontology(
             io.StringIO(ontology), format="turtle", negation=negation
@@ -3480,6 +3480,8 @@ SOUNDNESS_PREFIXES = """
 @prefix : <http://ex.org/> .
 """
 
+LOCAL_TYPE = "22-rdf-syntax-ns:type"
+
 
 def _load_soundness(ttls, facts=None, **kwargs):
     """A frontend with the ontologies *ttls*, loaded one after the other,
@@ -3597,8 +3599,8 @@ def test_an_iri_keeps_the_name_an_earlier_load_gave_it():
 
 @pytest.mark.parametrize("styles, name, type_name", [
     (("prefixed", "local"), "ex:Professor", "rdf:type"),
-    (("local", "prefixed"), "Professor", "`22-rdf-syntax-ns:type`"),
-    (("local", "label"), "Professor", "`22-rdf-syntax-ns:type`"),
+    (("local", "prefixed"), "Professor", f"`{LOCAL_TYPE}`"),
+    (("local", "label"), "Professor", f"`{LOCAL_TYPE}`"),
     (("label", "local"), "ex_professor", "rdf_type"),
 ])
 def test_an_iri_keeps_its_name_in_a_later_load_of_another_style(
@@ -3623,6 +3625,88 @@ def test_an_iri_keeps_its_name_in_a_later_load_of_another_style(
     assert set(nl.execute_datalog_program(
         f"ans(x) :- {type_name}(x, 'http://ex.org/Professor')"
     )) == everyone
+
+
+def test_the_types_of_a_class_the_files_only_use_in_an_axiom():
+    ttl = ":Dept a owl:Class ; rdfs:subClassOf :Unit . :mind a :Dept ."
+    nl, _ = _load_soundness(ttl, individuals=True)
+    unit = "http://ex.org/Unit"
+    for query in (
+        "ans(x) :- `{t}`(x, '{c}')", "ans(x) :- `{t}`(x, k), (k == '{c}')"
+    ):
+        assert set(nl.execute_datalog_program(
+            query.format(t=LOCAL_TYPE, c=unit)
+        )) == {("http://ex.org/mind",)}
+    assert unit not in nl.ontology_names[0]
+
+
+@pytest.mark.parametrize("ttl, name", [
+    (":Lab rdfs:subClassOf :Dept . :mind a :Lab .", "Dept"),
+    (":Lab owl:equivalentClass :Dept . :mind a :Lab .", "Dept"),
+    (":hosts rdfs:domain :Dept . :mind :hosts :x .", "Dept"),
+    (":hosts rdfs:range :Dept . :x :hosts :mind .", "Dept"),
+    (":Lab rdfs:subClassOf [ a owl:Class ; "
+     "owl:intersectionOf ( :Unit :Dept ) ] . :mind a :Lab .", "Dept"),
+])
+def test_an_axiom_of_a_class_the_files_do_not_declare_applies(ttl, name):
+    nl, _ = _load_soundness(ttl, individuals=True)
+    for query in (
+        f"ans(x) :- {name}(x)",
+        f"ans(x) :- `{LOCAL_TYPE}`(x, 'http://ex.org/{name}')",
+    ):
+        assert set(nl.execute_datalog_program(query)) == {
+            ("http://ex.org/mind",)
+        }
+
+
+def test_types_from_a_relation_that_a_constraint_reads():
+    """Only what a constraint derives cannot state a type."""
+    program = (
+        f"`{LOCAL_TYPE}`(x, k) :- mine(x, k)\n"
+        "ans(x) :- Professor(x)"
+    )
+    rows = {"mine": [("zoe", "http://ex.org/Dean")]}
+    assert _soundness_answers(
+        TYPED_TTL, f"(mine(x, k)) -: vip(x)\n{program}", rows
+    ) == {("zoe",)}
+    with pytest.raises(NeuroLangException, match="constrains"):
+        _soundness_answers(
+            TYPED_TTL, f"(other(x, k)) -: mine(x, k)\n{program}", rows
+        )
+
+
+TYPED_TTL = (
+    ":Dean a owl:Class ; rdfs:subClassOf :Professor . "
+    ":Professor a owl:Class . :Empty a owl:Class . :juan a :Dean ."
+)
+
+
+@pytest.mark.parametrize("individuals", [False, True])
+@pytest.mark.parametrize("program", [
+    "ans(x) :- Professor(x)",
+    f"ans(x) :- `{LOCAL_TYPE}`(x, 'http://ex.org/Professor')",
+])
+@pytest.mark.parametrize("name", [LOCAL_TYPE, "mine"])
+def test_types_of_a_relation_or_a_rule(name, program, individuals):
+    """``rdf:type`` of a relation added from Python, or of a rule, with or
+    without the individuals of the files."""
+    rows = {name: [("zoe", "http://ex.org/Dean")]}
+    if name == "mine":
+        program = f"`{LOCAL_TYPE}`(x, k) :- mine(x, k)\n{program}"
+    juan = {("http://ex.org/juan",)} if individuals else set()
+    assert _soundness_answers(
+        TYPED_TTL, program, rows, individuals=individuals
+    ) == {("zoe",)} | juan
+
+
+@pytest.mark.parametrize("individuals", [False, True])
+def test_a_probabilistic_relation_of_the_types_is_refused(individuals):
+    nl, _ = _load_soundness(TYPED_TTL, individuals=individuals)
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, "zoe", "http://ex.org/Dean")], name=LOCAL_TYPE
+    )
+    with pytest.raises(UnsupportedProgramError, match=LOCAL_TYPE):
+        nl.execute_datalog_program("ans(x, PROB) :- Professor(x)")
 
 
 def test_the_version_iri_of_an_ontology_is_no_collision():
