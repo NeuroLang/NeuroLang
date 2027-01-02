@@ -2123,6 +2123,14 @@ class NeurolangPDL(QueryBuilderDatalog):
             constraints, chased=True, holds=holds, carries=carries,
         )
         rewrite = rewriter.Xrewrite()
+        if deterministic_program._symbols & random_predicate_symbols(
+            self.program_ir
+        ):
+            # the time of a probability can grow fast with its event's rules;
+            # those of the program stay, to be checked
+            rewrite = {
+                *rewriter.query.formulas, *rewriter.without_contained(rewrite)
+            }
         projecting, valued, projecting_cut = self._projecting_rewritings(holds)
         cut_heads = set()
         if rewriter.cut_warning:

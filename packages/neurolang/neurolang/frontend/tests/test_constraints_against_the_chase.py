@@ -5,6 +5,8 @@ probability sums those of the possible worlds of ``PROBABLE``.  No W3C case of
 ``test_w3c_owl_tests.py`` has two positive atoms of a predicate."""
 
 import pytest
+from nl_core.probabilistic.weighted_model_counting import solve_succ_query
+from nl_expr.exceptions import PredicateArityError
 
 from ...frontend import NeurolangPDL
 
@@ -19,8 +21,8 @@ FACTS = {
 PROBABLE = {"p": [(0.5, 1), (0.4, 3)]}
 
 
-def _answer(program):
-    nl = NeurolangPDL()
+def _answer(program, **solvers):
+    nl = NeurolangPDL(**solvers)
     for name, rows in FACTS.items():
         nl.add_tuple_set(rows, name=name)
     for name, rows in PROBABLE.items():
@@ -189,3 +191,31 @@ def test_constraints_against_the_chase(program, expected):
 def test_probabilities_with_constraints_against_the_chase(program, expected):
     answer = {row[:-1]: row[-1] for row in _answer(program)}
     assert answer == pytest.approx(expected)
+
+
+def test_the_solver_gets_no_rule_contained_in_another():
+    rules = []
+
+    def solver(query, program, **kwargs):
+        rules.extend(
+            rule for union in program.intensional_database().values()
+            for rule in union.formulas
+        )
+        return solve_succ_query(query, program, **kwargs)
+
+    assert _answer(
+        "(a(y)) -: t(y, 2, y)\n"
+        "(c(y), b(y)) -: t(y, v, y)\n"
+        "ans(y, PROB) :- t(z1, x, z2), t(x, z3, z4), t(y, z5, y), "
+        "t(z6, z7, x), p(y)",
+        probabilistic_solvers=(solver,), probabilistic_marg_solvers=(None,),
+    ) == {(1, 0.5), (3, 0.4)}
+    assert len(rules) == 19  # 18 of the rewritings and the query
+
+
+def test_a_rule_of_the_program_contained_in_a_rewriting_is_checked():
+    with pytest.raises(PredicateArityError):
+        _answer(
+            "(a(x)) -: r(x, v, w)\n"
+            "ans(x, PROB) :- a(x), r(x, y, z), p(x)"
+        )
