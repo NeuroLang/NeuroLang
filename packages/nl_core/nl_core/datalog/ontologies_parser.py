@@ -120,9 +120,10 @@ ALL_DISJOINT_AXIOMS = {
 CLASS_AXIOMS = (
     RDFS.subClassOf, OWL.equivalentClass, OWL.disjointWith, OWL.complementOf,
 )
-# The properties of an axiom whose value is a class.
+# The properties of an axiom whose value is a class, or a list of them.
 CLASS_VALUED = (
     RDFS.domain, RDFS.range, OWL.someValuesFrom, OWL.allValuesFrom,
+    OWL.intersectionOf / (RDF.rest * "*") / RDF.first,
 )
 # The types of the properties of an ontology.
 PROPERTY_TYPES = (
@@ -409,11 +410,15 @@ class OntologyParser:
         }
 
     def class_labels(self):
-        """The IRI of each class with each of its labels."""
+        """The IRI of each class with each of its labels, and those without
+        a type: another file can declare the class, or only an axiom name
+        it."""
+        classes = set(self._get_all_classes())
         return {
             (str(iri), self._value_name(label))
-            for iri in self._get_all_classes()
-            for label in self.rdfGraph.objects(iri, RDFS.label)
+            for iri, label in self.rdfGraph.subject_objects(RDFS.label)
+            if iri in classes or not isinstance(iri, BNode)
+            and (iri, RDF.type, None) not in self.rdfGraph
         }
 
     def property_names(self):

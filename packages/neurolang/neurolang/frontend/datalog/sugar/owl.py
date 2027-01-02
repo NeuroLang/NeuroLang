@@ -24,6 +24,7 @@ from nl_core.datalog.magic_sets import (
     random_predicate_symbols,
 )
 from nl_core.datalog.range_restriction import binds_its_variables
+from nl_core.datalog.wrapped_collections import OnDemandRelationalAlgebraSet
 from nl_core.probabilistic.expressions import PROB, Condition, EventStatistic
 from nl_expr.expression_walker import (
     ExpressionWalker,
@@ -276,26 +277,23 @@ class LabelsOfClasses(ExpressionWalker):
         )
 
     def beside(self, formulas):
-        def of(functor, column, formula):
-            free = extract_logic_free_variables(formula)
-            return {
-                atom: atom.args[column]
-                for atom in extract_logic_atoms(formula)
-                if atom.functor == functor
-                and atom.args[column]._symbols <= free
-            }
-
+        # by another name, the free variables are not those of an exists
+        free = extract_logic_free_variables(Conjunction(formulas))
+        names = {v: v.fresh() for v in free}
+        formulas = ReplaceFreeSymbolWalker(names).walk(formulas)
+        atoms = extract_logic_atoms(Conjunction(formulas))
         classes = {
-            k for formula in formulas
-            for k in of(self.type_predicate, 1, formula).values()
+            atom.args[1] for atom in atoms
+            if atom.functor == self.type_predicate
+            and atom.args[1]._symbols <= set(names.values())
         }
-        return tuple(
-            ReplaceExpressionWalker({
-                atom: self.labels(*atom.args)
-                for atom, k in of(self.label, 0, formula).items()
-                if k in classes
-            }).walk(formula) for formula in formulas
-        )
+        formulas = ReplaceExpressionWalker({
+            atom: self.labels(*atom.args) for atom in atoms
+            if atom.functor == self.label and atom.args[0] in classes
+        }).walk(formulas)
+        return ReplaceSymbolWalker(
+            {fresh: v for v, fresh in names.items()}
+        ).walk(formulas)
 
 
 class OntologyTerms(ReplaceSymbolWalker):
@@ -361,7 +359,10 @@ class ResolveTypesMixin(PatternWalker):
         *cases, rule = self.with_classes(expression)
         for case in cases:
             self.walk(case)
-        return super().walk(rule)
+        walked = super().walk(rule)
+        if LOADED_ONTOLOGIES in self.symbol_table:
+            self.add_class_labels(rule)
+        return walked
 
     def reads_types(self, expression):
         """Whether *expression* has the ``rdf:type`` of the ontologies."""
@@ -403,27 +404,51 @@ class ResolveTypesMixin(PatternWalker):
         """*rule* with the labels of the classes that its types read: loaded
         without individuals, ``rdfs:label`` has those of the instances. The
         labels that a rule or a relation gives add to them."""
-        loaded = self.symbol_table[LOADED_ONTOLOGIES].value
-        label = loaded.iri_names.get(str(RDFS.label))
-        if label not in self.categorized_constraints:
+        label, labels = self.label_predicates()
+        if (
+            label.name not in self.categorized_constraints
+            or label not in rule._symbols
+        ):
             return rule
-        labels = types_relation(loaded.type_predicate, "labels")
-        stated = self.symbol_table[label]
-        if isinstance(stated, Constant):
-            rows = Symbol.fresh()
-            self.symbol_table[rows] = stated
-            k, v = Symbol.fresh(), Symbol.fresh()
-            stated = Union((Implication(Symbol(label)(k, v), rows(k, v)),))
-        rules = tuple(r for r in stated.formulas if isinstance(r, Implication))
-        if rules:
-            k, v, both = Symbol.fresh(), Symbol.fresh(), Symbol.fresh()
-            self.walk(ReplaceSymbolWalker({Symbol(label): both}).walk(Union((
-                Implication(both(k, v), labels(k, v)), *rules
-            ))))
-            labels = both
+        if labels not in self.symbol_table:
+            self.define_class_labels(label, labels)
         return LabelsOfClasses(
-            loaded.type_predicate, label, labels
+            self.symbol_table[LOADED_ONTOLOGIES].value.type_predicate,
+            label, labels
         ).walk(rule)
+
+    def label_predicates(self):
+        """``rdfs:label``, and the relation of the labels of the classes,
+        defined the first time that a rule reads them."""
+        loaded = self.symbol_table[LOADED_ONTOLOGIES].value
+        return Symbol(
+            loaded.iri_names.get(str(RDFS.label))
+        ), types_relation(loaded.type_predicate, "labelled")
+
+    def define_class_labels(self, label, labels):
+        """Those of the files, and those of the rules or the relation of
+        *label*: a live one, which would be asked for all, is left out."""
+        types = self.symbol_table[LOADED_ONTOLOGIES].value.type_predicate
+        k, v, rows = Symbol.fresh(), Symbol.fresh(), Symbol.fresh()
+        self.walk(Implication(
+            labels(k, v), types_relation(types, "labels")(k, v)
+        ))
+        stated = self.symbol_table[label]
+        if not isinstance(stated, Constant):
+            for rule in stated.formulas:
+                self.add_class_labels(rule)
+        elif not isinstance(stated.value, OnDemandRelationalAlgebraSet):
+            self.symbol_table[rows] = stated
+            self.walk(Implication(labels(k, v), rows(k, v)))
+
+    def add_class_labels(self, rule):
+        """The rule of the labels of the classes for one of ``rdfs:label``."""
+        label, labels = self.label_predicates()
+        if (
+            isinstance(rule, Implication) and labels in self.symbol_table
+            and getattr(rule.consequent, "functor", None) == label
+        ):
+            self.walk(ReplaceSymbolWalker({label: labels}).walk(rule))
 
     def define_all_types(self, types, all_types):
         """The types of an individual and the named classes above them, the
