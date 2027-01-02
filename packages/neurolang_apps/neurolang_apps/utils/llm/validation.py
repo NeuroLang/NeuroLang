@@ -428,18 +428,30 @@ class Preview:
     frames: object = None
 
 
+def ranking_column(frame):
+    """Return the column the rows of *frame* are ranked by, its last one of
+    numbers with decimals (a probability, a lift...), None without one."""
+    decimals = [
+        column for column in frame.columns
+        if getattr(frame[column].dtype, "kind", "") == "f"
+    ]
+    return decimals[-1] if decimals else None
+
+
 def _ranked(frame):
-    """Return *frame* sorted by its last column of decimals, largest first."""
-    decimals = frame.select_dtypes("float").columns
-    if len(decimals) == 0:
+    """Return *frame* sorted by its :func:`ranking_column`, highest first."""
+    column = ranking_column(frame)
+    if column is None:
         return frame
-    return frame.sort_values(decimals[-1], ascending=False)
+    return frame.sort_values(
+        column, ascending=False, kind="stable"
+    ).reset_index(drop=True)
 
 
 def _frames(result) -> list:
     """
-    Return ``(name, frame)`` for each relation of a query *result*, ranked
-    by its last column of decimals (a probability, a lift).
+    Return ``(name, frame)`` for each relation of a query *result*, its
+    rows ranked (:func:`ranking_column`).
     """
     if isinstance(result, dict):
         return [
