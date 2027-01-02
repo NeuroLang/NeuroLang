@@ -87,8 +87,7 @@ per line; the query is the rule whose head is `ans(...)`.
   error: bind both first, `PROB[a(x)] = p, PROB[b(x)] = q, p > 2 * q`.
 - In a head, PROB is the probability of the body:
   `ans(city, PROB) :- rainy(city)`. Prefer
-  `ans(city, p) :- PROB[rainy(city)] = p`, which names its column and
-  also works with several named queries.
+  `ans(city, p) :- PROB[rainy(city)] = p`, which names its column.
 - A single rule can define a probabilistic relation: `wet(c) :: w :-
   forecast(c, w)` makes each row a probabilistic fact of probability w,
   independent of the others, and `wet(c) ^ w :- forecast(c, w)` a
@@ -137,6 +136,15 @@ per line; the query is the rule whose head is `ans(...)`.
   probability that at least 3 days are rainy in a city; the comparison is
   any of >=, >, ==, !=, <, <=, the number an integer (at most about 19),
   and the counted variable occurs nowhere else in the rule.
+- Comparing two counts, with the same comparisons: "more rainy days in
+  Rome than in Oslo" is
+  `ans(p) :- PROB[COUNT(d; rainy_day('Rome', d)) >
+  COUNT(d; rainy_day('Oslo', d))] = p`, not that it rains in Rome and not in
+  Oslo, and "in each city, more rainy days than windy days, given a cold
+  one" is `ans(city, p) :- PROB[COUNT(d; rainy_day(city, d)) >
+  COUNT(w; windy_day(city, w)) // exists(c; cold_day(city, c))] = p`. Each
+  count holds its own event; never compare two PROB or EXPECT results for
+  it. `// b` takes an event, not a count.
 - How much more likely a is given b than given not b:
   `ans(r, rr) :- REL_RISK[a(r, x) // b(r, y)] = rr` is P(a | b) / P(a | not b)
   per `r`; use it instead of dividing two PROB results or writing
@@ -152,6 +160,9 @@ per line; the query is the rule whose head is `ans(...)`.
   distinct x for which a holds satisfies θ k (`COUNT(x; a(x)) >= 1` is
   P[exists x a(x)]), and after `//` can come a count of the same event,
   `PROB[COUNT(x; a(x)) >= 3 // COUNT(x; a(x)) >= 1]`;
+  two counts, as in `COUNT(x; a(x)) > COUNT(y; b(y))`, are of the same
+  possible world and may share facts (arithmetic on a count, and a single
+  `=` between counts, are syntax errors);
   `REL_RISK[a // b]` is P(a | b) / P(a | not b) =
   P(a and b) (1 - P(b)) / ((P(a) - P(a and b)) P(b)). Still write the
   construct, never this arithmetic over PROB results: the engine lifts the
