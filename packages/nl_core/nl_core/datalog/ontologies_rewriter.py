@@ -953,7 +953,8 @@ class OntologyRewriter:
         )
         return _chased_only(sigma) or b.is_fresh and len(atoms) > 1 and any(
             b in cycle and atom.functor in cycle
-            and set(atom.args) - set(sigma.consequent.args)
+            and extract_logic_free_variables(atom)
+            - extract_logic_free_variables(sigma.consequent)
             for cycle in self._cycles for atom in atoms
         )
 
