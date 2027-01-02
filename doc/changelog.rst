@@ -370,9 +370,6 @@ Unreleased
   ``COUNT(z; q(z), ~nc()) != 1`` with ``nc() :- ~exists(z; n(z))``, is computed,
   and an unsafe one is refused as *not safe range*; both were internal errors,
   some of them only with some orders of the names.
-- An event that a deterministic fact makes certain, as ``s(1, w)`` with the
-  rules ``s(z, 1) :- d(z)`` and ``s(x, y) :- q(x, y)``, has probability 1; it
-  was the error *No match for support*.
 - ``EXPECT[...]`` can stand beside ``rdf:type(x, k)`` in a body, as
   ``PROB[...]`` does; it was refused with *No match for EXPECT*.
 - ``contains(roi, v)`` with a region of the session can be used in a rule with
