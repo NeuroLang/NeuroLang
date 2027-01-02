@@ -9,7 +9,7 @@ ones that the constraints of the ontologies apply to.
 from functools import lru_cache
 from operator import ne
 
-from rdflib import OWL
+from rdflib import OWL, RDFS
 
 from nl_core.datalog.aggregation import computes_a_value
 from nl_core.datalog.constraints_representation import RightImplication
@@ -28,6 +28,7 @@ from nl_core.probabilistic.expressions import PROB, Condition, EventStatistic
 from nl_expr.expression_walker import (
     ExpressionWalker,
     PatternWalker,
+    ReplaceExpressionWalker,
     ReplaceSymbolWalker,
     add_match,
     expression_iterator,
@@ -318,8 +319,26 @@ class ResolveTypesMixin(PatternWalker):
             type_predicate, all_types, class_names, self.symbol_table,
             self.values_of, random_predicate_symbols(self),
         )
-        rule = resolver.walk(rule)
+        rule = resolver.walk(self.with_class_labels(rule))
         return (*resolver.rules.values(), rule)
+
+    def with_class_labels(self, rule):
+        """*rule* with the labels of the classes that its types read: loaded
+        without individuals, ``rdfs:label`` has those of the instances."""
+        loaded = self.symbol_table[LOADED_ONTOLOGIES].value
+        label = loaded.iri_names.get(str(RDFS.label))
+        if label not in self.categorized_constraints:
+            return rule
+        atoms = extract_logic_atoms(rule.antecedent)
+        classes = {
+            atom.args[1] for atom in atoms
+            if atom.functor == loaded.type_predicate
+        }
+        labels = Symbol(f"{loaded.type_predicate}@labels")
+        return ReplaceExpressionWalker({
+            atom: labels(*atom.args) for atom in atoms
+            if atom.functor == label and atom.args[0] in classes
+        }).walk(rule)
 
     def define_all_types(self, types, all_types):
         """The types of an individual and the named classes above them, the

@@ -1048,6 +1048,24 @@ def test_a_class_with_a_label_is_made_live(endpoint, tmp_path, monkeypatch):
     }
 
 
+@pytest.mark.parametrize("names", ["local", "prefixed", "label"])
+def test_a_live_class_is_named_by_its_label(endpoint, tmp_path, names):
+    """By the labels of the load: the endpoint is asked for its instances
+    alone."""
+    endpoint.tbox = TBOX + (
+        f'<{EX}Manager> <{RDFS}label> "manager" .\n'
+    ).encode()
+    nl = NeurolangPDL()
+    engine_registry.load_ontology_entry(nl, {
+        "endpoint": endpoint.url, "classes_under": f"{EX}Employee",
+        "live": True, "names": names}, tmp_path, "engine")
+    assert set(nl.execute_datalog_program(
+        "ans(x) :- rdf:type(x, k), rdfs:label(k, 'manager')"
+    )) == {(f"{EX}m1",)}
+    (query,) = endpoint.selects
+    assert f"?v0 a <{EX}Manager> ." in query
+
+
 @pytest.mark.parametrize("languages", [["de"], []])
 def test_text_languages_in_an_entry_make_live_queries(
     endpoint, tmp_path, languages

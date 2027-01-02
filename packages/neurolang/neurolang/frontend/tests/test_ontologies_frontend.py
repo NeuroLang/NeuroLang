@@ -3835,6 +3835,37 @@ def test_the_things_of_a_program_with_types(program):
     ) == {(f"http://ex.org/{x}",) for x in ("mia", "juan", "ana")}
 
 
+LABELLED_TTL = (
+    ":Dean a owl:Class ; rdfs:label 'dean' ; rdfs:subClassOf :Professor . "
+    ":Professor a owl:Class ; rdfs:label 'professor' , 'prof' ."
+)
+
+
+@pytest.mark.parametrize("names", ["local", "prefixed", "label"])
+@pytest.mark.parametrize("before", [
+    "", ":Course a owl:Class ; rdfs:label 'course' . :logic a :Course ."
+])
+@pytest.mark.parametrize("query, answer", [
+    ("ans(x) :- rdf:type(x, k), rdfs:label(k, 'professor')", {("mia",)}),
+    ("ans(x, l) :- rdf:type(x, k), rdfs:label(k, 'prof'), rdfs:label(k, l)",
+     {("mia", "professor"), ("mia", "prof")}),
+    ("ans(x) :- new(x), ~exists(k; rdf:type(x, k), rdfs:label(k, 'dean'))",
+     set()),
+])
+def test_a_class_is_named_by_its_label_without_individuals(
+    query, answer, before, names
+):
+    nl = NeurolangPDL()
+    for ttl in (before, LABELLED_TTL):
+        nl.load_ontology(
+            io.StringIO(SOUNDNESS_PREFIXES + ttl), format="turtle",
+            individuals=ttl == before, names=names,
+        )
+    nl.add_tuple_set([("mia",)], name="new")
+    program = f"rdf:type(x, <http://ex.org/Dean>) :- new(x)\n{query}"
+    assert set(nl.execute_datalog_program(program)) == answer
+
+
 def test_the_version_iri_of_an_ontology_is_no_collision():
     ttl = (
         "<http://ex.org/o> a owl:Ontology ; "

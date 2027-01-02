@@ -397,6 +397,14 @@ class OntologyParser:
             for iri in pair if not isinstance(iri, BNode)
         }
 
+    def class_labels(self):
+        """The IRI of each class with each of its labels."""
+        return {
+            (str(iri), self._value_name(label))
+            for iri in self._get_all_classes()
+            for label in self.rdfGraph.objects(iri, RDFS.label)
+        }
+
     def property_names(self):
         """The name of the predicate of each property, by its IRI."""
         return {
