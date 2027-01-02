@@ -4555,6 +4555,17 @@ def test_a_comparison_with_a_constant_is_a_condition(program, expected):
     assert set(nl.execute_datalog_program(program)) == expected
 
 
+def test_contradictory_equalities_have_no_row_without_model_counting():
+    solver = small_dichotomy_theorem_based_solver
+    nl = NeurolangPDL(
+        probabilistic_solvers=(solver.solve_succ_query,),
+        probabilistic_marg_solvers=(solver.solve_marg_query,),
+    )
+    assert not set(nl.execute_datalog_program(
+        "ans(x, u) :- PROB[x == 1, x == 2] = u"
+    ))
+
+
 @pytest.mark.parametrize("program, expected", [
     ("ans(v, PROB) :- a(v), contains(roi, v)", {((0, 0, 1), 0.5)}),
     ("ans(v, u) :- PROB[a(v), contains(roi, v)] = u", {((0, 0, 1), 0.5)}),

@@ -178,8 +178,6 @@ def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
         and any(conjunct == FALSE for conjunct in flat_query_body.formulas)
     ):
         return empty_succ_answer(query)
-    if not ExtractRelationalAtoms().walk(flat_query_body):
-        raise UnsupportedSolverError("Query without a relation")
 
     if isinstance(flat_query_body, Conjunction):
         flat_query_body = remove_conjunction_duplicates(flat_query_body)
@@ -198,6 +196,8 @@ def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
         unified_query = UnifyVariableEqualities().walk(flat_query)
         if unified_query.antecedent == FALSE:
             return empty_succ_answer(query)
+        if not ExtractRelationalAtoms().walk(flat_query_body):
+            raise UnsupportedSolverError("Query without a relation")
         _verify_fact_and_choice_e_quantification(symbol_table, unified_query)
         _verify_deterministic_e_quantification(symbol_table, unified_query)
         original_symbols = set(symbol_table)
