@@ -223,6 +223,8 @@ class LoadedOntologies(NamedTuple):
     iri_names: Mapping[str, str] = MappingProxyType({})
     #: the same, also by the prefixed name of the IRI
     term_names: Mapping[str, str] = MappingProxyType({})
+    #: the IRI of each prefixed name, and of itself
+    term_iris: Mapping[str, str] = MappingProxyType({})
     #: the IRIs of their properties declared owl:ObjectProperty
     object_properties: FrozenSet[str] = frozenset()
     #: the (individual, class IRI) of the rdf:type facts of the files
@@ -547,6 +549,11 @@ class NeurolangPDL(QueryBuilderDatalog):
                 **onto.with_prefixed_names(onto.iri_names()),
                 **self._loaded_ontologies.term_names
             }),
+            term_iris=MappingProxyType({
+                **onto.with_prefixed_names(
+                    {iri: iri for iri in onto.iri_names()}
+                ), **self._loaded_ontologies.term_iris
+            }),
             object_properties=self._loaded_ontologies.object_properties
             | onto.object_properties(),
         )
@@ -688,6 +695,15 @@ class NeurolangPDL(QueryBuilderDatalog):
         """The predicate of rdf:type (see _type_bridges)."""
         return self._loaded_ontologies.type_predicate
 
+    def add_tuple_set(self, iterable, type_=ir.Unknown, name=None):
+        # the types are one relation, by any of its names
+        names = self._loaded_ontologies.term_names
+        if name in names and names[name] == self._type_predicate:
+            name = self._type_predicate
+        return super().add_tuple_set(iterable, type_, name)
+
+    add_tuple_set.__doc__ = QueryBuilderDatalog.add_tuple_set.__doc__
+
     def _reads_types(self, expression):
         return super()._reads_types(
             self.program_ir.with_ontology_names(expression)
@@ -716,10 +732,13 @@ class NeurolangPDL(QueryBuilderDatalog):
     def _closed_world_rows(self, body, variables):
         """The rows of ``variables`` in ``body``, by the rules and facts of
         the program alone: the ontologies' constraints do not apply, and
-        none of their predicates may be reached."""
+        no predicate they derive, and no class, may be reached."""
+        constraints = self.program_ir.constraints()
         constrained = {
-            symbol for symbol in self.program_ir.constraints()._symbols
-        }
+            constraint.consequent.functor for constraint in constraints.formulas
+        } | {
+            Symbol(name) for name in self._class_names.values()
+        } & constraints._symbols
         with self.scope:
             fresh = Symbol.fresh()
             self._add_resolved_rules(Implication(fresh(*variables), body))
@@ -1332,7 +1351,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         try:
             magic_query, magic_rules = self._magic_rewrite_query(query)
             with self.scope:
-                self.program_ir.walk(magic_rules)
+                self._add_resolved_rules(*magic_rules.formulas)
                 if self._handle_rewritten_output(
                     magic_query, show_rewritten, dry_run
                 ):
@@ -1414,9 +1433,9 @@ class NeurolangPDL(QueryBuilderDatalog):
                     self._rewrite_or_keep(rule) for _, _, rule in prepared
                 ]
                 with self.scope:
-                    self.program_ir.walk(
-                        self._union_of_rules(rules for _, rules in rewritten)
-                    )
+                    self._add_resolved_rules(*self._union_of_rules(
+                        rules for _, rules in rewritten
+                    ).formulas)
                     goals = [goal for goal, _ in rewritten]
                     if self._handle_rewritten_output(
                         goals, show_rewritten, dry_run
@@ -1645,7 +1664,7 @@ class NeurolangPDL(QueryBuilderDatalog):
                 head.functor(*(Symbol.fresh() for _ in head.args)),
                 self.program_ir, seed_from_edb
             )
-            self.program_ir.walk(magic_rules)
+            self._add_resolved_rules(*magic_rules.formulas)
             magic_query = self.program_ir.symbol_table[goal].formulas[0]
             return probabilistic_postprocess_magic_rules(
                 self.program_ir, magic_query, magic_rules
@@ -1675,7 +1694,7 @@ class NeurolangPDL(QueryBuilderDatalog):
                 query, magic_query
             )
             with self.scope:
-                self.program_ir.walk(magic_rules)
+                self._add_resolved_rules(*magic_rules.formulas)
                 self._handle_rewritten_output(
                     magic_query, show_rewritten, dry_run, show_ra=True
                 )
