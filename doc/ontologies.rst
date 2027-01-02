@@ -268,8 +268,11 @@ in the positions of the same existential, as ``y`` of ``t(x, y, y)`` for
 ``d(x) → t(x, z, z)``, and is not in the head.  Each atom is tested alone:
 ``r(v, 8)`` in ``r(x, y), r(v, 8)`` does not prevent the step on the other
 one, except with a constraint whose rewritings never end.  A *factorisation*
-step first unifies atoms that share that variable.  On (I), the rewriting of the query is the union of eight
-rules, among which
+step first unifies atoms that share that variable.  A step whose query is
+contained in one found before, and so is left out, goes on with the same
+constraint, without which answers can be lost [Konig2013]_: ``a(x) → m(x)``
+rewrites one atom of ``m(x), m(u)``, then the other.  On (I), the rewriting
+of the query is the union of eight rules, among which
 
 .. code-block:: neurolang
 
@@ -1174,6 +1177,10 @@ ends.
    optimization for ontological databases*. ACM Transactions on Database
    Systems, 39(3), 1–46, 2014. doi:10.1145/2638546
    https://arxiv.org/abs/1405.2848 (https://www.alphaxiv.org/abs/1405.2848)
+
+.. [Konig2013] M. König, M. Leclère, M.-L. Mugnier and M. Thomazo. *Sound,
+   complete and minimal UCQ-rewriting for existential rules*. 2013.
+   https://arxiv.org/abs/1311.3198
 
 .. [Kontchakov2011] R. Kontchakov, C. Lutz, D. Toman, F. Wolter and
    M. Zakharyaschev. *The combined approach to ontology-based data access*.
