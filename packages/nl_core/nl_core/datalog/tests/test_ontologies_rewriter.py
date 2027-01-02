@@ -906,6 +906,20 @@ def test_the_atoms_repeated_within_a_negation_are_removed(negated):
     assert rewriter.cut_warning is None
 
 
+def test_a_recursive_constraint_does_not_rewrite_one_atom_of_several():
+    """Its rewritings do not end, and ``r(x, x)`` cannot be rewritten."""
+    r, t, ans = S_("r"), S_("t"), S_("ans")
+    x, y, z, v = S_("x"), S_("y"), S_("z"), S_("v")
+    query = I_(ans(x), Conjunction((r(x, x), r(y, 1))))
+    constraints = _categorize_constraints([
+        RI_(Conjunction((r(y, x), t(z, x))), r(v, z))
+    ])
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setitem(config["ONTOLOGIES"], "max_rewritings", "20")
+        rewritings = OntologyRewriter(Union((query,)), constraints).Xrewrite()
+    assert rewritings == {query}
+
+
 def test_a_repeated_atom_is_rewritten_by_an_existential_constraint():
     """``C1 ⊑ ∃r.C2`` rewrites ``r(x, y) ∧ r(x, y)``, the same query as
     ``r(x, y)``: a repeated atom does not make ``y`` shared."""

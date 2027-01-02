@@ -1623,6 +1623,20 @@ def test_a_tuple_in_the_head_of_a_rule_over_a_constraint(
     assert set(nl.execute_datalog_program(program)) == expected
 
 
+@pytest.mark.parametrize("query, expected", [
+    ("ans(x) :- r(x, y), r(v, 8)", {(1,), (2,), (3,), (7,), (9,)}),
+    ("ans(x) :- r(x, y), r(v, w), d(w)", {(1,), (2,), (3,), (7,), (9,)}),
+    ("ans(x) :- r(x, y), r(x, 8)", {(9,)}),
+])
+def test_each_atom_of_a_predicate_is_rewritten(query, expected):
+    """``r(v, 8)`` needs a named value: ``(d(x)) -: r(x, z)`` does not
+    rewrite it, and rewrites ``r(x, y)``."""
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,), (3,)], name="d")
+    nl.add_tuple_set([(9, 8), (7, 1)], name="r")
+    assert _answers(nl, "(d(x)) -: r(x, z)\n" + query) == expected
+
+
 def test_a_variable_of_the_query_named_as_a_renamed_one():
     """The step on the second atom renames ``x`` to ``x2``."""
     nl = NeurolangPDL()

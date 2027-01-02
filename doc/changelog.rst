@@ -150,6 +150,9 @@ Unreleased
 - A query with the negation of an atom that two constraints derive from each
   other ends: ``ans(y) :- b(x), r(x, y), ~a(x)`` with ``(b(x)) -: a(x)`` and
   ``(a(x), c(x)) -: b(x)`` did not, nor with ``~(a(x), c(x))``.
+- A constraint rewrites an atom of a query also when another atom of the same
+  predicate cannot be: with ``(d(x)) -: r(x, z)``, the query
+  ``ans(x) :- r(x, y), r(v, 8)`` lacked the rows of ``d``.
 - A constraint with a repeated unnamed value, ``(d(x)) -: t(x, z, z)``,
   gives the rows of ``t(x, y, y)``; it gave none.
 - A rule with a tuple in its head, ``q((1, x)) :- r(z, y), d(x)``, reads

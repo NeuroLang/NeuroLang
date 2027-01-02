@@ -265,8 +265,10 @@ does not let a rule derive into a relation of facts.
 unifies with it.  An existential constraint applies only if the variable in
 its ``∃`` position is a variable of the query that occurs nowhere else than
 in the positions of the same existential, as ``y`` of ``t(x, y, y)`` for
-``d(x) → t(x, z, z)``, and is not in the head.  A *factorisation* step first
-unifies atoms that share that variable.  On (I), the rewriting of the query is the union of eight
+``d(x) → t(x, z, z)``, and is not in the head.  Each atom is tested alone:
+``r(v, 8)`` in ``r(x, y), r(v, 8)`` does not prevent the step on the other
+one, except with a constraint whose rewritings never end.  A *factorisation*
+step first unifies atoms that share that variable.  On (I), the rewriting of the query is the union of eight
 rules, among which
 
 .. code-block:: neurolang

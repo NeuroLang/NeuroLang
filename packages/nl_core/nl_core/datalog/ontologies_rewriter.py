@@ -875,6 +875,9 @@ class OntologyRewriter:
                     for arg in s.args
                 )
             ]
+        if not _chased_only(sigma):
+            return [s for s in S if self._is_applicable(sigma, q, [s])]
+        # its rewritings do not end: only if it applies to all the atoms
         if self._is_applicable(sigma, q, S):
             return S
 
