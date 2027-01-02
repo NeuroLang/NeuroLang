@@ -542,6 +542,7 @@ def dalvi_suciu_lift(rule, symbol_table):
 
     deterministic_symbols = extract_deterministic_symbols(rule, symbol_table)
     atoms = extract_logic_atoms(rule)
+    rule_dnf = None
     if are_exclusive(atoms, atoms):
         # Otherwise the rules below are tried on the query as it is.
         with suppress(NonLiftableException):
@@ -565,7 +566,9 @@ def dalvi_suciu_lift(rule, symbol_table):
                     )
                     if _package.is_pure_lifted_plan(plan):
                         return plan
-                disjunction = convert_ucq_to_ccq(rule, transformation='DNF')
+                disjunction = rule_dnf = convert_ucq_to_ccq(
+                    rule, transformation='DNF'
+                )
             plan = _exclusive_disjuncts_plan(disjunction, symbol_table)
             if plan is not None and _package.is_pure_lifted_plan(plan):
                 return plan
@@ -612,7 +615,8 @@ def dalvi_suciu_lift(rule, symbol_table):
                 negative_operation=rap.Difference
             )
 
-    rule_dnf = convert_ucq_to_ccq(rule, transformation='DNF')
+    if rule_dnf is None:
+        rule_dnf = convert_ucq_to_ccq(rule, transformation='DNF')
     connected_components = symbol_connected_components(
         rule_dnf, ignore_symbols=deterministic_symbols
     )

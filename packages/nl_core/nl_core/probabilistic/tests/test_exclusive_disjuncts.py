@@ -413,6 +413,48 @@ def test_the_plan_ends_at_the_first_group_not_lifted(monkeypatch):
     assert len(asked) == 1
 
 
+def lifts_of(formula, symbol_table, monkeypatch):
+    """The formulas lifted by `dalvi_suciu_lift` of `formula`, and the
+    plan."""
+    lifted = []
+    lift = dalvi_suciu_lift.dalvi_suciu_lift
+
+    def counting_lift(formula, symbol_table):
+        lifted.append(formula)
+        return lift(formula, symbol_table)
+
+    monkeypatch.setattr(dalvi_suciu_lift, "dalvi_suciu_lift", counting_lift)
+    return lifted, counting_lift(formula, symbol_table)
+
+
+def test_the_disjunctive_normal_form_is_made_once(monkeypatch):
+    """((C(a) ∧ R(x)) ∨ (C(b) ∧ S(x))) ∧ ∃y∃w R(y) ∧ U(y, w) ∧ T(w), which
+    has no plan: its disjunctive normal form, split by outcome, is the one
+    the rules below use."""
+    T, U, y, w = map(Symbol, "TUyw")
+    query = Conjunction((
+        Disjunction((Conjunction((C(a), R(x))), Conjunction((C(b), S(x))))),
+        ExistentialPredicate(y, ExistentialPredicate(
+            w, Conjunction((R(y), U(y, w), T(w)))
+        ))
+    ))
+    converted = []
+    convert = dalvi_suciu_lift.core.convert_ucq_to_ccq
+
+    def counting_convert(rule, transformation='CNF'):
+        converted.append((rule, transformation))
+        return convert(rule, transformation)
+
+    monkeypatch.setattr(
+        dalvi_suciu_lift.core, "convert_ucq_to_ccq", counting_convert
+    )
+    plan = dalvi_suciu_lift.dalvi_suciu_lift(
+        query, symbol_table_of([C], [R, S, T, U])
+    )
+    assert not dalvi_suciu_lift.is_pure_lifted_plan(plan)
+    assert converted.count((query, 'DNF')) == 1
+
+
 def test_disjuncts_with_the_same_tuple_are_one_group():
     """(C('a') ∧ R('a')) ∨ (C('a') ∧ S('a')) is a single group."""
     cpl = CPLogicProgram()
