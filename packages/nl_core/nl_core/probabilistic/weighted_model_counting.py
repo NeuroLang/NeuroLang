@@ -1033,7 +1033,9 @@ def solve_succ_query_sdd_direct(
     if count_comparison(query_predicate) is not None:
         refuse_plan(run_relational_algebra_solver)
         return solve_count_comparison(query_predicate, cpl_program)
-    recursive, steps, flat_steps = ground_steps((query_predicate,), cpl_program)
+    recursive, steps, flat_steps = ground_steps(
+        (query_predicate,), cpl_program
+    )
     flat_query, ra_query = prepare_and_translate_query(
         query_predicate, cpl_program, recursive
     )
