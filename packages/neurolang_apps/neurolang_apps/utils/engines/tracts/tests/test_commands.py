@@ -96,6 +96,25 @@ def test_the_commands_build_the_relations(files):
     assert len(rows(result)) > 20
 
 
+def test_a_confined_term_mapping_without_a_suffix_is_not_read(
+    files, monkeypatch
+):
+    """A path with no suffix is a path all the same: the error of a file
+    read as a mapping quotes its first line."""
+    from neurolang.confine import CONFINE_ENV
+
+    secret = files / "secret"
+    secret.write_text("TOPSECRET\n")
+    monkeypatch.setenv(CONFINE_ENV, str(files / "elsewhere"))
+    nl = tracts_engine()
+    with pytest.raises(
+        InvalidCommandExpression, match="reads no term mapping"
+    ):
+        nl.execute_datalog_program(
+            f'.index_tracts("t1", "fs", term_mapping="{secret}")\n'
+        )
+
+
 def test_an_uploaded_tractogram_is_loaded_by_its_name(files, monkeypatch):
     """With the state's read_upload (the REPL's uploads), the path of
     .load_tractogram names an uploaded file, read from its bytes, not

@@ -1,3 +1,4 @@
+import importlib.util
 import re
 from collections import Counter
 from contextlib import contextmanager
@@ -545,7 +546,12 @@ class CommandsMixin(PatternWalker):
         if match:
             package, name = match.groups()
             try:
-                path = Path(str(resources.files(package).joinpath(name)))
+                root = resources.files(package)
+                path = Path(str(root.joinpath(name)))
+                # the modules of the package; a module of one file has
+                # none, its root being the directory it is in
+                spec = importlib.util.find_spec(package)
+                own = (str(root),) if spec.submodule_search_locations else ()
             except ModuleNotFoundError as e:
                 raise DatalogModuleError(
                     f"No Datalog module {name!r}: no package {package!r}"
@@ -556,14 +562,15 @@ class CommandsMixin(PatternWalker):
                 Path(d) / name for d in self.module_directories
             ]
             path = next((p for p in candidates if p.is_file()), candidates[0])
-            # a module of the engine's, or else one the statements may read
-            shipped = any(path.resolve().is_relative_to(Path(d).resolve())
-                          for d in self.module_directories)
-            if not shipped:
-                try:
-                    check_read(path, "Datalog module")
-                except ConfinedError as e:
-                    raise DatalogModuleError(str(e)) from e
+            own = self.module_directories
+        # a module of the package's or of the engine's, or else one the
+        # statements may read
+        if not any(path.resolve().is_relative_to(Path(d).resolve())
+                   for d in own):
+            try:
+                check_read(path, "Datalog module")
+            except ConfinedError as e:
+                raise DatalogModuleError(str(e)) from e
         if not path.is_file():
             raise DatalogModuleError(f"No Datalog module {str(path)!r}")
         return path.resolve()
