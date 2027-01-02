@@ -20,7 +20,7 @@ from nl_expr.exceptions import (
 )
 from nl_expr.expressions import Symbol
 from nl_expr.logic import TRUE, Implication, Union
-from .expressions import ProbabilisticFact
+from .expressions import ProbabilisticChoice, ProbabilisticFact
 
 
 def reachable_code_from_query(query, program):
@@ -223,12 +223,14 @@ def _check_for_query_based_probfact_dependency_on_prob_relation(
             for atom in extract_logic_atoms(rule.antecedent)
         )
         for rule in prob_idb
-        if isinstance(rule.consequent, ProbabilisticFact)
+        if isinstance(
+            rule.consequent, (ProbabilisticFact, ProbabilisticChoice)
+        )
         and rule.antecedent != TRUE
     ):
         raise UnsupportedProgramError(
-            "Query-based probabilistic facts cannot depend on probabilistic "
-            "predicate"
+            "Query-based probabilistic facts and choices cannot depend on "
+            "probabilistic predicate"
         )
 
 

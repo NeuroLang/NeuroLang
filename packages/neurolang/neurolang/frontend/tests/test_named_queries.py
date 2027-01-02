@@ -1,7 +1,10 @@
 """Programs of several queries, ``ans[name](...) :- ...``, solved together."""
 import pytest
 
-from nl_expr.exceptions import NeuroLangException
+from nl_expr.exceptions import (
+    ForbiddenExpressionError,
+    NeuroLangException,
+)
 
 from ...frontend import NeurolangDL
 from ...frontend.probabilistic_frontend import NeurolangPDL
@@ -260,6 +263,32 @@ class TestProbabilistic:
         """)
         assert rows(answers["p"]) == [(1, 0.3), (2, 0.6), (3, 0.9)]
         assert rows(answers["e"]) == [(2,)]
+
+    @pytest.mark.parametrize("body", [
+        "P(x)",
+        "P(x) // edge(x, y)",
+    ])
+    def test_the_probability_of_a_probabilistic_predicate(self, pdl, body):
+        answers = pdl.execute_datalog_program(f"""
+            ans[p](x, PROB) :- {body}
+            ans[e](x) :- edge(x, 3)
+        """)
+        assert rows(answers["p"]) == [(1, 0.3), (2, 0.6), (3, 0.9)]
+        assert rows(answers["e"]) == [(2,)]
+
+    @pytest.mark.parametrize("program", [
+        "ans(x) :- P(x) // edge(x, y)",
+        "ans() :- P(x) // edge(x, y)",
+        "ans(x) :- edge(x, y) // edge(y, z)",
+        "ans[a](x) :- P(x) // edge(x, y)\nans[b](x) :- edge(x, y)",
+    ])
+    def test_a_conditional_query_without_prob_is_refused(
+        self, pdl, program
+    ):
+        with pytest.raises(
+            ForbiddenExpressionError, match="Missing probabilistic term"
+        ):
+            pdl.execute_datalog_program(program)
 
     def test_a_query_on_a_probabilistic_predicate_is_refused(self, pdl):
         from nl_expr.exceptions import UnsupportedQueryError
