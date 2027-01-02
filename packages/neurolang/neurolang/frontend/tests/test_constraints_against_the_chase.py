@@ -112,6 +112,13 @@ def _answer(program):
     ("(a(x)) -: r(x, x)\n"
      "ans(u, count(x)) :- r(u, x)",
      {(1, 1), (2, 1), (3, 1), (4, 1)}),
+    ("(a(x)) -: s(v, x)\n"
+     "ans(y) :- s(w, u), s(w, y), s(y, x)",
+     {(1,)}),
+    # two atoms of a value, beside another one of their predicate
+    ("(a(x)) -: r(x, v)\n"
+     "ans(x, u) :- r(x, y), r(u, y), r(w, 4)",
+     {(1, 1), (2, 2), (3, 3), (4, 4)}),
     # an atom that the query does not need
     ("(a(x)) -: k(x, v)\n"
      "(k(x, y)) -: m(y)\n"
@@ -140,15 +147,19 @@ def _answer(program):
     ("(a(x)) -: m(x)\n"
      "ans(y) :- c(y), m(x), m(u), x < 2, ~b(u)",
      {(3,)}),
-    # an answer the engine does not find yet
-    pytest.param(
-        "(a(x)) -: s(v, x)\n"
-        "ans(y) :- s(w, u), s(w, y), s(y, x)",
-        {(1,)}, marks=pytest.mark.xfail(
-            strict=True,
-            reason="only the whole set of atoms of a predicate is factorised",
-        ),
-    ),
+    # a constraint that gives a value twice replaces several atoms at once
+    ("(a(x)) -: t(x, x, v)\n"
+     "ans(x) :- t(x, y, u), t(y, x, w)",
+     {(1,), (2,), (3,)}),
+    ("(a(x)) -: t(x, x, v)\n"
+     "ans(x) :- t(x, y, u1), t(y, z, u2), t(z, w, u3), t(w, x, u4)",
+     {(1,), (2,), (3,)}),
+    ("(a(x)) -: t(x, x, v)\n"
+     "ans(x) :- t(x, y, u1), t(y, z, u2), t(z, w, u3), t(w, x, u4), b(x)",
+     {(2,), (3,)}),
+    ("(a(x)) -: t(x, x, v)\n"
+     "ans(x) :- t(w, x, u), t(y, z, v1), t(y, w, v2), t(z, y, v3)",
+     {(1,), (2,), (3,)}),
 ])
 def test_constraints_against_the_chase(program, expected):
     assert _answer(program) == expected
