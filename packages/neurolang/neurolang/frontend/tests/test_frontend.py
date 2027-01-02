@@ -1615,6 +1615,8 @@ def test_function_without_argument_in_a_head():
     ("ans(k, max(y)) :- d2(k, y)\nk := 5", set()),
     ("ans(max(one)) :- d2(g, one)", {(3,)}),
     ("ans((g, count(one))) :- d2(g, one)", {((1, 2),), ((2, 2),)}),
+    ("ans(percentile(one, 50)) :- d2(g, one)", {(1.5,)}),
+    ("ans(g, percentile(y, 50 * one)) :- d2(g, y)", {(1, 1.5), (2, 2.)}),
 ])
 def test_session_constant_beside_an_aggregate(
     frontend_class, program, expected
@@ -1631,8 +1633,9 @@ def test_session_constant_beside_an_aggregate(
     frontend.NeurolangDL, frontend.NeurolangPDL
 ])
 @pytest.mark.parametrize("rule, expected", [
-    ("h(w, count(y)) :- d2(w, y)", {(2,)}),
-    ("h(w, y) :- d2(w, y), d2(w, z)", {(1,), (2,)}),
+    ("h(w, count(y)) :- d2(w, y)", {(1, 2), (2, 2)}),
+    ("h(w, y) :- d2(w, y), d2(w, z)", {(1, 1), (1, 2), (2, 1), (2, 3)}),
+    ("h(x, percentile(w, 50)) :- d2(x, w)", {(1, 1.5), (2, 2.)}),
 ])
 def test_variable_named_as_a_later_session_constant(
     frontend_class, rule, expected
@@ -1642,7 +1645,7 @@ def test_variable_named_as_a_later_session_constant(
     neurolang.add_tuple_set([(1, 1), (1, 2), (2, 1), (2, 3)], name="d2")
     neurolang.execute_datalog_program(rule)
     neurolang.add_symbol(2, name="w")
-    sol = neurolang.execute_datalog_program("ans(v) :- h(1, v)")
+    sol = neurolang.execute_datalog_program("ans(u, v) :- h(u, v)")
     assert sol.to_unnamed() == expected
 
 

@@ -272,17 +272,15 @@ class QueryBasedProbFactToDetRule(PatternWalker):
                 prob_symb, *impl.consequent.body.args
             )
             prob_antecedent = det_consequent
+            det_antecedent = conjunct_formulas(impl.antecedent, eq_formula)
         else:
-            aggregated, *parameters = impl.consequent.probability.args
-            eq_formula = EQ(prob_symb, aggregated)
             det_consequent = det_pred_symb(
-                agg_functor(prob_symb, *parameters),
-                *impl.consequent.body.args
+                impl.consequent.probability, *impl.consequent.body.args
             )
             prob_antecedent = det_pred_symb(
                 prob_symb, *impl.consequent.body.args
             )
-        det_antecedent = conjunct_formulas(impl.antecedent, eq_formula)
+            det_antecedent = impl.antecedent
         det_rule = Implication(det_consequent, det_antecedent)
         prob_consequent = impl.consequent.apply(
             prob_symb, impl.consequent.body
