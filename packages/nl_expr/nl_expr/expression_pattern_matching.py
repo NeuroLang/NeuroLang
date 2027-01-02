@@ -349,10 +349,14 @@ class PatternMatcher(metaclass=PatternMatchingMetaClass):
             return self._match_logged(expression)
         for pattern, guard, action in self._candidate_patterns(expression):
             if self.pattern_match(pattern, expression) and (
-                guard is None or guard(expression)
+                guard is None or self.guard_holds(guard, expression)
             ):
                 return action(self, expression)
         raise NeuroLangPatternMatchingNoMatch(f'No match for {expression}')
+
+    def guard_holds(self, guard, expression):
+        """Whether *guard* holds of *expression*."""
+        return guard(expression)
 
     def _match_logged(self, expression):
         """:meth:`match`, logging each pattern tried."""
@@ -364,7 +368,7 @@ class PatternMatcher(metaclass=PatternMatchingMetaClass):
             name = '\033[1m\033[91m' + action.__qualname__ + '\033[0m'
             pattern_match = self.pattern_match(pattern, expression)
             guard_match = pattern_match and (
-                guard is None or guard(expression)
+                guard is None or self.guard_holds(guard, expression)
             )
             if pattern_match and guard_match:
                 LOG.info('\tMATCH %(name)s', {'name': name})

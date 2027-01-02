@@ -458,7 +458,7 @@ def delegate_to_next_match(walker, expression, skip_action):
         if action is skip_action:
             continue
         if walker.pattern_match(pattern, expression) and (
-            guard is None or guard(expression)
+            guard is None or walker.guard_holds(guard, expression)
         ):
             return action(walker, expression)
     raise NeuroLangPatternMatchingNoMatch(f"No match for {expression}")

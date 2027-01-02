@@ -147,7 +147,9 @@ expression, keyed by the identity of the object, for the duration of a walk,
 and is only for walkers whose result does not change during a walk.
 ``WalkSharedExpressionsOnceMixin`` keeps only the results of the expressions
 that are the argument of several others. Hence a walk takes the time of the
-distinct expressions, not of the tree. ``EntryPointPatternWalker`` is the
+distinct expressions, not of the tree. In a ``SymbolTablePatternWalker``, a
+guard decorated with ``@SymbolTableGuard`` is a function of the expression and
+of the ``symbol_table`` of the walker. ``EntryPointPatternWalker`` is the
 other mixin to know: it forces every walk to begin with one pattern, declared
 with ``add_entry_point_match``, to check a program against a grammar, and the
 class raises without one.

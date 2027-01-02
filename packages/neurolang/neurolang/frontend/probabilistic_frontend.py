@@ -170,6 +170,7 @@ from .datalog.sugar.owl import (
     LOADED_ONTOLOGIES,
     OWLSugarMixin,
     types_relation,
+    with_ontology_names,
 )
 from .datalog.sugar.spatial import (
     TranslateEuclideanDistanceBoundMatrixMixin,
@@ -728,7 +729,7 @@ class NeurolangPDL(QueryBuilderDatalog):
 
     def _reads_types(self, expression):
         return super()._reads_types(
-            self.program_ir.with_ontology_names(expression)
+            with_ontology_names(expression, self.program_ir.symbol_table)
         )
 
     @property
@@ -1161,7 +1162,10 @@ class NeurolangPDL(QueryBuilderDatalog):
         """Within a scope with the instances of the classes for the queries
         of the *bodies*, or for the solution (see :meth:`_type_bridges`)."""
         bridges = () if self._bridging else self._type_bridges(
-            tuple(map(self.program_ir.with_ontology_names, bodies))
+            tuple(
+                with_ontology_names(body, self.program_ir.symbol_table)
+                for body in bodies
+            )
         )
         if not bridges:
             yield

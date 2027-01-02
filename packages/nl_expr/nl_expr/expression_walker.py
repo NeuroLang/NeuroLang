@@ -37,6 +37,8 @@ __all__ = [
     "ExpressionWalker",
     "WalkExpressionsOnceMixin",
     "WalkSharedExpressionsOnceMixin",
+    "SymbolTableGuard",
+    "SymbolTablePatternWalker",
     "ReplaceSymbolWalker",
     "ReplaceVariables",
     "ReplaceSymbolsByConstants",
@@ -137,6 +139,26 @@ class PatternWalker(PatternMatcher):
             result = tuple(result)
             return result
         return self.match(expression)
+
+
+class SymbolTableGuard:
+    """Decorate a guard of two arguments, the expression and the symbol table
+    of the :class:`SymbolTablePatternWalker` whose pattern it guards."""
+
+    def __init__(self, guard):
+        self.guard = guard
+
+    def __call__(self, expression, symbol_table):
+        return self.guard(expression, symbol_table)
+
+
+class SymbolTablePatternWalker(PatternWalker):
+    """Pattern walker whose guards can read its ``symbol_table``."""
+
+    def guard_holds(self, guard, expression):
+        if isinstance(guard, SymbolTableGuard):
+            return guard(expression, self.symbol_table)
+        return super().guard_holds(guard, expression)
 
 
 class EntryPointPatternWalker(PatternWalker):
