@@ -318,6 +318,9 @@ Unreleased
   a ``w`` that nothing defines, it is an unknown symbol, as in any rule.
 - A class that a query, a rule or a constraint written in Python names by its
   label has the instances of its subclasses, as in the text of a program.
+- A rule beside one with ``PROB`` in its head, ``h(x, PROB) :- p(x)`` and then
+  ``h(x, y) :- t(x, y)``, is refused as in the other order; ``solve_all()`` lacked
+  its rows. ``h(x, w) :- PROB[p(x)] = w`` can be beside others.
 - A class of two ontologies loaded with a different ``names=`` keeps the name
   that the first load gave it; it had a name for each, and a query on one
   lacked the rows of the other.

@@ -501,6 +501,27 @@ class CPLogicMixin(PatternWalker):
         self.symbol_table[pred_symb] = Union((implication,))
         return implication
 
+    def _is_in_idb(self, expression, rules):
+        self._check_no_probability(rules)
+        super()._is_in_idb(expression, rules)
+
+    def _new_intensional_internal_representation(self, consequent):
+        rules = super()._new_intensional_internal_representation(consequent)
+        self._check_no_probability(rules)
+        return rules
+
+    @staticmethod
+    def _check_no_probability(rules):
+        """Refuse a rule beside one with PROB in its head, as that one is
+        beside a rule (see `within_language_succ_query`)."""
+        if any(map(is_within_language_prob_query, rules)):
+            name = rules[0].consequent.functor.name
+            raise ForbiddenDisjunctionError(
+                f"{name} has a rule with PROB in its head, which can only be "
+                f"its one rule. Write `{name}(x, p) :- PROB[...] = p` in its "
+                "place, which others can be beside"
+            )
+
     def _check_event_range_restriction(self, implication, *event):
         # the head is PROB(...): that of the rule can be a generated one,
         # which is not checked
