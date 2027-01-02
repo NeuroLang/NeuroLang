@@ -9,7 +9,7 @@ import operator
 import re
 from dataclasses import dataclass, field
 from functools import lru_cache
-from typing import AbstractSet, Callable
+from typing import AbstractSet, Callable, Optional
 
 import numpy as np
 
@@ -78,6 +78,8 @@ __all__ = [
     "generated_query_symbol",
     "show_ra_chase_class",
     "show_ra_options",
+    "unadorned_name",
+    "CONDITIONAL_PARTS",
 ]
 
 
@@ -96,11 +98,15 @@ class ShowRAOptions:
         If True, the query is run and every node of each plan is
         annotated with the number of rows it produced, as SQL's
         ``EXPLAIN ANALYZE`` does.
+    on_rule : callable, optional
+        Called with each rule, as displayed, just before its block is
+        printed.
 
     """
 
     collapse: bool = True
     analyze: bool = False
+    on_rule: Optional[Callable] = None
 
 
 def show_ra_options(show_ra):
@@ -119,6 +125,9 @@ def show_ra_options(show_ra):
 
 
 QUERY_DISPLAY_NAMES = ("ans", "query", "ans_query")
+
+# The two plans a conditional query is solved with, as their labels name them.
+CONDITIONAL_PARTS = ("numerator", "denominator")
 
 _FRESH_NAME = re.compile(r"^fresh_\d+$")
 
@@ -253,9 +262,14 @@ def conditional_parts(rule, queries):
 _MAGIC_ADORNMENT = re.compile(r"(\^[bf]+)?_\d+$")
 
 
+def unadorned_name(name):
+    """Return the ``name`` of a predicate without its magic adornment."""
+    return _MAGIC_ADORNMENT.sub("", name)
+
+
 def _unadorned_name(functor):
     """Name the predicate of ``functor``'s part without magic adornment."""
-    return _MAGIC_ADORNMENT.sub("", functor.expression.name)
+    return unadorned_name(functor.expression.name)
 
 
 def _conditional_parts_by(functor, queries, key):
@@ -398,6 +412,8 @@ class PlanDisplay:
         """
         fresh_map = dict(fresh_map or {})
         if rule is not None:
+            if self.options.on_rule:
+                self.options.on_rule(self.display_expression(rule))
             fresh_map.update(conditional_division_names(rule))
             print(f"── rule {self.rule_text(rule, fresh_map)} ──")
         for note in notes:
@@ -1317,9 +1333,7 @@ class ShowRAStratumSolver(StratumSolver):
             f"{self.display.conditional_text(numerator, denominator, fresh_map)}"
             " ──"
         )
-        for label, rule in (
-            ("numerator", numerator), ("denominator", denominator)
-        ):
+        for label, rule in zip(CONDITIONAL_PARTS, parts):
             print(f"{label}:")
             self.print_probabilistic_plan(
                 rule, plans[rule], cpl, dict(fresh_map)

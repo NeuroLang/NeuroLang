@@ -31,3 +31,17 @@ export function frameHeight(event, frames) {
   if (!frame || !Number.isFinite(height) || height <= 0 || height > MOST) return null;
   return { frame, height: Math.ceil(height) };
 }
+
+// Whether a message *event* is the button of the graph of a query, in one of the graph's *frames*, asking
+// the page for the plan of the query, how it was evaluated.
+export function asksPlan(event, frames) {
+  return event.data?.type === "neurolang-plan" && frames.some((frame) => frame.contentWindow === event.source);
+}
+
+// The frame of *frames* a message *event* of its page asks to be scrolled to,
+// and how far down the page that is; null for any other message.
+export function shownPlace(event, frames) {
+  if (event.data?.type !== "neurolang-show" || !Number.isFinite(event.data.top)) return null;
+  const frame = frames.find((candidate) => candidate.contentWindow === event.source);
+  return frame ? { frame, top: Math.max(0, event.data.top) } : null;
+}

@@ -33,6 +33,9 @@ history:
   endpoint_width: 60    # characters of such an endpoint's address, and of its query, on a line of the menu
   endpoint_live: live   # the word marking a live endpoint on a line of the menu
 
+graph:                  # the page of the graph of a query, in the Graph tab
+  plan_command: .plan  # what its button runs: the plans of the query and the SPARQL it sent
+
 guide:
   relations_shown: 200  # the relations listed, before the filter
 
