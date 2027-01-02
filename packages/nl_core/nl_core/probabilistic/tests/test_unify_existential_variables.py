@@ -30,6 +30,7 @@ from nl_expr.logic.transformations import (
 from .. import dalvi_suciu_lift, transforms
 from ..cplogic.program import CPLogicProgram
 from ..dalvi_suciu_lift import separators
+from ..probabilistic_ra_utils import ProbabilisticFactSet
 from ..transforms import unify_existential_variables
 
 ans = Symbol("ans")
@@ -145,3 +146,18 @@ def test_a_query_without_separator_is_not_rewritten(monkeypatch):
         _closed(Conjunction((R(x, y), R(y, x)))), {}
     )
     assert variables == set()
+
+
+def test_the_relations_of_a_clause_are_extracted_once(monkeypatch):
+    """∃x, y R(x, y) ∧ R(y, x) ∧ S(x, y), a clause of three atoms."""
+    extracted = []
+    extract = separators.extract_functors
+    monkeypatch.setattr(
+        separators, "extract_functors",
+        lambda clause: extracted.append(clause) or extract(clause)
+    )
+    dalvi_suciu_lift.find_separator_variables(
+        _closed(Conjunction((R(x, y), R(y, x), S(x, y)))),
+        {symbol: ProbabilisticFactSet(symbol, "p") for symbol in (R, S)}
+    )
+    assert len(extracted) == 1

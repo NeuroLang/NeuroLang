@@ -203,6 +203,7 @@ def extract_probabilistic_root_variables(formulas, symbol_table):
         clauses += (
             matrix.formulas if isinstance(matrix, Disjunction) else (matrix,)
         )
+    clause_functors = [(clause, extract_functors(clause)) for clause in clauses]
     for formula in formulas:
         probabilistic_atoms = OrderedSet(
             atom
@@ -215,8 +216,8 @@ def extract_probabilistic_root_variables(formulas, symbol_table):
             lambda y, x: x & y,
             (
                 _determined_variables(atom.args, [
-                    clause for clause in clauses
-                    if atom.functor in extract_functors(clause)
+                    clause for clause, functors in clause_functors
+                    if atom.functor in functors
                 ], symbol_table)
                 if is_atom_a_probabilistic_fact_relation(atom, symbol_table)
                 else set(atom.args)
