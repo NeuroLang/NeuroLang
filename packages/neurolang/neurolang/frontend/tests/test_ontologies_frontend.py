@@ -3932,6 +3932,139 @@ def test_the_things_of_a_program_with_types(program):
     ) == {(f"http://ex.org/{x}",) for x in ("mia", "juan", "ana")}
 
 
+LABELLED_TTL = (
+    ":Dean a owl:Class ; rdfs:label 'dean' ; rdfs:subClassOf :Professor . "
+    ":Professor a owl:Class ; rdfs:label 'professor' , 'prof' ."
+)
+
+
+@pytest.mark.parametrize("names", ["local", "prefixed", "label"])
+@pytest.mark.parametrize("before", [
+    "", ":Course a owl:Class ; rdfs:label 'course' . :logic a :Course ."
+])
+@pytest.mark.parametrize("query, answer", [
+    ("ans(x) :- rdf:type(x, k), rdfs:label(k, 'professor')", {("mia",)}),
+    ("ans(x, l) :- rdf:type(x, k), rdfs:label(k, 'prof'), rdfs:label(k, l)",
+     {("mia", "professor"), ("mia", "prof")}),
+    ("ans(x) :- new(x), ~exists(k; rdf:type(x, k), rdfs:label(k, 'dean'))",
+     set()),
+])
+def test_a_class_is_named_by_its_label_without_individuals(
+    query, answer, before, names
+):
+    nl = NeurolangPDL()
+    for ttl in (before, LABELLED_TTL):
+        nl.load_ontology(
+            io.StringIO(SOUNDNESS_PREFIXES + ttl), format="turtle",
+            individuals=ttl == before, names=names,
+        )
+    nl.add_tuple_set([("mia",)], name="new")
+    program = f"rdf:type(x, <http://ex.org/Dean>) :- new(x)\n{query}"
+    assert set(nl.execute_datalog_program(program)) == answer
+
+
+@pytest.mark.parametrize("names", ["local", "prefixed", "label"])
+@pytest.mark.parametrize("program", [
+    "rdfs:label(k, l) :- nick(k, l)\n"
+    "ans(x, l) :- rdf:type(x, k), rdfs:label(k, l)",
+    "rdfs:label(k, l) :- nick(k, l)\n"
+    "ans(x, l) :- rdf:type(x, k), rdfs:label(k, 'boss'), rdfs:label(k, l)",
+])
+def test_a_rule_adds_labels_to_those_of_the_classes(program, names):
+    nl = NeurolangPDL()
+    nl.load_ontology(
+        io.StringIO(SOUNDNESS_PREFIXES + LABELLED_TTL), format="turtle",
+        names=names,
+    )
+    nl.add_tuple_set([("mia",)], name="new")
+    nl.add_tuple_set([("http://ex.org/Dean", "boss")], name="nick")
+    assert set(nl.execute_datalog_program(
+        f"rdf:type(x, <http://ex.org/Dean>) :- new(x)\n{program}"
+    )) >= {("mia", "dean"), ("mia", "boss")}
+
+
+@pytest.mark.parametrize("programs, answer", [
+    # a label rule that reads a type that is no class of the files
+    (["rdfs:label(k, l) :- rdf:type(k, <http://www.w3.org/2002/07/owl#Class>)"
+      ", nick(k, l)", "ans(x, k) :- rdf:type(x, k)"],
+     {("mia", "http://ex.org/Dean")}),
+    # a label rule after the rule that reads the labels
+    (["q(x, l) :- rdf:type(x, k), rdfs:label(k, l)",
+      "rdfs:label(k, l) :- nick(k, l)", "ans(x, l) :- q(x, l)"],
+     {("mia", "dean"), ("mia", "boss")}),
+    # the k of the exists is another one
+    (["ans(k, l) :- new(k), rdfs:label(k, l),"
+      " (exists(k; rdf:type(x, k), x == 'mia') | nick(k, l))"],
+     {("mia", "dean")}),
+])
+def test_the_labels_of_the_classes_in_other_rules(programs, answer):
+    nl = NeurolangPDL()
+    nl.load_ontology(
+        io.StringIO(SOUNDNESS_PREFIXES + LABELLED_TTL), format="turtle",
+    )
+    nl.add_tuple_set([("mia",)], name="new")
+    nl.add_tuple_set([("http://ex.org/Dean", "boss")], name="nick")
+    nl.execute_datalog_program("rdf:type(x, <http://ex.org/Dean>) :- new(x)")
+    for program in programs:
+        result = nl.execute_datalog_program(program)
+    assert set(result) >= answer
+
+
+@pytest.mark.parametrize("files", [
+    [":Dean a owl:Class ; rdfs:label 'dean' ; rdfs:subClassOf :Unit . "
+     ":Unit rdfs:label 'unit' ."],
+    [":Dean a owl:Class ; rdfs:label 'dean' ; rdfs:subClassOf :Unit .",
+     ":Unit rdfs:label 'unit' ."],
+])
+def test_the_label_of_a_class_that_its_file_does_not_declare(files):
+    nl = NeurolangPDL()
+    for ttl in files:
+        nl.load_ontology(
+            io.StringIO(SOUNDNESS_PREFIXES + ttl), format="turtle",
+        )
+    nl.add_tuple_set([("mia",)], name="new")
+    assert set(nl.execute_datalog_program(
+        "rdf:type(x, <http://ex.org/Dean>) :- new(x)\n"
+        "ans(x) :- rdf:type(x, k), rdfs:label(k, 'unit')"
+    )) == {("mia",)}
+
+
+def test_the_label_of_a_class_is_kept_by_a_load_without_individuals():
+    """Also that of a class that the files do not declare."""
+    nl = NeurolangPDL()
+    for ttl, individuals in (
+        (":Lab rdfs:label 'lab' . :q a :Lab .", True), (LABELLED_TTL, False)
+    ):
+        nl.load_ontology(
+            io.StringIO(SOUNDNESS_PREFIXES + ttl), format="turtle",
+            individuals=individuals,
+        )
+    assert set(nl.execute_datalog_program(
+        "ans(x, l) :- rdf:type(x, k), rdfs:label(k, l)"
+    )) == {("http://ex.org/q", "lab")}
+
+
+@pytest.mark.parametrize("program, answer", [
+    ("ans(k, l) :- new(k), rdfs:label(k, l),"
+     " ~exists(x, k; rdf:type(x, k), rdfs:label(k, 'prof'), x == 'zoe')",
+     {("mia", "dean")}),
+    ("ans(k, x) :- new(k), exists(l; rdfs:label(k, l)),"
+     " exists(k; rdf:type(x, k), rdfs:label(k, 'dean'))", {("mia", "mia")}),
+])
+def test_the_labels_of_an_individual_beside_an_exists_with_types(
+    program, answer
+):
+    """The ``k`` of the ``exists`` is another one."""
+    nl = NeurolangPDL()
+    nl.load_ontology(
+        io.StringIO(SOUNDNESS_PREFIXES + LABELLED_TTL), format="turtle",
+    )
+    nl.add_tuple_set([("mia",)], name="new")
+    assert set(nl.execute_datalog_program(
+        f"rdf:type(x, <http://ex.org/Dean>) :- new(x)\n{program}"
+    )) >= answer
+
+
 def test_an_instance_of_a_constraint_alone_is_not_listed_as_a_thing():
     nl, _ = _load_soundness(EX_TTL, {"new": ["mia"], "all": ["mia", "zoe"]})
     nl.add_tuple_set([("zoe", "http://ex.org/Dean")], name="rdf:type")

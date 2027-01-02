@@ -326,6 +326,9 @@ Unreleased
 - ``rdf:type(x, owl:Thing)``, with the IRI of ``owl:Thing``, gives the individuals
   with a type, and those declared ``owl:NamedIndividual``; it gave only those
   that the files state to be a thing.
+- ``rdf:type(x, k), rdfs:label(k, 'dean')`` names the class also for an ontology
+  loaded without ``individuals=True``, where it gave no row, and for a live
+  endpoint, where it was an error.
 - ``why`` explains a row of a predicate with an aggregate and other rules
   by a rule that gives this row, not by the aggregate when it does not.
 - ``exists`` in the body of a rule with a computed probability,

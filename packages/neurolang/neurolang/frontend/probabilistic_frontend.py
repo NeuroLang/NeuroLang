@@ -586,6 +586,11 @@ class NeurolangPDL(QueryBuilderDatalog):
             {*self._class_names, str(OWL.NamedIndividual)},
             name=f"{self._type_predicate}@classes",
         )
+        labels = f"{self._type_predicate}@labels"
+        self.add_tuple_set(
+            self._loaded_rows(labels, {labels}) | onto.class_labels(),
+            name=labels,
+        )
         return self.connector_symbol
 
     def _close_relation(self, iri):
