@@ -117,6 +117,10 @@ def _answer(program):
      "(k(x, y)) -: m(y)\n"
      "ans(y) :- c(y), m(x), m(u)",
      {(3,)}),
+    ("(a(x)) -: k(x, v)\n"
+     "(k(x, y)) -: m(y)\n"
+     "ans(y) :- c(y), m(u), m(v), m(w), m(x), m(z)",
+     {(3,)}),
     # an atom that a rewriting does not need
     ("(a(x)) -: k(x, v)\n"
      "(k(x, y)) -: m(y)\n"
