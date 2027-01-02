@@ -375,10 +375,13 @@ def recursive_components(rules):
             yield heads
 
 
-@functools.lru_cache(maxsize=1 << 14)
 def _body_predicates(implication):
-    """The functors of the body of *implication*, cached: stratifying a
-    program walks each body once per stratum."""
+    """The functors of the body of *implication*, computed once: stratifying
+    a program walks each body once per stratum."""
+    return implication.computed_once(_functors_of_the_body)
+
+
+def _functors_of_the_body(implication):
     return frozenset(
         atom.functor for atom in extract_logic_atoms(implication.antecedent)
     )

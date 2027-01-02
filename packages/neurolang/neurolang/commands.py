@@ -480,6 +480,7 @@ class CommandsMixin(PatternWalker):
         from .frontend.query_resolution_datalog import (
             check_variable_names,
             warn_session_constants,
+            warn_undefined_names,
         )
 
         program = _parse_module(path)
@@ -496,6 +497,7 @@ class CommandsMixin(PatternWalker):
                 self.walk(names)
                 check_variable_names(rules.formulas, self)
                 warn_session_constants(rules.formulas, self.symbol_table)
+                warn_undefined_names(rules.formulas, self.symbol_table)
                 self.walk(AggregatesAsRules(self.symbol_table).walk(rules))
             except DatalogModuleError:
                 raise
