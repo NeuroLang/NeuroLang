@@ -1459,9 +1459,9 @@ class UnifyExistentialVariableEqualitiesMixin(PatternWalker):
         equality, variable, term = _existential_variable_equality(existential)
         replacer = ReplaceVariables({variable: term})
         body = Conjunction(tuple(
-            replacer.walk(formula) for formula in body.formulas
+            replacer.walk(formula) for formula in elp.extract_conjuncts(body)
             if formula is not equality
-        ))
+        ) or (TRUE,))
         for head in reversed(variables):
             if head != variable:
                 body = ExistentialPredicate(head, body)
@@ -1477,10 +1477,8 @@ def _existential_variable_equality(existential):
     while isinstance(body, ExistentialPredicate):
         variables.add(body.head)
         body = body.body
-    if not isinstance(body, Conjunction) or len(body.formulas) < 2:
-        return None
     bound = set(ExtractBoundVariables().walk(body))
-    for formula in body.formulas:
+    for formula in elp.extract_conjuncts(body):
         if not is_var_equality_to_var_or_const(formula):
             continue
         for variable, term in (formula.args, formula.args[::-1]):
