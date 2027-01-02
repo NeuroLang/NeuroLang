@@ -364,7 +364,10 @@ creates.  However, they rewrite only an atom with a variable out of the
 rule's head, the only kind of atom that can stand for an unnamed value.  An
 atom whose variables are all in the head, as ``Dean(x)`` above, stands for
 named values only, on which the chase has already applied every full
-constraint.  The rewritings left are evaluated, with the chased rules, by
+constraint.  In the same way, a full constraint rewrites nothing if none of
+the predicates of its body can hold of an unnamed value: none is in the head
+of a constraint with an existential variable, or depends on one that is.
+The rewritings left are evaluated, with the chased rules, by
 NeuroLang's Datalog engine.  Hence each full constraint reaches the named
 values through the chase, and the unnamed ones only through the atoms that
 can stand for them.
@@ -385,6 +388,13 @@ variable out of the head is applied by the chase only, as transitivity,
 rewriting step with it renews such an atom: with transitivity it replaces
 ``p(x, y)`` by ``p(x, w) ∧ p(w, y)``, whose two atoms it rewrites again,
 without end.
+
+A constraint written with ``-:`` whose body has several atoms and a variable
+out of the head, ``φ(x, y) → c(x)``, is split as ``b(x) → c(x)``, with ``b``
+a new predicate, which both derives: the rule ``b(x) :- φ(x, y)`` for the
+named ``x``, whose ``y`` may be unnamed, and the constraint ``φ(x, y) →
+b(x)`` for the unnamed ones.  The two say the same as the constraint, so the
+certain answers are those of the program as it is written.
 
 Why split
 ---------

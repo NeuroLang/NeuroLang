@@ -37,6 +37,7 @@ from .expression_processing import (
 )
 from ..probabilistic.containment import is_contained_rule
 from .constraints_representation import open_world_negations
+from .magic_sets import symbols_depending_on
 from .ontologies_parser import RightImplication
 
 
@@ -439,6 +440,11 @@ class OntologyRewriter:
         self.chased = chased
         self.holds = holds
         self.carries = carries or {}
+        sigmas = set().union(*union_of_constraints.values())
+        #: the predicates that can hold of an unnamed value
+        self._unnamed = symbols_depending_on(sigmas, {
+            s.consequent.functor for s in sigmas if _existential_variables(s)
+        })
         self._null_positions_cache = {}
         self._backward_cache = {}
         self._moves_cache = {}
@@ -906,7 +912,9 @@ class OntologyRewriter:
     def _get_applicable(self, sigma, q):
         S = self._get_term(q.antecedent, sigma.consequent)
         if self.chased and not self._sigma(sigma)[0]:
-            if _chased_only(sigma):
+            if _chased_only(sigma) or not (
+                self._unnamed & sigma.antecedent._symbols
+            ):
                 return []
             S = [
                 s for s in S if any(

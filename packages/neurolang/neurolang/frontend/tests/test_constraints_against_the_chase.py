@@ -162,6 +162,21 @@ def _answer(program, **solvers):
     ("(a(x)) -: t(x, x, v)\n"
      "ans(x) :- t(w, x, u), t(y, z, v1), t(y, w, v2), t(z, y, v3)",
      {(1,), (2,), (3,)}),
+    # a body of several atoms holds of an unnamed value
+    ("(a(x)) -: k(v, x)\n"
+     "(k(y, x), a(x)) -: m(y)\n"
+     "ans(u) :- m(y), a(u)",
+     {(1,), (2,)}),
+    # one of them has no rows
+    ("(k(y, x), c(y)) -: r(y, v)\n"
+     "ans(x) :- r(x, y)",
+     {(3,), (4,)}),
+    # no constraint introduces a value: none is read in the rewritings
+    ("(s(y, x), a(x)) -: r(y, x)\n"
+     "(r(x, y)) -: n(x)\n"
+     "(n(y)) -: a(y)\n"
+     "ans(x) :- n(x), n(u)",
+     {(1,), (3,), (4,)}),
 ])
 def test_constraints_against_the_chase(program, expected):
     assert _answer(program) == expected
@@ -210,7 +225,7 @@ def test_the_solver_gets_no_rule_contained_in_another():
         "t(z6, z7, x), p(y)",
         probabilistic_solvers=(solver,), probabilistic_marg_solvers=(None,),
     ) == {(1, 0.5), (3, 0.4)}
-    assert len(rules) == 19  # 18 of the rewritings and the query
+    assert len(rules) == 5  # 4 of the rewritings and the query
 
 
 def test_a_rule_of_the_program_contained_in_a_rewriting_is_checked():
