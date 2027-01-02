@@ -245,7 +245,8 @@ def warn_undefined_names(rules, symbol_table):
                 warnings.warn(
                     f"{name.name} has no value and is only in equalities of "
                     f"the rule, as `{equality}`: it is a variable. "
-                    "Define it, or write a text in quotes.",
+                    "If a value is meant, define it, or write a text in "
+                    "quotes.",
                     NeuroLangWarning, stacklevel=3,
                 )
 
