@@ -4532,8 +4532,21 @@ def test_session_constant_in_first_order_logic(
     ("ans(u) :- PROB[~pn(1) // (2 > 1)] = u", {(0.5,)}),
     ("h(x, PROB) :- pn(x) // (2 > 1)\nans(x, p) :- h(x, p)",
      {(1, 0.5), (2, 0.4)}),
+    ("e(x) :- pn(x)\nans(u) :- PROB[e(1) // 1 == 1] = u", {(0.5,)}),
+    ("ans(x, u) :- PROB[pn(x) // x == 1] = u", {(1, 0.5)}),
+    ("ans(x, u) :- PROB[pn(x) // x == 3] = u", set()),
+    ("ans(x, PROB) :- pn(x) // (x == 1)", {(1, 0.5)}),
+    ("ans(x, u) :- PROB[~pn(x) // x == 2] = u", {(2, 0.6)}),
+    ("ans(x, y, u) :- PROB[pn(x), pn(y) // y == 2] = u",
+     {(1, 2, 0.2), (2, 2, 0.4)}),
+    # the equality is all that is left of what is asked
+    ("ans(x, u) :- PROB[x == 1] = u", {(1, 1.0)}),
+    ("ans(x, u) :- PROB[pn(x) // x == 2, d(1)] = u", {(2, 0.4)}),
+    ("ans(x, u) :- PROB[d(1) // x == 2] = u", {(2, 1.0)}),
+    ("e(x) :- pn(x)\nans(u) :- PROB[1 == 1 // 2 == 2] = u, PROB[e(2)] = v",
+     {(1.0,)}),
 ])
-def test_a_comparison_of_constants_is_a_condition(program, expected):
+def test_a_comparison_with_a_constant_is_a_condition(program, expected):
     """In a query, as in a rule or in ``PROB[...]``: it was an error."""
     nl = NeurolangPDL()
     nl.add_tuple_set([(1,), (2,), (3,)], name="d")

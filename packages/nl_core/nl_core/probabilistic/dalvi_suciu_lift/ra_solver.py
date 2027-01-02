@@ -18,6 +18,7 @@ from ..probabilistic_ra_utils import NonLiftable
 from ..probabilistic_semiring_solver import (
     ProbSemiringToRelationalAlgebraSolver,
 )
+from ..query_resolution import certain_succ_answer
 
 
 class ExtendedRAPToRAWalker(
@@ -41,6 +42,14 @@ class ReplaceAllSymbolsButConstantSets(ExpressionWalker):
             if not isinstance(value, (Constant[AbstractSet], Materialise)):
                 res = value
         return res
+
+    @add_match(
+        Constant[AbstractSet],
+        lambda expression: expression.value.is_dee(),
+    )
+    def certain(self, expression):
+        """⊤, of which a conjunction of negations is the difference."""
+        return certain_succ_answer()
 
 
 class SupportOfNamedProjections(ExpressionWalker):
