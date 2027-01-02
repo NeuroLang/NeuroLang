@@ -36,6 +36,11 @@ def _answer(program, **solvers):
      "(r(y, x)) -: t(x, v, v)\n"
      "ans(y) :- t(2, w, w), r(y, 1), ~s(y, y)",
      {(3,)}),
+    # a constraint on the values of its own predicate makes a chain of them
+    ("(r(x, y)) -: r(y, v)\n"
+     "(a(x)) -: r(x, v)\n"
+     "ans(u) :- r(u, y), r(y, w)",
+     {(1,), (2,), (3,), (4,)}),
     ("(a(x), c(y)) -: r(x, v)\n"
      "ans(u) :- r(y, u), r(1, x)",
      {(1,), (4,)}),

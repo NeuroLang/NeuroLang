@@ -171,6 +171,9 @@ Unreleased
 - A query with the negation of an atom that two constraints derive from each
   other ends: ``ans(y) :- b(x), r(x, y), ~a(x)`` with ``(b(x)) -: a(x)`` and
   ``(a(x), c(x)) -: b(x)`` did not, nor with ``~(a(x), c(x))``.
+- A constraint on the values of its own predicate, ``(k(x, y)) -: k(y, v)``,
+  applies to an atom beside another of the predicate: ``ans(u) :- k(u, y),
+  k(y, w)`` lacked the rows of ``d`` with ``(d(x)) -: k(x, v)``.
 - A constraint rewrites an atom of a query also when another atom of the same
   predicate cannot be: with ``(d(x)) -: r(x, z)``, the query
   ``ans(x) :- r(x, y), r(v, 8)`` lacked the rows of ``d``.

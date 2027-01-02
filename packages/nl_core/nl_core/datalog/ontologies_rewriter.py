@@ -246,13 +246,14 @@ def _numbered(q):
 def _chased_only(sigma):
     """Whether a rewriting with ``sigma`` never ends: its body has two
     atoms of its head's predicate, as ``p(x, y) ∧ p(y, z) → p(x, z)``, or
-    one with a variable out of the head, as ``S(x, y) ∧ U(y) → U(x)``,
-    which each rewriting step renews."""
+    another atom and one with a variable out of the head, as
+    ``S(x, y) ∧ U(y) → U(x)``, which each rewriting step renews. With a
+    body of one atom, as ``p(x, y) → ∃z p(y, z)``, no query grows."""
     same = [
         atom for atom in extract_logic_atoms(sigma.antecedent)
         if atom.functor == sigma.consequent.functor
     ]
-    return len(same) > 1 or any(
+    return len(same) > 1 or isinstance(sigma.antecedent, Conjunction) and any(
         set(atom.args) - set(sigma.consequent.args) for atom in same
     )
 
