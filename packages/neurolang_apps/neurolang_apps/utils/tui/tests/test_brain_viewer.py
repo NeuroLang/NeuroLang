@@ -169,13 +169,48 @@ class TestPage:
         is fixed to dark."""
         style = html.split("<style>")[1].split("</style>")[0]
         assert ":root[data-theme=light]" in style
-        assert "prefers-color-scheme" in style
-        for rule in ("body {", "input, select, button {", "#readout b {"):
+        head = html.split("<script>")[1].split("</script>")[0]
+        assert "prefers-color-scheme" in head
+        for rule in (
+            "\n  body {", "input, select, button {", "#readout b {"
+        ):
             body = style.split(rule)[1].split("}")[0]
             assert "var(--" in body and "#" not in body
         assert "'neurolang-theme'" in html
         assert "'neurolang-height'" in html
+
+    def test_a_theme_given_on_the_html_tag_is_kept(self, html):
+        """The REPL gives the theme of its page on the html tag of the frame:
+        the head script follows the system's only for a page with none."""
+        head = html.split("<script>")[1].split("</script>")[0]
+        node = shutil.which("node")
+        if node is None:
+            pytest.skip("no node")
+        script = (
+            "const mm = () => ({matches: true, addEventListener() {}});"
+            "const run = (theme) => {"
+            " global.matchMedia = mm; global.parent = global.window = {};"
+            " const root = {classList: {add() {}}, dataset: {}};"
+            " if (theme) root.dataset.theme = theme;"
+            " global.document = {documentElement: root};"
+            " new Function(process.argv[1])(); return root.dataset.theme; };"
+            "console.log(run('light'), run(''));"
+        )
+        out = subprocess.run(
+            [node, "-e", script, head], capture_output=True, text=True,
+            check=True,
+        ).stdout
+        assert out.split() == ["light", "dark"]
         assert "parent.postMessage" in html
+
+    def test_the_page_is_laid_out_for_a_phone_as_for_the_repl(self, html):
+        """The image first on a narrow page, touch-sized fields, the
+        accent and the field border of the REPL's pages."""
+        style = html.split("<style>")[1].split("</style>")[0]
+        assert "#stage { order: -1; }" in style
+        assert "@media (pointer: coarse)" in style and "44px" in style
+        assert "accent-color: var(--accent)" in style
+        assert "border: 1px solid var(--control)" in style
 
     def test_one_button_switches_between_the_3d_render_and_the_slices(
         self, html
@@ -256,8 +291,8 @@ class TestPage:
         ).read_text(encoding="utf-8")
         assert bundle in html
         assert "<script src" not in html
-        # the data, the hooks of the frame, NiiVue and the viewer
-        assert html.count("</script>") == 4
+        # the theme, the data, the hooks of the frame, NiiVue and the viewer
+        assert html.count("</script>") == 5
 
     def test_no_external_urls(self, html):
         """No URL outside the NiiVue bundle, whose comments have some,
@@ -266,7 +301,9 @@ class TestPage:
             Path(brain_viewer.__file__).parent / "static" / "niivue"
             / "niivue.umd.js"
         ).read_text(encoding="utf-8")
-        page = html.replace(bundle, "")
+        page = html.replace(bundle, "").replace(
+            "xmlns='http://www.w3.org/2000/svg'", ""  # of the icons' data URIs
+        )
         assert not re.search(
             r'https?://|//cdn|\bsrc=|\bhref=(?!"data:)', page
         )
