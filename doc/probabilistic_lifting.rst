@@ -881,7 +881,10 @@ Minimisation
    contains another when there is a homomorphism from the first into the
    second (Chandra and Merlin), and a union contains another when each
    disjunct of the second is contained in one of the first (Sagiv and
-   Yannakakis). The base cases are then tried
+   Yannakakis). No containment is found for a query with a
+   negated ``∃``: the homomorphisms say nothing of it, and it is not expanded
+   to the disjunctive normal form of its rules, exponential for the negation
+   of a union of conjunctions. The base cases are then tried
    again.
 
 

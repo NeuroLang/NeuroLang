@@ -303,6 +303,9 @@ Unreleased
 - The probability of a rule where only an equality is left under an ``exists``,
   as a rule ``s(z, 1) :- b(z)`` leaves in ``s(x, y), s(1, w)``, is computed; it
   was an *AttributeError*.
+- The probability of an atom beside, or conditioning, the negation of a
+  predicate of several rules, as ``z(1), ~exists(x; q(x), k(x))``, is computed;
+  it was the error *Not a Datalog function application*, or did not end.
 - ``EXPECT[...]`` can stand beside ``rdf:type(x, k)`` in a body, as
   ``PROB[...]`` does; it was refused with *No match for EXPECT*.
 - ``contains(roi, v)`` with a region of the session can be used in a rule with

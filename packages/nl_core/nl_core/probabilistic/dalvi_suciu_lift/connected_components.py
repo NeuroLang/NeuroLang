@@ -169,7 +169,7 @@ def calc_new_fresh_symbol(formula, existential_vars):
     cvars = extract_logic_free_variables(formula) - existential_vars
 
     fresh_symbol = Symbol.fresh()
-    new_symbol = fresh_symbol(tuple(cvars))
+    new_symbol = fresh_symbol(*cvars)
 
     return new_symbol
 
