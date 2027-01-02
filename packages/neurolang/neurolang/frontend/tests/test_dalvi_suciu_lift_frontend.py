@@ -2252,6 +2252,17 @@ def test_a_deterministic_negation_alone_beside_another():
     ) == []
 
 
+@pytest.mark.parametrize("event, expected", [
+    ("s(1, w)", [pytest.approx(1)]),
+    ("~exists(w; s(1, w))", []),
+])
+def test_an_event_that_a_deterministic_fact_makes_certain(event, expected):
+    assert _with_negations(
+        "s(z, 1) :- d(z)\ns(x, y) :- q(x), g(y)\n"
+        f"ans(p) :- PROB[{event}] = p"
+    ) == expected
+
+
 @pytest.mark.parametrize("negated", ["d(x)", "d(x), n(x)"])
 def test_an_unsafe_deterministic_negation_alone(negated):
     with pytest.raises(NegativeFormulaNotSafeRangeException):
