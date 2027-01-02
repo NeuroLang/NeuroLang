@@ -14,7 +14,7 @@ from .exceptions import TranslateToDatalogException
 import operator
 from nl_expr.expression_walker import ExpressionWalker
 from nl_expr.logic.transformations import (
-    CollapseConjunctions,
+    CollapseConjunctionsMixin,
     DistributeUniversalQuantifiers,
     DistributeImplicationsWithConjunctiveHeads,
 )
@@ -75,7 +75,7 @@ class TranslateToDatalog:
 class TransformIntoConjunctionOfDatalogSentences(
     DistributeImplicationsWithConjunctiveHeads,
     DistributeUniversalQuantifiers,
-    CollapseConjunctions,
+    CollapseConjunctionsMixin,
     ExpressionWalker,
 ):
     """

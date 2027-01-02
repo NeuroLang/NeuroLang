@@ -92,6 +92,21 @@ class LogicExpressionWalker(PatternWalker):
             return expression
 
 
+class QuantifierOfWalkedBodyMixin(PatternWalker):
+    """Rebuild a quantifier on its walked body without walking it again,
+    for walkers none of whose rules rewrites a quantifier: the walked body
+    is already in their normal form, and walking it again, for each
+    quantifier of a prefix, makes the walk quadratic in the length of the
+    prefix."""
+
+    @add_match(Quantifier)
+    def quantifier_of_walked_body(self, quantifier):
+        body = self.walk(quantifier.body)
+        if body is quantifier.body:
+            return quantifier
+        return quantifier.apply(quantifier.head, body)
+
+
 class EliminateImplications(LogicExpressionWalker):
     """
     Removes the implication occurrences of an expression.
@@ -553,7 +568,9 @@ def _group_runs(expression):
     return tuple(units)
 
 
-class DistributeDisjunctions(LogicExpressionWalker):
+class DistributeDisjunctions(
+    QuantifierOfWalkedBodyMixin, LogicExpressionWalker
+):
     @add_match(
         Disjunction,
         lambda e: len(e.formulas) > 2
@@ -582,7 +599,9 @@ class DistributeDisjunctions(LogicExpressionWalker):
         )
 
 
-class DistributeConjunctions(LogicExpressionWalker):
+class DistributeConjunctions(
+    QuantifierOfWalkedBodyMixin, LogicExpressionWalker
+):
     @add_match(
         Conjunction,
         lambda e: len(e.formulas) > 2
@@ -626,7 +645,9 @@ class CollapseDisjunctionsMixin(PatternWalker):
         return self.walk(Disjunction(tuple(new_arg)))
 
 
-class CollapseDisjunctions(CollapseDisjunctionsMixin, ExpressionWalker):
+class CollapseDisjunctions(
+    QuantifierOfWalkedBodyMixin, CollapseDisjunctionsMixin, ExpressionWalker
+):
     pass
 
 
@@ -645,7 +666,9 @@ class CollapseConjunctionsMixin(PatternWalker):
         return self.walk(Conjunction(tuple(new_arg)))
 
 
-class CollapseConjunctions(CollapseConjunctionsMixin, ExpressionWalker):
+class CollapseConjunctions(
+    QuantifierOfWalkedBodyMixin, CollapseConjunctionsMixin, ExpressionWalker
+):
     pass
 
 

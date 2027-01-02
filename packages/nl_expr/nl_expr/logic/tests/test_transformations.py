@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 import pytest
 
 from ...expressions import Symbol
@@ -10,7 +12,7 @@ from .. import (
     Negation,
     UniversalPredicate
 )
-from ...expression_walker import ChainedWalker
+from ...expression_walker import ChainedWalker, PatternWalker
 from ..transformations import (
     AbsorbAssertedConjuncts,
     AbsorbAssertedConjunctsInNegations,
@@ -455,6 +457,30 @@ def test_disjunction_of_many_formulas_distributed_on_a_conjunction():
         Disjunction(atoms[:MANY // 2] + (c,) + atoms[MANY // 2:])
         for c in (Q(X), R(X))
     ))
+
+
+@pytest.mark.parametrize("walker, outer, inner", [
+    (CollapseDisjunctions, Disjunction, Disjunction),
+    (CollapseConjunctions, Conjunction, Conjunction),
+    (DistributeConjunctions, Conjunction, Disjunction),
+    (DistributeDisjunctions, Disjunction, Conjunction),
+])
+def test_a_prefix_of_quantifiers_is_walked_once(walker, outer, inner):
+    """The quantifiers of a prefix rebuilt on the rewritten matrix are not
+    walked again: the walks grow with the length of the prefix, not with
+    its square."""
+    def walks(length):
+        variables = tuple(Symbol(f"y{i}") for i in range(length))
+        formula = outer((P(*variables), inner((Q(X), R(X)))))
+        for variable in variables:
+            formula = ExistentialPredicate(variable, formula)
+        with patch.object(
+            walker, "walk", autospec=True, side_effect=PatternWalker.walk
+        ) as walk:
+            walker().walk(formula)
+        return walk.call_count
+
+    assert walks(40) <= 2 * walks(20)
 
 
 def test_grouped_runs_keep_the_order_of_the_distribution():
