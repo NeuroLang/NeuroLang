@@ -148,8 +148,9 @@ def parse_args(argv=None):
     parser.add_argument(
         "--address-login-attempts", type=int,
         default=DEFAULTS["address_login_attempts"], metavar="N",
-        help="the same, of an address; behind a reverse proxy all come from "
-        "the proxy's (0: never; default: %(default)s)",
+        help="the same, of an address, a loopback one (a reverse proxy on "
+        "this machine) not counted; all come from the address of a proxy on "
+        "another host: give 0 (0: never; default: %(default)s)",
     )
     parser.add_argument(
         "--login-window-minutes", type=float,

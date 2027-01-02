@@ -242,9 +242,12 @@ Who may use it
    counting for ``--login-window-minutes M`` (15), as `OWASP advises
    <https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html>`_.
    Whoever knows a name can so keep it from signing in with its password;
-   those logged in stay so, and ORCID still signs in.  Behind a reverse
-   proxy every request comes from its address: limit there, and give
-   ``--address-login-attempts 0``.
+   those logged in by a cookie stay so, and ORCID still signs in.  A refused
+   address signs in with neither a password nor ORCID, its HTTP Basic
+   clients included.  A loopback address is not counted: behind a reverse
+   proxy on this machine every request comes from one, so limit there.
+   Behind a proxy on another host, every request comes from its address:
+   limit there, and give ``--address-login-attempts 0``.
 ``--secure-cookie``
    With ``--users`` behind a reverse proxy of HTTPS (no ``--cert``): the
    login cookie goes over HTTPS only, as it does with ``--cert``.

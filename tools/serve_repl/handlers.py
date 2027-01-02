@@ -6,6 +6,7 @@ import getpass
 import hashlib
 import hmac
 import http.server
+import ipaddress
 import json
 import os
 import queue
@@ -44,6 +45,13 @@ def local_page(target: str) -> str:
         return "/"
     parts = urllib.parse.urlsplit(target)
     return urllib.parse.urlunsplit(("", "", parts.path, parts.query, ""))
+
+
+def is_loopback(address: str) -> bool:
+    """Whether *address* is one of this machine's own: that of a reverse
+    proxy here, which every visitor comes from."""
+    ip = ipaddress.ip_address(address)
+    return (getattr(ip, "ipv4_mapped", None) or ip).is_loopback
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -319,7 +327,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if not orcid.is_orcid(self.user):
                 return self._reply_json({"error": "Your account is not one "
                                          "of ORCID"}, 403)
-            if not self.users.check(into, password):
+            good = self._attempt(
+                lambda: self.users.check(into, password), into)
+            if good is None:
+                return self._too_many_attempts()
+            if not good:
                 return self._reply_json(
                     {"error": "That name and password are not a user's"}, 403)
             self.users.merge_orcid(self.user, into)
@@ -336,7 +348,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self._reply_json(
                     {"error": "You sign in with ORCID: you have no "
                      "password to change"}, 403)
-            if not self.users.check(self.user, current):
+            good = self._attempt(
+                lambda: self.users.check(self.user, current), self.user)
+            if good is None:
+                return self._too_many_attempts()
+            if not good:
                 return self._reply_json(
                     {"error": "The current password is not that one"}, 403)
             if len(new) < SHORTEST_PASSWORD:
@@ -806,9 +822,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         password = str(body.get("password", "")).encode()
         good = self._attempt(lambda: self.users.check(name, password), name)
         if good is None:
-            return self._reply_json(
-                {"error": "Too many failed sign-ins: try again later"}, 429,
-                [("Retry-After", str(int(self.name_attempts.seconds)))])
+            return self._too_many_attempts()
         if not good:
             return self._reply_json(
                 {"error": "That name and password are not a user's"}, 403)
@@ -905,13 +919,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 str(query.get("state", [""])[0]), str(started.get("s"))):
             return self._reply(303, b"", "text/plain", [forget, (
                 "Location", "/login?orcid=expired")])
-        address = self.client_address[0]
         try:  # each failure asks ORCID: as limited as a password
-            if not self.address_attempts.take(address):
+            if not self._take_address():
                 raise orcid.OrcidError("too many failed sign-ins")
             orcid_id, name = self.orcid.exchange(
                 str(query.get("code", [""])[0]), self._redirect_uri())
-            self.address_attempts.give_back(address)
+            self._give_back_address()
         except orcid.OrcidError:
             return self._reply(303, b"", "text/plain", [forget, (
                 "Location", "/login?orcid=failed")])
@@ -1011,17 +1024,36 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     name_attempts = Attempts(0, 0)
     address_attempts = Attempts(0, 0)
 
+    def _take_address(self) -> bool:
+        """Count a sign-in of the request's address, unless a loopback one;
+        False if it may make none."""
+        address = self.client_address[0]
+        return is_loopback(address) or self.address_attempts.take(address)
+
+    def _give_back_address(self) -> None:
+        """Uncount what :meth:`_take_address` counted."""
+        address = self.client_address[0]
+        if not is_loopback(address):
+            self.address_attempts.give_back(address)
+
+    def _too_many_attempts(self):
+        """Answer a sign-in not checked, for the failures before it."""
+        self._reply_json(
+            {"error": "Too many failed sign-ins: try again later"}, 429,
+            [("Retry-After", str(int(self.name_attempts.seconds)))])
+
     def _attempt(self, check, name=None):
         """Whether *check* passes, a sign-in of *name* (none: of the
         server's password) from the address of the request; None, not
         checked, if either has failed too often."""
-        address = self.client_address[0]
-        if not self.address_attempts.take(address) or (
-                name is not None and not self.name_attempts.take(name)):
+        if not self._take_address():
+            return None
+        if name is not None and not self.name_attempts.take(name):
+            self._give_back_address()
             return None
         good = check()
         if good:
-            self.address_attempts.give_back(address)
+            self._give_back_address()
             if name is not None:
                 self.name_attempts.give_back(name)
         return good
