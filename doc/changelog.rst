@@ -375,9 +375,6 @@ Unreleased
   ``COUNT(z; q(z), ~nc()) != 1`` with ``nc() :- ~exists(z; n(z))``, is computed,
   and an unsafe one is refused as *not safe range*; both were internal errors,
   some of them only with some orders of the names.
-- An event that a deterministic fact makes certain, as ``s(1, w)`` with the
-  rules ``s(z, 1) :- d(z)`` and ``s(x, y) :- q(x, y)``, has probability 1; it
-  was the error *No match for support*.
 - The probability of an atom beside, or conditioning, the negation of a
   predicate of several rules, as ``z(1), ~exists(x; q(x), k(x))``, is computed;
   it was the error *Not a Datalog function application*.
