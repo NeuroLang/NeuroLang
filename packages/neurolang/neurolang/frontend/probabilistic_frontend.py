@@ -631,20 +631,31 @@ class NeurolangPDL(QueryBuilderDatalog):
             )
 
     def _add_stated_types(self, rows):
-        """The ``rdf:type`` facts of the files, in a relation of their
-        own that a rule of ``rdf:type`` reads: the rules of a program can
-        state more types, ``rdf:type(e, t) :- …``."""
-        stated = types_relation(self._type_predicate, "files")
-        before = self._loaded_rows(stated.name, {stated.name})
-        self.add_tuple_set(before | set(rows), name=stated.name)
+        """The ``rdf:type`` facts of the files."""
+        name = types_relation(self._type_predicate, "files").name
+        before = self._loaded_rows(name, {name})
+        self._add_types("files", before | set(rows))
         self._set_loaded_ontologies(stated_types=self._stated_types | {
             (x, c) for x, c in rows if c in self._class_names
         })
-        if not before:
+
+    def _add_types(self, source, rows, type_=ir.Unknown):
+        """Types in a relation of their own that a rule of ``rdf:type``
+        reads: the rules of a program can state more types,
+        ``rdf:type(e, t) :- …``."""
+        types = types_relation(self._type_predicate, source)
+        self.add_tuple_set(rows, type_, types.name)
+        if not self._has_types_of(source):
             x, c = Symbol.fresh(), Symbol.fresh()
             self.program_ir.walk(Union((Implication(
-                Symbol(self._type_predicate)(x, c), stated(x, c)
+                Symbol(self._type_predicate)(x, c), types(x, c)
             ),)))
+
+    def _has_types_of(self, source):
+        rules = self.program_ir.symbol_table.get(Symbol(self._type_predicate))
+        return rules is not None and types_relation(
+            self._type_predicate, source
+        ) in rules._symbols
 
     # What the ontologies loaded, in the symbol table: it follows its
     # scopes, as the constraints, rules and facts of the ontologies do.
@@ -702,8 +713,12 @@ class NeurolangPDL(QueryBuilderDatalog):
     def add_tuple_set(self, iterable, type_=ir.Unknown, name=None):
         # the types are one relation, by any of its names
         names = self._loaded_ontologies.term_names
-        if name in names and names[name] == self._type_predicate:
+        if name and names.get(name, name) == self._type_predicate:
             name = self._type_predicate
+            if self._has_types_of("files"):
+                # beside those of the files
+                self._add_types("added", iterable, type_)
+                return self.new_symbol(name=name)
         return super().add_tuple_set(iterable, type_, name)
 
     add_tuple_set.__doc__ = QueryBuilderDatalog.add_tuple_set.__doc__
@@ -754,11 +769,17 @@ class NeurolangPDL(QueryBuilderDatalog):
             }
             if reached & constrained:
                 return None
-            # the classes without axioms, of the types the files state
+            # the classes without axioms, of the types the files state and
+            # of those added from Python beside them
+            added = types_relation(self._type_predicate, "added")
             self.program_ir.walk(Union(tuple(
-                self._stated_bridge(iri, name)
-                for iri, name in self._class_names.items()
+                bridge for iri, name in self._class_names.items()
                 if name in reached - self.program_ir.symbol_table.keys()
+                for bridge in (
+                    self._stated_bridge(iri, name),
+                    *([self._type_bridge(added, iri, name)]
+                      if self._has_types_of("added") else ()),
+                )
             )))
             solution = self._solve_strata(rule)
             relation = solution.get(fresh)

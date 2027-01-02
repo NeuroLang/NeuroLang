@@ -3718,6 +3718,40 @@ def test_types_of_a_relation_or_a_rule(name, program, individuals):
     ) == {("zoe",)} | juan
 
 
+def test_the_types_added_from_python_are_beside_those_of_the_files():
+    """``rdf:type(x, k)`` lost those of the files."""
+    nl, _ = _load_soundness(TYPED_TTL, individuals=True)
+    for added in ("eva", "zoe"):  # the second replaces the first
+        nl.add_tuple_set([(added, "http://ex.org/Dean")], name=LOCAL_TYPE)
+    answer = set(nl.execute_datalog_program(
+        f"ans(x, k) :- `{LOCAL_TYPE}`(x, k)"
+    ))
+    assert answer >= {
+        (x, k) for x in ("http://ex.org/juan", "zoe")
+        for k in ("http://ex.org/Dean", "http://ex.org/Professor")
+    }
+    assert "eva" not in {x for x, _ in answer}
+
+
+def test_types_added_from_python_after_the_types_are_deleted():
+    nl, _ = _load_soundness(TYPED_TTL, individuals=True)
+    for added in ("eva", "zoe"):
+        nl.add_tuple_set([(added, "http://ex.org/Dean")], name=LOCAL_TYPE)
+        if added == "eva":
+            nl.del_symbol(LOCAL_TYPE)
+    assert ("zoe",) in set(nl.execute_datalog_program("ans(x) :- Professor(x)"))
+
+
+def test_a_rule_of_the_types_reads_a_class_of_types_added_from_python():
+    """``Solo`` has no axiom, and its only instance is of Python."""
+    assert ("max",) in _soundness_answers(
+        TYPED_TTL + " :Solo a owl:Class .",
+        f"`{LOCAL_TYPE}`(x, 'http://ex.org/Dean') :- Solo(x)\n"
+        "ans(x) :- Professor(x)",
+        {LOCAL_TYPE: [("max", "http://ex.org/Solo")]}, individuals=True
+    )
+
+
 @pytest.mark.parametrize("individuals", [False, True])
 def test_a_probabilistic_relation_of_the_types_is_refused(individuals):
     nl, _ = _load_soundness(TYPED_TTL, individuals=individuals)

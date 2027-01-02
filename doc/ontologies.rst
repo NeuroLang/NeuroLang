@@ -1101,7 +1101,8 @@ it, ``ex:our_experiment a cogat:CAO_00872``, or a rule of the program,
 an axiom, as ``:Dept rdfs:subClassOf :C``.  The facts
 of ``rdf:type`` the files state are kept in a relation of their own, which
 a rule of ``rdf:type`` reads, so that the rules of a program can add
-types.  At each query, NeuroLang finds the classes of which ``rdf:type``
+types; so are those of a relation added from Python after them.
+At each query, NeuroLang finds the classes of which ``rdf:type``
 gives an instance and makes their instances, ``C(x)``, from the data that
 type them; the other classes keep no instance, and the rewriting drops the
 rewritings over them (:ref:`ontologies-complete`).  The types of a program
