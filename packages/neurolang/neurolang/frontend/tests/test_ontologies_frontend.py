@@ -675,6 +675,9 @@ def test_an_ontology_after_a_probabilistic_query_on_its_predicate():
     """), format="turtle")
     answer = nl.execute_datalog_program("ans(x, v) :- value(x, v)")
     assert set(answer) == {(1, .5), (2, .4)}
+    nl.add_tuple_set([(3, 1.)], name="score")
+    with pytest.raises(UnsupportedQueryError, match="probabilistic"):
+        nl.execute_datalog_program("ans(x, v) :- value(x, v)")
 
 
 def test_a_probabilistic_rule_for_the_types_of_an_ontology():
