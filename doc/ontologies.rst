@@ -198,7 +198,10 @@ read as no class.  A datatype range, as ``xsd:integer``, gives no
 constraint, and a datatype filler of ``someValuesFrom`` is read, with a
 warning, as no filler (``C ⊑ ∃d`` for ``C ⊑ ∃d.xsd:integer``), and
 functional and reflexive properties are not read; a property chain with an
-anonymous property is dropped with a warning.  Dropping
+anonymous property is dropped with a warning.  Equal individuals,
+``owl:sameAs``, are not applied, with a warning: with ``individuals=True``
+the triples stay a relation to join with, in the one direction of the files.
+Dropping
 an axiom removes answers, never adds one.  Hence the constraints NeuroLang
 uses are a subset of the ontology's, and every answer is entailed by the
 ontology.

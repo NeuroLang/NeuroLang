@@ -99,6 +99,8 @@ Unreleased
 - The warnings that a program may not mean what it looks like are of one
   class, ``nl_expr.exceptions.NeuroLangWarning``, to filter them or make them
   errors.
+- Loading an ontology with ``owl:sameAs`` warns that equal individuals are not
+  applied, and gives the name of the relation of its triples, to join with.
 
 **Bug fixes:**
 
