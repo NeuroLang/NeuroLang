@@ -34,6 +34,23 @@ Unreleased
 - A confined ``.load_atlas`` or ``.load_tractogram`` downloads nothing and
   writes nothing outside the confined data.
 
+**Restored (merged before, but never reached master):**
+
+- AI assistant: a query already run in the same ask is not run again for
+  the final answer.
+- AI assistant: a query timing out in a thread reads as a timeout, not as
+  an internal error.
+- AI assistant, macOS 15 and later: a query is stopped at its time limit
+  where numpy loaded before ``neurolang_apps``, as in a script or notebook.
+- AI assistant, meta-analysis examples: graphs of concepts of the Cognitive
+  Atlas, by text similarity, co-activation and its ontology.
+- ``neurolang-repl-serve --service-user``: a service of the system which
+  binds port 443 without running as root.
+- ``neurolang-repl-serve``: *Update and restart* finds uv where the PATH of
+  the service lacks it.
+- ``hcp_connectivity voxel-functional --atlas schaefer400_tian``: Tian's
+  subcortical regions, as voxels and parcels.
+
 **Breaking changes:**
 
 - A variable cannot be named like a function, of the engine or registered
@@ -109,6 +126,17 @@ Unreleased
 
 **Bug fixes:**
 
+- A query or a rule with ``//`` and without ``PROB`` in its head, as
+  ``ans(x) :- a(x) // b(x)``, is refused saying that ``PROB`` is missing: it
+  failed with an internal or an unrelated error.
+- Among several queries, one without ``PROB`` on a conjunction, disjunction or
+  negation with a probabilistic predicate is refused, as it is alone: it
+  returned no rows.
+- Among several queries, ``ans[a](x, PROB) :- p(x)`` on a probabilistic
+  predicate ``p``, or with ``//``, is answered as it is alone: it was refused
+  or failed with an internal error.
+- A probabilistic choice rule, ``h(x) ^ w :- body``, whose body has a
+  probabilistic predicate is refused, as with ``::``: it returned no rows.
 - ``neurolang-repl-serve --dashboard`` waits until Datasette takes connections:
   a request just after the start could fail with *Connection refused*.
 - The lifted solvers answer a probability conditioned on exactly one of
@@ -118,6 +146,11 @@ Unreleased
   unfolds into 48 conjunctions, and the lifted solvers alone ended in a
   *RecursionError*. A ground atom the query asserts is now replaced by
   *true* in the rest, and one it negates by *false*.
+- A query with ``PROB`` which is certain once its equalities are unified,
+  as ``ans(y, PROB) :- u(y)`` with ``u(2) :- d(2), (q(2) | d(2))``, is
+  answered by the lifted solvers: they failed with an internal error.
+  One whose body is reduced to comparisons, as ``ans(y, PROB) :- y == 2``,
+  failed too: the small dichotomy solver now leaves it to the next ones.
 - A module sees the values that the program importing it names below the
   import: with ``h(x) :- d(x), (x == w)`` in a module, ``.import("m.dl")``
   followed by ``w := 2`` gave all of ``d``.  A variable of the module with
@@ -550,6 +583,10 @@ Unreleased
 
 **New features:**
 
+- ``PROB[COUNT(x; a(x)) > COUNT(y; b(y)) // c] = p`` compares two counts
+  of one possible world, with ``>``, ``>=``, ``<``, ``<=``, ``==`` or
+  ``!=``, whether or not they use the same facts. Counts of independent
+  events are lifted; the others are solved by model counting, block by block.
 - A bracket is compared directly: ``PROB[a(x)] > 0.3`` is
   ``PROB[a(x)] = p, p > 0.3``, with any comparison, on either side and
   between two brackets, for ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM``
