@@ -3595,6 +3595,36 @@ def test_an_iri_keeps_the_name_an_earlier_load_gave_it():
     }
 
 
+@pytest.mark.parametrize("styles, name, type_name", [
+    (("prefixed", "local"), "ex:Professor", "rdf:type"),
+    (("local", "prefixed"), "Professor", "`22-rdf-syntax-ns:type`"),
+    (("local", "label"), "Professor", "`22-rdf-syntax-ns:type`"),
+    (("label", "local"), "ex_professor", "rdf_type"),
+])
+def test_an_iri_keeps_its_name_in_a_later_load_of_another_style(
+    styles, name, type_name
+):
+    ttls = (
+        ":Dean a owl:Class ; rdfs:subClassOf :Professor . "
+        ":Professor a owl:Class ; rdfs:label 'Professor' . "
+        ":Juan a :Dean . :Zoe a :Professor .",
+        ":Chair a owl:Class ; rdfs:subClassOf :Professor . "
+        ":Professor a owl:Class ; rdfs:label 'Professor' . :Bea a :Chair .",
+    )
+    nl = NeurolangPDL()
+    for ttl, names in zip(ttls, styles):
+        nl.load_ontology(
+            io.StringIO(
+                SOUNDNESS_PREFIXES + "@prefix ex: <http://ex.org/> . " + ttl
+            ), format="turtle", individuals=True, names=names,
+        )
+    everyone = {(f"http://ex.org/{x}",) for x in ("Juan", "Zoe", "Bea")}
+    assert set(nl.execute_datalog_program(f"ans(x) :- {name}(x)")) == everyone
+    assert set(nl.execute_datalog_program(
+        f"ans(x) :- {type_name}(x, 'http://ex.org/Professor')"
+    )) == everyone
+
+
 def test_the_version_iri_of_an_ontology_is_no_collision():
     ttl = (
         "<http://ex.org/o> a owl:Ontology ; "

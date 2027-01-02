@@ -305,6 +305,9 @@ Unreleased
   a ``w`` that nothing defines, it is an unknown symbol, as in any rule.
 - A class that a query, a rule or a constraint written in Python names by its
   label has the instances of its subclasses, as in the text of a program.
+- A class of two ontologies loaded with a different ``names=`` keeps the name
+  that the first load gave it; it had a name for each, and a query on one
+  lacked the rows of the other.
 - ``why`` explains a row of a predicate with an aggregate and other rules
   by a rule that gives this row, not by the aggregate when it does not.
 - ``exists`` in the body of a rule with a computed probability,
