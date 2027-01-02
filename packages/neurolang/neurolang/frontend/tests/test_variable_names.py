@@ -266,7 +266,7 @@ def _undefined_names(program, nl):
         warnings.simplefilter("always")
         nl.execute_datalog_program(program)
     return [
-        str(w.message) for w in caught if "filters nothing" in str(w.message)
+        str(w.message) for w in caught if "has no value" in str(w.message)
     ]
 
 
@@ -280,6 +280,7 @@ def _undefined_names(program, nl):
             ("ans(x) :- d(x, y), (ww == 2)", "ww = 2"),
             ("h(x) :- d(x, y), (x == ww)\nans(x) :- h(x)", "x = ww"),
             ("ans(x) :- d(x, y), (x == ww | y == 2)", "x = ww"),
+            ("ans(x) :- d(x, y), (x == ww | y == ww)", "x = ww"),
         ]
     ),
     (NeurolangPDL, "h(x) :: .5 :- d(x, y), (x == ww)", "x = ww"),
@@ -290,10 +291,17 @@ def test_an_undefined_name_in_an_equality_gives_one_warning(
     engine, program, equality
 ):
     assert _undefined_names(program, engine()) == [
-        f"The equality `{equality}` filters nothing: ww has no value and is "
-        "not in another atom of the rule. "
+        "ww has no value and is only in equalities of the rule, as "
+        f"`{equality}`: it is a variable. "
         "Define it, or write a text in quotes."
     ]
+
+
+def test_a_relation_in_an_equality_gives_one_warning():
+    nl = NeurolangDL()
+    nl.add_tuple_set([(1,)], name="q")
+    message, = _undefined_names("ans(x) :- d(x, y), (x == q)", nl)
+    assert message.startswith("q has no value")
 
 
 @pytest.mark.parametrize("program", [
@@ -304,6 +312,7 @@ def test_an_undefined_name_in_an_equality_gives_one_warning(
     "ans(x) :- d(x, y), (z == x), d(z, y)",
     "ans(x) :- d(x, y), exists(z; z == y)",
     "ans(x, w) :- d(x, y), (w == y + 1)",
+    "ans(x) :- d(x, y), (w == y + 1), (w == x)",
 ])
 def test_no_warning_of_the_names_of_other_equalities(program):
     assert not _undefined_names(program, NeurolangPDL())

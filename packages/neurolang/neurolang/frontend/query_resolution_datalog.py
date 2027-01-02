@@ -62,6 +62,7 @@ from nl_core.datalog.exceptions import (
 )
 from nl_core.datalog.expression_processing import (
     EQ,
+    is_value,
     remove_conjunction_duplicates,
     session_values,
     stratify,
@@ -214,29 +215,36 @@ def warn_session_constants(rules, symbol_table):
 def warn_undefined_names(rules, symbol_table):
     """
     Warn of each name without a value that a rule or query of *rules* has
-    only in an equality, as ``x == ww``: a variable, which takes the value of
+    only in equalities, as ``x == ww``: a variable, which takes the value of
     the other side.
     """
     for rule in rules:
-        if not isinstance(
-            rule, (logic.Implication, ir.Query, RightImplication)
+        if (
+            not isinstance(rule, (logic.Implication, ir.Query, RightImplication))
+            or isinstance(rule, datalog.Fact)
         ):
             continue
         terms = [term for _, term in ew.expression_iterator(rule)]
         uses = Counter(t for t in terms if isinstance(t, ir.Symbol))
+        compared = defaultdict(list)
         for equality in terms:
-            if getattr(equality, "functor", None) != EQ:
-                continue
-            names = ", ".join(
-                name.name for name in equality.args
-                if isinstance(name, ir.Symbol) and uses[name] == 1
-                and not name.is_fresh and name not in symbol_table
+            if getattr(equality, "functor", None) == EQ:
+                for name in equality.args:
+                    compared[name].append(equality)
+        for name, equalities in compared.items():
+            computed = any(
+                isinstance(arg, ir.FunctionApplication)
+                for equality in equalities for arg in equality.args
             )
-            if names:
+            if (
+                uses[name] == (1 if computed else len(equalities))
+                and not name.is_fresh
+                and not is_value(symbol_table.get(name))
+            ):
+                equality = DatalogPrettyPrinter().walk(equalities[0])
                 warnings.warn(
-                    f"The equality `{DatalogPrettyPrinter().walk(equality)}` "
-                    f"filters nothing: {names} has no value and is not in "
-                    "another atom of the rule. "
+                    f"{name.name} has no value and is only in equalities of "
+                    f"the rule, as `{equality}`: it is a variable. "
                     "Define it, or write a text in quotes.",
                     NeuroLangWarning, stacklevel=3,
                 )
