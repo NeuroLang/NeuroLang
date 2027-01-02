@@ -638,7 +638,11 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         walked = self.frontend_translator.walk(query)
         if self._reads_types(query.body):
             return walked.head.arguments, fe.Expression(self, query.body)
-        return walked.head.arguments, walked.body
+        body = walked.body
+        if isinstance(body, Condition):
+            # '//' builds it as a rule body, refused without PROB in the head
+            body = body.conditioned // body.conditioning
+        return walked.head.arguments, body
 
     def _solve_queries(self, queries, show_rewritten=False, dry_run=False):
         """
@@ -967,12 +971,8 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         """
         Raise an :class:`~nl_expr.exceptions.UnboundVariablesError` if a
         variable of the query's *head* does not occur in its *predicate*,
-        as ``streamline`` in ``ans(streamline) :- uf(x, 'left')``. A
-        *predicate* that is not a front-end expression, as the condition
-        of a conditional query, is left to the declaration of its rule.
+        as ``streamline`` in ``ans(streamline) :- uf(x, 'left')``.
         """
-        if not isinstance(predicate, fe.Expression):
-            return
         arguments = head.arguments if isinstance(head, fe.Operation) else head
         error = unbound_head_variables_error(logic.Implication(
             ir.Symbol.fresh()(*(a.expression for a in arguments)),
@@ -996,14 +996,6 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         except UnboundVariablesError as error:
             raise error.located(query=True) from None
         return query_expression
-
-    @staticmethod
-    def _query_bodies(predicate):
-        """The body of a query, in a tuple, or the two sides of that of a
-        conditional one."""
-        if isinstance(predicate, Condition):
-            return tuple(side.expression for side in predicate.unapply())
-        return (predicate.expression,)
 
     def _close_on_demand_paths(self, bodies=(), closures=None):
         """Make, in the current scope, each predicate that is the transitive
@@ -1052,7 +1044,7 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             new_head = self.new_symbol()(*head)
         else:
             raise ValueError("Wrong head syntax")
-        self._close_on_demand_paths(self._query_bodies(predicate))
+        self._close_on_demand_paths((predicate.expression,))
         query_expression = self._declare_query(new_head, predicate)
 
         try:
