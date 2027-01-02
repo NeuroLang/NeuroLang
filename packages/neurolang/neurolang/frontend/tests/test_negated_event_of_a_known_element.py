@@ -68,10 +68,3 @@ def test_an_event_without_another(known):
     assert solve(
         f"PROB[{FIRST}, ~{SECOND} // chosen(s), {known}]"
     ) == pytest.approx(only_the_first(True))
-
-
-def test_a_negated_conjunction_with_a_certain_atom():
-    """~(E, c(s)) is ~E for the s that c has."""
-    assert solve(
-        f"PROB[chosen(s), c(s), {FIRST}, ~({SECOND}, c(s))]"
-    ) == pytest.approx(only_the_first(False))

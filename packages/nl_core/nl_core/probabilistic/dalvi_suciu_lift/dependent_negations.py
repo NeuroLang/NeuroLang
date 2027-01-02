@@ -81,13 +81,14 @@ def lift_with_dependent_negations(rule, symbol_table, check=False):
     probabilistic symbols with the rest of the rule.
 
     A negated conjunct `¬N` sharing no probabilistic symbol with the rest
-    `A` of the rule is left to `dalvi_suciu_lift`, which lifts the
-    query as P[A] (1 - P[N]), as `A` and `N` are independent: the query
-    is liftable when `A` and `N` are, see Fink & Olteanu [1] for queries
-    with negation without repeated relations. Otherwise, if the shared
-    relations are tuple-independent, `free_variable_shattering_plan`
-    and `negation_subtraction_plan` are tried in turn. They are sound
-    but not known to be complete. Shared probabilistic choices are not
+    `A` of the rule, `N` not being a conjunction, is left to
+    `dalvi_suciu_lift`, which lifts the query as P[A] (1 - P[N]), as `A`
+    and `N` are independent: the query is liftable when `A` and `N` are,
+    see Fink & Olteanu [1] for queries with negation without repeated
+    relations. Otherwise, if the shared relations, if any, are
+    tuple-independent, `free_variable_shattering_plan` and
+    `negation_subtraction_plan` are tried in turn. They are sound but not
+    known to be complete. Shared probabilistic choices are not
     supported, as the queries these rules build would conjoin atoms of
     the same choice relation, which the choice optimisations applied
     before shattering expect to have unified. Comparisons are supported
@@ -1012,13 +1013,13 @@ def _lift_pure(rules, symbol_table):
     """Lift each rule, returning the plans if all of them are pure,
     None otherwise.
     """
-    plans = tuple(
-        lift_with_dependent_negations(rule, symbol_table, check=True)
-        for rule in rules
-    )
-    if all(_package.is_pure_lifted_plan(plan) for plan in plans):
-        return plans
-    return None
+    plans = ()
+    for rule in rules:
+        plan = lift_with_dependent_negations(rule, symbol_table, check=True)
+        if not _package.is_pure_lifted_plan(plan):
+            return None
+        plans += (plan,)
+    return plans
 
 
 def _split_comparison_conjunct(antecedent):
@@ -1085,8 +1086,8 @@ def _split_dependent_conjunct(antecedent, conjunct_class, symbol_table):
             (
                 (extract_functors(formula) & extract_functors(remainder)) -
                 deterministic_symbols or
-                # ¬(N ∧ c(x)), with c certain as a magic sets guard, has no
-                # safe range normal form, being ¬N ∨ ¬c(x)
+                # any ¬(N1 ∧ N2), as subtraction is sound: the normal form
+                # ¬N1 ∨ ¬N2 of a magic sets guard is not safe range
                 isinstance(formula, Negation) and
                 isinstance(formula.formula, Conjunction)
             )
