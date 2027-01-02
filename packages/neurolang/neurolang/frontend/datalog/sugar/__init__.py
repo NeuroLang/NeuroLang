@@ -33,6 +33,7 @@ from nl_core.probabilistic.expression_processing import (
 from nl_expr.exceptions import (
     ForbiddenExpressionError,
     NeuroLangFrontendException,
+    NeuroLangWarning,
     SymbolNotFoundError,
 )
 from nl_expr.expression_pattern_matching import NeuroLangPatternMatchingNoMatch
@@ -760,7 +761,7 @@ def translate_body_nodes(walker, implication, node_class, rules_of):
             f"Several PROB, MARG, EXPECT or REL_RISK of {rule} project "
             f"{shared}, each its own: the rule has {shared} nowhere else. "
             f"Rename {shared} in one of them, or use {shared} in the head "
-            "or in another atom to join them."
+            "or in another atom to join them.", NeuroLangWarning
         )
     rules, atoms = [], []
     for node in formulas:
@@ -1225,7 +1226,8 @@ class TranslateExpectationMixin(ew.PatternWalker):
                 "each term is conditioned on its own value, and their sum is "
                 "not the expected value knowing that one of them holds. For "
                 "that, give the variables of what is known other names, and "
-                "write its probabilistic choice in the event too."
+                "write its probabilistic choice in the event too.",
+                NeuroLangWarning,
             )
         pa, rule = probability_rule(variables, event, known)
         ex, p, v = (Symbol.fresh() for _ in range(3))

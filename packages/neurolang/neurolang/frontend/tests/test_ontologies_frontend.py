@@ -676,6 +676,9 @@ def test_an_ontology_after_a_probabilistic_query_on_its_predicate():
     """), format="turtle")
     answer = nl.execute_datalog_program("ans(x, v) :- value(x, v)")
     assert set(answer) == {(1, .5), (2, .4)}
+    nl.add_tuple_set([(3, 1.)], name="score")
+    answer = nl.execute_datalog_program("ans(x, v) :- value(x, v)")
+    assert set(answer) == {(1, .5), (2, .4), (3, 1.)}
 
 
 def test_a_probabilistic_rule_for_the_types_of_an_ontology():
@@ -1386,6 +1389,19 @@ def test_domain_fact_through_an_unnamed_value_is_chased():
     assert _answers(nl, "ans(x) :- Lead(x)") == named
 
 
+def test_a_rewriting_into_its_own_head_is_left_out():
+    """``∃y a(y) ∧ ∃x s(x)``, as ``r(w, v)`` needs, is rewritten into
+    itself and ``s(x)``: without facts of ``r`` and ``a``, it was a
+    recursion without a first case."""
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,)], name='s')
+    assert _answers(nl, """
+        (r(x, y)) -: a(y)
+        (a(y), s(x)) -: r(w, v)
+        ans(x) :- a(x)
+    """) == set()
+
+
 def test_all_values_through_an_inverse_is_not_found():
     """``Dept ⊑ ∀headedBy.Boss`` with ``headedBy`` the inverse of
     ``headOf`` makes Juan a Boss through his unnamed department: a rule of
@@ -1991,8 +2007,8 @@ PEOPLE = {(JUAN,), ("Ana",), ("Luis",)}
     ("(rdf:type(x, k) | staff(x, k)), rdfs:label(k, 'professor')", PEOPLE),
     # a comparison gives the label, and nothing more
     ("rdf:type(x, k), rdfs:label(k, l), (l == 'professor')", PEOPLE),
-    ("exists(l; rdfs:label(k, l), rdf:type(x, k), ('dean' == l))",
-     {(JUAN,), ("Ana",)}),
+    ("exists(l; rdfs:label(k, l), rdf:type(x, k), ('professor' == l))",
+     PEOPLE),
     ("rdf:type(x, k), rdfs:label(k, l), (l == 'course')", set()),
     ("rdf:type(x, k), rdfs:label(k, l), (l == 'course' | l == 'professor')",
      PEOPLE),
@@ -2046,7 +2062,9 @@ def test_a_class_that_its_own_members_name_is_refused(rules):
 
 
 def test_the_class_that_rdf_type_names_in_a_module(tmp_path):
-    (tmp_path / "module.dl").write_text(f"r(x) :- {PROFESSOR}")
+    (tmp_path / "module.dl").write_text(
+        "r(x) :- rdf:type(x, k), sel(k)\nsel(k) :- rdfs:label(k, 'professor')"
+    )
     nl = _labelled_deans()
     nl.execute_datalog_program(TYPED_BY_LABEL)
     nl.import_datalog_module(tmp_path / "module.dl")
@@ -2097,6 +2115,7 @@ SURE = {(JUAN, 1.), ("Ana", 1.), ("Luis", 1.)}
     (f"ans(w) :- PROB[exists(x, k; fund(x), {PROFESSOR})] = w", {(.76,)}),
     (f"ans(w) :- EXPECT[COUNT(x; fund(x), {PROFESSOR})] = w", {(1.1,)}),
     (f"ans(x, PROB) :- fund(x) // ({PROFESSOR})", FUNDED),
+    (f"ans(x, PROB) :- fund(x), (ex:Unit(x) | ({PROFESSOR}))", FUNDED),
     (f"ans(x, PROB) :- ({PROFESSOR}) // fund(x)", SURE),
     (f"f(x) :: 1. :- {PROFESSOR}\nans(x, PROB) :- f(x)", SURE),
     (f"f(x) :: w :- {PROFESSOR}, (w == 1.)\nans(x, PROB) :- f(x)", SURE),
@@ -2168,6 +2187,30 @@ def test_a_class_named_by_its_label_in_python(label, expected):
             assert set(nl.query((e.x,), body)) == expected | {("Ana",)}
 
 
+def test_a_class_named_by_a_comparison_in_python():
+    nl = _labelled_deans()
+    nl.execute_datalog_program(TYPED_BY_LABEL)
+    with nl.environment as e:
+        body = e["rdf:type"](e.x, e.k) & e["rdfs:label"](e.k, e.l) & (
+            e.l == "professor"
+        )
+        assert set(nl.query((e.x,), body)) == PEOPLE
+        assert set(nl.query(e.out(e.x), body).value) == PEOPLE
+
+
+def test_a_class_read_by_its_type_has_no_warning():
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert _rows(_labelled_deans(), f"ans(x) :- {DEAN}") == {(JUAN,)}
+
+
+def test_the_class_that_a_later_rule_of_rdf_type_names():
+    assert _rows(
+        _labelled_deans(), TYPED_BY_LABEL + "h(x) :- rdf:type(x, k), sel(k)\n"
+        f"sel(k) :- {DEAN}\nans(x) :- h(x)"
+    ) == {(JUAN,), ("Ana",)}
+
+
 def test_the_class_that_rdf_type_names_is_counted():
     """It is a value as another, not the text of its IRI."""
     assert _rows(
@@ -2206,6 +2249,16 @@ def test_rdf_type_from_a_predicate_the_ontology_constrains_is_refused():
     with pytest.raises(NeuroLangException, match="ontology constrains"):
         _rows(nl, "rdf:type(x, <http://ex.org/Unit>) :- ex:Dean(x)\n"
                   "ans(x) :- ex:Unit(x)")
+
+
+def test_rdf_type_from_a_class_that_a_later_constraint_derives_is_refused():
+    nl = _labelled_deans()
+    nl.execute_datalog_program(
+        "rdf:type(x, <http://ex.org/Unit>) :- rdf:type(x, <http://ex.org/Dean>)"
+    )
+    assert _rows(nl, "ans(x) :- ex:Unit(x)") == {(JUAN,)}
+    with pytest.raises(NeuroLangException, match="ontology constrains"):
+        _rows(nl, "(staff(x, n)) -: ex:Dean(x)\nans(x) :- ex:Unit(x)")
 
 
 @pytest.mark.parametrize("types", [

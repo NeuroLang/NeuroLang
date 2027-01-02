@@ -19,6 +19,7 @@ from ..transformations import (
     DesambiguateQuantifiedVariables,
     DistributeConjunctions,
     DistributeDisjunctions,
+    FreshenVariablesWhenQuantified,
     LogicExpressionWalker,
     PushExistentialsDown,
     PushUniversalsDown,
@@ -504,3 +505,20 @@ def test_replace_free_symbols_keeps_bound_ones():
 
     assert res == Conjunction((ExistentialPredicate(X, P(X, b)), Q(a, b)))
     assert exp == Conjunction((ExistentialPredicate(X, P(X, Y)), Q(X, Y)))
+
+
+def test_freshen_variables_when_quantified():
+    walker = FreshenVariablesWhenQuantified({Z})
+    unchanged = ExistentialPredicate(X, ExistentialPredicate(Y, P(X, Y)))
+
+    assert walker.walk(unchanged) is unchanged
+
+    res = walker.walk(ExistentialPredicate(
+        X, Conjunction((P(X), ExistentialPredicate(X, Q(X))))
+    ))
+
+    outer, inner = res.body.formulas
+    assert (res.head, outer) == (X, P(X))
+    assert inner.head != X
+    assert inner.body == Q(inner.head)
+    assert walker.free_variables == {Z}

@@ -11,7 +11,6 @@ from nl_core.datalog.constraints_representation import RightImplication
 from nl_core.datalog.expression_processing import (
     EQ,
     conjunct_if_needed,
-    is_finite_set,
     session_values,
 )
 from nl_core.datalog.horn_clauses import convert_to_srnf, is_safe_range
@@ -169,8 +168,15 @@ class ResolveTypes(ExpressionWalker):
         names the class only if nothing else does, and a probabilistic atom,
         which has no values, never. In l(k, v) ∧ (v = 'a' ∨ v = 'b'), v is
         known."""
-        sets = tuple(filter(is_finite_set, formulas))
-        known = extract_logic_free_variables(Conjunction(sets)) - {k}
+        values = tuple(
+            f for f in formulas
+            if k not in f._symbols
+            and len(extract_logic_free_variables(f)) == 1 and all(
+                getattr(equality, "functor", None) == EQ
+                for equality in getattr(f, "formulas", (f,))
+            )
+        )
+        known = extract_logic_free_variables(Conjunction(values))
         alone = tuple(
             f for f in formulas
             if extract_logic_free_variables(f) - known == {k}
@@ -179,7 +185,10 @@ class ResolveTypes(ExpressionWalker):
         naming = tuple(
             f for f in alone if self.type_predicate not in f._symbols
         ) or alone
-        naming = naming and (*naming, *sets)
+        naming = naming and (*naming, *(
+            f for f in values if extract_logic_free_variables(f)
+            & extract_logic_free_variables(Conjunction(naming))
+        ))
         return naming if binds_its_variables(Conjunction(naming)) else ()
 
     def cases(self, k, formulas, naming):
@@ -229,16 +238,25 @@ class OWLSugarMixin(PatternWalker):
 
     def walk(self, expression):
         # not a pattern: a guard does not see the symbol table
+        if not isinstance(expression, (Implication, RightImplication)):
+            return super().walk(expression)
+        *cases, rule = self.with_classes(expression)
+        for case in cases:
+            self.walk(case)
+        return super().walk(rule)
+
+    def with_classes(self, rule):
+        """The rules of the cases of *rule*, and *rule*, as `ResolveTypes`
+        gives them."""
         loaded = self.symbol_table.get(LOADED_ONTOLOGIES)
         if (
             loaded is None
-            or not isinstance(expression, (Implication, RightImplication))
-            or loaded.value.type_predicate not in expression.antecedent._symbols
+            or loaded.value.type_predicate not in rule.antecedent._symbols
         ):
-            return super().walk(expression)
+            return (rule,)
         type_predicate = Symbol(loaded.value.type_predicate)
         class_names = loaded.value.class_names
-        if getattr(expression.consequent, "functor", None) == type_predicate:
+        if getattr(rule.consequent, "functor", None) == type_predicate:
             # only those with instances that a constraint gives, which a
             # rule of rdf:type cannot read
             class_names = {
@@ -249,9 +267,5 @@ class OWLSugarMixin(PatternWalker):
             type_predicate, class_names, self.symbol_table, self.values_of,
             random_predicate_symbols(self),
         )
-        rule = resolver.walk(expression)
-        if rule == expression:
-            return super().walk(expression)
-        for case in resolver.rules.values():
-            self.walk(case)
-        return self.walk(rule)
+        rule = resolver.walk(rule)
+        return (*resolver.rules.values(), rule)

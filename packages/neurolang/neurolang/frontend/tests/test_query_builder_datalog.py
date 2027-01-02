@@ -3,7 +3,7 @@
 import pytest
 
 from neurolang.frontend import NeurolangDL, NeurolangPDL
-from nl_expr.exceptions import ForbiddenExpressionError
+from nl_expr.exceptions import ForbiddenExpressionError, NeuroLangWarning
 
 
 def test_querybuilder_accepts_show_ra():
@@ -146,7 +146,7 @@ def test_rules_of_a_second_query_are_added_with_a_warning():
             warnings.simplefilter("error")
             first = nl.execute_datalog_program(_near_query("first", frontend))
         assert _near_count(first, frontend) == 158
-        with pytest.warns(UserWarning, match="near already defined"):
+        with pytest.warns(NeuroLangWarning, match="near already defined"):
             second = nl.execute_datalog_program(
                 _near_query("second", frontend)
             )
