@@ -856,9 +856,14 @@ def cmd_ontology(app, arg: str) -> None:
     live = sparql_endpoint.live_relations(app._nl)
     data_dir = Path(app.settings.data_dir or Path.home() / "neurolang_data")
     try:
-        engine_registry.load_ontology_entry(
-            app._nl, entry, data_dir, "ontologies", base_dir=Path.cwd()
-        )
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            # those of rdflib on itself
+            warnings.simplefilter("ignore", DeprecationWarning)
+            engine_registry.load_ontology_entry(
+                app._nl, entry, data_dir, "ontologies", base_dir=Path.cwd()
+            )
+        app._print_notes(caught)
     except Exception as exc:
         _load_failed(app, f"Cannot load the ontology {source}: {exc}", exc)
         return

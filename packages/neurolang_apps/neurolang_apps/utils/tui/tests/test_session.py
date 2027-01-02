@@ -903,6 +903,18 @@ def test_ontology_loads_a_file_into_the_session(app, ontology):
     assert "Employee" not in _output(app)[before:]
 
 
+def test_ontology_prints_the_warnings_of_each_load(app, ontology):
+    ontology.write_text(ONTOLOGY + """
+ex:Member a owl:Class ; rdfs:subClassOf [ a owl:Class ;
+    owl:unionOf ( ex:Employee ex:Guest ) ] .
+""")
+    for _ in range(2):
+        before = len(_output(app))
+        app._handle_dot_command(f".ontology {ontology}")
+        assert "note: Not implemented yet: unionOf" in _output(app)[before:]
+        app._handle_dot_command(".clear")
+
+
 def test_an_uploaded_ontology_is_listed_as_the_ontology_it_is(app, ontology):
     """Not as a relation, which .rename and .drop would not find: the
     uploads say it is an ontology, with its predicates, until .clear."""
