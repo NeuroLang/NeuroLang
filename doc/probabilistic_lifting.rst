@@ -1241,6 +1241,10 @@ Contradicting disjuncts
    (:class:`~neurolang.logic.transformations.RemoveContradictingDisjunctsMixin`,
    in :class:`~neurolang.logic.transformations.AbsorbAssertedConjuncts`).
 
+   A query that has a formula and its negation as conjuncts, once its
+   existentials are moved to the front, is false in every world: its answer
+   is empty, without a plan (``is_contradiction``).
+
 Deterministic negations
    A negated conjunct :math:`\lnot N(\bar x)` whose atoms are all
    deterministic relations or comparisons is the same relation in every
@@ -1735,7 +1739,8 @@ Independent components apart
    that is not liftable, such as :math:`R(x) \land S(x, y) \land T(y)`,
    it enumerated the subsets of the :math:`n + 1` clauses before declining,
    ``dalvi_suciu_lift`` being called 1, 11, 30, 180 and 966 times for
-   :math:`n` = 0, 1, 2, 4 and 6, and now :math:`4n + 3` times. The answers
+   :math:`n` = 0, 1, 2, 4 and 6, and now at most :math:`2n + 2` times
+   for :math:`n \ge 1`, a plan ending at its first component not lifted. The answers
    :math:`z` of the union of
    :math:`h(z) \leftarrow C(x, y) \land R(x) \land T(z)` and
    :math:`h(z) \leftarrow C(y, x) \land T(x) \land T(z)`, with :math:`C` a
@@ -2670,7 +2675,7 @@ Contradicting disjuncts
    every world and for every :math:`\theta` where :math:`A\theta` holds,
    provided no variable of :math:`\bar y` is free in :math:`A`, so that
    :math:`A` has the same variables inside the disjunct and outside it
-   (``_is_contradiction``). If :math:`A` is a conjunct of the disjunct,
+   (``is_contradiction``). If :math:`A` is a conjunct of the disjunct,
    the disjunct is false in every world. If :math:`A` is asserted by the
    conjunction :math:`A \land (B \lor D)`, then where :math:`A\theta`
    holds :math:`(B \lor D)\theta \equiv B\theta`, and where it does not

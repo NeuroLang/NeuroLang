@@ -92,6 +92,21 @@ class LogicExpressionWalker(PatternWalker):
             return expression
 
 
+class QuantifierOfWalkedBodyMixin(PatternWalker):
+    """Rebuild a quantifier on its walked body without walking it again,
+    for walkers none of whose rules rewrites a quantifier: the walked body
+    is already in their normal form, and walking it again, for each
+    quantifier of a prefix, makes the walk quadratic in the length of the
+    prefix."""
+
+    @add_match(Quantifier)
+    def quantifier_of_walked_body(self, quantifier):
+        body = self.walk(quantifier.body)
+        if body is quantifier.body:
+            return quantifier
+        return quantifier.apply(quantifier.head, body)
+
+
 class EliminateImplications(LogicExpressionWalker):
     """
     Removes the implication occurrences of an expression.
@@ -553,7 +568,9 @@ def _group_runs(expression):
     return tuple(units)
 
 
-class DistributeDisjunctions(LogicExpressionWalker):
+class DistributeDisjunctions(
+    QuantifierOfWalkedBodyMixin, LogicExpressionWalker
+):
     @add_match(
         Disjunction,
         lambda e: len(e.formulas) > 2
@@ -582,7 +599,9 @@ class DistributeDisjunctions(LogicExpressionWalker):
         )
 
 
-class DistributeConjunctions(LogicExpressionWalker):
+class DistributeConjunctions(
+    QuantifierOfWalkedBodyMixin, LogicExpressionWalker
+):
     @add_match(
         Conjunction,
         lambda e: len(e.formulas) > 2
@@ -626,7 +645,9 @@ class CollapseDisjunctionsMixin(PatternWalker):
         return self.walk(Disjunction(tuple(new_arg)))
 
 
-class CollapseDisjunctions(CollapseDisjunctionsMixin, ExpressionWalker):
+class CollapseDisjunctions(
+    QuantifierOfWalkedBodyMixin, CollapseDisjunctionsMixin, ExpressionWalker
+):
     pass
 
 
@@ -645,7 +666,9 @@ class CollapseConjunctionsMixin(PatternWalker):
         return self.walk(Conjunction(tuple(new_arg)))
 
 
-class CollapseConjunctions(CollapseConjunctionsMixin, ExpressionWalker):
+class CollapseConjunctions(
+    QuantifierOfWalkedBodyMixin, CollapseConjunctionsMixin, ExpressionWalker
+):
     pass
 
 
@@ -786,14 +809,14 @@ class AbsorbAssertedConjunctsInNegations(LogicExpressionWalker):
         return self.walk(Conjunction(_absorbed_negations(conjunction)))
 
 
-def _is_contradiction(formula, asserted, bound=frozenset()):
+def is_contradiction(formula, asserted=frozenset(), bound=frozenset()):
     """
     Whether *formula*, a conjunction possibly within existentials, has a
     negated conjunct ¬A with A one of its conjuncts, or one of the
     *asserted* formulas not using the *bound* variables.
     """
     if isinstance(formula, ExistentialPredicate):
-        return _is_contradiction(
+        return is_contradiction(
             formula.body, asserted, bound | {formula.head}
         )
     if isinstance(formula, Conjunction):
@@ -815,7 +838,7 @@ def _without_contradictions(disjunction, asserted):
     """
     return _with_kept_formulas(disjunction, tuple(
         disjunct for disjunct in disjunction.formulas
-        if not _is_contradiction(disjunct, asserted)
+        if not is_contradiction(disjunct, asserted)
     ))
 
 
@@ -1330,7 +1353,9 @@ def existential_variables_and_body(formula, nested=False):
     or, if `nested`, those of the conjuncts of the bodies too."""
     variables, body = ExtractExistentialPrefix().walk(
         FactorConjunctQuantifiers().walk(
-            RemoveTrivialOperations().walk(formula)
+            CollapseConjunctions().walk(
+                RemoveTrivialOperations().walk(formula)
+            )
         )
     )
     variables, body = set(variables), CollapseConjunctions().walk(body)

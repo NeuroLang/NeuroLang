@@ -3,6 +3,7 @@ from itertools import chain, combinations, product
 from ... import relational_algebra_provenance as rap
 from nl_expr.expressions import Constant
 from nl_expr.logic import Disjunction
+from nl_expr.logic.expression_processing import extract_logic_atoms
 
 from .. import dalvi_suciu_lift as _package
 from .connected_components import convert_ucq_to_ccq
@@ -40,16 +41,24 @@ def inclusion_exclusion_conjunction(expression, symbol_table):
         formula_powerset.append((frozenset(subset), formula))
     formulas = dict(formula_powerset)
     formulas_weights, _ = _formulas_weights(formula_powerset)
-    new_formulas, weights = zip(
-        *(
-            (_package.dalvi_suciu_lift(formulas[subset], symbol_table), weight)
+    # The smallest first: one that is not lifted ends the plan.
+    terms = sorted(
+        (
+            (formulas[subset], weight)
             for subset, weight in formulas_weights.items()
             if weight != 0
-        )
+        ),
+        key=lambda term: len(extract_logic_atoms(term[0])),
     )
+    plans = []
+    for formula, _ in terms:
+        plan = _package.dalvi_suciu_lift(formula, symbol_table)
+        if not _package.is_pure_lifted_plan(plan):
+            return plan
+        plans.append(plan)
 
     return rap.WeightedNaturalJoin(
-        tuple(new_formulas), tuple(Constant[int](w) for w in weights)
+        tuple(plans), tuple(Constant[int](w) for _, w in terms)
     )
 
 
@@ -69,19 +78,25 @@ def _formulas_weights(formula_powerset):
         the weight of the representative set `S` of each class of
         mutually contained disjunctions, and the representatives
         strictly below it. `T ≼ S` when `T ⊆ S`, or when `is_contained`
-        finds that the disjunction of `T` implies that of `S`, closed
+        finds that each clause of `T` implies the disjunction of `S`, closed
         transitively: the order contains the inclusion of the subsets,
         and is contained in the implication of the disjunctions.
     """
     subsets = [subset for subset, _ in formula_powerset]
-    formulas = [formula for _, formula in formula_powerset]
-    below = [
-        [
-            subsets[j] <= subsets[i] or _package.is_contained(formulas[i], formulas[j])
-            for j in range(len(subsets))
-        ]
-        for i in range(len(subsets))
+    clauses = [
+        (subset, formula) for subset, formula in formula_powerset
+        if len(subset) == 1
     ]
+    # A disjunction implies a formula when each of its clauses does.
+    implied = [
+        subset.union(*(
+            clause for clause, clause_formula in clauses
+            if not clause <= subset and
+            _package.is_contained(formula, clause_formula)
+        ))
+        for subset, formula in formula_powerset
+    ]
+    below = [[subset <= union for subset in subsets] for union in implied]
     for k, i, j in product(range(len(subsets)), repeat=3):
         below[i][j] = below[i][j] or (below[i][k] and below[k][j])
 

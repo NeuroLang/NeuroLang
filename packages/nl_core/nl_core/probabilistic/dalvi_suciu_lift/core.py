@@ -36,6 +36,7 @@ from nl_expr.logic.expression_processing import (
 )
 from nl_expr.logic.transformations import (
     existential_variables_and_body,
+    is_contradiction,
     is_negation,
     standardise_apart,
 )
@@ -256,6 +257,10 @@ def _lift_flat_query(
                     cpl_program.pchoice_pred_symbs
                 ).walk(standardise_apart(flat_query_body)))), cpl_program
             )
+        if is_contradiction(
+            existential_variables_and_body(flat_query_body, nested=True)[1]
+        ):
+            return empty_succ_answer(query)
         flat_query = Implication(query.consequent, flat_query_body)
         lift = partial(
             _normal_form_plan, cpl_program=cpl_program,
@@ -569,6 +574,9 @@ def dalvi_suciu_lift(rule, symbol_table):
         # Otherwise the rules below are tried on the query as it is,
         # but apart on the components that do not depend on each other.
         groups = components_sharing_free_variables(connected_components)
+        if len(groups) == len(connected_components):
+            # Each was already planned apart.
+            return plan
         if len(groups) > 1:
             return components_plan(
                 [

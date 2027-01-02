@@ -185,8 +185,8 @@ Unreleased
   union. A lifted solver that recurses too deep on a query leaves it to the
   next solver.
 - ``PROB[a(1), ~v()]`` with ``v() :- ~exists(x; q(x), c(x))`` and two rules of
-  ``c`` over two outcomes of a choice gave no row: the outcomes were taken as
-  true together.
+  ``c`` over two outcomes of a choice gave no row, also behind more negations:
+  the outcomes were taken as true together.
 - ``PROB`` of an exclusive or of two events on its own,
   ``PROB[((a() & ~b()) | (~a() & b()))]``, is lifted, as the sum of the
   probabilities of the two sides: model counting solved it, in time and
@@ -195,6 +195,9 @@ Unreleased
   the query only, facts conjoined in it next to each other: a query over two
   events sharing facts, as their exclusive or, took time and memory
   exponential in the facts.
+- An event that asserts an atom and its negation, ``PROB[v(), ~s(1)]`` with
+  ``v() :- s(1), ...``, has no row at once; a lifted solver could take long, or
+  decline it. A query that cannot be lifted is declined sooner.
 - A recursive predicate with a rule whose condition is only a negated
   probabilistic event, ``~exists(z; s(z), p('a'))``, has its rows; it gave
   none.
