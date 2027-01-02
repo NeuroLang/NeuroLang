@@ -9,7 +9,7 @@ from nl_expr.logic import (
     Negation,
 )
 
-from ..rdf_types import ResolveTypes
+from ..owl import ResolveTypes
 from ..tuples import EQ
 
 typ, label, knows, C, D, x, k, l = map(

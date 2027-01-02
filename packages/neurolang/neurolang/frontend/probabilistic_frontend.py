@@ -162,7 +162,7 @@ from .datalog.sugar import (
     TranslateProbabilisticQueryMixin,
     TranslateQueryBasedProbabilisticFactMixin,
 )
-from .datalog.sugar.rdf_types import LOADED_ONTOLOGIES, OWLSugarMixin
+from .datalog.sugar.owl import LOADED_ONTOLOGIES, OWLSugarMixin
 from .datalog.sugar.spatial import (
     TranslateEuclideanDistanceBoundMatrixMixin,
     TranslateRegionDestroy,

@@ -1,7 +1,8 @@
 """
-The classes that a formula names, as in ``rdf:type(x, k), rdfs:label(k,
-'dean')``: their atoms, ``Dean(x)``, are the ones that the constraints of the
-ontologies apply to.
+The sugar of the ontologies: each rewriting is a mixin, and `OWLSugarMixin`
+has them all. `ResolveTypes` gives the classes that a formula names, as in
+``rdf:type(x, k), rdfs:label(k, 'dean')``: their atoms, ``Dean(x)``, are the
+ones that the constraints of the ontologies apply to.
 """
 from functools import lru_cache
 from operator import ne
@@ -234,7 +235,7 @@ class ResolveTypes(ExpressionWalker):
         return self.rules[disjunction][0].consequent
 
 
-class OWLSugarMixin(PatternWalker):
+class ResolveTypesMixin(PatternWalker):
     """`ResolveTypes` on the rules and constraints added to a program, with
     the ontologies of its symbol table and *values_of*, which the frontend
     that solves the program gives."""
@@ -281,3 +282,7 @@ class OWLSugarMixin(PatternWalker):
         )
         rule = resolver.walk(rule)
         return (*resolver.rules.values(), rule)
+
+
+class OWLSugarMixin(ResolveTypesMixin):
+    """The rewritings of this module, for the mixins of a solver."""
