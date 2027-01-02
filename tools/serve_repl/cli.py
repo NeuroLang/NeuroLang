@@ -914,9 +914,10 @@ def main(argv=None) -> None:
                              args.smtp_port, args.notify_email)
                          if args.notify_email else None,
                          args.max_all_guest_sessions, endpoints,
-                         args.hsts_seconds, args.login_attempts,
-                         args.address_login_attempts,
-                         args.login_window_minutes)
+                         hsts_seconds=args.hsts_seconds,
+                         login_attempts=args.login_attempts,
+                         address_login_attempts=args.address_login_attempts,
+                         login_window_minutes=args.login_window_minutes)
     host = "localhost" if args.host in ("127.0.0.1", "0.0.0.0") else args.host
     scheme = "https" if tls else "http"
     url = (f"{scheme}://{host}:{server.server_address[1]}/"
