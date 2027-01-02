@@ -3694,6 +3694,25 @@ def test_a_term_is_named_by_its_iri_or_with_its_prefix(program, answer, names):
     ) == {(f"http://ex.org/{x}",) for x in answer}
 
 
+@pytest.mark.parametrize("names", ["local", "prefixed", "label"])
+def test_the_types_of_any_name_are_read_by_a_rule(names):
+    ttl = (
+        "@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> . "
+        ":Guest a owl:Class . :Vip a owl:Class ; rdfs:subClassOf "
+        ":Guest . :Host a owl:Class ; rdfs:subClassOf "
+        "[ a owl:Restriction ; owl:onProperty :knows ; "
+        "owl:someValuesFrom owl:Thing ] . :knows a owl:ObjectProperty . "
+        ":ana a :Guest ; :knows :eve . :eve a :Vip , :Host ; :knows :ana ."
+    )
+    query = (
+        "ans(x) :- <http://ex.org/knows>(x, y), "
+        "rdf:type(x, <http://ex.org/Guest>)"
+    )
+    assert _soundness_answers(
+        ttl, query, individuals=True, names=names
+    ) == {("http://ex.org/ana",), ("http://ex.org/eve",)}
+
+
 def test_a_query_written_in_python_names_a_class_with_its_prefix():
     nl, _ = _load_soundness(EX_TTL, individuals=True)
     x, professor, dean = (
