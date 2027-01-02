@@ -14,7 +14,10 @@ from nl_core.datalog.expression_processing import (
     session_values,
 )
 from nl_core.datalog.horn_clauses import convert_to_srnf, is_safe_range
-from nl_core.datalog.magic_sets import random_predicate_symbols
+from nl_core.datalog.magic_sets import (
+    order_rules_definitions_first,
+    random_predicate_symbols,
+)
 from nl_core.datalog.range_restriction import binds_its_variables
 from nl_core.probabilistic.expressions import PROB, Condition, EventStatistic
 from nl_expr.expression_walker import (
@@ -29,7 +32,7 @@ from nl_expr.expressions import (
     Query,
     Symbol,
 )
-from nl_expr.logic import Conjunction, Disjunction, Implication
+from nl_expr.logic import Conjunction, Disjunction, Implication, Union
 from nl_expr.logic.expression_processing import (
     extract_conjuncts,
     extract_logic_atoms,
@@ -238,6 +241,11 @@ class OWLSugarMixin(PatternWalker):
 
     def walk(self, expression):
         # not a pattern: a guard does not see the symbol table
+        if isinstance(expression, Union) and self.reads_types(expression):
+            # as those of a module: the rules of what names a class first
+            expression = Union(order_rules_definitions_first(
+                expression.formulas, last=self.reads_types
+            ))
         if not isinstance(expression, (Implication, RightImplication)):
             return super().walk(expression)
         *cases, rule = self.with_classes(expression)
@@ -245,15 +253,19 @@ class OWLSugarMixin(PatternWalker):
             self.walk(case)
         return super().walk(rule)
 
+    def reads_types(self, expression):
+        """Whether *expression* has the ``rdf:type`` of the ontologies."""
+        loaded = self.symbol_table.get(LOADED_ONTOLOGIES)
+        return loaded is not None and (
+            loaded.value.type_predicate in expression._symbols
+        )
+
     def with_classes(self, rule):
         """The rules of the cases of *rule*, and *rule*, as `ResolveTypes`
         gives them."""
-        loaded = self.symbol_table.get(LOADED_ONTOLOGIES)
-        if (
-            loaded is None
-            or loaded.value.type_predicate not in rule.antecedent._symbols
-        ):
+        if not self.reads_types(rule.antecedent):
             return (rule,)
+        loaded = self.symbol_table[LOADED_ONTOLOGIES]
         type_predicate = Symbol(loaded.value.type_predicate)
         class_names = loaded.value.class_names
         if getattr(rule.consequent, "functor", None) == type_predicate:
