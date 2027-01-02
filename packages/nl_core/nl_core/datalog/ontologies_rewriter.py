@@ -446,11 +446,6 @@ class OntologyRewriter:
         self.chased = chased
         self.holds = holds
         self.carries = carries or {}
-        sigmas = set().union(*union_of_constraints.values())
-        #: the predicates that can hold of an unnamed value
-        self._unnamed = symbols_depending_on(sigmas, {
-            s.consequent.functor for s in sigmas if _existential_variables(s)
-        })
         self._null_positions_cache = {}
         self._backward_cache = {}
         self._moves_cache = {}
@@ -936,6 +931,14 @@ class OntologyRewriter:
             return S
 
         return []
+
+    @cached_property
+    def _unnamed(self):
+        """The predicates that can hold of an unnamed value."""
+        sigmas = set().union(*self.union_of_constraints.values())
+        return symbols_depending_on(sigmas, {
+            s.consequent.functor for s in sigmas if _existential_variables(s)
+        })
 
     @cached_property
     def _cycles(self):
