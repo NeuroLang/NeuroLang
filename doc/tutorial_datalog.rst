@@ -659,7 +659,8 @@ The counts may use the same facts, which are then the same in both: nothing
 is assumed independent. What is known after ``//`` is an event, not a count.
 
 When both counts group by the same variables, a group has one of the two
-events at least, and the other may count 0. When the variables of one count
+events at least, and the other may count 0. A tuple of
+probability 0 does not exist: it makes no group. When the variables of one count
 are among those of the other, the groups are those of the latter: with
 ``a(g, x)`` and ``b(g, h, y)``, a ``g`` that only ``a`` has gets no row.
 Otherwise, as with ``r(g, h, x)`` and ``q(h, k, y)``, the groups are the

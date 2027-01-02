@@ -65,8 +65,8 @@ from nl_core.probabilistic.containment import is_contained
 from nl_core.probabilistic.expressions import (
     CONDITION_ADORNMENT,
     PROB,
-    ComparedCounts,
     Condition,
+    CountComparison,
     EventStatistic,
     Expectation,
     ProbabilisticFact,
@@ -78,6 +78,7 @@ from nl_core.probabilistic.expressions import (
     RelativeRisk,
     contains_expectation,
     contains_probability,
+    count_comparison,
 )
 from nl_core.probabilistic.transforms import add_existentials_except
 from nl_expr.type_system import (
@@ -495,13 +496,10 @@ class RefuseExpectationMixin(ew.PatternWalker):
 
     @ew.add_match(
         Implication(FunctionApplication, ...),
-        lambda implication: any(
-            isinstance(arg, FunctionApplication) and arg.functor == PROB
-            for arg in implication.consequent.args
-        ),
+        lambda implication: count_comparison(implication) is not None,
     )
-    def refuse_probability_rule(self, implication):
-        """The rule that the PROB of a query has become."""
+    def refuse_count_comparison(self, implication):
+        """The rule that a comparison of two counts has become."""
         self.refuse_probability(implication)
 
     @ew.add_match(RightImplication)
@@ -1043,17 +1041,17 @@ def count_comparison_rules(probability, outside):
     compares them::
 
         a'(g_a, x) :- a       b'(g_b, y) :- b       c'(g_c, z) :- c, z == 0
-        p(g, PROB(g)) :- a'(g_a, x), b'(g_b, y), c'(g_c, z), θ(x, y, z)
+        p(g, PROB(g)) :- a'(g_a, x), b'(g_b, y), c'(g_c, z), θ(x, y)
 
     ``g_a``, ``g_b`` and ``g_c`` being the variables of each that occur
-    *outside*, ``g`` all of them. The last conjunct, the builtin
-    :class:`~nl_core.probabilistic.expressions.ComparedCounts`, is what
-    the solver reads: the body is not a conjunction of events, but names
-    them (`solve_count_comparison`). Projecting the other variables of an
-    event is the definition of a count of distinct values. As with one
-    count, a projected variable of ``a`` that ``c`` has too is one:
-    ``a`` is then ``a, c``, knowing ``c``. Returns the rules and the atom
-    ``p(g, result_var)``.
+    *outside*, ``g`` all of them. The last conjunct, a
+    :class:`~nl_core.probabilistic.expressions.CountComparison`, is what
+    the solvers read: the body is not a conjunction of events, but names
+    them (:mod:`nl_core.probabilistic.count_comparison`). Projecting the
+    other variables of an event is the definition of a count of distinct
+    values. As with one count, a projected variable of ``a`` that ``c`` has
+    too is one: ``a`` is then ``a, c``, knowing ``c``. Returns the rules and
+    the atom ``p(g, result_var)``.
     """
     first, second = probability.count.args
     second, second_event = second.unapply()
@@ -1089,9 +1087,9 @@ def count_comparison_rules(probability, outside):
         rules.append(Implication(predicate(*group, x), event))
         atoms.append(predicate(*group, value))
         values.append(value)
-    comparison = Constant(
-        ComparedCounts(probability.count.functor.value)
-    )(*values)
+    comparison = CountComparison(
+        probability.count.functor, tuple(values[:2])
+    )
     group = tuple(sorted(
         set().union(*(group for group, _, _ in events)), key=lambda v: v.name
     ))

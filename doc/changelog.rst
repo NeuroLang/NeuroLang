@@ -560,9 +560,8 @@ Unreleased
 
 - ``PROB[COUNT(x; a(x)) > COUNT(y; b(y)) // c] = p`` compares two counts
   of one possible world, with ``>``, ``>=``, ``<``, ``<=``, ``==`` or
-  ``!=``, whether or not they use the same facts. The counts of events with
-  facts of their own are convolved; events sharing facts are solved by model
-  counting, block by block.
+  ``!=``, whether or not they use the same facts. Counts of independent
+  events are lifted; the others are solved by model counting, block by block.
 - A bracket is compared directly: ``PROB[a(x)] > 0.3`` is
   ``PROB[a(x)] = p, p > 0.3``, with any comparison, on either side and
   between two brackets, for ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM``

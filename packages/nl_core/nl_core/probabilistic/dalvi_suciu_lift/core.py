@@ -69,6 +69,8 @@ from ..query_resolution import (
     lift_solve_marg_query,
 )
 from ..containment import is_contained
+from ..count_comparison import refuse_plan
+from ..expressions import count_comparison
 from ..non_repeating_lift import is_non_repeating, non_repeating_plan
 from ..ranking import (
     partially_rank_query,
@@ -108,6 +110,7 @@ from .dependent_negations import (
     counted_disjunction,
     counted_disjunction_plan,
     lift_with_dependent_negations,
+    solve_independent_counts,
 )
 from .disjoint_separator import disjoint_separator
 from .helpers import AACN, GC, PQD, RTO, RUP
@@ -157,7 +160,12 @@ def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
     merged program is first when each predicate merged is left with one
     rule, and second when some rules of one stay apart.
 
+    The comparison of two counts is lifted by `solve_independent_counts`.
+
     """
+    if count_comparison(query) is not None:
+        refuse_plan(run_relational_algebra_solver)
+        return solve_independent_counts(query, cpl_program, solve_succ_query)
     programs, whole = (cpl_program,), True
     merged = program_with_merged_rules(query, cpl_program)
     if merged is not None:

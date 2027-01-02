@@ -71,6 +71,7 @@ from ..relational_algebra.optimisers import (
     DegenerateNaturalJoinToProduct,
     GreedyJoinOrdering,
 )
+from ..relational_algebra.optimisers.join_ordering import connected_components
 from ..relational_algebra_provenance import (
     ProvenanceAlgebraSet,
     RelationalAlgebraProvenanceExpressionSemringSolver
@@ -83,7 +84,13 @@ from ..utils.relational_algebra_set import (
 from ..datalog.chase import Chase
 from .cplogic.grounding import DatalogWithNegation, cplogic_to_datalog
 from .expression_processing import lift_optimization_for_choice_predicates
-from .expressions import is_count_comparison
+from .count_comparison import (
+    comparison_events,
+    comparison_groups,
+    comparison_result,
+    refuse_plan,
+)
+from .expressions import count_comparison
 from .ground_circuit import Evaluate, Fact, is_monus, solve_components
 from .transforms import add_existentials_except
 from .probabilistic_ra_utils import (
@@ -806,61 +813,39 @@ def sdd_compilation_and_wmc(prob_set_result, solver):
 
 def solve_count_comparison(query, cpl_program):
     """
-    The probability of ``COUNT(x; a) θ COUNT(y; b) // c``, by group.
+    The probability of ``COUNT(x; a) θ COUNT(y; b) // c``, by group, by
+    model counting (see :mod:`.count_comparison` for the query).
 
-    The query is ``ans(g) :- a'(g_a, x), b'(g_b, y), c'(g_c, z), θ(x, y, z)``
-    (``z`` and ``c'`` only when there is a ``// c``), its last conjunct the
-    builtin :class:`~.expressions.ComparedCounts` that names the value of
-    each atom. The provenance of the tuples of each atom, the events, is
-    built on one circuit, so that events sharing facts share variables.
-
-    The events are split into blocks, two of them being in the same block
-    when their SDDs share a variable. Blocks with no variable in common are
-    independent, and so are their contributions to ``COUNT a - COUNT b``,
-    whose distribution is then the convolution of theirs. The distribution
-    of a block is that of its events, merged in pairs: with ``S_d`` the
-    worlds where the difference is ``d``, an event ``e`` of sign ``s`` has
+    The provenance of the tuples of each atom, the events, is built on one
+    circuit, so that events sharing facts share variables. The events are
+    split into blocks, two of them being in the same block when their SDDs
+    share a variable. Blocks with no variable in common are independent, and
+    so are their contributions to ``COUNT a - COUNT b``. The distribution of
+    a block is that of its events, merged in pairs: with ``S_d`` the worlds
+    where the difference is ``d``, an event ``e`` of sign ``s`` has
     ``S_0 = not e`` and ``S_s = e``, and two sets of events have the
     difference ``d`` where theirs are ``d1`` and ``d2`` with ``d1 + d2 = d``.
     The condition ``c`` is conjoined to every ``S_d`` of its block, so that
-    the masses add up to ``P(c)``. Where every event has facts of its own,
-    each block has one event, and the result is ``Σ_k P(B = k) P(A θ k)``.
-
-    Returns the provenance set of the groups of positive probability.
+    the masses add up to ``P(c)``.
     """
-    comparison = next(
-        f for f in query.antecedent.formulas if is_count_comparison(f)
-    )
-    events = tuple(
-        next(
-            f for f in query.antecedent.formulas
-            if f != comparison and f.args[-1] == value
-        )
-        for value in comparison.args
-    )
-    # the sign of the events of each atom in the difference; None, a condition
-    signs = (1, -1, None)[:len(events)]
+    events, signs = comparison_events(query)
     rows, semiring = _event_rows(
         tuple(Implication(Symbol.fresh()(*e.args), e) for e in events),
         cpl_program
     )
-    group = tuple(
-        arg for arg in query.consequent.args if isinstance(arg, Symbol)
-    )
-    variables = tuple(
-        tuple(arg for arg in e.args[:-1] if arg in group) for e in events
-    )
-    by_key = tuple(defaultdict(list) for _ in events)
-    for names, keys, event_rows in zip(variables, by_key, rows):
-        for row, node in event_rows:
-            keys[_key(row, names)].append(node)
-
-    groups = _groups_of_events(variables, by_key)
+    # a tuple of probability 0 does not exist: it gives no group
+    probabilities = iter(semiring.finalize(pd.Series([
+        node for event_rows in rows for _, node in event_rows
+    ], dtype=object)))
+    rows = [
+        [(row, node) for row, node in event_rows if next(probabilities) > 0]
+        for event_rows in rows
+    ]
+    groups = comparison_groups(query, events, rows)
     blocks, supports = [], {}
-    for values in groups:
+    for _, nodes_of_events in groups:
         events_of_group = []
-        for names, keys, sign in zip(variables, by_key, signs):
-            nodes = keys.get(tuple(values[v] for v in names), [])
+        for nodes, sign in zip(nodes_of_events, signs):
             if sign is None:
                 false = semiring.manager.false()
                 events_of_group.append((reduce(op.or_, nodes, false), sign))
@@ -877,41 +862,17 @@ def solve_count_comparison(query, cpl_program):
         for node in states.values()
     ], dtype=object)))
 
-    minimum = config.getfloat(
-        "PROBABILISTIC_SOLVER", "min_condition_probability"
-    ) if len(events) == 3 else 0.
-    holds = comparison.functor.value.holds
-    result = []
-    for values, group_blocks in zip(groups, blocks):
-        distribution, lowest = np.ones(1), 0
+    found = []
+    for (values, _), group_blocks in zip(groups, blocks):
+        distributions = []
         for states in group_blocks:
             first = min(states)
-            block = np.zeros(max(states) - first + 1)
+            distribution = np.zeros(max(states) - first + 1)
             for difference in states:
-                block[difference - first] = next(masses)
-            distribution = np.convolve(distribution, block)
-            lowest += first
-        total = distribution.sum()
-        if total <= minimum:
-            continue
-        mass = sum(
-            p for difference, p in enumerate(distribution, lowest)
-            if holds(difference, 0)
-        )
-        if mass > 0:
-            # the masses of a condition add up to its probability
-            probability = mass / total if len(events) == 3 else mass
-            result.append(
-                tuple(values[v] for v in group) + (min(probability, 1.),)
-            )
-
-    column = Symbol.fresh().name
-    return ProvenanceAlgebraSet(
-        Constant[AbstractSet](NamedRelationalAlgebraFrozenSet(
-            columns=tuple(v.name for v in group) + (column,), iterable=result
-        ), verify_type=False),
-        str2columnstr_constant(column)
-    )
+                distribution[difference - first] = next(masses)
+            distributions.append((first, distribution))
+        found.append((values, distributions))
+    return comparison_result(query, found, None in signs)
 
 
 def _event_rows(queries, cpl_program):
@@ -954,66 +915,17 @@ def _event_rows(queries, cpl_program):
     return rows, semiring
 
 
-def _key(row, variables):
-    """
-    The values of `variables` in `row`, a missing value being `np.nan`
-    itself: a NaN is not equal to itself, and keys are compared by identity
-    first.
-    """
-    return tuple(
-        np.nan if pd.api.types.is_scalar(value) and pd.isna(value) else value
-        for value in (row[v.name] for v in variables)
-    )
-
-
-def _groups_of_events(variables, by_key):
-    """
-    The groups, as mappings of each group variable to its value, that the
-    events with these `variables` and rows `by_key` give: those of the counts
-    with the most variables, joined, then joined with those of what is known,
-    the third. Events with fewer variables count the same in each group that
-    agrees on theirs.
-    """
-    counts = list(zip(variables[:2], by_key[:2]))
-    names = {frozenset(v) for v, _ in counts}
-    sources = [
-        [source for source in counts if frozenset(source[0]) == maximal]
-        for maximal in names
-        if not any(maximal < other for other in names)
-    ]
-    sources += [[known] for known in zip(variables[2:], by_key[2:])]
-    groups = [{}]
-    for source in sources:
-        keys = {frozenset()} if not source[0][0] else {
-            frozenset(zip(event_variables, key))
-            for event_variables, rows in source
-            for key in rows
-        }
-        # compared as tuples, by identity first, so that NaN matches itself
-        groups = [
-            {**group, **dict(key)}
-            for group in groups for key in keys
-            if all((group.get(v, value),) == (value,) for v, value in key)
-        ]
-    return groups
-
-
 def _independent_blocks(events, supports):
     """The `events`, pairs of an SDD and a sign, split into blocks whose
     SDDs have no variable in common; `supports` keeps the variables of the
     nodes already met."""
-    blocks = []
-    for node, sign in events:
-        variables, block = _support(node, supports), [(node, sign)]
-        apart = []
-        for other_variables, other in blocks:
-            if variables & other_variables:
-                variables = variables | other_variables
-                block += other
-            else:
-                apart.append((other_variables, other))
-        blocks = apart + [(variables, block)]
-    return [block for _, block in blocks]
+    # the last events first: their SDDs are merged much faster so
+    return [
+        [events[i] for i in reversed(block)]
+        for block in connected_components(
+            [_support(node, supports) for node, _ in events]
+        )
+    ]
 
 
 def _support(node, supports):
@@ -1122,6 +1034,9 @@ def solve_succ_query_sdd_direct(
     a predicate of a lower stratum is supported, also in a recursive rule;
     only an atom negated in its own recursive component is declined.
     """
+    if count_comparison(query_predicate) is not None:
+        refuse_plan(run_relational_algebra_solver)
+        return solve_count_comparison(query_predicate, cpl_program)
     recursive, steps, flat_steps = ground_steps((query_predicate,), cpl_program)
     flat_query, ra_query = prepare_and_translate_query(
         query_predicate, cpl_program, recursive

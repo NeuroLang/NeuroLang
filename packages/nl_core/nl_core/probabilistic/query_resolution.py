@@ -39,7 +39,6 @@ from nl_expr.logic import (
     Union,
     UniversalPredicate,
 )
-from nl_expr.logic.expression_processing import extract_conjuncts
 from ..relational_algebra import (
     EliminateTrivialProjections,
     ExtendedProjection,
@@ -81,7 +80,6 @@ from .expressions import (
     CONDITION_ADORNMENT,
     Condition,
     ProbabilisticPredicate,
-    is_count_comparison,
 )
 from .probabilistic_ra_utils import (
     DeterministicFactSet,
@@ -419,11 +417,9 @@ def compute_probabilistic_solution(
     solvers,
     check_qbased_pfact_tuple_unicity=False,
     builtins=None,
-    count_comparison_solver=None,
 ):
     """Solve each probabilistic query with the first of ``solvers``, pairs of
-    a SUCC and a MARG solver by priority, that does not decline it; the
-    comparison of two counts with ``count_comparison_solver``."""
+    a SUCC and a MARG solver by priority, that does not decline it."""
     solution = MapInstance()
     cpl, prob_idb = build_probabilistic_program(
         det_edb,
@@ -436,17 +432,8 @@ def compute_probabilistic_solution(
     for rule in prob_idb.formulas:
         if is_within_language_prob_query(rule):
             warn_of_certain_condition(rule, cpl)
-            rule_solvers = solvers
-            if any(map(
-                is_count_comparison, extract_conjuncts(rule.antecedent)
-            )):
-                if count_comparison_solver is None:
-                    raise UnsupportedSolverError(
-                        "No solver was given for the comparison of two counts"
-                    )
-                rule_solvers = ((count_comparison_solver,) * 2,)
             relation = solve_with_first_solver(
-                rule_solvers,
+                solvers,
                 lambda pair: solve_within_language_prob_query(
                     cpl, rule, *pair
                 ),

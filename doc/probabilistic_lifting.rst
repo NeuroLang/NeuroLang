@@ -177,16 +177,40 @@ last rule names them (``count_comparison_rules``):
     a1(g, x) :- a.
     b1(g, y) :- b.
     c1(g, z) :- c, z == 0.
-    q(g, PROB(g)) :- a1(g, x), b1(g, y), c1(g, z), θ(x, y, z).
+    q(g, PROB(g)) :- a1(g, x), b1(g, y), c1(g, z), θ(x, y).
 
 The first three are equivalences: a tuple of ``a1`` holds in a world when
 ``a`` holds for some value of its other variables, so :math:`N_a = \sum_v
 I_v`, :math:`I_v` the indicator of ``a1(g, v)``, and likewise for ``b``. The
-last conjunct, the builtin ``ComparedCounts``, marks the rule, whose body is
-not read as a conjunction: ``solve_count_comparison`` computes it, whatever
-the solvers of the other queries.
+last conjunct is a ``CountComparison`` expression: it marks the rule, whose
+body is not read as a conjunction. Magic sets bind the atoms of such a rule
+from its head only, as the tuples of one count restrict neither the groups
+nor the numbers of the other. The rule goes through the solvers in their
+order: the small dichotomy solver declines it, the Dalvi–Suciu solver
+solves independent events, and weighted model counting the rest. A tuple of
+probability 0 does not exist: it counts in no world and gives no group.
 
-**Blocks.** The provenance of all the tuples of ``a1``, ``b1`` and ``c1`` is
+**Independent events** (``solve_independent_counts``). *Hypotheses:* there
+is no ``//``; the counted variable of each count separates its event, that
+is, every probabilistic atom of the flattened event has it, at a common
+position for two atoms of a relation, and none is of a probabilistic choice;
+and two atoms of a relation, one of each event, have different constants at
+some position. Then no fact is in two tuples of ``a1`` and ``b1``, so the
+events :math:`I_v` are independent, each of a probability :math:`p_v` that
+the lifted solver computes for ``a1`` and ``b1`` on their own. The counts are
+two independent Poisson-binomial variables, and
+
+.. math::
+
+    P[N_a \,\theta\, N_b] = \sum_k P[N_b = k] \sum_{j \,\theta\, k}
+    P[N_a = j],
+
+computed as the convolution of the Bernoulli differences, :math:`+1` with
+probability :math:`p_v` for ``a1`` and :math:`-1` for ``b1``, in
+:math:`O(n^2)` time for :math:`n` tuples in a group. If a hypothesis fails,
+or an event cannot be lifted, the solver declines.
+
+**Blocks** (weighted model counting). The provenance of all the tuples of ``a1``, ``b1`` and ``c1`` is
 built on one circuit and compiled into SDDs of one manager,
 so that a fact has one variable wherever it is used. The tuples of a group
 are split into blocks, the connected components of the relation "the two
@@ -223,29 +247,16 @@ result of 0, has no row. Then
 
     P[N_a \,\theta\, N_b] = \sum_{d \,\theta\, 0} P[N_a - N_b = d].
 
-**Events with facts of their own.** When no two tuples share a fact, every
-block is one event, of probability :math:`p_e`, and the convolution is that
-of the two Poisson-binomial distributions,
-
-.. math::
-
-    P[N_a \,\theta\, N_b] = \sum_k P[N_b = k] \sum_{j \,\theta\, k}
-    P[N_a = j],
-
-in :math:`O(n^2)` time for :math:`n` tuples in a group.
-
 **Events sharing facts.** A block of several events is solved by model
 counting, exactly, in a time which can be exponential in the size of the
 block, as model counting is. Blocks are still convolved: pairs of events of
-``a`` and ``b`` sharing a fact of their own cost as much as independent ones,
-up to a constant. One fact that every event uses makes one block of the
-whole group.
-
-One fact that every tuple uses also makes the blocks of a group one block:
+``a`` and ``b`` sharing a fact of their own cost little more than independent
+ones. One fact that every tuple uses makes one block of the whole group:
 about 0.4 s for 50 tuples per count, 3 s for 100 and 65 s for 200.
 
-**Groups.** Let :math:`G_a` and :math:`G_b` be the variables of each count
-that occur elsewhere in the rule. The groups of the counts are
+**Groups.** In what follows, the tuples of ``a1``, ``b1`` and ``c1`` are
+those of positive probability. Let :math:`G_a` and :math:`G_b` be the
+variables of each count that occur elsewhere in the rule. The groups of the counts are
 
 * the values of :math:`G_a` in the tuples of ``a1`` or of ``b1``, when
   :math:`G_a = G_b`;

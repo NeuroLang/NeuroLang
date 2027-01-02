@@ -24,7 +24,10 @@ from nl_expr.expression_pattern_matching import (
 from nl_expr.logic import FALSE, Negation
 from nl_expr.logic.expression_processing import extract_conjuncts
 from nl_expr.logic.transformations import ReplaceFreeSymbolWalker
-from ..probabilistic.expressions import ProbabilisticQuery
+from ..probabilistic.expressions import (
+    CountComparison,
+    ProbabilisticQuery,
+)
 from . import extract_logic_predicates, DatalogProgram
 from .exceptions import (
     BoundAggregationApplicationError,
@@ -298,14 +301,18 @@ class SIPS(ABC):
         checked_predicates = {}
 
         predicates = extract_logic_predicates(rule.antecedent)
+        # The events of a comparison of counts are counted apart: the
+        # tuples of one restrict neither the groups nor the counts of the
+        # others, and only the head binds them.
+        apart = any(isinstance(p, CountComparison) for p in predicates)
         for predicate in predicates:
             predicate_number = checked_predicates.get(predicate, 0)
             checked_predicates[predicate] = predicate_number + 1
             arc = self._create_arc(
                     predicate,
                     predicate_number,
-                    bound_variables,
-                    tail_predicates,
+                    set(bound_variables) if apart else bound_variables,
+                    list(tail_predicates) if apart else tail_predicates,
                 )
             if arc is not None:
                 tail, head = arc

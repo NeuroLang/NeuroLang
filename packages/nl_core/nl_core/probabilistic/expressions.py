@@ -1,6 +1,3 @@
-from dataclasses import dataclass
-from typing import Callable
-
 from nl_expr.expressions import (
     Constant, Definition, Expression, FunctionApplication, Symbol,
 )
@@ -9,9 +6,11 @@ from nl_expr.expression_walker import PatternWalker
 from nl_expr.logic import (
     TRUE,
     BinaryLogicOperator,
+    Implication,
     LogicOperator,
     NaryLogicOperator,
 )
+from nl_expr.logic.expression_processing import extract_conjuncts
 
 PROB = Symbol("PROB")
 # Adornment of the predicate of the probabilities of the conditions of a
@@ -126,30 +125,25 @@ class ProbabilityOfCount(ProbabilityNode):
             f"{self.result}"
 
 
-@dataclass(frozen=True)
-class ComparedCounts:
+class CountComparison(FunctionApplication):
     """
-    The builtin of the last conjunct of the query of ``PROB[COUNT(x; a) θ
-    COUNT(y; b) // c]``, ``Constant(ComparedCounts(θ))(x, y, z)``: each
-    argument is the last variable of the atom of the events of a count, and
-    ``z`` that of ``c``. The solvers of the probabilities read it, no rule
-    is evaluated with it.
+    ``θ(x, y)`` in the query of ``PROB[COUNT(x; a) θ COUNT(y; b) // c]``,
+    ``x`` and ``y`` being the last variables of the atoms of the two counted
+    events: it compares, in each world, the numbers of values of the two
+    events, not the values. An atom of the query whose last variable is
+    neither is what is known. The solvers of the probabilities read it.
     """
 
-    holds: Callable
 
-    def __call__(self, *values):
-        raise NotImplementedError(
-            "the comparison of two counts is only that of a probability"
-        )
-
-
-def is_count_comparison(formula):
-    return (
-        isinstance(formula, FunctionApplication)
-        and isinstance(formula.functor, Constant)
-        and isinstance(formula.functor.value, ComparedCounts)
-    )
+def count_comparison(query):
+    """The ``CountComparison`` of the body of the rule *query*, or None, as
+    for a query given as a bare formula."""
+    if not isinstance(query, Implication):
+        return None
+    return next((
+        f for f in extract_conjuncts(query.antecedent)
+        if isinstance(f, CountComparison)
+    ), None)
 
 
 class _HasExpectation(PatternWalker):

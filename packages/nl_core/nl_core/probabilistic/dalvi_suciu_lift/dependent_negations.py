@@ -4,6 +4,7 @@ from contextlib import suppress
 from itertools import chain
 
 from ... import relational_algebra_provenance as rap
+from ...datalog.expression_processing import flatten_query
 from ...datalog.range_restriction import binds_its_variables, bound_variables
 from nl_expr.config import config
 from nl_expr.exceptions import (
@@ -18,6 +19,7 @@ from nl_expr.expression_walker import (
 from nl_expr.expressions import Constant, FunctionApplication, Symbol
 from nl_expr.logic import (
     Conjunction,
+    FALSE,
     Disjunction,
     ExistentialPredicate,
     Implication,
@@ -41,10 +43,17 @@ from nl_expr.logic.transformations import (
     existential_variables_and_body,
     is_negation,
 )
+from ..count_comparison import (
+    comparison_events,
+    comparison_groups,
+    comparison_result,
+)
 from ..expression_processing import STRICT_COMPARISONS, is_comparison
 from ..probabilistic_ra_utils import (
     NonLiftable,
     extract_deterministic_symbols,
+    generate_probabilistic_symbol_table_for_query,
+    is_atom_a_deterministic_relation,
     is_atom_a_probabilistic_choice_relation,
 )
 from ..non_repeating_lift import select_comparisons
@@ -374,6 +383,79 @@ def counted_disjunction_plan(query, lift):
         rap.ThresholdProjection(plan, columns, len(xs)),
         symbol_table,
         Implication(query.consequent, planned.antecedent),
+    )
+
+
+def solve_independent_counts(query, cpl_program, succ_solver):
+    """
+    The probability of ``COUNT(x; a) θ COUNT(y; b)`` when all the events,
+    one for each value of ``x`` and of ``y``, are independent: ``x``
+    separates ``a`` and ``y`` separates ``b``, and no tuple is of both.
+    Each event is then lifted on its own, by ``succ_solver``, and the
+    distribution of the difference of the counts is the convolution of
+    those of the events. Raises ``UnsupportedSolverError`` otherwise, and
+    with a ``// c``.
+    """
+    events, signs = comparison_events(query)
+    if None in signs or not _events_are_independent(events, cpl_program):
+        raise NonLiftableException(
+            "The comparison of two counts is lifted only when the events "
+            "counted are independent, with nothing known"
+        )
+    rows = []
+    for event in events:
+        solution = succ_solver(
+            Implication(Symbol.fresh()(*event.args), event), cpl_program
+        )
+        column = solution.provenance_column.value
+        frame = solution.relation.value.as_pandas_dataframe()
+        # a tuple of probability 0 does not exist: it gives no group
+        rows.append([
+            (row, row[column])
+            for row in frame.to_dict("records") if row[column] > 0
+        ])
+    groups = [
+        (values, [
+            # the differences 0 and 1 of an event of the first count, -1
+            # and 0 of one of the second
+            (min(sign, 0), (1 - p, p) if sign > 0 else (p, 1 - p))
+            for probabilities, sign in zip(of_events, signs)
+            for p in probabilities
+        ])
+        for values, of_events in comparison_groups(query, events, rows)
+    ]
+    return comparison_result(query, groups, False)
+
+
+def _events_are_independent(events, cpl_program):
+    """Whether the rows of the atoms of *events*, the last argument of each
+    being the counted value, are independent events: those of one atom have
+    tuples of their own for each value, and no two atoms of a relation, one
+    of each event, can be the same tuple."""
+    tuples = []
+    for event in events:
+        formula = flatten_query(event, cpl_program)
+        if formula == FALSE:
+            tuples.append(())
+            continue
+        symbol_table = generate_probabilistic_symbol_table_for_query(
+            cpl_program, formula
+        )
+        if not _separates(event.args[-1], formula, symbol_table):
+            return False
+        tuples.append([
+            atom for atom in extract_logic_atoms(formula)
+            if isinstance(atom.functor, Symbol) and
+            not is_atom_a_deterministic_relation(atom, symbol_table)
+        ])
+    first, second = tuples
+    return all(
+        any(
+            isinstance(s, Constant) and isinstance(t, Constant)
+            and s.value != t.value
+            for s, t in zip(a.args, b.args)
+        )
+        for a in first for b in second if a.functor == b.functor
     )
 
 

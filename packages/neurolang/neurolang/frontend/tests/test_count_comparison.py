@@ -10,12 +10,13 @@ from math import comb
 
 import pytest
 
+from nl_core.probabilistic import dalvi_suciu_lift
 from nl_expr.exceptions import (
     ForbiddenExpressionError,
     NeuroLangException,
     UnsupportedSolverError,
 )
-from ...frontend import NeurolangDL, NeurolangPDL, probabilistic_frontend
+from ...frontend import NeurolangDL, NeurolangPDL
 
 OPERATORS = {
     ">=": operator.ge, ">": operator.gt, "==": operator.eq,
@@ -156,7 +157,15 @@ def expected(facts, events, comparison, known):
     _, _, first, second, groups = EVENTS[events]
     _, known_holds = KNOWN[known]
     joint, condition = defaultdict(float), defaultdict(float)
-    found_groups = groups(facts)
+    # a group is one where a counted tuple of the group can exist
+    found_groups = {
+        (g,)
+        for p, world in worlds(facts)
+        for (g,) in groups(facts)
+        if first(world, g) > 0 or (
+            events != "one_side_without_the_group" and second(world, g) > 0
+        )
+    }
     for p, world in worlds(facts):
         for (g,) in found_groups:
             if known_holds(world, g):
@@ -358,20 +367,10 @@ def test_only_the_groups_of_the_counts():
 COMPARISON = "PROB[COUNT(x; a(x)) > COUNT(y; b(y))] = p"
 
 
-def test_refused_without_a_solver(monkeypatch):
-    monkeypatch.setattr(probabilistic_frontend, "solve_count_comparison", None)
-    with pytest.raises(UnsupportedSolverError, match="two counts"):
-        all_half(a=[(0,)], b=[(0,)]).execute_datalog_program(
-            f"ans(p) :- {COMPARISON}"
-        )
-
-
 @pytest.mark.parametrize("head", ["ans(p)", "res(p)"])
 @pytest.mark.parametrize("event", [
     COMPARISON,
-    "PROB[COUNT(x; z(x)) > COUNT(y; z(y))] = p",
-    "PROB[COUNT(x; a(x)) > 0] = p",
-    "PROB[a(x)] = p",
+    "PROB[COUNT(x; z(x)) == COUNT(y; z(y))] = p",
 ])
 def test_refused_by_the_deterministic_engine(head, event):
     nl = NeurolangDL()
@@ -379,3 +378,102 @@ def test_refused_by_the_deterministic_engine(head, event):
     nl.add_tuple_set([(0,)], name="b")
     with pytest.raises(ForbiddenExpressionError, match="probabilistic"):
         nl.execute_datalog_program(f"{head} :- {event}")
+
+
+@pytest.mark.parametrize("comparison, answer", [
+    ("<", [("g2", 0.5)]),
+    ("!=", [("g1", 0.5), ("g2", 0.5), ("g3", 1.0)]),
+])
+@pytest.mark.parametrize("swapped", [False, True])
+def test_groups_of_a_deterministic_and_a_random_count(
+    comparison, answer, swapped
+):
+    """The tuples of one count do not restrict the groups of the other."""
+    nl = all_half(r=[("g1", 0), ("g2", 0)])
+    nl.add_tuple_set([("g1", 0), ("g3", 0)], name="d")
+    first, second = "COUNT(x; d(g, x))", "COUNT(y; r(g, y))"
+    if swapped:
+        first, second = second, first
+        comparison = comparison.replace("<", ">")
+    found = nl.execute_datalog_program(
+        f"ans(g, p) :- PROB[{first} {comparison} {second}] = p"
+    )
+    assert sorted(tuple(row) for row in found) == answer
+
+
+def lifted_only(**tuples):
+    nl = NeurolangPDL(
+        probabilistic_solvers=(dalvi_suciu_lift.solve_succ_query,),
+        probabilistic_marg_solvers=(dalvi_suciu_lift.solve_marg_query,),
+    )
+    for name, ts in tuples.items():
+        nl.add_probabilistic_facts_from_tuples(
+            [(0.5,) + t for t in ts], name=name
+        )
+    return nl
+
+
+@pytest.mark.parametrize("program, answer", [
+    ("COUNT(t; s('x', t)) > COUNT(t; s('y', t))", [0.5]),
+    # both empty
+    ("COUNT(t; s('z', t)) == COUNT(t; s('w', t))", [1.]),
+    ("COUNT(t; s('x', t)) > COUNT(u; r(u))", [0.5]),
+    ("COUNT(t; s('x', t), d(t)) > COUNT(u; r(u))", [0.25]),
+])
+def test_independent_counts_are_lifted(program, answer):
+    nl = lifted_only(
+        s=[("x", "t1"), ("x", "t2"), ("y", "t3")], r=[("u",)]
+    )
+    nl.add_tuple_set([("t1",)], name="d")
+    found = probabilities(nl, f"ans(p) :- PROB[{program}] = p")
+    assert found == pytest.approx(answer)
+
+
+@pytest.mark.parametrize("program", [
+    # a fact of sw is in both counts
+    "PROB[COUNT(x; a(x), sw(x)) > COUNT(y; b(y), sw(y))] = p",
+    # the facts of s are in both
+    "PROB[COUNT(x; s(x, t)) > COUNT(u; s(v, u))] = p",
+    # the counted variable does not separate its event
+    "PROB[COUNT(x; e(x, z), a(z)) > COUNT(y; b(y))] = p",
+    # what is known
+    "PROB[COUNT(x; a(x)) > COUNT(y; b(y)) // sw(0)] = p",
+])
+def test_the_lifted_solver_declines(program):
+    nl = lifted_only(
+        a=[(0,)], b=[(0,)], sw=[(0,)], s=[(0, 1)], e=[(0, 0), (1, 0)]
+    )
+    with pytest.raises(UnsupportedSolverError):
+        nl.execute_datalog_program(f"ans(p) :- {program}")
+
+
+def test_counts_of_two_probabilistic_choices():
+    nl = NeurolangPDL()
+    for name in ("pick", "other"):
+        nl.add_probabilistic_choice_from_tuples(
+            [(0.5, "a"), (0.5, "b")], name=name
+        )
+    found = probabilities(nl, (
+        "ans(p) :- PROB[COUNT(x; pick(x)) == COUNT(y; other(y))] = p"
+    ))
+    assert found == pytest.approx([1.])
+
+
+def test_show_ra_says_it_has_no_plan():
+    nl = all_half(a=[(0,)], b=[(0,)])
+    with pytest.raises(NeuroLangException, match="no plan"):
+        nl.execute_datalog_program(f"ans(p) :- {COMPARISON}", show_ra=True)
+
+
+@pytest.mark.parametrize("program", [
+    "COUNT(x; r(g, x)) <= COUNT(y; never(g, y))",
+    # shared facts, by model counting
+    "COUNT(x; r(g, x)) <= COUNT(y; never(g, y), r(g, y))",
+])
+def test_a_tuple_of_probability_zero_gives_no_group(program):
+    nl = engine({
+        "r": {("g1", 0): 0.5},
+        "never": {("g1", 0): 0.0, ("g2", 0): 0.0},
+    })
+    found = nl.execute_datalog_program(f"ans(g, p) :- PROB[{program}] = p")
+    assert [g for g, _ in found] == ["g1"]
