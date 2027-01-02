@@ -9,6 +9,7 @@ from nl_expr.expression_walker import (
     ExpressionWalker,
     ReplaceExpressionWalker,
     add_match,
+    expression_iterator,
 )
 from nl_expr.expressions import Constant, FunctionApplication, Symbol
 from nl_expr.logic import Conjunction, Disjunction, Negation
@@ -25,6 +26,7 @@ from ..probabilistic_ra_utils import (
     ProbabilisticFactSet,
     is_atom_a_deterministic_relation,
 )
+from ..transforms import add_existentials_except
 
 from .choices import _tuples_of
 
@@ -80,9 +82,11 @@ def _at_least_copies(formula):
 def _copies_by_quantified_variable(atoms, variables, xs):
     """The copies of `atoms` by `x` of `xs`, each the `x`, the other
     `variables` connected to it by the atoms and the atoms, sorted by
-    `x`; and the atoms without `variables`; or None if the atoms are not
-    one copy for each `x`, the same up to the renaming of `x` and its
-    variables (compared by the permutations of the at most
+    `x`; and the conditions on none of them, the atoms without
+    `variables` and the `_conditions` of the others; or None if there is
+    not one copy for each `x`, the same up to the renaming of `x` and its
+    variables (those that occur once being told apart by their place, and
+    the others compared by the permutations of the at most
     ``[PROBABILISTIC_SOLVER] max_copy_variables`` of them)."""
     root = {v: v for v in variables}
 
@@ -112,25 +116,63 @@ def _copies_by_quantified_variable(atoms, variables, xs):
         if not (ys.isdisjoint(xs) and groups.get(find(x))):
             return None, None
         copies.append((x, ys, tuple(groups.pop(find(x)))))
-    if groups:
+    if not all(_is_renaming(copy, copies[0]) for copy in copies[1:]):
         return None, None
-    x0, ys0, atoms0 = copies[0]
-    ys0 = sorted(ys0, key=lambda v: v.name)
-    if len(ys0) > config.getint(
+    return copies, tuple(outside) + _conditions(groups, variables, find)
+
+
+def _conditions(groups, variables, find):
+    """The conjunctions of `groups`, connected by `variables` of none of
+    the copies, as closed existentials, one of those which are the same up
+    to the renaming of their variables: `∃y φ(y) ∧ ∃z φ(z) ≡ ∃y φ(y)`."""
+    kept = []
+    for root, atoms in groups.items():
+        condition = (None, {v for v in variables if find(v) == root}, atoms)
+        if not any(_is_renaming(condition, other) for other in kept):
+            kept.append(condition)
+    conditions = (Conjunction(tuple(atoms)) for _, _, atoms in kept)
+    return tuple(
+        add_existentials_except(c, extract_logic_free_variables(c) - variables)
+        for c in conditions
+    )
+
+
+def _is_renaming(copy, other):
+    """Whether the atoms of `copy`, `(x, Y, atoms)`, are those of `other`
+    up to the renaming of `x` and `Y`."""
+    place = Symbol.fresh()
+    x, ys, atoms = _name_by_place(copy, place)
+    x_other, ys_other, atoms_other = _name_by_place(other, place)
+    ys = sorted(ys, key=lambda v: v.name)
+    ys_other = sorted(ys_other, key=lambda v: v.name)
+    if len(ys_other) != len(ys) or len(ys) > config.getint(
         "PROBABILISTIC_SOLVER", "max_copy_variables"
-    ) or not all(
-        len(ys) == len(ys0) and any(
-            Counter(
-                ReplaceExpressionWalker(
-                    {x: x0, **dict(zip(sorted(ys, key=lambda v: v.name), p))}
-                ).walk(f) for f in fs
-            ) == Counter(atoms0)
-            for p in permutations(ys0)
-        )
-        for x, ys, fs in copies[1:]
     ):
-        return None, None
-    return copies, tuple(outside)
+        return False
+    renamed_x = {} if x is None else {x: x_other}
+    return any(
+        Counter(
+            ReplaceExpressionWalker(
+                {**renamed_x, **dict(zip(ys, p))}
+            ).walk(f) for f in atoms
+        ) == Counter(atoms_other)
+        for p in permutations(ys_other)
+    )
+
+
+def _name_by_place(copy, place):
+    """The `copy` `(x, Y, atoms)` with each variable of `Y` that occurs
+    once replaced by `place`, and removed from `Y`: two copies are the
+    same up to the renaming of such variables when they are then equal."""
+    x, ys, atoms = copy
+    occurrences = Counter(
+        expression for atom in atoms
+        for _, expression in expression_iterator(atom)
+        if expression in ys
+    )
+    once = {y: place for y, times in occurrences.items() if times == 1}
+    walker = ReplaceExpressionWalker(once)
+    return x, ys - set(once), tuple(walker.walk(atom) for atom in atoms)
 
 
 def _comparisons_have_an_order(comparisons):

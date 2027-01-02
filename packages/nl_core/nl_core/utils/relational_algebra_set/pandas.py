@@ -269,11 +269,10 @@ class RelationalAlgebraFrozenSet(abc.RelationalAlgebraFrozenSet):
 
     @staticmethod
     def _drop_duplicates(container):
-        if (
-            container is None or len(container) == 0
-            or len(container.columns) == 0
-        ):
+        if container is None or len(container) == 0:
             return container
+        if len(container.columns) == 0:
+            return container.iloc[:1]
         container = container.drop_duplicates()
         return container
 
@@ -1685,6 +1684,7 @@ class RelationalAlgebraSet(
 ):
     def add(self, value):
         value = self._normalise_element(value)
+        self._might_have_duplicates = True
         if self.is_empty():
             self._container = pd.DataFrame([value])
         else:

@@ -11,13 +11,15 @@ an atom or in a head is first named by a variable: ``t((y, 'b'))`` is
 ``t(w), w == (y, 'b')``. So is any expression in an atom of a relation:
 ``n(x, x + 1)`` is ``n(x, w), w == x + 1``.
 """
-from collections.abc import Hashable, Set
+from collections.abc import Hashable
 from functools import wraps
 from operator import contains, eq, floordiv
 from typing import Any
 
+from nl_core.datalog.aggregation import is_builtin_aggregation_functor
 from nl_core.datalog.constraints_representation import RightImplication
-from nl_core.datalog.expressions import is_literal
+from nl_core.datalog.expression_processing import is_value, session_values
+from nl_core.datalog.expressions import AggregationApplication, is_literal
 from nl_core.datalog.range_restriction import bound_variables
 from nl_expr.exceptions import (
     ForbiddenExpressionError,
@@ -30,13 +32,19 @@ from nl_expr.expression_walker import (
     add_match,
     expression_iterator,
 )
-from nl_expr.expressions import Constant, FunctionApplication, Symbol
+from nl_expr.expressions import (
+    Constant,
+    FunctionApplication,
+    Keyword,
+    Symbol,
+)
 from nl_expr.logic import (
     Conjunction,
     Disjunction,
     ExistentialPredicate,
     Implication,
     Negation,
+    Union,
 )
 from nl_expr.logic.expression_processing import (
     ExtractRelationalAtoms,
@@ -120,20 +128,24 @@ def is_sugared(formula):
     )
 
 
-def is_value(value):
-    """Whether *value*, of a symbol, is a constant other than a relation."""
-    return isinstance(value, Constant) and not isinstance(value.value, Set)
+def aggregates_in_tuples(head, symbol_table):
+    """The aggregates of the engine in the tuples of *head*, not a function
+    of the session with the name of one."""
+    return isinstance(head, FunctionApplication) and [
+        e for arg in head.args if is_literal(arg)
+        for _, e in expression_iterator(arg)
+        if is_builtin_aggregation_functor(getattr(e, "functor", None))
+        and isinstance(symbol_table.get(e.functor), Keyword)
+    ]
 
 
-def session_values(expression, symbol_table):
-    """The values of the free symbols of *expression* that are neither a
-    relation nor a function: they are not variables."""
-    values = {}
-    for symbol in extract_logic_free_variables(expression):
-        value = symbol_table.get(symbol)
-        if is_value(value) and not callable(value.value):
-            values[symbol] = value
-    return values
+def computed_terms(head, symbol_table):
+    """The terms that *head* computes, as ``count(y)``: the first argument
+    of one is a variable, but for that of a ``PROB(y)``."""
+    return [
+        arg for arg in head.args if isinstance(arg, FunctionApplication)
+        and isinstance(arg.functor, Symbol)  # not an operation, a tuple
+    ] + aggregates_in_tuples(head, symbol_table)
 
 
 def with_session_values(rule, symbol_table):
@@ -146,10 +158,7 @@ def with_session_values(rule, symbol_table):
     values = session_values(
         Conjunction((head, rule.antecedent)), symbol_table
     )
-    terms = [
-        arg for arg in head.args if isinstance(arg, FunctionApplication)
-        and isinstance(arg.functor, Symbol)  # not an operation, a tuple
-    ]
+    terms = computed_terms(head, symbol_table)
     if terms:
         variables = named.union(*(term.args[:1] for term in terms))
         values = {c: v for c, v in values.items() if c not in variables}
@@ -190,11 +199,13 @@ class DesugarTuples(ExpressionWalker):
 
     @add_match(Implication, lambda rule: holds_literals(rule.consequent))
     def literal_in_head(self, rule):
+        if aggregates_in_tuples(rule.consequent, self.symbol_table):
+            return rule  # it is two rules, which the program adds
         names = {}
         head = NameLiterals(names).walk(rule.consequent)
-        return self.walk(rule.apply(
-            head, Conjunction((rule.antecedent, *equalities(names)))
-        ))
+        return self.walk(rule.apply(head, Conjunction((
+            *extract_conjuncts(rule.antecedent), *equalities(names)
+        ))))
 
     @add_match(Implication)
     def literal_in_rule(self, rule):
@@ -281,6 +292,15 @@ class NameExpressions(NameLiterals):
         return self.names.setdefault(expression, Symbol.fresh())
 
 
+def is_computed(term, body):
+    """Whether *term* is an expression of a variable of *body*."""
+    return isinstance(term, FunctionApplication) and not (
+        extract_logic_free_variables(term).isdisjoint(
+            extract_logic_free_variables(body)
+        )
+    )
+
+
 def equalities(names):
     """The equality of each variable with the expression it names."""
     return tuple(EQ(name, value) for value, name in names.items())
@@ -336,6 +356,32 @@ def taken_apart(formula):
     return formulas
 
 
+def aggregate_apart(rule, aggregates):
+    """P((f(x), sum(y))) ← φ ≡
+    P((u, v)) ← F(u, v), F(u, sum(y)) ← φ, u == f(x)."""
+    head = rule.consequent
+    names = {e: Symbol.fresh() for e in (*aggregates, *(
+        arg for arg in head.args
+        if isinstance(arg, FunctionApplication) and not is_literal(arg)
+    ))}
+    head = ReplaceExpressionWalker(names).walk(head)
+    groups = {
+        e: Symbol.fresh() for _, e in expression_iterator(head)
+        if isinstance(e, FunctionApplication) and not is_literal(e)
+        and e._symbols.isdisjoint(names.values())
+    }
+    head = ReplaceExpressionWalker(groups).walk(head)
+    results = Symbol.fresh()(*extract_logic_free_variables(head))
+    terms = {name: e for e, name in names.items()}
+    return Union((
+        rule.apply(
+            results.functor(*(terms.get(v, v) for v in results.args)),
+            Conjunction((rule.antecedent, *equalities(groups))),
+        ),
+        rule.apply(head, results),
+    ))
+
+
 class DesugarTuplesMixin(PatternWalker):
     """`DesugarTuples` on the rules added to a program."""
 
@@ -344,7 +390,42 @@ class DesugarTuplesMixin(PatternWalker):
         lambda rule: holds_literals(rule) or is_sugared(rule.antecedent),
     )
     def desugar_tuples(self, rule):
-        return self.walk(DesugarTuples(self.symbol_table).walk(rule))
+        aggregates = aggregates_in_tuples(rule.consequent, self.symbol_table)
+        return self.walk(
+            aggregate_apart(rule, aggregates) if aggregates
+            else DesugarTuples(self.symbol_table).walk(rule)
+        )
+
+    @add_match(
+        Implication(FunctionApplication, ...),
+        lambda rule: any(
+            is_computed(term, rule.antecedent)
+            for arg in rule.consequent.args
+            if isinstance(arg, AggregationApplication)
+            for term in arg.args
+        ) and not any(  # an aggregate inside it would read one value
+            is_builtin_aggregation_functor(getattr(e, "functor", None))
+            for arg in rule.consequent.args
+            for _, e in expression_iterator(getattr(arg, "args", ()))
+        ),
+    )
+    def name_aggregated_expression(self, rule):
+        """P(x, sum(f(y))) ← φ ≡ P(x, sum(v)) ← φ, v == f(y)."""
+        names = {}
+        name = NameExpressions(names)
+        head = rule.consequent
+        return self.walk(rule.apply(
+            head.functor(*(
+                AggregationApplication(arg.functor, tuple(
+                    name.walk(term) if is_computed(term, rule.antecedent)
+                    else term for term in arg.args
+                )) if isinstance(arg, AggregationApplication) else arg
+                for arg in head.args
+            )),
+            Conjunction((
+                *extract_conjuncts(rule.antecedent), *equalities(names)
+            )),
+        ))
 
     @add_match(RightImplication, is_sugared)
     def refuse_tuples_in_constraint(self, constraint):

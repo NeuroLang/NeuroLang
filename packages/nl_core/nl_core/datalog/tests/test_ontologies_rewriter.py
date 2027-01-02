@@ -883,6 +883,43 @@ def test_a_rewriting_that_does_not_end_is_cut():
     )
 
 
+@pytest.mark.parametrize("negated", [
+    lambda a, b, c: a,
+    lambda a, b, c: Conjunction((a, c)),
+    lambda a, b, c: Conjunction((b, a)),
+])
+def test_the_atoms_repeated_within_a_negation_are_removed(negated):
+    """``a(x) ∧ c(x) → b(x)`` gives ``a(x)`` beside ``¬a(x)``: the step on
+    it with ``b(x) → a(x)`` is made in the negation too, and ended only
+    without the repeated atoms there."""
+    a, b, c, r, ans = S_("a"), S_("b"), S_("c"), S_("r"), S_("ans")
+    x, y = S_("x"), S_("y")
+    negation = Negation(negated(a(x), b(x), c(x)))
+    query = I_(ans(y), Conjunction((b(x), r(x, y), negation)))
+    constraints = _categorize_constraints([
+        RI_(Conjunction((a(x), c(x))), b(x)), RI_(b(x), a(x))
+    ])
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setitem(config["ONTOLOGIES"], "max_rewritings", "20")
+        rewriter = OntologyRewriter(Union((query,)), constraints)
+        rewriter.Xrewrite()
+    assert rewriter.cut_warning is None
+
+
+def test_a_recursive_constraint_does_not_rewrite_one_atom_of_several():
+    """Its rewritings do not end, and ``r(x, x)`` cannot be rewritten."""
+    r, t, ans = S_("r"), S_("t"), S_("ans")
+    x, y, z, v = S_("x"), S_("y"), S_("z"), S_("v")
+    query = I_(ans(x), Conjunction((r(x, x), r(y, 1))))
+    constraints = _categorize_constraints([
+        RI_(Conjunction((r(y, x), t(z, x))), r(v, z))
+    ])
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setitem(config["ONTOLOGIES"], "max_rewritings", "20")
+        rewritings = OntologyRewriter(Union((query,)), constraints).Xrewrite()
+    assert rewritings == {query}
+
+
 def test_a_repeated_atom_is_rewritten_by_an_existential_constraint():
     """``C1 ⊑ ∃r.C2`` rewrites ``r(x, y) ∧ r(x, y)``, the same query as
     ``r(x, y)``: a repeated atom does not make ``y`` shared."""
@@ -897,6 +934,27 @@ def test_a_repeated_atom_is_rewritten_by_an_existential_constraint():
         {atom.functor for atom in extract_logic_atoms(q.antecedent)} == {C1}
         for q in rewritings
     )
+
+
+@pytest.mark.parametrize("pruned", [False, True])
+@pytest.mark.parametrize(
+    "unnamed, expected", [(("z", "z"), [["d"], ["t"]]), (("z", "w"), [["t"]])]
+)
+def test_rewriting_of_a_repeated_existential(unnamed, expected, pruned):
+    """``d(x) → ∃z t(x, z, z)`` rewrites ``t(x, y, y)``, as ``y`` stands
+    for the one unnamed value; ``d(x) → ∃z,w t(x, z, w)`` does not."""
+    d, t, q = S_("d"), S_("t"), S_("q")
+    x, y = S_("x"), S_("y")
+    constraints = _categorize_constraints([RI_(d(x), t(x, *map(S_, unnamed)))])
+    query = Union((I_(q(x), Conjunction((t(x, y, y),))),))
+    options = {}
+    if pruned:
+        options = dict(chased=True, holds=frozenset({d}))
+        constraints = constraints_that_can_hold(constraints, {d})
+    rewritings = OntologyRewriter(query, constraints, **options).Xrewrite()
+    assert sorted(sorted(
+        a.functor.name for a in extract_logic_atoms(r.antecedent)
+    ) for r in rewritings) == expected
 
 
 def test_a_repeated_atom_a_rewriting_step_creates_is_rewritten():

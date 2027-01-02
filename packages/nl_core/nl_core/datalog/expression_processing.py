@@ -8,6 +8,7 @@ import collections
 import functools
 import operator
 import typing
+from collections.abc import Set
 from typing import Iterable
 
 import numpy as np
@@ -54,6 +55,7 @@ from nl_expr.logic.transformations import (
     GuaranteeConjunction,
     LogicExpressionWalker,
     RemoveTrivialOperations,
+    ReplaceFreeSymbolWalker,
     SimplifyTruthValuesMixin,
 )
 from nl_expr.logic.unification import most_general_unifier
@@ -606,14 +608,14 @@ def dependency_matrix(datalog, rules=None, instance=None):
         ix_head = idb_symbols.index(head_functor)
         for predicate in extract_logic_atoms(rule.antecedent):
             functor = predicate.functor
-            if (
+            if functor in idb_symbols:
+                ix_functor = idb_symbols.index(functor)
+                dependency_matrix[ix_head, ix_functor] += 1
+            elif (
                 functor in edb or functor in constraint_symbols
                 or functor in existential_symbols
             ):
                 continue
-            elif functor in idb_symbols:
-                ix_functor = idb_symbols.index(functor)
-                dependency_matrix[ix_head, ix_functor] += 1
             elif (
                 isinstance(functor, Symbol)
                 and functor not in previous_symbols
@@ -1027,6 +1029,13 @@ class FlattenQueryInNonRecursiveUCQ(PatternWalker):
         if pred_symb not in self.idb:
             return self._ground_fact_truth_value(qpred)
         ucq = self.idb[pred_symb]
+        if any(map(is_aggregation_rule, ucq.formulas)):
+            raise UnsupportedProgramError(
+                "The probability of the value of an aggregate over a "
+                "probabilistic relation is not computed: ask for that of "
+                "a count, PROB[COUNT(x; a(x)) == 1] = p, or for a mean, "
+                "EXPECT[x; a(x)] = e"
+            )
         cqs = []
         for cq in ucq.formulas:
             cq = self._rule_normaliser.walk(cq)
@@ -1163,6 +1172,46 @@ def is_aggregation_predicate(predicate):
     return any(
         isinstance(arg, AggregationApplication) for arg in predicate.args
     )
+
+
+def is_value(value):
+    """Whether *value*, of a symbol, is a constant other than a relation."""
+    return isinstance(value, Constant) and not isinstance(value.value, Set)
+
+
+def session_values(expression, symbol_table):
+    """The values of the free symbols of *expression* that are neither a
+    relation nor a function: they are not variables."""
+    values = {
+        symbol: value for symbol in expression._symbols
+        if is_value(value := symbol_table.get(symbol))
+        and not callable(value.value)
+    }
+    free = extract_logic_free_variables(expression) if values else ()
+    return {symbol: values[symbol] for symbol in free if symbol in values}
+
+
+def with_values_in_head(rule, symbol_table):
+    """*rule*, whose head computes a term, with the values of the session's
+    constants: P(c, count(y)) ← φ(c, y) ≡ P(1, count(y)) ← φ(1, y). The
+    name that is aggregated, the ``y`` of ``count(y)``, is a variable, and
+    renamed beside parameters, which are values: pct(y, c) ≡ pct(z, 1)."""
+    head = rule.consequent
+    aggregates = [
+        arg for arg in head.args if isinstance(arg, AggregationApplication)
+    ]
+    aggregated = {name for arg in aggregates for name in arg.args[:1]}
+    return ReplaceFreeSymbolWalker({
+        **{
+            name: Symbol.fresh() for arg in aggregates if len(arg.args) > 1
+            for name in extract_logic_free_variables(arg)
+        },
+        **{
+            name: value for name, value in session_values(
+                Conjunction((head, rule.antecedent)), symbol_table
+            ).items() if name not in aggregated
+        },
+    }).walk(rule)
 
 
 def is_equality_to_unify(functor):
@@ -1417,9 +1466,9 @@ class UnifyExistentialVariableEqualitiesMixin(PatternWalker):
         equality, variable, term = _existential_variable_equality(existential)
         replacer = ReplaceVariables({variable: term})
         body = Conjunction(tuple(
-            replacer.walk(formula) for formula in body.formulas
+            replacer.walk(formula) for formula in elp.extract_conjuncts(body)
             if formula is not equality
-        ))
+        ) or (TRUE,))
         for head in reversed(variables):
             if head != variable:
                 body = ExistentialPredicate(head, body)
@@ -1435,10 +1484,8 @@ def _existential_variable_equality(existential):
     while isinstance(body, ExistentialPredicate):
         variables.add(body.head)
         body = body.body
-    if not isinstance(body, Conjunction) or len(body.formulas) < 2:
-        return None
     bound = set(ExtractBoundVariables().walk(body))
-    for formula in body.formulas:
+    for formula in elp.extract_conjuncts(body):
         if not is_var_equality_to_var_or_const(formula):
             continue
         for variable, term in (formula.args, formula.args[::-1]):

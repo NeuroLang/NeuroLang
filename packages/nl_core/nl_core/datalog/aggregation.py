@@ -11,8 +11,11 @@ in the set ``Q``.
 """
 import operator
 import typing
+from functools import wraps
+from types import FunctionType
 
 import numpy
+from typing_inspect import is_callable_type, is_union_type
 
 from nl_expr.exceptions import (
     ForbiddenExpressionError,
@@ -26,6 +29,7 @@ from nl_expr.expression_walker import (
     PatternWalker,
     ReplaceSymbolsByConstants,
     add_match,
+    expression_iterator,
 )
 from nl_expr.expressions import (
     Constant,
@@ -34,7 +38,15 @@ from nl_expr.expressions import (
     Keyword,
     Symbol,
 )
-from nl_expr.type_system import get_generic_type
+from nl_expr.logic import Conjunction
+from nl_expr.logic.expression_processing import extract_conjuncts
+from nl_expr.type_system import (
+    Unknown,
+    get_args,
+    get_generic_type,
+    get_origin,
+    is_parameterized,
+)
 from ..relational_algebra import (
     FunctionApplicationListMember, GroupByAggregation,
     str2columnstr_constant,
@@ -49,8 +61,10 @@ from . import (
 )
 from .basic_representation import UnionOfConjunctiveQueries
 from .expression_processing import (
+    EQ,
     extract_logic_atoms,
     is_aggregation_rule,
+    with_values_in_head,
 )
 from .expressions import AggregationApplication, TranslateToLogic
 from .range_restriction import (
@@ -68,6 +82,7 @@ AGG_SUM = Symbol("sum")
 AGG_STD = Symbol("std")
 AGG_MIN = Symbol("min")
 AGG_AVG = Symbol("avg")
+AGG_PERCENTILE = Symbol("percentile")
 
 
 def aggregated_column(position):
@@ -79,8 +94,32 @@ def aggregated_column(position):
 
 def is_builtin_aggregation_functor(functor):
     return functor in (
-        AGG_MAX, AGG_MIN, AGG_MEAN, AGG_AVG, AGG_COUNT, AGG_SUM, AGG_STD
+        AGG_MAX, AGG_MIN, AGG_MEAN, AGG_AVG, AGG_COUNT, AGG_SUM, AGG_STD,
+        AGG_PERCENTILE
     )
+
+
+def reads_repeated_values(rule):
+    """Whether an aggregation of *rule* depends on how often a value is
+    repeated, as ``sum`` does and ``max`` does not."""
+    return any(
+        isinstance(arg, AggregationApplication)
+        and arg.functor not in (AGG_MAX, AGG_MIN, AGG_COUNT)
+        for arg in rule.consequent.args
+    )
+
+
+def percentile(values: typing.Iterable, q: float) -> float:
+    """
+    Return the ``q``-th percentile of ``values``, ignoring NaNs.
+
+    ``q`` is in ``[0, 100]`` and the percentile is linearly
+    interpolated, as in :func:`numpy.nanpercentile`.  The rows in the
+    top ``p``% of a column ``v`` are those with
+    ``v >= percentile(v, 100 - p)``; with ties or interpolation, they
+    can be slightly more than ``p``%.
+    """
+    return float(numpy.nanpercentile(numpy.asarray(values, dtype=float), q))
 
 
 class BuiltinAggregationMixin:
@@ -94,22 +133,7 @@ class BuiltinAggregationMixin:
     constant_std = Keyword("std", numpy.std)
 
     constant_count = Keyword("count", count_distinct)
-
-    def function_percentile(
-        self, values: typing.Iterable, q: float
-    ) -> float:
-        """
-        Return the ``q``-th percentile of ``values``, ignoring NaNs.
-
-        ``q`` is in ``[0, 100]`` and the percentile is linearly
-        interpolated, as in :func:`numpy.nanpercentile`.  The rows in the
-        top ``p``% of a column ``v`` are those with
-        ``v >= percentile(v, 100 - p)``; with ties or interpolation, they
-        can be slightly more than ``p``%.
-        """
-        return float(
-            numpy.nanpercentile(numpy.asarray(values, dtype=float), q)
-        )
+    constant_percentile = Keyword("percentile", percentile)
 
 
 # The operators of arithmetic, which compute a value of each row, not of
@@ -121,7 +145,60 @@ ARITHMETIC_OPERATORS = {
 }
 
 
+def parameter_types(functor, symbol_table):
+    """The types of the parameters of the function *functor*, none if they
+    are not known."""
+    type_ = symbol_table.get(functor, functor).type
+    if not (is_callable_type(type_) and is_parameterized(type_)):
+        return ()
+    parameters, _ = get_args(type_)
+    return () if parameters is ... else parameters
+
+
+def is_single_value(type_):
+    """Whether *type_*, of a parameter, is that of one value: neither
+    ``Unknown`` nor a column, as ``Iterable`` or a union with it."""
+    if is_union_type(type_):
+        return all(map(is_single_value, get_args(type_)))
+    type_ = get_origin(type_) or type_
+    if type_ is Unknown or not isinstance(type_, type):
+        return type_ is typing.Any
+    return issubclass(type_, (str, tuple)) or not issubclass(
+        type_, typing.Iterable
+    )
+
+
+def computes_a_value(functor, symbol_table):
+    """Whether *functor* is a function of single values and no aggregate, by
+    the annotations of its parameters."""
+    parameters = parameter_types(functor, symbol_table)
+    return bool(parameters) and all(map(is_single_value, parameters))
+
+
+def function_name(functor):
+    """The name of the function *functor*, a symbol or a constant."""
+    return getattr(functor, "name", None) or functor.value.__name__
+
+
+def aggregations_of_nothing(rule):
+    """The built-in aggregations of *rule* that have no argument."""
+    return [
+        application for _, application in expression_iterator(rule)
+        if isinstance(application, FunctionApplication)
+        and is_builtin_aggregation_functor(application.functor)
+        and not application.args
+    ]
+
+
 class TranslateToLogicWithAggregation(TranslateToLogic):
+    @add_match(Implication, aggregations_of_nothing)
+    def refuse_aggregation_of_nothing(self, rule):
+        name = aggregations_of_nothing(rule)[0].functor.name
+        raise ForbiddenExpressionError(
+            f"{name}() has no argument: name the variable of the "
+            f"body it aggregates, as {name}(x)"
+        )
+
     @add_match(
         Implication(FunctionApplication(Symbol, ...), Expression),
         lambda rule: any(
@@ -131,7 +208,7 @@ class TranslateToLogicWithAggregation(TranslateToLogic):
         )
     )
     def transform_function_application_consequent_to_aggregation(self, rule):
-        consequent_arguments = tuple()
+        consequent_arguments, values = tuple(), ()
         for arg in rule.consequent.args:
             if (
                 isinstance(arg, FunctionApplication)
@@ -148,23 +225,65 @@ class TranslateToLogicWithAggregation(TranslateToLogic):
                         "aggregation: compute its value in the body, as "
                         "ans(x, v) :- r(x, n), (v == n / 2)"
                     )
-                arg = AggregationApplication(*arg.unapply())
+                if computes_a_value(arg.functor, self.symbol_table):
+                    # P(f(x)) ← φ(x) ≡ P(v) ← φ(x), v == f(x)
+                    value = Symbol.fresh()
+                    values += (EQ(value, arg),)
+                    arg = value
+                else:
+                    arg = AggregationApplication(*arg.unapply())
             consequent_arguments += (arg,)
 
         return self.walk(
             Implication(
                 rule.consequent.functor(*consequent_arguments),
-                rule.antecedent
+                Conjunction(extract_conjuncts(rule.antecedent) + values)
+                if values else rule.antecedent
             )
         )
 
 
+def one_value_by_group(function, name):
+    """*function*, an aggregate with *name*, refusing the column that a
+    function of single values gives for the one of a group."""
+    @wraps(function)
+    def aggregate(*columns):
+        result = function(*columns)
+        if hasattr(result, "__array__") and numpy.size(result) > 1:
+            raise ForbiddenExpressionError(
+                f"{name} is applied to the values of a group, as its "
+                "parameters are not annotated, and gives several: for the "
+                f"value of each row, apply it in the body, (v == {name}(x)), "
+                "or annotate its parameters, as x: int, or x: Iterable if "
+                "the array is the value of the group"
+            )
+        return result
+
+    return aggregate
+
+
 class DatalogWithAggregationMixin(PatternWalker):
+    # in the body of a rule: the aggregates of its head are not walked
+    @add_match(
+        FunctionApplication(Keyword, ...),
+        lambda application: is_builtin_aggregation_functor(
+            Symbol(application.functor.word)
+        )
+    )
+    def refuse_aggregation_in_a_body(self, application):
+        raise ForbiddenExpressionError(
+            f"{application.functor.word} is an aggregate, computed from the "
+            "values of a group: a rule applies it in its head, or in its "
+            "body with AGGREGATE, as "
+            "AGGREGATE[g](r(g, x) @ count(x)) = n, (n > 2)"
+        )
+
     @add_match(
         Implication(FunctionApplication(Symbol, ...), Expression),
         is_aggregation_rule
     )
     def statement_intensional_aggregation(self, expression):
+        expression = with_values_in_head(expression, self.symbol_table)
         consequent = expression.consequent
         # the session symbols holding constants, as in statement_intensional
         antecedent = self.resolve_session_symbols(
@@ -196,15 +315,15 @@ class DatalogWithAggregationMixin(PatternWalker):
         seen_aggregations = 0
         for arg in consequent.args:
             if isinstance(arg, AggregationApplication):
-                if not arg.args and is_builtin_aggregation_functor(
-                    arg.functor
-                ):
-                    name = arg.functor.name
-                    raise ForbiddenExpressionError(
-                        f"{name}() has no argument: name the variable of the "
-                        f"body it aggregates, as {name}(x)"
-                    )
                 seen_aggregations += 1
+                if computes_a_value(arg.functor, self.symbol_table):
+                    name = function_name(arg.functor)
+                    raise ForbiddenExpressionError(
+                        f"{name} computes a value of single values, by its "
+                        "annotations, and not one of a group: it cannot be "
+                        "in AGGREGATE. Apply it in the body, as in "
+                        f"(v == {name}(x))"
+                    )
                 aggregation_functor_symbols |= arg.functor._symbols
             elif not isinstance(arg, (Constant, Symbol)):
                 raise NeuroLangException(
@@ -382,4 +501,10 @@ class ChaseAggregationMixin:
                 and "return" in fun_.__annotations__
             ):
                 fun.__annotations__["return"] = fun_.__annotations__["return"]
+        # not one of pandas, which it computes for all the groups at once, nor
+        # one annotated with a column, whose value can be an array
+        if isinstance(fun, FunctionType) and Unknown in parameter_types(
+            arg.functor, self.datalog_program.symbol_table
+        ):
+            fun = one_value_by_group(fun, function_name(arg.functor))
         return aggregation_args, fun

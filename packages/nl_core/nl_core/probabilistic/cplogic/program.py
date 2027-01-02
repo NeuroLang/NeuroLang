@@ -14,7 +14,7 @@ from nl_expr.exceptions import (
 )
 from nl_expr.expression_pattern_matching import add_match
 from nl_expr.expression_walker import ExpressionWalker, PatternWalker
-from nl_expr.expressions import Constant, Symbol
+from nl_expr.expressions import Constant, Symbol, Unknown
 from nl_expr.logic import TRUE, Conjunction, Implication, Union
 from nl_expr.type_system import is_leq_informative
 from ..exceptions import (
@@ -83,8 +83,10 @@ class CPLogicMixin(PatternWalker):
         return {
             pred_symb: union.formulas[0]
             for pred_symb, union in self.intensional_database().items()
-            if not isinstance(union, Constant) and len(union.formulas) == 1
+            if not isinstance(union, Constant)
             and is_within_language_prob_query(union.formulas[0])
+            # the others are the constraints read from an ontology
+            and not any(isinstance(f, Implication) for f in union.formulas[1:])
         }
 
     def probabilistic_facts(self):
@@ -104,6 +106,17 @@ class CPLogicMixin(PatternWalker):
     def _get_pred_symbs(self, set_symb):
         constant = self.symbol_table.get(set_symb)
         return set() if constant is None else constant.value
+
+    def forget_removed_predicates(self):
+        """Take the predicates that are no longer in the symbol table out of
+        those of probabilistic facts and choices."""
+        for names in (
+            self.pfact_pred_symb_set_symb, self.pchoice_pred_symb_set_symb
+        ):
+            known = self._get_pred_symbs(names)
+            kept = {symbol for symbol in known if symbol in self.symbol_table}
+            if kept != known:
+                self.symbol_table[names] = Constant[typing.AbstractSet](kept)
 
     def not_relations(self):
         return (
@@ -137,8 +150,20 @@ class CPLogicMixin(PatternWalker):
 
         """
         type_, iterable = self.infer_iterable_type(iterable)
-        if not hasattr(iterable, '__len__') or len(iterable) > 0:
-            self._check_iterable_prob_type(type_)
+        if self._has_no_tuples(iterable, type_):
+            # a relation without rows, no longer one with probabilities
+            for names in (
+                self.pfact_pred_symb_set_symb, self.pchoice_pred_symb_set_symb
+            ):
+                if symbol in self._get_pred_symbs(names):
+                    self.symbol_table[names] = Constant[typing.AbstractSet](
+                        self._get_pred_symbs(names) - {symbol}
+                    )
+            rows = self.new_set(iterable)
+            return self.add_extensional_predicate_from_tuples(
+                symbol, rows.projection(*range(1, rows.arity))
+            )
+        self._check_iterable_prob_type(type_)
         constant = Constant[typing.AbstractSet[type_]](
             self.new_set(iterable), auto_infer_type=False, verify_type=False
         )
@@ -176,29 +201,36 @@ class CPLogicMixin(PatternWalker):
 
         """
         type_, iterable = self.infer_iterable_type(iterable)
-        # The set of a query-based choice whose rule's body is empty, or
-        # was not computed since the query does not use the choice, is
-        # empty and untyped: it chooses nothing, as an empty set of
-        # probabilistic facts.
-        is_empty = hasattr(iterable, '__len__') and len(iterable) == 0
-        if not is_empty:
-            self._check_iterable_prob_type(type_)
         if symbol in self.symbol_table:
             raise ForbiddenDisjunctionError(
                 "Cannot define multiple probabilistic choices with the same "
                 f"predicate symbol. Predicate symbol was: {symbol}"
             )
+        # The set of a query-based choice whose rule's body is empty, or
+        # was not computed since the query does not use the choice, is
+        # empty and untyped: it chooses nothing, as an empty set of
+        # probabilistic facts.
+        if self._has_no_tuples(iterable, type_):
+            return self.add_probabilistic_facts_from_tuples(symbol, iterable)
+        self._check_iterable_prob_type(type_)
         ra_set = Constant[typing.AbstractSet[type_]](
             self.new_set(iterable), auto_infer_type=False, verify_type=False
         )
-        if not is_empty:
-            if check:
-                check_probabilities(symbol, ra_set.value)
-            check_probabilistic_choice_set_probabilities_sum_to_one(ra_set)
+        if check:
+            check_probabilities(symbol, ra_set.value)
+        check_probabilistic_choice_set_probabilities_sum_to_one(ra_set)
         self._register_prob_pred_symb_set_symb(
             symbol, self.pchoice_pred_symb_set_symb
         )
         self.symbol_table[symbol.cast(typing.AbstractSet[ra_set.value.row_type])] = ra_set
+
+    @staticmethod
+    def _has_no_tuples(iterable, type_):
+        """Whether an iterable of tuples of type *type_* is empty. The length
+        of a set drops its duplicates, once for the set and its copies."""
+        return type_ is Unknown or (
+            hasattr(iterable, "__len__") and len(iterable) == 0
+        )
 
     @staticmethod
     def _check_iterable_prob_type(iterable_type):
@@ -226,10 +258,16 @@ class CPLogicMixin(PatternWalker):
         pfacts, other_expressions = group_probabilistic_facts_by_pred_symb(
             code
         )
+        # all are checked before the first is written
+        written = {
+            pred_symb: self._facts_written(pred_symb) for pred_symb in pfacts
+        }
         for pred_symb, pfacts in pfacts.items():
             pfacts = self._with_probability_values(pfacts)
             if len(pfacts) > 1:
-                constant = self._checked_fact_set(pred_symb, pfacts)
+                constant = self._checked_fact_set(
+                    pred_symb, written[pred_symb] + pfacts
+                )
                 self._register_prob_pred_symb_set_symb(
                     pred_symb, self.pfact_pred_symb_set_symb
                 )
@@ -278,20 +316,32 @@ class CPLogicMixin(PatternWalker):
             self.symbol_table[set_symb].value | {pred_symb}
         )
 
+    def _facts_written(self, pred_symb):
+        """The probabilistic facts that programs gave *pred_symb*, one each;
+        refuses a predicate that has a relation."""
+        defined = self.symbol_table.get(pred_symb)
+        if isinstance(defined, Constant[typing.AbstractSet]):
+            raise ForbiddenDisjunctionError(
+                "Probabilistic facts cannot be defined both from sets and "
+                f"from rules: {pred_symb.name} has a relation already. To "
+                "give its facts again, forget it first, with .drop "
+                f"{pred_symb.name} in the REPL, or use another name; in "
+                "Python, facts given within `with nl.scope:` are forgotten "
+                "at its end"
+            )
+        return [
+            fact for fact in getattr(defined, "formulas", ())
+            if is_probabilistic_fact(fact)
+        ]
+
     @add_match(Implication(ProbabilisticFact, TRUE))
     def probabilistic_fact(self, expression):
         head = expression.consequent.body
         check_head_is_a_predicate(head, head, self.symbol_table)
         pred_symb = head.functor
-        defined = self.symbol_table.get(pred_symb)
-        if isinstance(defined, Constant[typing.AbstractSet]):
-            raise ForbiddenDisjunctionError(
-                "Probabilistic facts cannot be defined both from sets and "
-                "from rules"
-            )
         facts = [
-            fact for fact in getattr(defined, "formulas", ())
-            if is_probabilistic_fact(fact) and fact.consequent.body == head
+            fact for fact in self._facts_written(pred_symb)
+            if fact.consequent.body == head
         ]
         self._checked_fact_set(pred_symb, facts + [expression])
         self._register_prob_pred_symb_set_symb(

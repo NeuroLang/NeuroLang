@@ -1607,7 +1607,7 @@ def test_independent_components_apart_when_one_is_not_liftable(
     """
     ∃x, y R(x) ∧ S(x, y) ∧ T(y), which is #P-hard, with independent atoms
     ∃z U_i(z) and other cores on other relations: the components are
-    lifted apart, a number of times linear in their number, and not the
+    lifted apart, each once and none after the first core, and not the
     2^(clauses) subsets that inclusion–exclusion enumerates. The query
     stays declined: a component that is not liftable makes it so.
     """
@@ -1629,9 +1629,8 @@ def test_independent_components_apart_when_one_is_not_liftable(
         conjuncts.append(U(z))
         z = Symbol.fresh()
     query = Implication(Symbol("ans")(), Conjunction(tuple(conjuncts)))
-    _declined_in_at_most(
-        monkeypatch, 4 * (cores + atoms) + 4, query, cpl_program
-    )
+    # the query and a core, and each ∃z U_i(z) and its U_i(z)
+    _declined_in_at_most(monkeypatch, 2 + 2 * atoms, query, cpl_program)
 
 
 def test_deterministic_union_with_an_existential_in_one_disjunct():

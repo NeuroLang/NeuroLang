@@ -55,7 +55,8 @@ from nl_expr.logic.transformations import (
     RemoveExistentialOnVariables,
     RemoveTrivialOperationsMixin,
     SimplifyTruthValuesMixin,
-    _rewrite_given_asserted
+    existential_variables_and_body,
+    rewrite_given_asserted,
 )
 from ..relational_algebra import Projection, RelationalAlgebraSolver
 from nl_expr.utils.orderedset import OrderedSet
@@ -533,6 +534,11 @@ def lift_optimization_for_choice_predicates(query, program):
     """
     if len(program.pchoice_pred_symbs) == 0:
         return query
+    if not isinstance(query, Disjunction):
+        # A disjunction within an existential is seen as one outside of it.
+        query = GuaranteeConjunction().walk(
+            existential_variables_and_body(query, nested=True)[1]
+        )
     # Two atoms of a choice are the same tuple only when they are true
     # together, in a conjunction: the disjuncts of a disjunction are
     # optimised apart, and the atoms of a conjunction are not unified with
@@ -626,7 +632,7 @@ class UnifyChoicesInNegationsMixin(PatternWalker):
     )
     def conjunction(self, conjunction):
         formulas = tuple(
-            self.walk(formula) for formula in _rewrite_given_asserted(
+            self.walk(formula) for formula in rewrite_given_asserted(
                 conjunction, Negation, self._unify_choice
             )
         )
@@ -733,14 +739,19 @@ def are_exclusive(atoms, other_atoms):
 
 class ChoicesGivenAssertedMixin(PatternWalker):
     """
-    Decide, in the other conjuncts of a conjunction, the atoms of a
-    probabilistic choice C of `choice_symbols` that a ground conjunct
-    C(ā) decides: at most one tuple of C is true, so
+    Decide, in the other conjuncts of a conjunction, the atoms that a
+    ground atom conjunct A(ā) decides, wherever they are in them:
+
+        A(ā) ∧ φ ≡ A(ā) ∧ φ[⊤/A(ā)],    ¬A(ā) ∧ φ ≡ ¬A(ā) ∧ φ[⊥/A(ā)]
+
+    and, for a probabilistic choice C of `choice_symbols`, of which at
+    most one tuple is true,
 
         C(ā) ∧ φ ≡ C(ā) ∧ φ[⊤/C(ā), ⊥/C(t̄)]
 
     for every atom C(t̄) with a constant different from that of ā at a
-    position, wherever it is in φ, and ⊤ ∨ φ ≡ ⊤.
+    position, and ⊤ ∨ φ ≡ ⊤. Each conjunct is decided by the others: a
+    conjunct ¬A(ā) is kept, and A(ā) ∧ ¬A(ā), like C(ā) ∧ C(t̄), is false.
     """
 
     @add_match(
@@ -753,12 +764,16 @@ class ChoicesGivenAssertedMixin(PatternWalker):
     def conjunction(self, conjunction):
         asserted = {
             formula for formula in conjunction.formulas
-            if getattr(formula, "functor", None) in self.choice_symbols
-            and is_ground_predicate(formula)
+            for atom in (
+                formula.formula if isinstance(formula, Negation) else formula,
+            )
+            if isinstance(atom, FunctionApplication)
+            and is_ground_predicate(atom)
         }
         formulas = tuple(
-            formula if formula in asserted
-            else self.walk(_decided_choice_atoms(formula, asserted))
+            self.walk(_decided_choice_atoms(
+                formula, asserted - {formula}, self.choice_symbols
+            ))
             for formula in conjunction.formulas
         )
         if formulas == conjunction.formulas:
@@ -766,17 +781,25 @@ class ChoicesGivenAssertedMixin(PatternWalker):
         return self.walk(Conjunction(formulas))
 
 
-def _decided_choice_atoms(formula, asserted):
-    """*formula* with the atoms the *asserted* ground choice atoms decide
-    replaced by their truth values, see `ChoicesGivenAssertedMixin`."""
+def _decided_choice_atoms(formula, asserted, choice_symbols):
+    """*formula* with the atoms the *asserted* ground atoms and negated
+    ground atoms decide replaced by their truth values, see
+    `ChoicesGivenAssertedMixin`."""
     decided = {}
     for atom in extract_logic_atoms(formula):
         for other in asserted:
+            if isinstance(other, Negation):
+                if atom == other.formula:
+                    decided[atom] = FALSE
+                continue
             if atom.functor != other.functor:
                 continue
             if atom == other:
                 decided[atom] = TRUE
-            elif differ_by_a_constant(atom, other):
+            elif (
+                other.functor in choice_symbols
+                and differ_by_a_constant(atom, other)
+            ):
                 decided[atom] = FALSE
     return ReplaceExpressionWalker(decided).walk(formula) if decided \
         else formula

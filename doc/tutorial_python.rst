@@ -265,7 +265,10 @@ Functions of your own
 .....................
 
 A Python function added with ``add_symbol`` is a function of the language,
-or an aggregation when it takes an iterable:
+or an aggregation when it takes an iterable. The annotations of its
+parameters say which: ``inc(x: int)`` gives a value for each row, also in the
+head of a rule, and cannot be in ``AGGREGATE``. In a head, a function without
+them is an aggregation:
 
     >>> from typing import Iterable
     >>> nl = NeurolangDL()
@@ -306,7 +309,8 @@ quantified. Every person has a parent, even if the data does not name it,
 The antecedent is read as the body of a rule: it may have comparisons,
 negations and ``exists``:
 ``nl.add_constraint(e.age[e.x, e.y] & (e.y >= 18), e.adult[e.x])``.
-Constraints need ``NeurolangPDL``.
+Constraints need ``NeurolangPDL``, and only have deterministic predicates: with
+a probabilistic one, write a rule.
 
 
 The REPL's commands in Python

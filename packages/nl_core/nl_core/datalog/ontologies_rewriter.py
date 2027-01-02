@@ -5,12 +5,14 @@ from nl_expr.config import config
 from nl_expr.exceptions import (
     NegativeFormulaNotSafeRangeException,
     NeuroLangException,
+    NeuroLangWarning,
 )
 from nl_expr.expression_walker import (
     PatternWalker,
     ReplaceExpressionWalker,
     ReplaceSymbolWalker,
     add_match,
+    expression_iterator,
 )
 from nl_expr.expressions import FunctionApplication, Symbol
 from nl_expr.logic import (
@@ -25,6 +27,7 @@ from nl_expr.logic.expression_processing import (
 from nl_expr.logic.transformations import (
     CollapseConjunctions,
     LogicExpressionWalker,
+    RemoveDuplicatedConjunctsDisjuncts,
 )
 from nl_expr.logic.unification import apply_substitution, most_general_unifier
 from .expression_processing import (
@@ -45,7 +48,7 @@ CUT_WARNING = (
 )
 
 
-class CutRewritingWarning(UserWarning):
+class CutRewritingWarning(NeuroLangWarning):
     """The rewriting was cut at ``max_rewritings``: its answers may be
     incomplete."""
 
@@ -181,8 +184,11 @@ class ExtractFreeVariablesRightImplicationWalker(ExtractFreeVariablesWalker):
 
 
 def _arguments(formula):
-    """The arguments of an atom, the symbols of a negated one."""
-    return getattr(formula, "args", formula._symbols)
+    """The arguments of an atom of a relation, the symbols of another
+    formula, as of ``¬p(x)`` or ``v = x + y``."""
+    if isinstance(getattr(formula, "functor", None), Symbol):
+        return formula.args
+    return formula._symbols
 
 
 def _existential_variables(sigma):
@@ -206,7 +212,7 @@ def projecting_rules(constraints):
     return tuple(
         Implication(sigma.consequent, sigma.antecedent)
         for sigmas in constraints.values() for sigma in sigmas
-        if _projects(sigma)
+        if _projects(sigma) and not _existential_variables(sigma)
     )
 
 
@@ -217,6 +223,24 @@ def _repeated_functors(q):
         functor = getattr(f, "functor", None)
         (repeated if functor in seen else seen).add(functor)
     return repeated
+
+
+def _numbered(q):
+    """``q`` with its variables out of the head numbered along its atoms, in
+    the order of their predicates: the same for most queries that differ
+    only by the names of these variables."""
+    variables = extract_logic_free_variables(q)
+    unnamed = ReplaceSymbolWalker({v.name: Symbol("") for v in variables})
+    body = Conjunction(tuple(sorted(
+        getattr(q.antecedent, "formulas", (q.antecedent,)),
+        key=lambda formula: str(unnamed.walk(formula)),
+    )))
+    order = dict.fromkeys(
+        e for _, e in expression_iterator(body) if e in variables
+    )
+    return ReplaceSymbolWalker({
+        v.name: Symbol(str(i)) for i, v in enumerate(order)
+    }).walk(Implication(q.consequent, body))
 
 
 def _chased_only(sigma):
@@ -400,15 +424,21 @@ class OntologyRewriter:
     With ``holds``, the predicates with facts or rules, a rewriting with
     an atom that is never rewritten and has no values is left out, with
     all the rewritings it would give (see :meth:`_dead`).
+
+    ``carries`` has, for a predicate of the queries' heads, how many of its
+    arguments are distinguished, the first ones. The others are carried
+    along: a rewriting may not bind them.
     """
 
     def __init__(
-        self, query, union_of_constraints, chased=False, holds=None
+        self, query, union_of_constraints, chased=False, holds=None,
+        carries=None
     ):
         self.query = query
         self.union_of_constraints = union_of_constraints
         self.chased = chased
         self.holds = holds
+        self.carries = carries or {}
         self._null_positions_cache = {}
         self._backward_cache = {}
         self._moves_cache = {}
@@ -447,7 +477,7 @@ class OntologyRewriter:
         self.cut_warning = None
         rename_count = 0
         Q_rew = set({})
-        found = {}
+        found, left_out = {}, set()
         for t in self.query.formulas:
             Q_rew.add((t, "r", "u"))
             self._register(found, t)
@@ -466,8 +496,12 @@ class OntologyRewriter:
                 )
                 repeated = _repeated_functors(q0)
                 for sigma in selected_sigmas:
+                    head = sigma.consequent.functor
                     list_q0 = self.rewriting_step(q0, sigma, rename_count)
                     for new_q0 in list_q0:
+                        left = id(sigma), _numbered(new_q0)
+                        if left in left_out:
+                            continue
                         if (
                             self._is_new_rewriting(
                                 new_q0, Q_rew, Q_explored, found
@@ -476,7 +510,19 @@ class OntologyRewriter:
                         ):
                             Q_rew.add((new_q0, "r", "u"))
                             self._register(found, new_q0)
-                    if sigma.consequent.functor not in repeated:
+                            continue
+                        left_out.add(left)
+                        if (
+                            head not in sigma.antecedent._symbols
+                            or extract_logic_free_variables(sigma.antecedent)
+                            <= set(sigma.consequent.args)
+                        ):
+                            # it may replace other atoms of q0 too; another
+                            # constraint may do so without end
+                            list_q0 += self.rewriting_step(
+                                new_q0, sigma, rename_count
+                            )
+                    if head not in repeated:
                         # a factorization needs two atoms of sigma's head
                         continue
                     list_q0 = self.factorization_step(q0, sigma)
@@ -513,13 +559,14 @@ class OntologyRewriter:
         leaves the other atoms only into an atom ``P(…)`` with ``t`` in
         position ``i``, factorised with this one: if an occurrence of ``t``
         cannot reach it, the atom over ``P``, which has no values, is in
-        every rewriting of ``q``.
+        every rewriting of ``q``.  A ``q`` with its head in its body is left
+        out too: it adds no row.
         """
         formulas = getattr(q.antecedent, "formulas", (q.antecedent,))
-        return self._dead_atoms(
+        return q.consequent in formulas or self._dead_atoms(
             [(f.functor, f.args) for f in formulas if hasattr(f, "functor")],
             [f for f in formulas if not hasattr(f, "functor")],
-            q.consequent._symbols,
+            self._distinguished(q),
         )
 
     def _dead_atoms(self, atoms, others, distinguished):
@@ -599,7 +646,7 @@ class OntologyRewriter:
         key = id(q)
         cached = self._occurrences_cache.get(key)
         if cached is None or cached[0] is not q:
-            occurrences, blocked = {}, set(q.consequent._symbols)
+            occurrences, blocked = {}, set(self._distinguished(q))
             for f in getattr(q.antecedent, "formulas", (q.antecedent,)):
                 if hasattr(f, "functor"):
                     for k, arg in enumerate(f.args):
@@ -639,7 +686,7 @@ class OntologyRewriter:
             for atom in body
         ]
         others = [f for f in formulas if not hasattr(f, "functor")]
-        return self._dead_atoms(atoms, others, q.consequent._symbols)
+        return self._dead_atoms(atoms, others, self._distinguished(q))
 
     def _null_positions(self, functor):
         """The positions of the existential of every constraint deriving
@@ -676,16 +723,24 @@ class OntologyRewriter:
     def _moves(self, functor, position):
         """``(functor, position)`` and the positions of the bodies of the
         constraints deriving ``functor`` one rewriting step moves its term
-        to."""
+        to, each with the others of the same existential, as the last two
+        of ``d(x) → t(x, z, z)``."""
         key = (functor, position)
         if key not in self._moves_cache:
-            self._moves_cache[key] = {key} | {
+            moves = {key} | {
                 (body.functor, k)
                 for sigma in self.union_of_constraints.get(functor, ())
                 if isinstance(v := sigma.consequent.args[position], Symbol)
                 and v not in _existential_variables(sigma)
                 for body in extract_logic_atoms(sigma.antecedent)
                 for k, arg in enumerate(body.args) if arg == v
+            }
+            self._moves_cache[key] = moves | {
+                (name, k)
+                for name, i in moves
+                for sigma in self.union_of_constraints.get(name, ())
+                if (v := sigma.consequent.args[i]) in self._sigma(sigma)[0]
+                for k in self._get_position_existential(sigma.consequent, v)
             }
         return self._moves_cache[key]
 
@@ -708,15 +763,15 @@ class OntologyRewriter:
             return []
         S_applicable = self._get_applicable(sigma, q0)
         list_q0 = []
-        # The renamed variables of sigma must not be those of q0.
-        names = {symbol.name for symbol in q0._symbols}
-        while any(
-            f"{symbol.name}{rename_count + 1}" in names
-            for symbol in sigma._symbols
-        ):
-            rename_count += 1
+        # The renamed variables of sigma must not be those of q0, nor its own.
+        names = {symbol.name for symbol in q0._symbols | sigma._symbols}
         for S in S_applicable:
             rename_count += 1
+            while any(
+                f"{symbol.name}{rename_count}" in names
+                for symbol in sigma._symbols
+            ):
+                rename_count += 1
             if self._builds_dead(q0, S, sigma):
                 continue
             sigma_i = self._rename(sigma, rename_count)
@@ -767,6 +822,20 @@ class OntologyRewriter:
             for q_head, q_functors, q in found.get(key, ())
         )
 
+    @staticmethod
+    def without_contained(rules):
+        """The ``rules`` that no other one contains, one of each group of
+        equivalent ones: each is tested against those before it, and then
+        against those after it."""
+        for _ in range(2):
+            kept, found = [], {}
+            for rule in rules:
+                if not OntologyRewriter._subsumed(rule, found):
+                    OntologyRewriter._register(found, rule)
+                    kept.append(rule)
+            rules = kept[::-1]
+        return rules
+
     def factorization_step(self, q0, sigma):
         """Unify the atoms of ``q0`` that ``sigma`` factorizes, in all of
         ``q0``, and keep one copy of each atom."""
@@ -777,17 +846,22 @@ class OntologyRewriter:
         }) < 2:
             # one atom unifies only with itself: q0, never a new query
             return []
-        S = self._get_factorizable(sigma, q0.antecedent)
-        unified = self._full_unification(S) if len(S) > 1 else None
+        return [
+            q for S in self._get_factorizable(sigma, q0.antecedent)
+            if (q := self._factorized(q0, S)) is not None
+        ]
+
+    def _factorized(self, q0, S):
+        unified = self._full_unification(S)
         if unified is None:
-            return []
+            return None
         q = ReplaceSymbolWalker({
             arg.name: u
             for atom in S for arg, u in zip(atom.args, unified.args)
             if isinstance(arg, Symbol) and arg != u
         }).walk(q0)
         body = q.antecedent.apply(tuple(dict.fromkeys(q.antecedent.formulas)))
-        return [Implication(q.consequent, CollapseConjunctions().walk(body))]
+        return Implication(q.consequent, CollapseConjunctions().walk(body))
 
     def _is_new_factorization(self, new_q0, Q_rew, Q_explored):
         return (
@@ -808,58 +882,26 @@ class OntologyRewriter:
         return acum
 
     def _get_factorizable(self, sigma, q):
-        factorizable = []
-        for fv in self._sigma(sigma)[0]:
-            pos = self._get_position_existential(sigma.consequent, fv)
-            S = self._get_term(q, sigma.consequent)
-            if (
-                S
-                and self._is_factorizable(S, pos)
-                and self._var_same_position(pos, q, S)
-            ):
-                factorizable.append(S)
+        """The sets of atoms with a variable that ``q`` has only in them, in
+        the positions of an existential of ``sigma``."""
+        atoms = self._get_term(q, sigma.consequent)
+        sets = [
+            [atom for atom in atoms if var in atom.args]
+            for fv in self._sigma(sigma)[0]
+            for pos in [self._get_position_existential(sigma.consequent, fv)]
+            for var in dict.fromkeys(a.args[i] for a in atoms for i in pos)
+            if isinstance(var, Symbol) and self._only_in(var, pos, q, atoms)
+        ]
+        return [S for S in sets if len(S) > 1]
 
-        return sum(factorizable, [])
-
-    def _var_same_position(self, pos, q, S):
-        eq_vars = self._equivalent_var(pos, S)
-        for var in eq_vars:
-            if self._free_var_other_term(var, q, S):
-                return False
-
-            if self._free_var_same_term_other_position(var, pos, q):
-                return False
-
-        return True
-
-    def _equivalent_var(self, pos, S):
-        eq_vars = []
-        for elem in pos:
-            eq_vars.append(S[0].args[elem])
-
-        return eq_vars
-
-    def _free_var_other_term(self, free_var, q, S):
-        if isinstance(q, NaryLogicOperator):
-            return any(
-                formula not in S and free_var in _arguments(formula)
-                for formula in q.formulas
-            )
-        else:
-            if q != S and free_var in q.args:
-                return True
-
-        return False
-
-    def _free_var_same_term_other_position(self, free_var, pos, q):
-        if isinstance(q, NaryLogicOperator):
-            return any(
-                sub_arg == free_var and index not in pos
-                for formula in q.formulas
-                for index, sub_arg in enumerate(_arguments(formula))
-            )
-        else:
-            return any(arg == free_var and i != pos for i, arg in enumerate(q.args))
+    def _only_in(self, var, positions, q, S):
+        """Whether ``var`` is, in all of ``q``, only in the ``positions`` of
+        the atoms ``S``."""
+        return all(
+            formula in S and i in positions
+            for formula in getattr(q, "formulas", (q,))
+            for i, arg in enumerate(_arguments(formula)) if arg == var
+        )
 
     def _get_applicable(self, sigma, q):
         S = self._get_term(q.antecedent, sigma.consequent)
@@ -873,6 +915,9 @@ class OntologyRewriter:
                     for arg in s.args
                 )
             ]
+        if not _chased_only(sigma):
+            return [s for s in S if self._is_applicable(sigma, q, [s])]
+        # its rewritings do not end: only if it applies to all the atoms
         if self._is_applicable(sigma, q, S):
             return S
 
@@ -898,9 +943,6 @@ class OntologyRewriter:
             q, S, sigma
         )
 
-    def _is_factorizable(self, S, pos):
-        return all(most_general_unifier(term, S[0]) for term in S) or pos
-
     def _unifies(self, S, sigma):
         return all(most_general_unifier(term, sigma) for term in S)
 
@@ -917,24 +959,23 @@ class OntologyRewriter:
 
     def _position_shared_or_constant(self, q, S, positions):
         return any(
-            isinstance(term.args[pos], Constant) or self._is_shared(term.args[pos], q.antecedent)
+            isinstance(term.args[pos], Constant)
+            or not self._only_in(
+                term.args[pos], positions, q.antecedent, [term]
+            )
             or self._is_distinguished(term.args[pos], q) for pos in positions for term in S
         )
 
     def _is_distinguished(self, var, q):
-        return var in q.consequent._symbols
+        return var in self._distinguished(q)
 
-    def _is_shared(self, a, q):
-        """Whether ``a`` occurs more than once in ``q``, whose body counts as
-        a set of atoms."""
-        if isinstance(q, NaryLogicOperator):
-            count = sum(
-                a == var for term in set(q.formulas)
-                for var in _arguments(term)
-            )
-        else:
-            count = sum(a == term for term in q.args)
-        return count > 1
+    def _distinguished(self, q):
+        head = q.consequent
+        if head.functor not in self.carries:
+            return head._symbols
+        return set().union(*(
+            arg._symbols for arg in head.args[:self.carries[head.functor]]
+        ))
 
     def _rename(self, sigma, index):
         renamed = set({})
@@ -977,6 +1018,8 @@ class OntologyRewriter:
             ReplaceExpressionWalker({S: sigma.antecedent}).walk(q.antecedent),
         ))
         return Implication(
-            q.consequent, CollapseConjunctions().walk(q.antecedent)
+            q.consequent, RemoveDuplicatedConjunctsDisjuncts().walk(
+                CollapseConjunctions().walk(q.antecedent)
+            )
         )
 

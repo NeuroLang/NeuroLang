@@ -36,6 +36,11 @@ Unreleased
 
 **Breaking changes:**
 
+- A variable cannot be named like a function, of the engine or registered
+  with ``add_symbol``, as ``count``, ``sum`` or ``exp``: a Datalog program,
+  or an imported module, with such a rule, query or constraint is refused,
+  naming the variable to rename. A deterministic rule with such a variable
+  failed with a *TypeError*; some probabilistic rules read it as a variable.
 - A rule or query cannot use one name for both a predicate and a variable, as
   ``b`` in ``exists(b; b(b))`` or ``study`` in ``ans(study) :- study(study)``:
   a Datalog program with such a rule is refused, naming the variable to rename.
@@ -43,6 +48,11 @@ Unreleased
   ones.
   The WMQL translator names a query ``x``, ``h``, ``o`` or ``e``, variables of
   its rules, ``wmql_x``...
+- A constraint, ``(p(x)) -: c(x)`` or an axiom of an ontology, only has
+  deterministic predicates: with probabilistic facts, a choice, or a rule that
+  depends on them for one of its predicates, every query is refused. The result
+  of ``PROB`` is deterministic. Write the rule ``c(x) :- p(x)`` instead, or give
+  the probabilistic facts another name than that of the class.
 - The result of ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM`` or
   ``REL_RISK`` in the body of a rule or query is no longer added to the
   head: the answer has exactly the variables of the head, and equal rows
@@ -85,15 +95,235 @@ Unreleased
 - The polars backend is experimental: for now it is neither tested nor
   benchmarked. Its tests run with ``pytest --runpolars``.
 
+**Improvements:**
+
+- A rule or query that uses the name of an ``exists`` outside of it, as ``r``
+  in ``PROB[exists(r; a(s, r)), b(r)]``, warns that the two are different
+  variables, and shows the rule as it is read:
+  ``PROB[exists(r1; a(s, r1)) ∧ b(r)]``.
+- The warnings that a program may not mean what it looks like are of one
+  class, ``nl_expr.exceptions.NeuroLangWarning``, to filter them or make them
+  errors.
+- Loading an ontology with ``owl:sameAs`` warns that equal individuals are not
+  applied, and gives the name of the relation of its triples, to join with.
+
 **Bug fixes:**
 
+- ``neurolang-repl-serve --dashboard`` waits until Datasette takes connections:
+  a request just after the start could fail with *Connection refused*.
+- The lifted solvers answer a probability conditioned on exactly one of
+  several events when the query asserts one of them, as
+  ``PROB[a, ~b // ((a, ~b) | (~a, b))]``. They kept the whole condition
+  beside what the query asserts: with three events of two atoms each, that
+  unfolds into 48 conjunctions, and the lifted solvers alone ended in a
+  *RecursionError*. A ground atom the query asserts is now replaced by
+  *true* in the rest, and one it negates by *false*.
+- A module sees the values that the program importing it names below the
+  import: with ``h(x) :- d(x), (x == w)`` in a module, ``.import("m.dl")``
+  followed by ``w := 2`` gave all of ``d``.  A variable of the module with
+  the name of such a value is now the value, as it was with the ``:=`` above
+  the import.
+- A fact written again after a query counts once: with ``em(9)`` written
+  twice, a query between them, ``sum(x)`` gave 18.
+- A fact written in ``with nl.scope:`` goes with the scope: added to a
+  relation that existed before the block, it stayed after it.
+- An aggregate inside a tuple of a head is that of a group:
+  ``ans((n, count(k))) :- pet(n, k)`` counted the letters of each ``k``. In
+  the body of a rule, as ``(count(k) > 2)``, it is refused, with the
+  ``AGGREGATE`` form to write.
+- A constant of the session in the head of a rule is its value also beside an
+  aggregate or ``PROB``: with ``one`` = 1, ``ans(one, PROB) :- p(one)`` listed
+  every row of ``p``. A rule or query of a program with such a name in its
+  head and in its body gives a warning: it is no variable.
+- The name that an aggregate is applied to is a variable, also if it is that of
+  a constant of the session, in ``percentile(one, 50)`` and in the probability
+  ``h(x) :: max(one)`` as in ``max(one)``: with ``one`` = 1, both read only
+  the rows with the value 1.
+- A stored rule keeps its variables when the session gives a value to the name
+  of one later: with ``h(w, y) :- d2(w, y), d2(w, z)`` and then ``w := 2``,
+  ``ans(v) :- h(1, v)`` had no row.
+- The functions of the engines, as ``ucase`` and ``strlen``, are applied to
+  each value in the head of a rule, not to the column of a group.
+- A Python function annotated with single values, as ``inc(x: int) -> int``, is
+  applied to each value in the head of a rule: ``ans(g, inc(x)) :- d2(g, x)``
+  had an array in a cell. In ``AGGREGATE`` it is refused, and so is a function
+  without annotations that gives several values for a group.
+- The negation of a class or property in the body of a constraint
+  follows the option ``negation="open"`` of its ontology, as in a rule; it
+  was read as ``closed``.
+- A query with the negation of an atom that two constraints derive from each
+  other ends: ``ans(y) :- b(x), r(x, y), ~a(x)`` with ``(b(x)) -: a(x)`` and
+  ``(a(x), c(x)) -: b(x)`` did not, nor with ``~(a(x), c(x))``.
+- A constraint rewrites an atom of a query also when another atom of the same
+  predicate cannot be: with ``(d(x)) -: r(x, z)``, the query
+  ``ans(x) :- r(x, y), r(v, 8)`` lacked the rows of ``d``.
+- Two atoms of a query that share an unnamed value are rewritten as one also
+  beside another atom of their predicate, as in
+  ``ans(x, u) :- r(x, y), r(u, y), r(v, 8)``, which lacked the rows of ``d``.
+- A query with an atom that it does not need, as the ``m(x)`` of
+  ``ans(y) :- c(y), m(x), m(u)``, or that a constraint makes so, has all its
+  rows: with ``(d(x)) -: k(x, v)`` and ``(k(x, y)) -: m(y)`` it lacked them.
+- A constraint with a repeated unnamed value, ``(d(x)) -: t(x, z, z)``,
+  gives the rows of ``t(x, y, y)``; it gave none.
+- A rule with a tuple in its head, ``q((1, x)) :- r(z, y), d(x)``, reads
+  the predicates of constraints; it gave no row.
+- Several probabilistic facts of a predicate that has a relation are refused,
+  as a single one is: ``0.4::p(2)`` and ``0.3::p(3)`` replaced the facts ``p``
+  had from an earlier program. They add to a single fact written before.
+- A constraint gives all its rows to a query with a variable named as one that
+  the rewriting makes, as the ``x2`` of ``r(u, y), r(v, w), e(x2)`` with
+  ``(d(x)) -: r(x, z)``, and so does one with such a pair of variables, as
+  ``(t(x, x1)) -: g(x, x1, z)``, which gave none.
+- ``.ontology`` prints the warnings of each load, as of an axiom that is not
+  read, as notes, as those of a program; only the first load gave them.
+- In the REPL, the probabilistic facts given with a query are local to it, as
+  its rules are: ``0.5::p(1)`` and ``0.4::p(2)`` with a query left a relation
+  ``p`` of two columns.  After ``.drop p``, for a ``p`` with probabilistic
+  facts, every query failed.
+- With ``(r(x, y)) -: a(y)`` and ``(a(y), s(x)) -: r(w, v)``, and no facts of
+  ``r`` or ``a``, a query of ``a`` has no row; it raised a
+  *ForbiddenRecursivityError*.
+- A constraint of a predicate that also has a rule is applied: with
+  ``(d(x)) -: c(x)`` and ``c(x) :- e(x)``, a query of ``c`` gave the rows of
+  the rule only.
+- So is one of a predicate that is the result of a ``PROB``: with
+  ``w(x, PROB) :- p(x)`` and ``(e(x, v)) -: w(x, v)``, a query of ``w`` was
+  refused, and ``solve_all`` lacked the rows that a rule reads in it.
+- A constraint that reads the relation of another constraint is applied, as
+  ``(has(x, z)) -: g(x)`` after ``(d(x)) -: has(x, z)``; it gave no row.
+- An aggregate over a predicate of a constraint reads a value once per
+  binding of the body, as over one of a rule: ``sum(x)`` took equal values
+  once.
+- A predicate with a rule whose head has a constant, as ``r(x, k) :- d(x),
+  (k == 'a')``, and others is queried with all its rules; one with a negated
+  atom of ``k`` was refused.
+- An aggregate without a variable in a condition, ``x > count()``, or in
+  ``EXPECT[count(); ...]``, is refused with a message that names it; it
+  counted 0.
+- An aggregate of an expression, ``sum(x * two)``, ``max(inc(y))``, reads the
+  constants of the session, the functions added from Python and the equalities
+  of the body; it gave wrong sums or an error.
+- A computed value or comparison, ``(y + u > 2)``, over a predicate of a
+  constraint is read also when the constraint leaves one of its variables
+  without a value; it gave an ``UnboundVariablesError``.
+- The probability of a negated predicate whose rule has a negation, ``~v(1)``
+  with ``v(x) :- d(x), ~exists(z; p(z))``, is that of the union of the events,
+  not their sum: it could be too high, above 1 too.
+- ``PROB`` of a conjunction of six negated conjunctions, as
+  ``~b('x', 'd1'), ..., ~b('y', 'd3')`` with ``b(g, d) :- te(d, g), rel(d)``,
+  raised a *RecursionError*: it is lifted, as 1 minus the probability of their
+  union. A lifted solver that recurses too deep on a query leaves it to the
+  next solver.
+- ``PROB[a(1), ~v()]`` with ``v() :- ~exists(x; q(x), c(x))`` and two rules of
+  ``c`` over two outcomes of a choice gave no row, also behind more negations:
+  the outcomes were taken as true together.
+- ``PROB`` of an exclusive or of two events on its own,
+  ``PROB[((a() & ~b()) | (~a() & b()))]``, is lifted, as the sum of the
+  probabilities of the two sides: model counting solved it, in time and
+  memory exponential in the facts.
+- Model counting builds its decision diagram over the facts of the lineage of
+  the query only, facts conjoined in it next to each other: a query over two
+  events sharing facts, as their exclusive or, took time and memory
+  exponential in the facts.
+- An event that asserts an atom and its negation, ``PROB[v(), ~s(1)]`` with
+  ``v() :- s(1), ...``, has no row at once; a lifted solver could take long, or
+  decline it. A query that cannot be lifted is declined sooner.
+- ``PROB[~clear() // contact('ann')]`` with ``clear() :- ~exists(x; ill(x),
+  staff(x))`` and a rule of ``ill`` per outcome of a choice, as ``ill(x) :-
+  virus('flu'), contact(x)``, is lifted as a sum over the outcomes. It took
+  several seconds with two outcomes, and from three on was left to weighted
+  model counting.
+- The search for the variables that separate a query stops when there is none,
+  before it rewrites the query. ``PROB[nc(), u()]``, with ``u()`` a union of
+  three facts, ``nc() :- ~exists(z; c(z), r(z))`` and two rules of ``c`` over
+  two outcomes of a choice, took 94 s to be left to weighted model counting,
+  and now takes 2 s.
+- A recursive predicate with a rule whose condition is only a negated
+  probabilistic event, ``~exists(z; s(z), p('a'))``, has its rows; it gave
+  none.
+- A function on the columns of a deterministic relation, as a text filter,
+  inside a counted or a negated event is lifted; the query was declined.
+- ``rdf:type(x, k)`` with a class named by its label has the instances of
+  the subclasses also when another atom reads the class, as
+  ``rdfs:label(k, l)``.
+- A count in ``PROB[...]`` over a relation with more than
+  ``max_copy_variables`` other columns is lifted; it was declined.
+- A count in ``PROB[...]`` of an event with a condition on none of the
+  counted values, ``COUNT(x; a(x), exists(t; b(t))) >= 2``, is lifted; it was
+  declined.
+- Several named queries, ``ans[a](x)`` and ``ans[b](x)``, and ``solve_all``
+  read the instances that the files and ``rdf:type`` give a class, as a query
+  does; they had none. A class without instances that is given in a query,
+  ``p(x) // ex:Dean(x)``, has no row; it was an unknown symbol.
+- A count in ``PROB[...]`` of an event with a disjunction in a rule body, or
+  of a predicate with two rules, is lifted from one copy of the event; it was
+  declined. A ``|`` written inline in the counted event is not covered.
+- ``rdf:type(x, k), rdfs:label(k, l), (l == 'work')`` has the instances of the
+  subclasses, as with ``rdfs:label(k, 'work')``; it had only the types stated.
+  So has a class named in a module that ``.import`` reads.
+- In one of several queries, the variable of ``exists(k; r(x, k))`` is not the
+  constant of the session of its name.
+- A class named in ``rdf:type(x, k)`` by its label, or by its IRI in the atom,
+  ``rdf:type(x, <http://ex.org/Dean>)``, has the instances of the subclasses
+  also with several such atoms, in ``PROB[...]`` and the other brackets, on
+  each side of ``//``, in ``|`` and in ``~``. It had only the types stated.
+- ``rdf:type(x, <http://ex.org/Dean>) :- w(x, v)`` gives the class its
+  instances also when ``w`` is the result of a ``PROB``; it gave none. With
+  a ``w`` that nothing defines, it is an unknown symbol, as in any rule.
+- A class that a query, a rule or a constraint written in Python names by its
+  label has the instances of its subclasses, as in the text of a program.
+- ``why`` explains a row of a predicate with an aggregate and other rules
+  by a rule that gives this row, not by the aggregate when it does not.
+- ``exists`` in the body of a rule with a computed probability,
+  ``h(x) :: max(w) :- exists(g; ...)``, is solved, it was an internal error;
+  a probability computed by ``PROB[...]`` as that of a rule is refused with a
+  message.
+- A comparison of two constants in a query, ``~p(1) // (2 > 1)``, is a
+  condition; it was an internal error.
+- A negation of several atoms of which one has no variable, beside a
+  disjunction, as ``(d(x) | e(x)), ~(f(x) & g('a'))``, is computed; it was
+  refused with *the variable x of the head does not occur in the body*.
+- The probability of a rule where only an equality is left under an ``exists``,
+  as a rule ``s(z, 1) :- b(z)`` leaves in ``s(x, y), s(1, w)``, is computed; it
+  was an *AttributeError*.
+- ``EXPECT[...]`` can stand beside ``rdf:type(x, k)`` in a body, as
+  ``PROB[...]`` does; it was refused with *No match for EXPECT*.
+- ``contains(roi, v)`` with a region of the session can be used in a rule with
+  a probability or an aggregate; it was an internal error.
+- Constraints, facts, probabilistic facts, choices and ``:=`` are printed as
+  program text, not as expressions (in ``.datalog`` for example), and a ``\``
+  in a text is printed once, as it is written.
+- ``PROB[COUNT(...) == k]`` over a body with an ``|`` ends; ordering its
+  joins could go on without end.
+- ``ans(PROB) :- phi // psi`` with ``phi`` impossible has no row; it could be
+  an internal error.
+- A relation without rows can stand in a ``|`` of ``PROB[...]``, or with its
+  variables in both orders, ``v(x, y), v(y, x)``; it was an internal error.
+- ``add_probabilistic_facts_from_tuples([])`` and
+  ``add_probabilistic_choice_from_tuples([])`` add an empty relation, which a
+  query can use; they were an internal error.
+- A probabilistic choice whose rule has no row chooses nothing:
+  ``em(x) ^ 0.5 :- d(x), (x > 5)`` made ``~em(x)`` false.
+- ``solve_all()`` gives the predicates of the constraints that the rules
+  read; it failed with *Predicate not found*.
+- ``why`` explains a row built through a tuple; it failed with a
+  ``RecursionError``.
+- The probability of the value of an aggregate over a probabilistic relation is
+  refused with a message that names ``PROB[COUNT(...) == k]`` and
+  ``EXPECT[...]``; it gave no row, or the probability 1 to its negation.
 - An answer of probability 0 has no row, whichever solver answers: weighted
   model counting gave a row of probability 0, as for ``ans(PROB) :- ~q('a')``
   where ``q('a')`` has probability 1 or in recursive programs, that rules,
   counts and means over the answer then used.
+- The rules of a program can be in any order. A rule over a predicate defined
+  on a later line, as ``ans(n) :- AGGREGATE[](q(x) @ count(x)) = n`` before the
+  rule of ``q``, warned that ``q`` is not defined, and the assistant refused
+  the program.
 - In ``PROB[exists(x; a(x)) // b(x)]``, and with the ``exists`` as what is
   known, the ``x`` outside of the ``exists`` was taken for the one inside, so
   the probability was that of ``exists(x; a(x), b(x))``. They are two variables.
+- The error for a probabilistic atom outside ``PROB[...]`` writes each query to
+  use instead once, also when the atom is inside ``PROB[...]`` too.
 - An event with the absence of another one, whose element a deterministic atom
   or a constant restricts, as in ``PROB[chosen(s), c(s), exists(r; a(s, r),
   label(r, 'A')), ~exists(t; a(s, t), label(t, 'B'))]``, is lifted: the lifted
@@ -427,6 +657,12 @@ Unreleased
   alone, the same for every dataset: its examples have no neuroscience, and
   what is particular to a dataset is in the ``assistant_guidance`` of its
   engine.
+- A condition after ``//`` without any probabilistic atom, which changes no
+  probability, is warned of, and so is a variable that ``EXPECT`` sums and that
+  its condition has too, which conditions each term on its own value.
+- ``PROB[COUNT(x; a(s, x)) >= 2 // chosen(s), c(s)]`` and the ``EXPECT`` of
+  a count accept a projected variable that the event shares with what is
+  known: it is the same ``s`` in both, as in ``PROB``.  It was refused.
 - Query assistant: corrected maps of a term.  The ``neurosynth`` bank has two
   examples, a map controlling the false discovery rate (the default) and one
   corrected for the family-wise error (Bonferroni, when asked), by the exact

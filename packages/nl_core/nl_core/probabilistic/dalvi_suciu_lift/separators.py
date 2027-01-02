@@ -148,6 +148,8 @@ def find_separator_variables(query, symbol_table):
     This algorithm assumes that Q1 can't be split into independent
     formulas.
 
+    The query is returned in that form only if it has such a variable.
+
     .. [1] Dalvi, N. & Suciu, D. The dichotomy of probabilistic inference
     for unions of conjunctive queries. J. ACM 59, 1–87 (2012).
     .. [2] Suciu, D. Probabilistic Databases for All. in Proceedings of the
@@ -166,7 +168,8 @@ def find_separator_variables(query, symbol_table):
     all_atoms = extract_logic_atoms(query)
 
     separator_variables = set()
-    for var in candidates:
+    # A constant separates nothing: the query would be lifted again as is.
+    for var in (v for v in candidates if isinstance(v, Symbol)):
         atom_positions = {}
         for atom in all_atoms:
             if is_atom_a_deterministic_relation(atom, symbol_table):
@@ -183,9 +186,10 @@ def find_separator_variables(query, symbol_table):
         else:
             separator_variables.add(var)
 
-    query = convert_to_pnf_with_dnf_matrix(query)
-    query = PQD.walk(query)
-    return separator_variables - exclude_variables, query
+    separator_variables -= exclude_variables
+    if separator_variables:
+        query = PQD.walk(convert_to_pnf_with_dnf_matrix(query))
+    return separator_variables, query
 
 
 def extract_probabilistic_root_variables(formulas, symbol_table):
@@ -195,11 +199,12 @@ def extract_probabilistic_root_variables(formulas, symbol_table):
     clauses = []
     for formula in formulas:
         matrix = ExtractExistentialPrefix().walk(
-            convert_to_pnf_with_dnf_matrix(formula)
+            formula.computed_once(convert_to_pnf_with_dnf_matrix)
         )[1]
         clauses += (
             matrix.formulas if isinstance(matrix, Disjunction) else (matrix,)
         )
+    clause_functors = [(clause, extract_functors(clause)) for clause in clauses]
     for formula in formulas:
         probabilistic_atoms = OrderedSet(
             atom
@@ -212,8 +217,8 @@ def extract_probabilistic_root_variables(formulas, symbol_table):
             lambda y, x: x & y,
             (
                 _determined_variables(atom.args, [
-                    clause for clause in clauses
-                    if atom.functor in extract_functors(clause)
+                    clause for clause, functors in clause_functors
+                    if atom.functor in functors
                 ], symbol_table)
                 if is_atom_a_probabilistic_fact_relation(atom, symbol_table)
                 else set(atom.args)

@@ -265,15 +265,16 @@ both strings and numbers (see Part 8 for more comparisons).
     ans(x) :- size(x, a), (a > double(threshold)).
 
 The name holds in the whole program, wherever it is written, in the modules
-imported below it, and in the programs after it, until another ``:=`` changes
-it (in the REPL, a program with a query keeps its names, as its rules, to
-itself); a rule keeps the value it was written with.  It is then no longer a
-variable of the rules, except as an argument of a head that has ``PROB`` or an
-aggregate, where it stays one unless it is also inside a ``PROB``, ``EXPECT``
-or ``REL_RISK`` of the body of a query, and as the ``x`` of ``count(x)`` or of
-another aggregate.  An argument of a fact is a value, not a name.  A name has
-one value in a program, and a predicate cannot be given one.  It can be the
-probability of a fact, ``threshold::p('a')``.
+it imports, and in the programs after it, until another ``:=`` changes it (in
+the REPL, a program with a query keeps its names, as its rules, to itself); a
+rule keeps the value it was written with, and a module that has its own ``:=``
+of the name uses that one.  A module does not see a value computed from what
+it defines itself.  The name is then no longer a
+variable of the rules, except as the ``x`` of ``count(x)`` or of another
+aggregate; a rule that names it in its head and in its body, as a variable
+would be, gives a warning.  An argument of a fact is a value, not a name.  A
+name has one value in a program, and a predicate cannot be given one.  It can
+be the probability of a fact, ``threshold::p('a')``.
 
 
 .. _datalog-doc-comments:
@@ -494,6 +495,12 @@ condition that exclude each other. A rule that uses ``p`` has no row for it
 either, even if the rule does not return ``p``. A probability that is 0 only
 up to the rounding of floating-point numbers may keep a row, of some 1e-16.
 
+A condition without any probabilistic atom holds in every possible world and
+changes no probability: ``PROB[a(s) // c(s)]``, with ``c`` a plain relation, is
+``PROB[a(s), c(s)]``, that *some* ``s`` with ``c`` has ``a``. The engine warns
+of it. For a randomly chosen ``s``, write its probabilistic choice after
+``//``: ``PROB[a(s) // chosen(s), c(s)]``.
+
 5.2.1 PROB[COUNT] — Probability of a Count
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -560,6 +567,15 @@ equivalent is refused. Another event is known with ``exists``, as in
 ``PROB[COUNT(x; a(x)) >= 2 // exists(y; b(y))] = p``. A condition of
 probability at most ``min_condition_probability`` (``config.ini``), even if
 possible, gives no row.
+
+A projected variable that what is known shares with the event is the same in
+both, as in ``PROB``: with ``chosen`` a probabilistic choice of one ``s``,
+``PROB[COUNT(x; a(s, x)) >= 2 // chosen(s), c(s)] = p`` counts the ``x`` of
+the chosen ``s``, knowing that it has ``c``. It is the count of
+``a(s, x), chosen(s), c(s)`` knowing ``chosen(t), c(t)``: the pairs counted
+are those where both hold of the same ``s``, and that some ``s`` is known does
+not depend on its name. ``EXPECT[COUNT(x; a(s, x)) // chosen(s), c(s)]``
+is read alike.
 
 **Correctness.** The count is the sum of the indicators :math:`I_a` of
 :math:`a(g, x{=}a)`. When the indicators are independent, :math:`T_{i,j}`,
@@ -915,6 +931,7 @@ study ``s`` of the answers is the chosen study and ``close('fear', t)``
 says that the chosen study is close to fear, so the expectation is the
 expected number of regions that the chosen study activates, knowing it is
 close to fear.
+The engine warns of a variable that is summed and that ``c`` has too.
 
 **Normalised expectation.** ``EXPECT_NORM[f; a] = e`` is the average of
 ``f`` under the distribution of :math:`x` that ``a`` defines,
@@ -1336,6 +1353,11 @@ the scores of each query:
 Percentiles are linearly interpolated and ties are kept, so the top 10%
 can hold slightly more than 10% of the rows.
 
+The argument of an aggregation may be an expression: ``sum(x * w)`` is
+``sum(v)`` with ``v == x * w`` in the body, so a function is applied to one
+value at a time, and the expression holds no aggregation, as in
+``sum(x - mean(x))``, which is refused.
+
 Arithmetic in the head of a rule, ``ans(x, n / 2) :- r(x, n)``, is not an
 aggregation, and is refused: a value computed from each row is computed in
 the body, and named in the head,
@@ -1362,6 +1384,9 @@ but not in the body of an aggregation, which reads a value for each ``s`` of
 the second (§10.1).
 
 The ``;`` separates the existential variable from the body predicates.
+The variable is that of its ``exists`` alone: a rule that uses the name
+outside of it too, as ``exists(s; a(s)), b(s)``, has two variables, and a
+warning shows how it is read, ``exists(s1; a(s1)) ∧ b(s)``.
 Multiple existential variables can be stacked:
 
 .. code-block:: neurolang

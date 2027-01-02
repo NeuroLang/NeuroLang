@@ -3,6 +3,7 @@
 import gzip
 import io
 import re
+import warnings
 
 import pytest
 
@@ -13,6 +14,7 @@ from rich.console import Console  # noqa: E402
 
 from nl_expr.expressions import Symbol  # noqa: E402
 from neurolang.frontend import NeurolangPDL  # noqa: E402
+from neurolang_apps.utils import engine_registry  # noqa: E402
 from neurolang_apps.utils.tui import (  # noqa: E402
     InteractiveTuiApp,
     TuiSettings,
@@ -147,6 +149,13 @@ def test_datalog_prints_the_last_datalog_query(app, capsys):
     assert "use .rewritten" not in out
     assert "── rule ──\nfan(x) :-\n    active(x)" in out
     assert "── query ──\nans(x) :-\n    fan(x)" in out
+
+
+def test_datalog_prints_a_statement_as_written(app, capsys):
+    app._execute_and_display("c := 3\nans(x) :- active(x), (x < c)")
+    capsys.readouterr()
+    out = _command(app, ".datalog") + capsys.readouterr().out
+    assert "── rule ──\nc := 3" in out
 
 
 def _command(app, line):
@@ -643,6 +652,7 @@ def test_facts_added_to_a_relation(app):
     assert _messages(_submit(app, "foo(2)\nfoo(3)")) == [
         "defined foo/1 (now 3 facts)"
     ]
+    assert _messages(_submit(app, "foo(3)")) == ["foo/1 unchanged (3 facts)"]
 
 
 def test_definition_with_a_query_shows_both(app):
@@ -672,6 +682,36 @@ def test_the_rules_of_a_query_are_local_to_it(app, program, again):
     _submit(app, again)
     assert len(app.results[-1].frame) == 2
     assert "not an IDB predicate" in _command(app, ".idb bar")
+
+
+@pytest.mark.parametrize("program", [
+    "0.5::p(1)\n0.4::p(2)\nans(x, PROB) :- p(x)",
+    "0.6 ^ p(1)\n0.4 ^ p(2)\nans(x, PROB) :- p(x)",
+])
+def test_the_probabilistic_facts_of_a_query_are_local_to_it(app, program):
+    for _ in range(2):
+        _submit(app, program)
+        assert len(app.results[-1].frame) == 2 and not app.failed
+    assert "not defined" in _command(app, ".drop p")
+
+
+@pytest.mark.parametrize("facts", [
+    "0.5::p(1)", "0.5::p(1)\n0.4::p(2)", "0.6 ^ p(1)\n0.4 ^ p(2)",
+])
+def test_probabilistic_facts_are_forgotten(app, tmp_path, facts):
+    """By .drop, and after the query that has them, with an import too."""
+    module = _write(tmp_path / "module.dl", "0.3::q(1)\n")
+    _submit(app, facts)
+    _command(app, ".drop p")
+    assert _query(app, "ans(x) :- plays(x)") == {("alice",)}
+    # one submission: _submit would run the import on its own
+    app._execute_and_display(
+        f'.import("{module}")\n{facts}\nans(x, PROB) :- p(x)'
+    )
+    assert _query(app, "ans(x) :- plays(x)") == {("alice",)}
+    assert _query(app, "ans(x, PROB) :- q(x)") == {(1, 0.3)}
+    _submit(app, "p(1)")
+    assert _query(app, "ans(x) :- p(x)") == {(1,)}
 
 
 def test_rules_without_a_query_stay(app):
@@ -865,6 +905,30 @@ def test_ontology_loads_a_file_into_the_session(app, ontology):
     assert "Employee" not in _output(app)[before:]
 
 
+def test_ontology_prints_the_warnings_of_each_load(app, ontology):
+    ontology.write_text(ONTOLOGY + """
+ex:Member a owl:Class ; rdfs:subClassOf [ a owl:Class ;
+    owl:unionOf ( ex:Employee ex:Guest ) ] .
+""")
+    for _ in range(2):
+        before = len(_output(app))
+        app._handle_dot_command(f".ontology {ontology}")
+        assert "note: Not implemented yet: unionOf" in _output(app)[before:]
+        app._handle_dot_command(".clear")
+
+
+def test_ontology_prints_the_warnings_of_a_load_that_fails(
+    app, ontology, monkeypatch
+):
+    def fail(*args, **kwargs):
+        warnings.warn("left out")
+        raise ValueError("no")
+
+    monkeypatch.setattr(engine_registry, "load_ontology_entry", fail)
+    app._handle_dot_command(f".ontology {ontology}")
+    assert "note: left out" in _output(app)
+
+
 def test_an_uploaded_ontology_is_listed_as_the_ontology_it_is(app, ontology):
     """Not as a relation, which .rename and .drop would not find: the
     uploads say it is an ontology, with its predicates, until .clear."""
@@ -904,8 +968,6 @@ def test_the_assistant_is_told_the_ontologies_of_the_session(app, ontology):
     assert f"- ontology {ontology} (loaded in the session): 2 predicates" in (
         summary
     )
-    from neurolang_apps.utils import engine_registry
-
     source = engine_registry.engine_ontology_sources("neurosynth")[0]
     assert f"- ontology {source} (loaded by the engine)" in summary
 

@@ -1,6 +1,9 @@
 import logging
 from contextlib import suppress
+from functools import partial, reduce
 from itertools import chain
+
+import numpy as np
 
 from ... import relational_algebra_provenance as rap
 from nl_expr.config import config
@@ -24,11 +27,16 @@ from nl_expr.logic import (
     Negation,
 )
 from nl_expr.logic.expression_processing import (
+    extract_conjuncts,
     extract_logic_atoms,
+    extract_logic_free_variables,
+    extract_logic_predicates,
     have_the_same_free_variables,
     union_has_the_same_columns,
 )
 from nl_expr.logic.transformations import (
+    existential_variables_and_body,
+    is_contradiction,
     is_negation,
     standardise_apart,
 )
@@ -43,6 +51,7 @@ from ..expression_processing import (
     ChoicesGivenAsserted,
     NegatedChoicesAsOtherTuples,
     UnifyChoicesInNegations,
+    are_exclusive,
     lift_optimization_for_choice_predicates,
 )
 from ..probabilistic_ra_utils import (
@@ -59,6 +68,7 @@ from ..query_resolution import (
     generate_provenance_query_solver,
     lift_solve_marg_query,
 )
+from ..containment import is_contained
 from ..non_repeating_lift import is_non_repeating, non_repeating_plan
 from ..ranking import (
     partially_rank_query,
@@ -88,16 +98,19 @@ from .components import (
 )
 from .connected_components import (
     _normal_form,
+    connected_components,
     convert_ucq_to_ccq,
     symbol_connected_components,
 )
 from .dependent_negations import (
     _projection_applies,
     _split_dependent_conjunct,
+    counted_disjunction,
+    counted_disjunction_plan,
     lift_with_dependent_negations,
 )
 from .disjoint_separator import disjoint_separator
-from .helpers import AACN, PQD, RTO
+from .helpers import AACN, GC, PQD, RTO, RUP
 from .query_checks import (
     _clauses_are_range_restricted,
     _fails_the_checks,
@@ -151,7 +164,7 @@ def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
         program, whole = merged
         programs = (program, cpl_program) if whole else (cpl_program, program)
     for program in programs[:-1]:
-        with suppress(UnsupportedSolverError):
+        with suppress(UnsupportedSolverError, RecursionError):
             return _solve_succ_query_on(
                 query, program, run_relational_algebra_solver
             )
@@ -179,16 +192,50 @@ def _solve_succ_query_on(
         flat_query_body = ChoicesGivenAsserted(
             cpl_program.pchoice_pred_symbs
         ).walk(flatten_query(query.antecedent, cpl_program))
+        too_large = None
         try:
             check_lifting_budget(flat_query_body)
-        except UnsupportedSolverError:
+        except UnsupportedSolverError as error:
             conditioned = given_an_asserted_choice(query, cpl_program)
-            if conditioned is None:
+            if conditioned is not None:
+                return solve_succ_query(
+                    *conditioned, run_relational_algebra_solver
+                )
+            # A counted disjunction can be lifted from one of its copies.
+            if counted_disjunction(query.consequent, flat_query_body) is None:
                 raise
-            return solve_succ_query(
-                *conditioned, run_relational_algebra_solver
-            )
+            too_large = error
 
+    try:
+        return _lift_flat_query(
+            query, flat_query_body, cpl_program,
+            run_relational_algebra_solver, partly_merged, too_large
+        )
+    except UnsupportedSolverError:
+        # A union declined whose disjuncts fall into exclusive groups has
+        # the sum of the answers of the groups.
+        groups = _exclusive_groups(
+            RTO.walk(standardise_apart(flat_query_body)),
+            set(query.consequent.args)
+        )
+        if groups is None:
+            raise
+    # The union of provenance sets adds the probabilities of equal rows.
+    return generate_provenance_query_solver(
+        {}, run_relational_algebra_solver
+    ).walk(reduce(rap.Union, [
+        _lift_flat_query(query, group, cpl_program, False, partly_merged)
+        for group in groups
+    ]))
+
+
+def _lift_flat_query(
+    query, flat_query_body, cpl_program, run_relational_algebra_solver,
+    partly_merged, too_large=None
+):
+    """Lift `query`, whose antecedent is flattened into `flat_query_body`,
+    on `cpl_program`. `too_large` is the error of a body above the bound of
+    the lifting, raised unless it is lifted from one copy of its event."""
     if flat_query_body == TRUE:
         return certain_succ_answer()
     if FALSE in (
@@ -211,29 +258,38 @@ def _solve_succ_query_on(
                     cpl_program.pchoice_pred_symbs
                 ).walk(standardise_apart(flat_query_body)))), cpl_program
             )
+        if is_contradiction(
+            existential_variables_and_body(flat_query_body, nested=True)[1]
+        ):
+            return empty_succ_answer(query)
         flat_query = Implication(query.consequent, flat_query_body)
-        non_repeating = _non_repeating_query_plan(
-            flat_query, cpl_program, deterministic_relations
+        lift = partial(
+            _normal_form_plan, cpl_program=cpl_program,
+            deterministic_relations=deterministic_relations,
+            bounded=partly_merged
         )
-        if non_repeating is not None:
-            ra_query, symbol_table, shattered_query = non_repeating
+        # A query above the bound is planned from one copy only.
+        planned = (
+            too_large is None and _non_repeating_query_plan(
+                flat_query, cpl_program, deterministic_relations
+            )
+        ) or counted_disjunction_plan(flat_query, lift)
+        if planned is not None:
+            ra_query, symbol_table, shattered_query = planned
+        elif too_large is not None:
+            raise too_large
         else:
-            shattered_query, symbol_table = _prepare_and_optimise_query(
-                flat_query, cpl_program, deterministic_relations,
-                bounded=partly_merged
-            )
-            if shattered_query.antecedent == FALSE:
-                return empty_succ_answer(query)
-            # The checks that a projection skipped are applied to each
-            # query lifted.
-            ra_query = lift_with_dependent_negations(
-                shattered_query, symbol_table,
-                check=_projection_applies(
-                    shattered_query.antecedent, symbol_table
-                ) and _fails_the_checks(
-                    flat_query, shattered_query, symbol_table
+            union = _negated_union(flat_query_body)
+            if union is not None:
+                flat_query = Implication(query.consequent, union)
+            ra_query, symbol_table, shattered_query = lift(flat_query)
+            if ra_query is None:
+                return (
+                    empty_succ_answer(query) if union is None
+                    else certain_succ_answer()
                 )
-            )
+            if union is not None:
+                ra_query = rap.Difference(certain_succ_answer(), ra_query)
         if not _package.is_pure_lifted_plan(ra_query):
             LOG.info(
                 "Query not liftable %s",
@@ -262,6 +318,86 @@ def _solve_succ_query_on(
         prob_set_result = query_solver.walk(ra_query)
 
     return prob_set_result
+
+
+def _exclusive_groups(formula, answer_variables):
+    """The disjunctions of the groups of disjuncts of `formula`, two or
+    more, such that disjuncts of different groups are exclusive, or None,
+    see "Exclusive disjuncts" in ``doc/probabilistic_lifting.rst``.
+
+    Two disjuncts are exclusive when one has a conjunct `¬N`, with no
+    variable but answer ones, and the conjuncts of the other imply `N`."""
+    if not isinstance(formula, Disjunction):
+        return None
+    conjuncts = [
+        extract_conjuncts(existential_variables_and_body(disjunct)[1])
+        for disjunct in formula.formulas
+    ]
+
+    def negation_free(formula):
+        return not any(
+            isinstance(e, Negation) for _, e in expression_iterator(formula)
+        )
+
+    def implies(premises, formula):
+        # The containment expands both into disjunctive normal form, a
+        # pair too large for it is not proved.
+        try:
+            verify_the_expansion_is_bounded(
+                Conjunction((formula,) + premises), DNF_SIZE
+            )
+        except NonLiftableException:
+            return False
+        return is_contained(formula, Conjunction(premises))
+
+    def refutes(first, second):
+        premises = tuple(filter(negation_free, second))
+        return bool(premises) and any(
+            isinstance(f, Negation) and
+            negation_free(f.formula) and
+            extract_logic_free_variables(f) <= answer_variables and
+            implies(premises, f.formula)
+            for f in first
+        )
+
+    components = connected_components(np.array([
+        [not (refutes(i, j) or refutes(j, i)) for j in conjuncts]
+        for i in conjuncts
+    ]))
+    if len(components) < 2:
+        return None
+    return [
+        RTO.walk(Disjunction(tuple(
+            formula.formulas[i] for i in sorted(component)
+        )))
+        for component in components
+    ]
+
+
+def _negated_union(formula):
+    """`A ∨ B` for a `formula` `¬A ∧ ¬B` without free variables, whose
+    probability is 1 - P[A ∨ B], otherwise None. It is (1 - P[A]) (1 - P[B])
+    only if `A` and `B` are independent, which the plan of the union finds
+    out, and not if they share a relation. The disjunctive normal form
+    of the union is that of its disjuncts, while that of the conjunction
+    multiplies them. The variables, standardised apart, are left free as in
+    the body of a query. None too if the union has a negation, which the
+    normal form of the conjunction can make positive."""
+    conjuncts = extract_conjuncts(formula)
+    if extract_logic_free_variables(formula) or not all(
+        isinstance(conjunct, Negation) for conjunct in conjuncts
+    ):
+        return None
+    union = Disjunction(tuple(
+        existential_variables_and_body(conjunct.formula)[1]
+        for conjunct in conjuncts
+    ))
+    if any(
+        isinstance(predicate, Negation)
+        for predicate in extract_logic_predicates(union)
+    ):
+        return None
+    return union
 
 
 def _non_repeating_query_plan(
@@ -307,6 +443,26 @@ def _non_repeating_query_plan(
     if plan is None:
         return None
     return plan, symbol_table, unified_query
+
+
+def _normal_form_plan(
+    flat_query, cpl_program, deterministic_relations, bounded
+):
+    """Plan of the normal form of `flat_query`, None if it is false, with
+    its symbol table and the query planned."""
+    shattered_query, symbol_table = _prepare_and_optimise_query(
+        flat_query, cpl_program, deterministic_relations, bounded=bounded
+    )
+    if shattered_query.antecedent == FALSE:
+        return None, symbol_table, shattered_query
+    # The checks that a projection skipped are applied to each query lifted.
+    ra_query = lift_with_dependent_negations(
+        shattered_query, symbol_table,
+        check=_projection_applies(
+            shattered_query.antecedent, symbol_table
+        ) and _fails_the_checks(flat_query, shattered_query, symbol_table)
+    )
+    return ra_query, symbol_table, shattered_query
 
 
 def _prepare_and_optimise_query(
@@ -382,25 +538,48 @@ def dalvi_suciu_lift(rule, symbol_table):
     '''
     #  rule = RemoveUniversalPredicates().walk(rule)
     rule = RTO.walk(rule)
+    if rule == Conjunction(()):
+        # True, as a minimised ⊤ ∨ ψ: the empty tuple of probability 1.
+        return certain_succ_answer()
 
     has_safe_plan, res = symbol_or_deterministic_plan(rule, symbol_table)
     if has_safe_plan:
         return res
 
-    # Before the normal forms, which can be much larger than a union.
-    disjunction = PQD.walk(rule)
-    if isinstance(disjunction, Disjunction):
-        plan = _exclusive_disjuncts_plan(disjunction, symbol_table)
-        # Otherwise the rules below are tried on the query as it is.
-        if plan is not None and _package.is_pure_lifted_plan(plan):
-            return plan
-
     deterministic_symbols = extract_deterministic_symbols(rule, symbol_table)
+    atoms = extract_logic_atoms(rule)
+    rule_dnf = parts_plan = None
+    if are_exclusive(atoms, atoms):
+        # Otherwise the rules below are tried on the query as it is.
+        with suppress(NonLiftableException):
+            # A universal of a negation is seen as a negation.
+            disjunction = RUP.walk(PQD.walk(rule))
+            # The normal form can be much larger than a union: it is only
+            # for one in a conjunction, ∃x ((C(1) ∧ B ∨ C(2) ∧ D) ∧ E).
+            if not isinstance(disjunction, Disjunction):
+                # Its independent conjuncts apart: the normal form would
+                # multiply their outcomes.
+                parts = symbol_connected_components(
+                    GC.walk(disjunction), ignore_symbols=deterministic_symbols
+                )
+                if len(parts) > 1 and not any(map(is_negation, parts)):
+                    parts_plan = components_plan(
+                        parts, rap.NaturalJoin, symbol_table
+                    )
+                    if _package.is_pure_lifted_plan(parts_plan):
+                        return parts_plan
+                disjunction = rule_dnf = convert_ucq_to_ccq(
+                    rule, transformation='DNF'
+                )
+            plan = _exclusive_disjuncts_plan(disjunction, symbol_table)
+            if plan is not None and _package.is_pure_lifted_plan(plan):
+                return plan
+
     rule_cnf = convert_ucq_to_ccq(rule, transformation='CNF')
     # The clauses of the conjunctive normal form are lifted apart.
     cnf_is_usable = _clauses_are_range_restricted(rule_cnf)
     if cnf_is_usable and (
-        len(extract_logic_atoms(rule_cnf)) < len(extract_logic_atoms(rule))
+        len(extract_logic_atoms(rule_cnf)) < len(atoms)
     ):
         # Minimisation removed redundant atoms: the base cases
         # might apply to the minimised rule.
@@ -413,7 +592,11 @@ def dalvi_suciu_lift(rule, symbol_table):
         and len(connected_components) > 1
         and not all(map(is_negation, connected_components))
     ):
-        plan = components_plan(
+        # Those of the clauses that are the conjuncts planned apart above
+        # have their plan.
+        plan = parts_plan if (
+            parts_plan is not None and connected_components == parts
+        ) else components_plan(
             connected_components, rap.NaturalJoin, symbol_table,
             negative_operation=rap.Difference
         )
@@ -422,6 +605,9 @@ def dalvi_suciu_lift(rule, symbol_table):
         # Otherwise the rules below are tried on the query as it is,
         # but apart on the components that do not depend on each other.
         groups = components_sharing_free_variables(connected_components)
+        if len(groups) == len(connected_components):
+            # Each was already planned apart.
+            return plan
         if len(groups) > 1:
             return components_plan(
                 [
@@ -435,7 +621,8 @@ def dalvi_suciu_lift(rule, symbol_table):
                 negative_operation=rap.Difference
             )
 
-    rule_dnf = convert_ucq_to_ccq(rule, transformation='DNF')
+    if rule_dnf is None:
+        rule_dnf = convert_ucq_to_ccq(rule, transformation='DNF')
     connected_components = symbol_connected_components(
         rule_dnf, ignore_symbols=deterministic_symbols
     )

@@ -198,7 +198,10 @@ read as no class.  A datatype range, as ``xsd:integer``, gives no
 constraint, and a datatype filler of ``someValuesFrom`` is read, with a
 warning, as no filler (``C ⊑ ∃d`` for ``C ⊑ ∃d.xsd:integer``), and
 functional and reflexive properties are not read; a property chain with an
-anonymous property is dropped with a warning.  Dropping
+anonymous property is dropped with a warning.  Equal individuals,
+``owl:sameAs``, are not applied, with a warning: with ``individuals=True``
+the triples stay a relation to join with, in the one direction of the files.
+Dropping
 an axiom removes answers, never adds one.  Hence the constraints NeuroLang
 uses are a subset of the ontology's, and every answer is entailed by the
 ontology.
@@ -260,10 +263,16 @@ does not let a rule derive into a relation of facts.
 **The rewriting of existential constraints.**  XRewrite [Gottlob2011]_
 [Gottlob2014]_ replaces a query atom by the body of a constraint whose head
 unifies with it.  An existential constraint applies only if the variable in
-its ``∃`` position is a variable of the query that occurs nowhere else and is
-not in the head.  A *factorisation* step first unifies atoms that share that
-variable.  On (I), the rewriting of the query is the union of eight
-rules, among which
+its ``∃`` position is a variable of the query that occurs nowhere else than
+in the positions of the same existential, as ``y`` of ``t(x, y, y)`` for
+``d(x) → t(x, z, z)``, and is not in the head.  Each atom is tested alone:
+``r(v, 8)`` in ``r(x, y), r(v, 8)`` does not prevent the step on the other
+one, except with a constraint whose rewritings never end.  A *factorisation*
+step first unifies atoms that share that variable.  A step whose query is
+contained in one found before, and so is left out, goes on with the same
+constraint, without which answers can be lost [Konig2013]_: ``a(x) → m(x)``
+rewrites one atom of ``m(x), m(u)``, then the other.  On (I), the rewriting
+of the query is the union of eight rules, among which
 
 .. code-block:: neurolang
 
@@ -280,6 +289,17 @@ into ``aux(x, y)``, where ``y`` occurs once; finally, the existential
 constraint rewrites ``aux(x, y)`` into ``Dean(x)``.  The rules over
 ``aux``, which has no values, are dropped before evaluation.
 
+**Contained rewritings.**  A rewriting can contain one found before it, and a
+factorisation is contained in the query it comes from.  If a homomorphism maps
+the body of a rule ``p``, a negated atom or a comparison to the same one, to
+atoms of the body of ``q``, and the head of ``p`` to that of ``q``, each row of
+``q`` is one of ``p`` [Chandra1977]_, in every possible world too: without ``q``
+no answer and no probability changes.  When a rule of the program reads a
+probabilistic predicate, the rewritings that another rule contains are dropped,
+and one of each group of equivalent ones is kept: the time of a probability can
+grow fast with the rules of its event.  The rules of the program stay, so that
+their errors are still raised.
+
 **Dead rewritings.**  Some rewritings are dropped as soon as they appear,
 with all those they would give.  Let ``P`` be a predicate without facts or
 rules whose constraints are all existential in a position ``i``, as
@@ -293,7 +313,8 @@ existential one applies to ``t`` in its existential position only if ``t``
 occurs once.  Hence ``t`` leaves the other atoms only by becoming the term
 in position ``i`` of an atom over ``P`` that is factorised with this one.
 NeuroLang follows, for each occurrence of ``t``, the predicates and
-positions the rewriting steps that keep it can move it to; if one
+positions the rewriting steps that keep it can move it to, a position of the
+same existential in a constraint counting as position ``i``; if one
 occurrence cannot reach position ``i`` of ``P``, every rewriting of the
 query has an atom over ``P``, which has no values, and none is evaluated.
 On (III) these are the rewritings ``aux_i(s, c), aux_j(z, c)`` of
@@ -541,9 +562,7 @@ One more limit concerns rules.  XRewrite rewrites each rule of the program
 on its own, so an unnamed value does not pass from one rule to another:
 with ``heads(x, y) :- headOf(x, y)``, ``ans(x) :- heads(x, y)`` returns Ana
 and not Juan, as ``y`` is in the head of ``heads``.  ``heads(x) :- headOf(x,
-y)`` returns both.  A class defined by a rule over a probabilistic
-predicate, as ``Dean(x) :- p(x)`` with ``p`` a probabilistic fact, gives no
-instance to the constraints of a deterministic query.  These assumptions
+y)`` returns both.  These assumptions
 delimit the guarantee: complete answers for Horn ontologies in which
 ``allValuesFrom`` reaches no named value from an unnamed one and no
 existential value meets a transitive property, for queries whose rewriting
@@ -571,6 +590,15 @@ rewritings of its body.  ``ans(count(x)) :- headOf(x, y)`` gives 2, Ana and
 Juan.  ``ans(x, count(y)) :- headOf(x, y)`` gives ``('Ana', 1)`` and no row
 for Juan, whose department is unnamed: a count over an ontology predicate
 is a lower bound on the count in any world of the ontology.
+
+``sum(x)`` reads a value once per binding of the body, as in a rule.  The
+rewritings hold the other variables of the body in their head, but the
+steps treat them as variables out of it, so the same steps apply.  A
+rewriting that a constant of a constraint enters has it in their place.  One
+that an existential constraint made has no value for its variable, which is
+then left out of all the rewritings: the bindings that differ by it only are
+one.  ``max``, ``min`` and ``count`` ignore repeated values: their rewritings
+hold the variables of the head only.
 
 .. _ontologies-open-negation:
 
@@ -634,11 +662,11 @@ atoms, :math:`\mathrm{UCQ}^{\neg}`, rewritten under existential rules in
 default ``closed`` mode, where :math:`\mathord{\sim}C(x)` holds when
 :math:`C(x)` is not derived: for a consistent ontology and facts,
 :math:`\neg C(x)` implies :math:`\mathord{\sim}C(x)`, not the converse.
-In ``open`` mode ``~C(x)`` of a rule is answered by this :math:`\neg C(x)`.
+In ``open`` mode ``~C(x)`` of a rule, or of the body of a constraint, is
+answered by this :math:`\neg C(x)`.
 
 The rewriting is done before the program is stratified: a rule with
-``~C(x)`` reads the disjoint atoms as any rule, probabilistic ones among
-them, which makes the negation probabilistic.  With one disjoint atom the
+``~C(x)`` reads the disjoint atoms as any rule.  With one disjoint atom the
 rule reads it in place of the negation; with several, its head reads an
 auxiliary predicate with a rule for each, so that an aggregation, or a
 probability, of the head is over their union.  With ``staff.ttl`` stating
@@ -673,22 +701,24 @@ that list every member of a class, a closed world, keep ``closed``.
 Ontologies and probabilities
 ----------------------------
 
-The constraints apply to the deterministic rules of a program, solved
-before its probabilistic ones.  A probabilistic rule reads an ontology
-predicate through a deterministic rule that queries it.  On (I), with the
-probabilistic fact ``funded`` holding Juan with probability 0.5 and Ana with
-0.2,
+The constraints apply to the rules of a program, probabilistic ones also.  On
+(I), with the probabilistic fact ``funded`` holding Juan with probability 0.5
+and Ana with 0.2,
 
 .. code-block:: neurolang
 
-   leads(x) :- headOf(x, y), Unit(y)
-   ans(x, PROB(x)) :- funded(x), leads(x)
+   ans(x, PROB(x)) :- funded(x), headOf(x, y), Unit(y)
 
-gives Juan 0.5 and Ana 0.2.  Written directly, ``ans(x, PROB(x)) :-
-funded(x), headOf(x, y)`` gives only Ana, because the body of a
-probabilistic rule is not rewritten.  The ontology thus acts as certain
-knowledge: it defines deterministic relations, and the probabilistic layer
-of [Zanitti2023]_ reasons on top of them.
+gives Juan 0.5 and Ana 0.2.  The ontology thus acts as certain knowledge: it
+defines deterministic relations, and the probabilistic layer of
+[Zanitti2023]_ reasons on top of them.
+
+A constraint, of an ontology or written with ``-:``, only has deterministic
+predicates: with probabilistic facts or a choice for one of them, or a rule
+that depends on these, every query is refused.  The result of ``PROB`` is
+deterministic.  Write a rule instead, ``c(x) :- p(x)`` for ``(p(x)) -: c(x)``,
+or give the probabilistic facts another name than that of the class and join
+both in the query, as above.
 
 .. _ontologies-open-closed:
 
@@ -1042,10 +1072,12 @@ the instances they make.
 In a question, ``rdf:type(c, k)``, with ``k`` fixed by atoms without ``c``
 and with no other variable, as ``cogat_term(k, 'response inhibition')``,
 is the atom of the class they name, ``cogat:CAO_00487(c)``, which the
-constraints apply to an unnamed ``c`` too.  NeuroLang finds the class
-before rewriting, in the query's rule and in the rules of the program; a
-label of several classes gives a rule for each, and a label of none gives
-no answer.  ``rdf:type(e, t)`` with ``t`` free reads the types stated,
+constraints apply to an unnamed ``c`` too, and so is ``rdf:type(c, C)``
+with the IRI of the class.  NeuroLang finds the class before rewriting, in
+the queries and the rules of the program, wherever the atom and those that
+fix ``k`` stand side by side: within ``exists``, ``|``, ``~`` and brackets
+too.  A label of several classes gives a case for each, and a label of none
+gives no answer.  ``rdf:type(e, t)`` with ``t`` free reads the types stated,
 those of the files and of the rules; with ``k`` fixed, the instances of
 the class include those of its subclasses.
 
@@ -1130,6 +1162,10 @@ ends.
    Artificial Intelligence, 195, 335–360, 2013.
    doi:10.1016/j.artint.2012.10.003
 
+.. [Chandra1977] A. K. Chandra and P. M. Merlin. *Optimal implementation of
+   conjunctive queries in relational data bases*. STOC, 77–90, 1977.
+   doi:10.1145/800105.803397
+
 .. [Fagin2005] R. Fagin, P. G. Kolaitis, R. J. Miller and L. Popa. *Data
    exchange: semantics and query answering*. Theoretical Computer Science,
    336(1), 89–124, 2005. doi:10.1016/j.tcs.2004.10.033
@@ -1156,6 +1192,10 @@ ends.
    optimization for ontological databases*. ACM Transactions on Database
    Systems, 39(3), 1–46, 2014. doi:10.1145/2638546
    https://arxiv.org/abs/1405.2848 (https://www.alphaxiv.org/abs/1405.2848)
+
+.. [Konig2013] M. König, M. Leclère, M.-L. Mugnier and M. Thomazo. *Sound,
+   complete and minimal UCQ-rewriting for existential rules*. 2013.
+   https://arxiv.org/abs/1311.3198
 
 .. [Kontchakov2011] R. Kontchakov, C. Lutz, D. Toman, F. Wolter and
    M. Zakharyaschev. *The combined approach to ontology-based data access*.

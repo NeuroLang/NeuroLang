@@ -1,7 +1,7 @@
 import multiprocessing
 from collections import namedtuple
-from operator import add, contains
-from typing import AbstractSet, Callable, Tuple
+from operator import add, contains, gt, invert
+from typing import AbstractSet, Any, Callable, Iterable, Tuple, Union
 from unittest.mock import patch
 
 import numpy as np
@@ -1346,6 +1346,123 @@ def test_query_with_aggregation_in_head(aggregate, expected):
     assert sol.to_unnamed() == expected
 
 
+def engine_with_functions(frontend_class):
+    """d2 has the groups 1, of 1 and 2, and 2, of 1 and 3."""
+    neurolang = frontend_class()
+    neurolang.add_tuple_set([(1, 1), (1, 2), (2, 1), (2, 3)], name="d2")
+    neurolang.add_tuple_set([("alice", "cat"), ("bob", "dog")], name="pet")
+
+    @neurolang.add_symbol
+    def inc(x: int) -> int:
+        return x + 1
+
+    @neurolang.add_symbol
+    def add_up(x: int, y: int) -> int:
+        return x + y
+
+    @neurolang.add_symbol
+    def upper(s: str) -> str:
+        return s.upper()
+
+    @neurolang.add_symbol
+    def first(t: Tuple[int, int]) -> int:
+        return t[0]
+
+    @neurolang.add_symbol
+    def total(x: Iterable) -> int:
+        return sum(x)
+
+    @neurolang.add_symbol
+    def half_sum(x: Union[Iterable, float]) -> float:
+        return sum(x) / 2
+
+    @neurolang.add_symbol
+    def largest(x: np.typing.ArrayLike) -> int:
+        return max(x)
+
+    @neurolang.add_symbol
+    def ends(x: Iterable) -> np.ndarray:
+        return np.array([min(x), max(x)])
+
+    @neurolang.add_symbol
+    def width(ends: Any) -> int:
+        return ends[1] - ends[0]
+
+    neurolang.add_symbol(lambda x: max(x) - min(x), name="spread")
+    neurolang.add_symbol(lambda x: x + 1, name="raw")
+    neurolang.add_symbol(lambda x, y: x + y, name="raw_add")
+    return neurolang
+
+
+@pytest.mark.parametrize("frontend_class", [
+    frontend.NeurolangDL, frontend.NeurolangPDL
+])
+@pytest.mark.parametrize("program, expected", [
+    ("ans(g, inc(x)) :- d2(g, x)", {(1, 2), (1, 3), (2, 2), (2, 4)}),
+    (
+        "h(inc(x), y) :- d2(x, y)\nans(x, y) :- h(x, y)",
+        {(2, 1), (2, 2), (3, 1), (3, 3)},
+    ),
+    ("ans(g, add_up(g, x)) :- d2(g, x)", {(1, 2), (1, 3), (2, 3), (2, 5)}),
+    ("ans(upper(n), k) :- pet(n, k)", {("ALICE", "cat"), ("BOB", "dog")}),
+    ("ans(first((g, x))) :- d2(g, x)", {(1,), (2,)}),
+    ("ans(log(x)) :- d2(g, x)", {(0.0,), (np.log(2),), (np.log(3),)}),
+    ("r(1)\nr(inc(x)) :- r(x), (x < 3)\nans(x) :- r(x)", {(1,), (2,), (3,)}),
+    # of a column, by its annotation or as it has none
+    ("ans(g, total(x)) :- d2(g, x)", {(1, 3), (2, 4)}),
+    ("ans(g, half_sum(x)) :- d2(g, x)", {(1, 1.5), (2, 2.0)}),
+    ("ans(g, largest(x)) :- d2(g, x)", {(1, 2), (2, 3)}),
+    (
+        "e(g, ends(x)) :- d2(g, x)\nans(g, width(v)) :- e(g, v)",
+        {(1, 1), (2, 2)},
+    ),
+    ("ans(g, spread(x)) :- d2(g, x)", {(1, 1), (2, 2)}),
+    ("ans(g, x, raw(x)) :- d2(g, x)", {
+        (1, 1, 2), (1, 2, 3), (2, 1, 2), (2, 3, 4)
+    }),
+])
+def test_annotations_of_a_function_in_a_head(
+    frontend_class, program, expected
+):
+    """A function of single values gives one for each row, not an array."""
+    neurolang = engine_with_functions(frontend_class)
+    sol = neurolang.execute_datalog_program(program)
+    assert set(sol.to_unnamed()) == expected
+
+
+@pytest.mark.parametrize("frontend_class", [
+    frontend.NeurolangDL, frontend.NeurolangPDL
+])
+@pytest.mark.parametrize("program, function", [
+    ("ans(c) :- AGGREGATE[](d2(g, x) @ inc(x)) = c", "inc"),
+    ("ans(c) :- AGGREGATE[](d2(g, x) @ log(x)) = c", "log"),
+    ("ans(g, raw(x)) :- d2(g, x)", "raw"),
+    ("ans(c) :- AGGREGATE[](d2(g, x) @ raw(x)) = c", "raw"),
+    ("ans(g, raw_add(x, 1)) :- d2(g, x)", "raw_add"),
+])
+def test_function_of_single_values_applied_to_a_group_refused(
+    frontend_class, program, function
+):
+    neurolang = engine_with_functions(frontend_class)
+    with pytest.raises(
+        exceptions.ForbiddenExpressionError,
+        match=rf"in the body.*\(v == {function}\(x\)\)",
+    ):
+        neurolang.execute_datalog_program(program)
+
+
+@pytest.mark.parametrize("frontend_class", [
+    frontend.NeurolangDL, frontend.NeurolangPDL
+])
+def test_aggregate_in_a_function_of_single_values_refused(frontend_class):
+    """``max(x)`` would be that of each row, as in ``(v == inc(max(x)))``."""
+    neurolang = engine_with_functions(frontend_class)
+    with pytest.raises(
+        exceptions.ForbiddenExpressionError, match="max is an aggregate"
+    ):
+        neurolang.execute_datalog_program("ans(g, inc(max(x))) :- d2(g, x)")
+
+
 @pytest.mark.parametrize("frontend_class", [
     frontend.NeurolangDL, frontend.NeurolangPDL
 ])
@@ -1356,6 +1473,10 @@ def test_query_with_aggregation_in_head(aggregate, expected):
     ("ans(count()) :- hits(s, t) | hits(s, t), (s > 1)", "count"),
     ("r(count()) :- hits(s, t)", "count"),
     ("ans(sum()) :- hits(s, t)", "sum"),
+    ("ans(percentile()) :- hits(s, t)", "percentile"),
+    ("ans(s) :- hits(s, t), (s > count())", "count"),
+    ("ans(s, n) :- hits(s, t), (n == count())", "count"),
+    ("ans(s) :- hits(s, t), ~(s > count())", "count"),
 ])
 def test_aggregation_without_argument_refused(
     frontend_class, program, aggregate
@@ -1369,6 +1490,111 @@ def test_aggregation_without_argument_refused(
         neurolang.execute_datalog_program(program)
 
 
+def test_aggregation_without_argument_in_an_expectation_refused():
+    """``count()`` was 0 for every row."""
+    neurolang = frontend.NeurolangPDL()
+    neurolang.add_probabilistic_facts_from_tuples([(0.5, 1)], name="p")
+    with pytest.raises(
+        exceptions.ForbiddenExpressionError, match=r"count\(x\)"
+    ):
+        neurolang.execute_datalog_program(
+            "ans(m) :- EXPECT[count(); p(x)] = m"
+        )
+
+
+def test_aggregation_of_a_tuple_in_a_condition():
+    """``count`` is an aggregate, not the length of a tuple."""
+    neurolang = frontend.NeurolangDL()
+    neurolang.add_tuple_set([((1, 5),)], name="tt")
+    with pytest.raises(exceptions.ForbiddenExpressionError, match="AGGREGATE"):
+        neurolang.execute_datalog_program("ans(m) :- tt(t), (m == count(t))")
+
+
+def engine_with_pets(frontend_class):
+    """alice has a cat and a dog, bob a dog; d is 1, 2 and 3."""
+    neurolang = frontend_class()
+    neurolang.add_tuple_set(
+        [("alice", "cat"), ("alice", "dog"), ("bob", "dog")], name="pet"
+    )
+    neurolang.add_tuple_set([(1,), (2,), (3,)], name="d")
+    return neurolang
+
+
+@pytest.mark.parametrize("frontend_class", [
+    frontend.NeurolangDL, frontend.NeurolangPDL
+])
+@pytest.mark.parametrize("program, expected", [
+    (
+        "ans((n, count(k))) :- pet(n, k)",
+        {(("alice", 2),), (("bob", 1),)},
+    ),
+    (
+        "ans(n, (n, count(k))) :- pet(n, k)",
+        {("alice", ("alice", 2)), ("bob", ("bob", 1))},
+    ),
+    ("ans((count(k), 1)) :- pet(n, k)", {((2, 1),)}),
+    ("ans((x * 0, count(x))) :- d(x)", {((0, 3),)}),
+    (
+        "ans((n, (count(k), sum(m)))) :- pet(n, k), d(m)",
+        {(("alice", (2, 12)),), (("bob", (1, 6)),)},
+    ),
+    (
+        "ans((n, count(k))) :- pet(n, k), exists(x; d(x))",
+        {(("alice", 2),), (("bob", 1),)},
+    ),
+    (
+        "h((n, count(k))) :- pet(n, k)\nans(t) :- h(t)",
+        {(("alice", 2),), (("bob", 1),)},
+    ),
+])
+def test_aggregate_in_a_tuple_of_the_head(frontend_class, program, expected):
+    """It is that of a group: ``count(k)`` was the length of each ``k``."""
+    neurolang = engine_with_pets(frontend_class)
+    sol = neurolang.execute_datalog_program(program)
+    assert sol.to_unnamed() == expected
+
+
+@pytest.mark.parametrize("frontend_class", [
+    frontend.NeurolangDL, frontend.NeurolangPDL
+])
+@pytest.mark.parametrize("body, aggregate", [
+    ("(c == count(k))", "count"),
+    ("(c == n), (count(k) > 2)", "count"),
+    ("(c == n), ~(count(k) > 2)", "count"),
+    ("(c == n), (n == 'bob' | count(k) > 3)", "count"),
+    ("(c == n), exists(m; pet(n, m), (count(m) > 2))", "count"),
+    ("(c == max(k))", "max"),
+    ("(c == percentile(k, 50))", "percentile"),
+    ("(c == n), d(count(k))", "count"),
+])
+def test_aggregate_in_a_body_refused(frontend_class, body, aggregate):
+    neurolang = engine_with_pets(frontend_class)
+    with pytest.raises(
+        exceptions.ForbiddenExpressionError,
+        match=f"^{aggregate} is an aggregate.*AGGREGATE",
+    ):
+        neurolang.execute_datalog_program(
+            f"ans(n, c) :- pet(n, k), {body}"
+        )
+
+
+@pytest.mark.parametrize("frontend_class", [
+    frontend.NeurolangDL, frontend.NeurolangPDL
+])
+def test_symbol_named_as_an_aggregate_in_a_body(frontend_class):
+    neurolang = engine_with_pets(frontend_class)
+    neurolang.add_symbol(2, name="count")
+    neurolang.add_symbol(lambda x: x + 1, name="max")
+    sol = neurolang.execute_datalog_program("ans(x) :- d(x), (x == count)")
+    assert sol.to_unnamed() == {(2,)}
+    sol = neurolang.execute_datalog_program(
+        "ans(x, v) :- d(x), (v == max(x))"
+    )
+    assert sol.to_unnamed() == {(1, 2), (2, 3), (3, 4)}
+    sol = neurolang.execute_datalog_program("ans((1, max(x))) :- d(x)")
+    assert sol.to_unnamed() == {((1, 2),), ((1, 3),), ((1, 4),)}
+
+
 def test_function_without_argument_in_a_head():
     """One of the user, not an aggregation of the engine, is applied."""
     neurolang = frontend.NeurolangDL()
@@ -1376,6 +1602,59 @@ def test_function_without_argument_in_a_head():
     neurolang.add_symbol(lambda: 3, name="three")
     sol = neurolang.execute_datalog_program("ans(t, three()) :- hits(s, t)")
     assert sol.to_unnamed() == {("a", 3), ("b", 3)}
+
+
+@pytest.mark.parametrize("frontend_class", [
+    frontend.NeurolangDL, frontend.NeurolangPDL
+])
+@pytest.mark.parametrize("program, expected", [
+    ("ans(one, count(y)) :- d2(one, y)", {(1, 2)}),
+    ("h(one, count(y)) :- d2(one, y)\nans(x, y) :- h(x, y)", {(1, 2)}),
+    ("ans(one, count(y)) :- d2(one, y) | d2(y, one)", {(1, 2)}),
+    ("ans(k, max(y)) :- d2(k, y)\nk := 2", {(2, 3)}),
+    ("ans(k, max(y)) :- d2(k, y)\nk := 5", set()),
+    ("ans(max(one)) :- d2(g, one)", {(3,)}),
+    ("ans((g, count(one))) :- d2(g, one)", {((1, 2),), ((2, 2),)}),
+    ("ans(percentile(one, 50)) :- d2(g, one)", {(1.5,)}),
+    ("ans(g, percentile(y, 50 * one)) :- d2(g, y)", {(1, 1.5), (2, 2.)}),
+])
+def test_session_constant_beside_an_aggregate(
+    frontend_class, program, expected
+):
+    """It is its value, but for the variable that is aggregated."""
+    neurolang = frontend_class()
+    neurolang.add_tuple_set([(1, 1), (1, 2), (2, 1), (2, 3)], name="d2")
+    neurolang.add_symbol(1, name="one")
+    sol = neurolang.execute_datalog_program(program)
+    assert set(sol.to_unnamed()) == expected
+
+
+@pytest.mark.parametrize("frontend_class", [
+    frontend.NeurolangDL, frontend.NeurolangPDL
+])
+@pytest.mark.parametrize("rule, expected", [
+    ("h(w, count(y)) :- d2(w, y)", {(1, 2), (2, 2)}),
+    ("h(w, y) :- d2(w, y), d2(w, z)", {(1, 1), (1, 2), (2, 1), (2, 3)}),
+    ("h(x, percentile(w, 50)) :- d2(x, w)", {(1, 1.5), (2, 2.)}),
+])
+def test_variable_named_as_a_later_session_constant(
+    frontend_class, rule, expected
+):
+    """A rule keeps the names it was written with as variables."""
+    neurolang = frontend_class()
+    neurolang.add_tuple_set([(1, 1), (1, 2), (2, 1), (2, 3)], name="d2")
+    neurolang.execute_datalog_program(rule)
+    neurolang.add_symbol(2, name="w")
+    sol = neurolang.execute_datalog_program("ans(u, v) :- h(u, v)")
+    assert sol.to_unnamed() == expected
+
+
+def test_session_constant_beside_an_aggregate_names_its_column():
+    neurolang = frontend.NeurolangDL()
+    neurolang.add_tuple_set([(1, 1), (2, 3)], name="d2")
+    neurolang.add_symbol(1, name="one")
+    sol = neurolang.execute_datalog_program("ans(one, count(y)) :- d2(one, y)")
+    assert tuple(sol.columns) == ("one", "count")
 
 
 def test_query_head_with_repeated_variable():
@@ -1771,6 +2050,17 @@ def test_neurosynth_region(mock_ns_regions):
 
     assert res.type == AbstractSet[Tuple[ExplicitVBR]]
     assert res.value == frozenset((t,) for t in mock_ns_regions.return_value)
+
+
+def test_a_comparison_of_constants_is_kept_as_an_expression():
+    """Python would compute ``2 > 1``, and ``~True`` is -2."""
+    tr = qre.TranslateExpressionToFrontEndExpression(frontend.NeurolangDL())
+    comparison = exp.Constant(gt)(exp.Constant(2), exp.Constant(1))
+
+    translated = tr.walk(comparison)
+
+    assert translated.expression == comparison
+    assert (~translated).expression == exp.Constant(invert)(comparison)
 
 
 def test_translate_expression_to_fronted_expression():
@@ -2233,6 +2523,73 @@ def test_aggregate_beside_an_aggregate_of_the_head():
         "ans(n, m) :- q(n, m)"
     )
     assert set(result.to_unnamed()) == {(2, 2), (1, 1)}
+
+
+def _expression_session():
+    nl = frontend.NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,), (3,)], name="d")
+    nl.add_tuple_set([(1, 1), (1, 2), (2, 1), (2, 3)], name="d2")
+    nl.add_symbol(lambda x: x + 1, name="inc", type_=Callable[[int], int])
+    nl.add_symbol(1, name="one")
+    nl.add_symbol(2, name="two")
+    return nl
+
+
+@pytest.mark.parametrize("program, by_hand, expected", [
+    (
+        "r(g, sum(x * two)) :- d2(g, x), d2(g, two)\nans(g, n) :- r(g, n)",
+        "r(g, sum(v)) :- d2(g, x), d2(g, two), (v == x * two)\n"
+        "ans(g, n) :- r(g, n)",
+        {(1, 6)},
+    ),
+    (
+        "ans(x, max(a + 1)) :- d(a), d(x), (x == a)",
+        "ans(x, max(v)) :- d(a), d(x), (x == a), (v == a + 1)",
+        {(1, 2), (2, 3), (3, 4)},
+    ),
+    (
+        "h(x, max(y + one)) :- d2(x, y)\nans(x, z) :- h(x, z)",
+        "h(x, max(v)) :- d2(x, y), (v == y + one)\nans(x, z) :- h(x, z)",
+        {(1, 3), (2, 4)},
+    ),
+    (
+        "ans(x, max(inc(y))) :- d2(x, y)",
+        "ans(x, max(v)) :- d2(x, y), (v == inc(y))",
+        {(1, 3), (2, 4)},
+    ),
+    (
+        "ans(m, n) :- AGGREGATE[m](d2(m, x) @ sum(x + m)) = n",
+        "ans(m, n) :- AGGREGATE[m](d2(m, x), (v == x + m) @ sum(v)) = n",
+        {(1, 5), (2, 8)},
+    ),
+    (
+        "r(percentile(x, 100 - 50)) :- d(x)\nans(q) :- r(q)",
+        "r(percentile(x, 50)) :- d(x)\nans(q) :- r(q)",
+        {(2,)},
+    ),
+    (
+        "h(x) :: percentile(y / 2, 50) :- d2(x, y)\nans(x, PROB) :- h(x)",
+        "h(x) :: percentile(v, 50) :- d2(x, y), (v == y / 2)\n"
+        "ans(x, PROB) :- h(x)",
+        {(1, 0.75), (2, 1)},
+    ),
+])
+def test_an_aggregate_of_an_expression(program, by_hand, expected):
+    """It reads the constants of the session, its functions and ``==``."""
+    for text in (program, by_hand):
+        rows = _expression_session().execute_datalog_program(text)
+        assert set(rows.to_unnamed()) == expected
+
+
+@pytest.mark.parametrize(
+    "expression", ["x - mean(x)", "x - percentile(x, 50)"]
+)
+def test_an_aggregate_inside_an_aggregated_expression_is_refused(expression):
+    """It would be read one value at a time, and give 0."""
+    with pytest.raises(exceptions.NeuroLangException):
+        _expression_session().execute_datalog_program(
+            f"ans(sum({expression})) :- d(x)"
+        )
 
 
 @pytest.mark.parametrize("frontend_class", [

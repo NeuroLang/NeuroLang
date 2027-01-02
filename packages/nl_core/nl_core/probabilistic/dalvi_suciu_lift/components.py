@@ -5,6 +5,10 @@ import numpy as np
 
 from ... import relational_algebra_provenance as rap
 from nl_expr.config import config
+from nl_expr.exceptions import (
+    NegativeFormulaNotSafeRangeException,
+    NonLiftableException,
+)
 from ...datalog.range_restriction import binds_its_variables
 from ...datalog.translate_to_named_ra import TranslateToNamedRA
 from nl_expr.expression_walker import ReplaceExpressionWalker, ReplaceVariables
@@ -217,7 +221,10 @@ def symbol_or_deterministic_plan(rule, symbol_table):
         )
     ):
         free_vars = extract_logic_free_variables(rule)
-        result = TranslateToNamedRA().walk(matrix)
+        try:
+            result = TranslateToNamedRA().walk(matrix)
+        except NegativeFormulaNotSafeRangeException as error:
+            raise NonLiftableException(str(error), rule) from error
         proj_cols = tuple(Constant(ColumnStr(v.name)) for v in free_vars)
         has_safe_plan = True
         res = rap.Support(rap.Projection(result, proj_cols))
@@ -248,6 +255,8 @@ def components_plan(
 
             formula = _package.dalvi_suciu_lift(component, symbol_table)
             positive_formulas.append(formula)
+        if not _package.is_pure_lifted_plan(formula):
+            return formula
 
     if len(positive_formulas) > 0:
         output = join_in_chunks(positive_formulas, operation)

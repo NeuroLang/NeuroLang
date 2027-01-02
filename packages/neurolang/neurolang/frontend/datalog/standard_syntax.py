@@ -9,6 +9,7 @@ from operator import add, eq, ge, gt, le, lt, mul, ne, pow, sub, truediv
 
 from nl_core.datalog import Conjunction, Fact, Implication, Negation, Union
 from nl_core.datalog.constraints_representation import RightImplication
+from nl_core.datalog.expression_processing import conjunct_if_needed
 from nl_core.datalog.expressions import AggregationApplication
 from nl_expr.expressions import (
     Command,
@@ -26,6 +27,7 @@ from nl_expr.expression_pattern_matching import add_match
 from nl_expr.expression_walker import PatternWalker
 from nl_expr.logic import TRUE, Disjunction, ExistentialPredicate
 from nl_expr.logic.expression_processing import (
+    extract_conjuncts,
     extract_logic_atoms,
     extract_logic_free_variables,
 )
@@ -46,6 +48,7 @@ from nl_core.probabilistic.shattering import SWAPPED
 from ...utils.interactive_parsing import LarkCompleter
 from ..resampling import RESAMPLE_MARKER
 from .keywords import AGGREGATION_FUNCS, COUNT
+from .quantified_names import warn_reused_quantified_names
 from .sugar import Aggregate, NameBrackets
 from .sugar.tuples import tuple_term
 from .lark_errors import lark_errors_as_neurolang
@@ -467,10 +470,10 @@ class DatalogTransformer(Transformer):
         head = ast[0]
         probability = ast[2]
         body = ast[4]
-        return Implication(
+        return warn_reused_quantified_names(Implication(
             ProbabilisticFact(probability, head),
             body,
-        )
+        ))
 
     def prob_head_rule(self, ast):
         # PROB[pred] :- body → [Conjunction((pred,)), IMPLICATION_token, body]
@@ -481,7 +484,9 @@ class DatalogTransformer(Transformer):
         prob = FunctionApplication(
             PROB, tuple(extract_logic_free_variables(pred))
         )
-        return Implication(pred.functor(*pred.args, prob), body)
+        return warn_reused_quantified_names(
+            Implication(pred.functor(*pred.args, prob), body)
+        )
 
     def refused_head_rule(self, ast):
         raise ParserError(
@@ -540,6 +545,7 @@ class DatalogTransformer(Transformer):
                 line=ast[1].line, column=ast[1].column,
             )
 
+        warn_reused_quantified_names(Implication(head, body_or_cond))
         if not is_query_head(head):
             return Implication(head, body_or_cond)
         refused = EventStatistic if any(
@@ -754,7 +760,9 @@ class DatalogTransformer(Transformer):
         return Condition(conditioned, condition)
 
     def constraint(self, ast):
-        return RightImplication(ast[0], ast[2])
+        return warn_reused_quantified_names(RightImplication(
+            conjunct_if_needed(extract_conjuncts(ast[0])), ast[2]
+        ))
 
     def conjunction(self, ast):
         conj = []
@@ -908,10 +916,10 @@ class DatalogTransformer(Transformer):
         head = ast[0]
         probability = ast[2]
         body = ast[4]
-        return Implication(
+        return warn_reused_quantified_names(Implication(
             ProbabilisticChoice(probability, head),
             body,
-        )
+        ))
 
     def command(self, ast):
         if ast[1] is None:

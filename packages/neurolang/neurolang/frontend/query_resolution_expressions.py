@@ -23,14 +23,17 @@ from typing import (
 from nl_core import datalog as dl
 from nl_expr import expressions as ir, logic as lg
 from nl_core.datalog import constraints_representation as cr
+from nl_core.datalog.expression_processing import COMPARISONS
 from nl_expr.expression_pattern_matching import NeuroLangPatternMatchingNoMatch
 from nl_expr.expression_walker import (
     ExpressionWalker,
     ReplaceExpressionsByValues,
     add_match,
 )
+from nl_expr.logic.expression_processing import extract_logic_free_variables
 from nl_expr.type_system import is_leq_informative, Unknown
 from nl_core.utils.relational_algebra_set import RelationalAlgebraFrozenSet
+from .datalog.quantified_names import warn_reused_quantified_names
 from .datalog.sugar.tuples import tuple_term
 
 
@@ -166,7 +169,9 @@ class Expression(object):
         if self.query_builder.logic_programming:
             if not isinstance(key, tuple):
                 key = (key,)
-            self.query_builder._declare_implication(self(*key), value)
+            warn_reused_quantified_names(
+                self.query_builder._declare_implication(self(*key), value)
+            )
         else:
             super().__setitem__(key, value)
 
@@ -815,6 +820,15 @@ class TranslateExpressionToFrontEndExpression(ExpressionWalker):
     @add_match(ir.Constant)
     def constant(self, expression: ir.Expression) -> Any:
         return expression.value
+
+    @add_match(
+        ir.FunctionApplication(ir.Constant, ...),
+        lambda expression: expression.functor.value in COMPARISONS
+        and not extract_logic_free_variables(expression),
+    )
+    def comparison_of_constants(self, expression):
+        """2 > 1 is kept: Python would compute it, and ~True is -2."""
+        return Expression(self.query_builder, expression)
 
     @add_match(ir.FunctionApplication)
     def walk_function_application(self, expression: ir.Expression) -> Any:

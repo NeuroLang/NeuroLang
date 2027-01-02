@@ -220,13 +220,23 @@ class Dashboard:
             "--setting", "sql_time_limit_ms", "20000",
         ], stdout=subprocess.DEVNULL)  # a line a request; its errors stay
         deadline = time.monotonic() + self.START_SECONDS
-        while not Path(self.socket).exists():
+        while not self._listens():
             if self.process.poll() is not None or \
                     time.monotonic() > deadline:
                 self.close()
                 raise RuntimeError("The dashboard (Datasette) did not start: "
                                    "see the server's log")
             time.sleep(0.2)
+
+    def _listens(self) -> bool:
+        """Whether Datasette takes connections: its socket is there a
+        moment before."""
+        with socket.socket(socket.AF_UNIX) as connection:
+            try:
+                connection.connect(self.socket)
+            except OSError:
+                return False
+        return True
 
     def get(self, target: str):
         """Return Datasette's answer to a GET of *target* (its path, of
