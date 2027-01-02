@@ -36,6 +36,8 @@ Unreleased
 - A confined ``.import("package:path")`` reads the modules of the package,
   not any file its path leads to, and ``.index_tracts(term_mapping=)`` checks
   a path with no suffix too.
+- A confined session reads no context a JSON-LD ontology names: rdflib
+  fetched it, from the server's files or from any address.
 
 **Restored (merged before, but never reached master):**
 

@@ -24,6 +24,8 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import List, Optional
 
+from rdflib.plugins.shared.jsonld import context as jsonld_context
+
 CONFINE_ENV = "NEUROLANG_CONFINE"
 ENDPOINTS_ENV = "NEUROLANG_CONFINE_ENDPOINTS"
 ANY_ADDRESS_ENV = "NEUROLANG_CONFINE_ANY_ADDRESS"
@@ -121,3 +123,17 @@ def check_write(path, what: str = "file") -> None:
         raise ConfinedError(
             f"This server writes no {what} for a statement ({path}): "
             "download it from the page instead")
+
+
+_context_source = jsonld_context.source_to_json
+
+
+def _confined_context_source(source, *args, **kwargs):
+    check_read(source, "JSON-LD context")
+    return _context_source(source, *args, **kwargs)
+
+
+# rdflib reads the contexts a JSON-LD file names, from the server's files
+# or from any address, and offers no option to refuse it: every parse of
+# JSON-LD of the process asks check_read first.
+jsonld_context.source_to_json = _confined_context_source
