@@ -74,6 +74,7 @@ from nl_core.probabilistic.expressions import (
     ProbabilisticQuery,
     Probability,
     ProbabilityOfCount,
+    ComparedCounts,
     RelativeRisk,
     contains_expectation,
     contains_probability,
@@ -987,7 +988,10 @@ def probability_rules(probability, outside):
 
 def count_probability_rules(probability, outside):
     """The rules of ``PROB[COUNT(x; event) θ k // known] = p``, by
-    `count_rules`."""
+    `count_rules`, and of two compared counts by
+    `count_comparison_rules`."""
+    if isinstance(probability.count.args[1], Condition):
+        return count_comparison_rules(probability, outside)
     event = probability.event
     (x,) = probability.count.args[0].args
     known = None if probability.known == TRUE else probability.known
@@ -1016,6 +1020,71 @@ def count_probability_rules(probability, outside):
     return rules, Conjunction((
         atom, Constant(gt)(probability.result, Constant(0.))
     ))
+
+
+def count_comparison_rules(probability, outside):
+    """
+    Rules of ``PROB[COUNT(x; a) θ COUNT(y; b) // c] = p``, the probability,
+    knowing ``c``, of the worlds where the number of values of ``x`` for
+    which ``a`` holds compares to that of ``y`` for which ``b`` does.
+
+    Each event, and what is known, is a rule of its own, and the last one
+    compares them::
+
+        a'(g_a, x) :- a       b'(g_b, y) :- b       c'(g_c, z) :- c, z == 0
+        p(g, PROB(g)) :- a'(g_a, x), b'(g_b, y), c'(g_c, z), θ(x, y, z)
+
+    ``g_a``, ``g_b`` and ``g_c`` being the variables of each that occur
+    *outside*, ``g`` all of them. The last conjunct, the builtin
+    :class:`~nl_core.probabilistic.expressions.ComparedCounts`, is what
+    the solver reads: the body is not a conjunction of events, but names
+    them (`solve_count_comparison`). Projecting the other variables of an
+    event is the definition of a count of distinct values. As with one
+    count, a projected variable of ``a`` that ``c`` has too is one:
+    ``a`` is then ``a, c``, knowing ``c``. Returns the rules and the atom
+    ``p(g, result_var)``.
+    """
+    first, second = probability.count.args
+    second, second_event = second.unapply()
+    known = probability.known
+    if isinstance(known, Condition):
+        raise NeuroLangFrontendException(
+            "a comparison of two counts knows no count after //, but an "
+            "event, as in PROB[COUNT(x; a(x)) > COUNT(y; b(y)) // c(z)] = p"
+        )
+    known = None if known == TRUE else known
+    events = []
+    for count, event in ((first, probability.event), (second, second_event)):
+        (x,) = count.args
+        if known is not None:
+            event, known = join_known_to_counted(x, event, known, outside)
+        group, _ = count_groups(x, event, None, outside)
+        events.append((group, x, event))
+    if known is not None:
+        z = Symbol.fresh()
+        group = tuple(sorted(
+            extract_logic_free_variables(known) & outside,
+            key=lambda v: v.name
+        ))
+        events.append((group, z, Conjunction(
+            extract_conjuncts(known) + (Constant(eq)(z, Constant(0)),)
+        )))
+
+    # each atom ends with a variable of its own, that the comparison names
+    rules, atoms, values = [], [], []
+    for group, x, event in events:
+        predicate, value = Symbol.fresh(), Symbol.fresh()
+        rules.append(Implication(predicate(*group, x), event))
+        atoms.append(predicate(*group, value))
+        values.append(value)
+    comparison = Constant(
+        ComparedCounts(probability.count.functor.value)
+    )(*values)
+    group = tuple(sorted(
+        set().union(*(group for group, _, _ in events)), key=lambda v: v.name
+    ))
+    p, rule = probability_rule(group, Conjunction((*atoms, comparison)))
+    return rules + [rule], p(*group, probability.result)
 
 
 def relative_risk_rules(relative_risk, outside):

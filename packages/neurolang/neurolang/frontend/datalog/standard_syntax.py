@@ -177,13 +177,15 @@ bound_statistic : statistic "=" argument
 // PROB[pred] = var  or  PROB[pred // cond] = var  —  probability query inside a rule body
 // PROB[COUNT(x; event) >= k] = var  —  the probability that the event holds for at
 // least k values of x (any comparison); "// COUNT(x; event) >= j" may follow, what is
-// known of the same count
+// known of the same count. PROB[COUNT(x; a) > COUNT(y; b)] = var compares
+// the counts of two events, in each possible world
 // "//" is always followed by what is known, "|" being a disjunction.
 prob_body_predicate : "PROB" "[" bracketed_conjunction "]"
                     | "PROB" "[" bracketed_conjunction PROB_SEP bracketed_conjunction "]"
                     | "PROB" "[" bracketed_conjunction PROB_SEP counted_event "]" -> count_after_event
                     | "PROB" "[" counted_event [PROB_SEP (bracketed_conjunction | counted_event)] "]" -> count_body_predicate
 counted_event : count_over COMPARISON_OPERATOR argument
+              | count_over COMPARISON_OPERATOR count_over -> compared_counts
               | argument COMPARISON_OPERATOR count_over -> swapped_counted_event
               | count_without_event COMPARISON_OPERATOR argument [_event_outside]
               | argument COMPARISON_OPERATOR count_without_event [_event_outside]
@@ -671,6 +673,14 @@ class DatalogTransformer(Transformer):
         count, event = counted.unapply()
         return Condition(Constant(OPERATOR[comparison.value])(count, k), event)
 
+    def compared_counts(self, ast):
+        # COUNT(x; a) θ COUNT(y; b) → [θ(COUNT(x), COUNT(y) // b) // a]
+        counted, comparison, other = ast
+        count, event = counted.unapply()
+        return Condition(
+            Constant(OPERATOR[comparison.value])(count, other), event
+        )
+
     def swapped_counted_event(self, ast):
         # k θ COUNT(x; event) → [k, θ, COUNT(x) // event]
         k, comparison, counted = ast
@@ -684,7 +694,11 @@ class DatalogTransformer(Transformer):
         # PROB[counted // known] → [counted, SEP, known], SEP and known
         # None without "//"
         counted, _, known = ast
-        self._refuse_count_in_event(counted.conditioning, known)
+        _, other = counted.conditioned.args
+        self._refuse_count_in_event(
+            counted.conditioning, known,
+            other.conditioning if isinstance(other, Condition) else None
+        )
         return ProbabilityOfCount(
             *counted.unapply(), TRUE if known is None else known,
             Symbol.fresh()

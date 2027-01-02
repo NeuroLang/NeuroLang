@@ -15,6 +15,7 @@ from ..datalog.expression_processing import (
 )
 from ..datalog.instance import MapInstance, WrappedRelationalAlgebraFrozenSet
 from ..datalog.range_restriction import check_range_restriction
+from nl_expr.logic.expression_processing import extract_conjuncts
 from nl_expr.config import config
 from nl_expr.exceptions import NeuroLangWarning, UnsupportedSolverError
 from nl_expr.expression_pattern_matching import add_match
@@ -77,6 +78,7 @@ from .expression_processing import (
     within_language_succ_query_to_intensional_rule
 )
 from .expressions import (
+    is_count_comparison,
     CONDITION_ADORNMENT,
     Condition,
     ProbabilisticPredicate,
@@ -417,9 +419,11 @@ def compute_probabilistic_solution(
     solvers,
     check_qbased_pfact_tuple_unicity=False,
     builtins=None,
+    count_comparison_solver=None,
 ):
     """Solve each probabilistic query with the first of ``solvers``, pairs of
-    a SUCC and a MARG solver by priority, that does not decline it."""
+    a SUCC and a MARG solver by priority, that does not decline it; the
+    comparison of two counts with ``count_comparison_solver``."""
     solution = MapInstance()
     cpl, prob_idb = build_probabilistic_program(
         det_edb,
@@ -432,8 +436,13 @@ def compute_probabilistic_solution(
     for rule in prob_idb.formulas:
         if is_within_language_prob_query(rule):
             warn_of_certain_condition(rule, cpl)
+            rule_solvers = solvers
+            if any(map(
+                is_count_comparison, extract_conjuncts(rule.antecedent)
+            )):
+                rule_solvers = ((count_comparison_solver,) * 2,)
             relation = solve_with_first_solver(
-                solvers,
+                rule_solvers,
                 lambda pair: solve_within_language_prob_query(
                     cpl, rule, *pair
                 ),

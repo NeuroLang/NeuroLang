@@ -4,8 +4,9 @@
 """
 import logging
 import operator as op
-from collections import Counter
+from collections import Counter, defaultdict
 from functools import lru_cache, reduce
+from itertools import product
 from typing import AbstractSet
 
 import numpy as np
@@ -90,6 +91,7 @@ from .probabilistic_ra_utils import (
     ProbabilisticFactSet,
     generate_probabilistic_symbol_table_for_query
 )
+from .expressions import is_count_comparison
 from .query_resolution import lift_solve_marg_query as _solve_marg_query
 from .stratification import reachable_code_from_query
 
@@ -802,6 +804,252 @@ def sdd_compilation_and_wmc(prob_set_result, solver):
     return res, provenance_column
 
 
+def solve_count_comparison(query, cpl_program):
+    """
+    The probability of ``COUNT(x; a) θ COUNT(y; b) // c``, by group.
+
+    The query is ``ans(g) :- a'(g_a, x), b'(g_b, y), c'(g_c, z), θ(x, y, z)``
+    (``z`` and ``c'`` only when there is a ``// c``), its last conjunct the
+    builtin :class:`~.expressions.ComparedCounts` that names the value of
+    each atom. The provenance of the tuples of each atom, the events, is
+    built on one circuit, so that events sharing facts share variables.
+
+    The events are split into blocks, two of them being in the same block
+    when their SDDs share a variable. Blocks with no variable in common are
+    independent, and so are their contributions to ``COUNT a - COUNT b``,
+    whose distribution is then the convolution of theirs. The distribution
+    of a block is that of its events, merged in pairs: with ``S_d`` the
+    worlds where the difference is ``d``, an event ``e`` of sign ``s`` has
+    ``S_0 = not e`` and ``S_s = e``, and two sets of events have the
+    difference ``d`` where theirs are ``d1`` and ``d2`` with ``d1 + d2 = d``.
+    The condition ``c`` is conjoined to every ``S_d`` of its block, so that
+    the masses add up to ``P(c)``. Where every event has facts of its own,
+    each block has one event, and the result is ``Σ_k P(B = k) P(A θ k)``.
+
+    Returns the provenance set of the groups of positive probability.
+    """
+    comparison = next(
+        f for f in query.antecedent.formulas if is_count_comparison(f)
+    )
+    events = tuple(
+        next(
+            f for f in query.antecedent.formulas
+            if f != comparison and f.args[-1] == value
+        )
+        for value in comparison.args
+    )
+    # the sign of the events of each atom in the difference; None, a condition
+    signs = (1, -1, None)[:len(events)]
+    rows, semiring = _event_rows(
+        tuple(Implication(Symbol.fresh()(*e.args), e) for e in events),
+        cpl_program
+    )
+    group = tuple(
+        arg for arg in query.consequent.args if isinstance(arg, Symbol)
+    )
+    variables = tuple(
+        tuple(arg for arg in e.args[:-1] if arg in group) for e in events
+    )
+    by_key = tuple(defaultdict(list) for _ in events)
+    for names, keys, event_rows in zip(variables, by_key, rows):
+        for row, node in event_rows:
+            keys[tuple(row[v.name] for v in names)].append(node)
+
+    groups = _groups_of_events(variables, by_key)
+    blocks, supports = [], {}
+    for values in groups:
+        events_of_group = []
+        for names, keys, sign in zip(variables, by_key, signs):
+            nodes = keys.get(tuple(values[v] for v in names), [])
+            if sign is None:
+                false = semiring.manager.false()
+                events_of_group.append((reduce(op.or_, nodes, false), sign))
+            else:
+                events_of_group += [(node, sign) for node in nodes]
+        blocks.append([
+            _difference_distribution(block, semiring)
+            for block in _independent_blocks(events_of_group, supports)
+        ])
+    masses = iter(semiring.finalize(pd.Series([
+        node
+        for group_blocks in blocks
+        for states in group_blocks
+        for node in states.values()
+    ], dtype=object)))
+
+    minimum = config.getfloat(
+        "PROBABILISTIC_SOLVER", "min_condition_probability"
+    ) if len(events) == 3 else 0.
+    holds = comparison.functor.value.holds
+    result = []
+    for values, group_blocks in zip(groups, blocks):
+        distribution, lowest = np.ones(1), 0
+        for states in group_blocks:
+            first = min(states)
+            block = np.zeros(max(states) - first + 1)
+            for difference in states:
+                block[difference - first] = next(masses)
+            distribution = np.convolve(distribution, block)
+            lowest += first
+        total = distribution.sum()
+        if total <= minimum:
+            continue
+        mass = sum(
+            p for difference, p in enumerate(distribution, lowest)
+            if holds(difference, 0)
+        )
+        if mass > 0:
+            # the masses of a condition add up to its probability
+            probability = mass / total if len(events) == 3 else mass
+            result.append(
+                tuple(values[v] for v in group) + (min(probability, 1.),)
+            )
+
+    column = Symbol.fresh().name
+    return ProvenanceAlgebraSet(
+        Constant[AbstractSet](NamedRelationalAlgebraFrozenSet(
+            columns=tuple(v.name for v in group) + (column,), iterable=result
+        ), verify_type=False),
+        str2columnstr_constant(column)
+    )
+
+
+def _event_rows(queries, cpl_program):
+    """The rows of each query, as pairs of a row and the SDD of its
+    provenance, and the semiring of the SDDs, one for all the queries."""
+    recursive, steps, flat_steps = ground_steps(queries, cpl_program)
+    flat_queries, ra_queries = zip(*(
+        prepare_and_translate_query(query, cpl_program, recursive)
+        for query in queries
+    ))
+    symbol_table = generate_probabilistic_symbol_table_for_query(
+        cpl_program, Conjunction(tuple(
+            flat for flat in flat_queries + tuple(flat_steps.values())
+            if flat != FALSE
+        ))
+    )
+    solver = CircuitSolver(symbol_table)
+    ground_recursive_atoms(solver, cpl_program, steps)
+    frames = []
+    for ra_query in ra_queries:
+        result = solver.solve(ra_query)
+        frames.append((
+            result.relation.value.as_pandas_dataframe(),
+            result.provenance_column.value
+        ))
+    semiring = (SDDSemiring if recursive else LineageSDDSemiring)(
+        solver.choice_count
+    )
+    program = Union(tuple(solver.rules))
+    roots = [root for frame, column in frames for root in frame[column]]
+    semiring.prepare(program, roots)
+    nodes = iter(solve_components(program, roots, semiring))
+    rows = []
+    for frame, column in frames:
+        rows.append([
+            (row, node)
+            for row, node in zip(frame.to_dict("records"), nodes)
+            if node is not None
+        ])
+    return rows, semiring
+
+
+def _groups_of_events(variables, by_key):
+    """
+    The groups, as mappings of each group variable to its value, that the
+    events with these `variables` and rows `by_key` give: those of the counts
+    with the most variables, joined. Events with fewer variables count the
+    same in each group that agrees on theirs, and what is known, the third,
+    only gives the values of the variables that neither count has.
+    """
+    sources = list(zip(variables[:2], by_key[:2]))
+    counted = set().union(*variables[:2])
+    sources += [
+        (v, rows) for v, rows in zip(variables[2:], by_key[2:])
+        if not set(v) <= counted
+    ]
+    names = {frozenset(v) for v, _ in sources}
+    groups = [{}]
+    for maximal in (n for n in names if not any(n < other for other in names)):
+        keys = {frozenset()} if not maximal else {
+            frozenset(zip(event_variables, key))
+            for event_variables, rows in sources
+            if frozenset(event_variables) == maximal
+            for key in rows
+        }
+        groups = [
+            {**group, **dict(key)}
+            for group in groups for key in keys
+            if all(group.get(v, value) == value for v, value in key)
+        ]
+    return groups
+
+
+def _independent_blocks(events, supports):
+    """The `events`, pairs of an SDD and a sign, split into blocks whose
+    SDDs have no variable in common; `supports` keeps the variables of the
+    nodes already met."""
+    blocks = []
+    for node, sign in events:
+        variables, block = _support(node, supports), [(node, sign)]
+        apart = []
+        for other_variables, other in blocks:
+            if variables & other_variables:
+                variables = variables | other_variables
+                block += other
+            else:
+                apart.append((other_variables, other))
+        blocks = apart + [(variables, block)]
+    return [block for _, block in blocks]
+
+
+def _support(node, supports):
+    """The variables of the SDD `node`."""
+    if node.id not in supports:
+        if node.is_literal():
+            variables = frozenset((abs(node.literal),))
+        elif node.is_decision():
+            variables = frozenset().union(*(
+                _support(part, supports)
+                for element in node.elements() for part in element
+            ))
+        else:
+            variables = frozenset()
+        supports[node.id] = variables
+    return supports[node.id]
+
+
+def _difference_distribution(block, semiring):
+    """The SDD of the worlds of each value of the difference of the counts
+    of the events of `block`, pairs of an SDD and a sign (None for a
+    condition, which every SDD is conjoined with)."""
+    parts = [
+        {0: ~node, sign: node} for node, sign in block if sign is not None
+    ] or [{0: semiring.manager.true()}]
+    # by pairs, so that each SDD has few variables but the last ones
+    while len(parts) > 1:
+        parts = [
+            _add_differences(*parts[i:i + 2], semiring=semiring)
+            for i in range(0, len(parts), 2)
+        ]
+    states = parts[0]
+    for node, sign in block:
+        if sign is None:
+            states = {d: state & node for d, state in states.items()}
+    return states
+
+
+def _add_differences(first, second=None, semiring=None):
+    """The worlds of each value of the sum of two differences."""
+    if second is None:
+        return first
+    added = {}
+    for (d, state), (e, other) in product(first.items(), second.items()):
+        previous = added.get(d + e, semiring.manager.false())
+        added[d + e] = previous | (state & other)
+    return added
+
+
 def recursive_predicates(query_predicate, cpl_program):
     """
     The recursive predicates that the query depends on, a set of symbols.
@@ -812,6 +1060,27 @@ def recursive_predicates(query_predicate, cpl_program):
         query_predicate = Implication(Symbol.fresh()(), query_predicate)
     rules = reachable_code_from_query(query_predicate, cpl_program).formulas
     return set().union(*recursive_components(rules))
+
+
+def ground_steps(query_predicates, cpl_program):
+    """
+    The recursive predicates that the queries depend on, and the relational
+    algebra step of each one with its flat query, both by predicate.
+    """
+    recursive = set().union(*(
+        recursive_predicates(query, cpl_program) for query in query_predicates
+    ))
+    steps, flat_steps = {}, {}
+    for predicate in sorted(recursive, key=lambda symbol: symbol.name):
+        step_query = recursive_step(
+            predicate, cpl_program.intensional_database()[predicate].formulas
+        )
+        flat_step, ra_step = prepare_and_translate_query(
+            step_query, cpl_program, recursive
+        )
+        flat_steps[predicate] = flat_step
+        steps[predicate] = (ra_step, prepare_initial_query(step_query)[1])
+    return recursive, steps, flat_steps
 
 
 def solve_succ_query_sdd_direct(
@@ -840,17 +1109,7 @@ def solve_succ_query_sdd_direct(
     a predicate of a lower stratum is supported, also in a recursive rule;
     only an atom negated in its own recursive component is declined.
     """
-    recursive = recursive_predicates(query_predicate, cpl_program)
-    steps, flat_steps = {}, {}
-    for predicate in sorted(recursive, key=lambda symbol: symbol.name):
-        step_query = recursive_step(
-            predicate, cpl_program.intensional_database()[predicate].formulas
-        )
-        flat_step, ra_step = prepare_and_translate_query(
-            step_query, cpl_program, recursive
-        )
-        flat_steps[predicate] = flat_step
-        steps[predicate] = (ra_step, prepare_initial_query(step_query)[1])
+    recursive, steps, flat_steps = ground_steps((query_predicate,), cpl_program)
     flat_query, ra_query = prepare_and_translate_query(
         query_predicate, cpl_program, recursive
     )

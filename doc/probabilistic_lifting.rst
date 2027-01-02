@@ -154,6 +154,99 @@ plans`_, its proof.
    where the denominator is more than ``min_condition_probability``: the sum
    is 0 only up to rounding when what is known is impossible.
 
+Comparing two counts
+--------------------
+
+``PROB[COUNT(x; a) θ COUNT(y; b) // c] = p``, :math:`\theta` any of ``>=``,
+``>``, ``==``, ``!=``, ``<``, ``<=``, is, for each group :math:`g`,
+
+.. math::
+
+    p = \frac{P[N_a \,\theta\, N_b \wedge c]}{P[c]}, \qquad
+    N_a = \big|\{x : \exists \bar y\, a(g, x, \bar y)\}\big|, \quad
+    N_b = \big|\{y : \exists \bar z\, b(g, y, \bar z)\}\big|,
+
+:math:`p = P[N_a \,\theta\, N_b]` without ``//``. The two counts are of the
+same possible world, and may use the same facts.
+
+**Rewrite.** Each event, and what is known, becomes a rule of its own, and a
+last rule names them (``count_comparison_rules``):
+
+.. code-block:: prolog
+
+    a1(g, x) :- a.
+    b1(g, y) :- b.
+    c1(g, z) :- c, z == 0.
+    q(g, PROB(g)) :- a1(g, x), b1(g, y), c1(g, z), θ(x, y, z).
+
+The first three are equivalences: a tuple of ``a1`` holds in a world when
+``a`` holds for some value of its other variables, so :math:`N_a = \sum_v
+I_v`, :math:`I_v` the indicator of ``a1(g, v)``, and likewise for ``b``. The
+last conjunct, the builtin ``ComparedCounts``, marks the rule, whose body is
+not read as a conjunction: ``solve_count_comparison`` computes it, whatever
+the solvers of the other queries.
+
+**Blocks.** The provenance of all the tuples of ``a1``, ``b1`` and ``c1`` is
+built on one circuit and compiled into SDDs of one manager,
+so that a fact has one variable wherever it is used. The tuples of a group
+are split into blocks, the connected components of the relation "the two
+SDDs have a variable in common".
+
+*Hypotheses.* The variables are independent random variables: one for each
+probabilistic fact, and, for a probabilistic choice, the independent
+variables of its chain, where that of an option is used by the options after
+it, so that the options of one choice are in one block. A function depends
+only on the variables of its SDD. Functions of disjoint sets of independent
+variables are independent. Hence the differences that the blocks add to
+:math:`N_a - N_b` are independent, and the distribution of the difference is
+their convolution. The independence is read from the facts that each tuple
+uses, in the data, not from the shape of the rules.
+
+**Distribution of a block.** Let :math:`S_d` be the worlds where the events
+of the block taken so far add :math:`d` to the difference. A further event
+:math:`e`, of sign :math:`s = 1` for ``a`` and :math:`-1` for ``b``, gives
+
+.. math::
+
+    S'_d = (S_d \wedge \lnot e) \vee (S_{d - s} \wedge e),
+
+the two disjuncts being disjoint, and the :math:`S_d` of two sets of events
+combine as :math:`\bigvee_{d_1 + d_2 = d} S_{d_1} \wedge S'_{d_2}`, by
+which the events are merged in pairs. The probability of each :math:`S_d` is
+its weighted model count. With ``//``, ``c`` is one event of the group,
+conjoined to every :math:`S_d` of its block: the masses are then
+:math:`P[N_a - N_b = d \wedge c]`, and add up to :math:`P[c]`. A group with
+:math:`P[c]` at most ``min_condition_probability`` (``config.ini``), or a
+result of 0, has no row. Then
+
+.. math::
+
+    P[N_a \,\theta\, N_b] = \sum_{d \,\theta\, 0} P[N_a - N_b = d].
+
+**Events with facts of their own.** When no two tuples share a fact, every
+block is one event, of probability :math:`p_e`, and the convolution is that
+of the two Poisson-binomial distributions,
+
+.. math::
+
+    P[N_a \,\theta\, N_b] = \sum_k P[N_b = k] \sum_{j \,\theta\, k}
+    P[N_a = j],
+
+in :math:`O(n^2)` time for :math:`n` tuples in a group.
+
+**Events sharing facts.** A block of several events is solved by model
+counting, exactly, in a time which can be exponential in the size of the
+block, as model counting is. Blocks are still convolved: pairs of events of
+``a`` and ``b`` sharing a fact of their own cost as much as independent ones,
+up to a constant. One fact that every event uses makes one block of the
+whole group.
+
+**Groups.** They are the values that the variables of the counts occurring
+elsewhere in the rule take in the tuples of ``a1`` and ``b1``. A count that
+lacks a group variable is the same in every group that agrees on the others.
+A group with an empty event counts 0 for it, and without a group variable the
+one group exists even if both events are empty.
+
 Solvers and their order
 -----------------------
 

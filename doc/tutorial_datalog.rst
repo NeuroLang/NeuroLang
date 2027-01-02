@@ -633,6 +633,33 @@ transformations, which recurse on the conjuncts, bear 200 of them; its
 preparation takes some 1 s at ``k = 10`` and 10 s at ``k = 20``, whatever
 the data, the rest, :math:`O(nk)`, being linear in the data.
 
+**Comparing two counts.** The count can be compared with another count,
+with the same comparisons, for the probability that one event holds for more
+values than another in the same possible world:
+
+.. code-block:: neurolang
+
+    ans(p) :- PROB[COUNT(x; a(x)) > COUNT(y; b(y))] = p
+    ans(p) :- PROB[COUNT(x; a(x)) > COUNT(y; b(y)) // c(z)] = p
+
+With two trials of one drug and one of another, each succeeding half of the
+time, the first succeeds in more trials with probability 0.5:
+
+.. nl-repl::
+
+    0.5 :: succeeds('x', 't1').
+    0.5 :: succeeds('x', 't2').
+    0.5 :: succeeds('y', 't3').
+    ans(p) :- PROB[COUNT(t; succeeds('x', t)) > COUNT(t; succeeds('y', t))] = p
+
+This is not the probability that ``x`` succeeds and ``y`` does not, which is
+0.375 here. Each count has its own counted and projected variables, and the
+variables of the counts that occur elsewhere in the rule group the answer.
+The counts may use the same facts, which are then the same in both: nothing
+is assumed independent. An empty event counts 0. What is known after ``//``
+is an event, not a count. How it is computed, and its cost, are in
+:doc:`probabilistic_lifting`, *Comparing two counts*.
+
 Counting values chosen by a probabilistic choice, such as the studies of
 ``selected_study``, is better done before the probability: the count is
 then a function of the selected study,

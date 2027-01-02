@@ -139,6 +139,9 @@ from nl_core.probabilistic.stratification import (
     stratify_program,
 )
 from nl_core.probabilistic.weighted_model_counting import (
+    solve_count_comparison,
+)
+from nl_core.probabilistic.weighted_model_counting import (
     solve_marg_query as wmc_solve_marg_query,
 )
 from nl_core.probabilistic.weighted_model_counting import (
@@ -1906,6 +1909,7 @@ class NeurolangPDL(QueryBuilderDatalog):
             ),
             self.check_qbased_pfact_tuple_unicity,
             self.program_ir.builtins(),
+            solve_count_comparison,
         )
 
         wlq_symbs = set(

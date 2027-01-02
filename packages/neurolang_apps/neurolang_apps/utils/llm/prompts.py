@@ -111,6 +111,15 @@ per line; the query is the rule whose head is `ans(...)`.
   probability that at least 3 days are rainy in a city; the comparison is
   any of >=, >, ==, !=, <, <=, the number an integer (at most about 19),
   and the counted variable occurs nowhere else in the rule.
+- Comparing two counts, with the same comparisons: "more rainy days in
+  Rome than in Oslo" is
+  `ans(p) :- PROB[COUNT(d; rainy_day('Rome', d)) >
+  COUNT(d; rainy_day('Oslo', d))] = p`, not that it rains in Rome and not in
+  Oslo, and "in each city, more rainy days than windy days, given a cold
+  one" is `ans(city, p) :- PROB[COUNT(d; rainy_day(city, d)) >
+  COUNT(w; windy_day(city, w)) // exists(c; cold_day(city, c))] = p`. Each
+  count holds its own event; never compare two PROB or EXPECT results for
+  it. `// b` takes an event, not a count.
 - How much more likely a is given b than given not b:
   `ans(r, rr) :- REL_RISK[a(r, x) // b(r, y)] = rr` is P(a | b) / P(a | not b)
   per `r`; use it instead of dividing two PROB results or writing

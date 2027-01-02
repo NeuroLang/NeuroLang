@@ -1,3 +1,6 @@
+from dataclasses import dataclass
+from typing import Callable
+
 from nl_expr.expressions import (
     Constant, Definition, Expression, FunctionApplication, Symbol,
 )
@@ -121,6 +124,32 @@ class ProbabilityOfCount(ProbabilityNode):
     def __repr__(self):
         return f"PROB[{self.count}; {self.event} // {self.known}] = " \
             f"{self.result}"
+
+
+@dataclass(frozen=True)
+class ComparedCounts:
+    """
+    The builtin of the last conjunct of the query of ``PROB[COUNT(x; a) θ
+    COUNT(y; b) // c]``, ``Constant(ComparedCounts(θ))(x, y, z)``: each
+    argument is the last variable of the atom of the events of a count, and
+    ``z`` that of ``c``. The solvers of the probabilities read it, no rule
+    is evaluated with it.
+    """
+
+    holds: Callable
+
+    def __call__(self, *values):
+        raise NotImplementedError(
+            "the comparison of two counts is only that of a probability"
+        )
+
+
+def is_count_comparison(formula):
+    return (
+        isinstance(formula, FunctionApplication)
+        and isinstance(formula.functor, Constant)
+        and isinstance(formula.functor.value, ComparedCounts)
+    )
 
 
 class _HasExpectation(PatternWalker):
