@@ -61,6 +61,20 @@ CARDINALITIES = frozenset((
 ))
 
 
+def transitive_closure(pairs):
+    """The pairs (a, c) with a path of *pairs* from a to c."""
+    above = defaultdict(set)
+    for a, b in pairs:
+        above[a].add(b)
+    for reached in list(above.values()):
+        pending = list(reached)
+        while pending:
+            new = above.get(pending.pop(), set()) - reached
+            reached |= new
+            pending += new
+    return {(a, c) for a, reached in above.items() for c in reached}
+
+
 def is_datatype(term):
     """Whether *term* is a datatype (``xsd:integer``, ``rdfs:Literal``),
     whose values are literals, not individuals."""
@@ -105,6 +119,11 @@ ALL_DISJOINT_AXIOMS = {
 # The axioms between classes.
 CLASS_AXIOMS = (
     RDFS.subClassOf, OWL.equivalentClass, OWL.disjointWith, OWL.complementOf,
+)
+# The properties of an axiom whose value is a class, or a list of them.
+CLASS_VALUED = (
+    RDFS.domain, RDFS.range, OWL.someValuesFrom, OWL.allValuesFrom,
+    OWL.intersectionOf / (RDF.rest * "*") / RDF.first,
 )
 # The types of the properties of an ontology.
 PROPERTY_TYPES = (
@@ -159,8 +178,8 @@ class OntologyParser:
     in the files to a dictionary from IRI to label, called once when
     the first name is needed, or such a dictionary; used for naming
     only. *taken* is a dictionary from name to IRI (None for a name that
-    is no ontology's) of the names already used, that ``label`` does not
-    give to another IRI.
+    is no ontology's) of the names already used: an IRI keeps its name,
+    and ``label`` does not give it to another IRI.
 
     With *individuals*, every triple is also a fact (see
     :meth:`parse_individuals`) and the annotations of classes are facts
@@ -252,7 +271,7 @@ class OntologyParser:
         that compose them.
         """
         all_classes = self._get_all_classes()
-        for class_name in list(all_classes):
+        for class_name in all_classes | self._axiom_classes():
 
             for entity, prop, value in self.rdfGraph.triples(
                 (class_name, None, None)
@@ -274,7 +293,7 @@ class OntologyParser:
                 elif prop == OWL.hasKey:
                     warnings.warn(NOT_IMPLEMENTED_HAS_KEY)
 
-                elif self.individuals:
+                elif self.individuals or class_name not in all_classes:
                     # Annotations of the class: facts about the class,
                     # which parse_individuals reads with all the triples.
                     continue
@@ -372,14 +391,34 @@ class OntologyParser:
         }
 
     def class_axiom_names(self):
-        """The name of the predicate of each named class of a class axiom
-        (``CLASS_AXIOMS``), read or not, by its IRI: a class the file
-        does not declare is one of the ontology all the same."""
+        """The name of the predicate of each named class of an axiom, read
+        or not, by its IRI: a class the file does not declare is one of the
+        ontology all the same, and ``owl:Thing`` of each one."""
+        return {str(c): self._parse_name(c) for c in self._axiom_classes()}
+
+    def _axiom_classes(self):
+        """``owl:Thing``, the named classes of the axioms between classes
+        (``CLASS_AXIOMS``) and those that others have as a value."""
+        graph = self.rdfGraph
+        return {OWL.Thing} | {
+            iri for axiom in CLASS_AXIOMS
+            for pair in graph.subject_objects(axiom) for iri in pair
+            if not isinstance(iri, BNode)
+        } | {
+            iri for axiom in CLASS_VALUED for iri in graph.objects(None, axiom)
+            if not isinstance(iri, BNode) and not is_datatype(iri)
+        }
+
+    def class_labels(self):
+        """The IRI of each class with each of its labels, and those without
+        a type: another file can declare the class, or only an axiom name
+        it."""
+        classes = set(self._get_all_classes())
         return {
-            str(iri): self._parse_name(iri)
-            for axiom in CLASS_AXIOMS
-            for pair in self.rdfGraph.subject_objects(axiom)
-            for iri in pair if not isinstance(iri, BNode)
+            (str(iri), self._value_name(label))
+            for iri, label in self.rdfGraph.subject_objects(RDFS.label)
+            if iri in classes or not isinstance(iri, BNode)
+            and (iri, RDF.type, None) not in self.rdfGraph
         }
 
     def property_names(self):
@@ -540,8 +579,8 @@ class OntologyParser:
         String with the new name associated to the entity.
         """
         name = (
-            self._label_names.get(obj) or self._local_names.get(obj)
-            or self._value_name(obj)
+            self._earlier_names.get(str(obj)) or self._label_names.get(obj)
+            or self._local_names.get(obj) or self._value_name(obj)
         )
         if isinstance(obj, URIRef):
             self._names[obj] = name
@@ -558,6 +597,11 @@ class OntologyParser:
         return by_name
 
     @cached_property
+    def _earlier_names(self):
+        """The name of each IRI that an ontology loaded before named."""
+        return {iri: name for name, iri in self.taken.items() if iri}
+
+    @cached_property
     def _local_names(self):
         """The full IRI, as name, of each IRI whose local name another IRI
         of the graph, or of the ontologies loaded before, has, with a
@@ -567,9 +611,8 @@ class OntologyParser:
         colliding = {
             iri for name, iris in self._iris_by_value_name.items()
             for iri in iris
-            if self.taken.get(name) != str(iri) and (
+            if str(iri) not in self._earlier_names and (
                 len(iris) > 1 or self.taken.get(name) is not None
-                or self.taken.get(str(iri)) == str(iri)
             )
         }
         return {iri: str(iri) for iri in colliding}
@@ -589,6 +632,13 @@ class OntologyParser:
     def iri_names(self):
         """The name of each IRI named as a predicate, by its IRI."""
         return {str(iri): name for iri, name in self._names.items()}
+
+    def with_prefixed_names(self, names):
+        """*names*, by IRI, and by the name of the ``prefixed`` style."""
+        return {**{
+            self._prefixed_name(URIRef(iri)): name
+            for iri, name in names.items()
+        }, **names}
 
     def _is_annotation_property(self, iri):
         """Whether *iri* is an annotation property of OWL 2 or declared

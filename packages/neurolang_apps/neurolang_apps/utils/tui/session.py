@@ -80,7 +80,7 @@ def session_idb_symbols(nl) -> set:
         symbol
         for symbol in nl.program_ir.intensional_database()
         if symbol in symbol_table._symbols
-        and not isinstance(symbol, AdornedSymbol)
+        and is_user_symbol(symbol)
         and symbol.name not in ontology
     }
 
