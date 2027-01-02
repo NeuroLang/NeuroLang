@@ -217,6 +217,8 @@ class LoadedOntologies(NamedTuple):
     property_names: Mapping[str, str] = MappingProxyType({})
     #: the predicate of each IRI they name, by its IRI
     iri_names: Mapping[str, str] = MappingProxyType({})
+    #: the IRI of each of those, by its name with the prefix of the files
+    prefixed_names: Mapping[str, str] = MappingProxyType({})
     #: the IRIs of their properties declared owl:ObjectProperty
     object_properties: FrozenSet[str] = frozenset()
     #: the (individual, class IRI) of the rdf:type facts of the files
@@ -538,6 +540,10 @@ class NeurolangPDL(QueryBuilderDatalog):
             iri_names=MappingProxyType({
                 **self._loaded_ontologies.iri_names, **onto.iri_names()
             }),
+            prefixed_names=MappingProxyType({
+                **onto.prefixed_names(),
+                **self._loaded_ontologies.prefixed_names
+            }),
             object_properties=self._loaded_ontologies.object_properties
             | onto.object_properties(),
         )
@@ -560,6 +566,9 @@ class NeurolangPDL(QueryBuilderDatalog):
                     predicates=self.ontology_predicates | {name}
                 )
         return self.connector_symbol
+
+    def _with_ontology_names(self, program):
+        return self.program_ir.with_ontology_names(program)
 
     def _drop_constraints_of(self, name):
         """The constraints of an ontology loaded before, which a relation

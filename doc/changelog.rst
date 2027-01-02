@@ -279,6 +279,10 @@ Unreleased
   Python, or a rule in a program whose ontology is loaded without its
   individuals, and ``rdf:type(x, C)`` has those of a class that the files only
   name in an axiom. They were missing.
+- The full IRI and the prefixed name of a class or property are read whatever
+  ``names=`` the ontology is loaded with, as ``<http://ex.org/Dean>(x)`` or
+  ``rdf:type(x, 'ex:Dean')``; they were unknown symbols, and the text
+  ``'ex:Dean'`` gave no row.
 - ``why`` explains a row of a predicate with an aggregate and other rules
   by a rule that gives this row, not by the aggregate when it does not.
 - ``exists`` in the body of a rule with a computed probability,

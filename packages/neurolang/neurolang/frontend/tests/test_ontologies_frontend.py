@@ -3671,6 +3671,48 @@ def test_a_probabilistic_relation_of_the_types_is_refused(individuals):
         nl.execute_datalog_program("ans(x, PROB) :- Professor(x)")
 
 
+EX_TTL = f"@prefix ex: <http://ex.org/> . {TYPED_TTL} :ana a :Professor ."
+
+
+@pytest.mark.parametrize("names", ["local", "prefixed", "label"])
+@pytest.mark.parametrize("program, answer", [
+    ("ans(x) :- <http://ex.org/Professor>(x)", {"juan", "ana"}),
+    ("ans(x) :- ex:Professor(x), ~<http://ex.org/Dean>(x)", {"ana"}),
+    ("ans(x) :- rdf:type(x, 'ex:Professor')", {"juan", "ana"}),
+    ("ans(x) :- rdf:type(x, k), (k == 'ex:Professor')", {"juan", "ana"}),
+    ("ans(x) :- rdf:type(x, k), (k == 'ex:Dean' | k == 'ex:Professor')",
+     {"juan", "ana"}),
+    ("rdf:type(x, 'ex:Dean') :- new(x)\nans(x) :- ex:Professor(x)",
+     {"juan", "ana", "zoe"}),
+    ("(new(x)) -: ex:Dean(x)\nans(x) :- ex:Professor(x)",
+     {"juan", "ana", "zoe"}),
+])
+def test_a_term_is_named_by_its_iri_or_with_its_prefix(program, answer, names):
+    facts = {"new": [("http://ex.org/zoe",)]}
+    assert _soundness_answers(
+        EX_TTL, program, facts, individuals=True, names=names
+    ) == {(f"http://ex.org/{x}",) for x in answer}
+
+
+def test_a_query_written_in_python_names_a_class_with_its_prefix():
+    nl, _ = _load_soundness(EX_TTL, individuals=True)
+    x, professor, dean = (
+        nl.new_symbol(name=name) for name in ("x", "ex:Professor", "ex:Dean")
+    )
+    assert set(nl.query((x,), professor(x) & ~dean(x))) == {
+        ("http://ex.org/ana",)
+    }
+
+
+def test_a_predicate_of_the_program_keeps_a_name_with_a_prefix():
+    nl, _ = _load_soundness(EX_TTL, {"ex:Dean": [("mine",)]}, individuals=True)
+    assert set(nl.execute_datalog_program("ans(x) :- ex:Dean(x)")) == {
+        ("mine",)
+    }
+    with pytest.raises(SymbolNotFoundError):
+        nl.execute_datalog_program("ans(x) :- ex_professor(x)")
+
+
 def test_the_version_iri_of_an_ontology_is_no_collision():
     ttl = (
         "<http://ex.org/o> a owl:Ontology ; "

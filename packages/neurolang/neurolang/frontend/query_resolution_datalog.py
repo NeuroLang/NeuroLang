@@ -529,9 +529,9 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
                 self._walk_program(commands)
         warn_session_constants(formulas, self.symbol_table)
         intermediate_representation = probabilities_as_rules(
-            logic.Union(tuple(
+            self._with_ontology_names(logic.Union(tuple(
                 f for f in formulas if not isinstance(f, first)
-            )), self.symbol_table
+            ))), self.symbol_table
         )
         check_variable_names(
             intermediate_representation.formulas, self.program_ir
@@ -625,6 +625,11 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         if answers is None:
             return None
         return dict(zip(names, answers))
+
+    def _with_ontology_names(self, program):
+        """*program*, with the predicates of the ontologies that it names by
+        their IRI named as they are."""
+        return program
 
     def _reads_types(self, expression):
         """Whether *expression* has the ``rdf:type`` of the ontologies."""
@@ -923,6 +928,9 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         else:
             raise ValueError("query takes 1 or 2 arguments")
         if isinstance(predicate, fe.Expression):
+            predicate = fe.Expression(
+                self, self._with_ontology_names(predicate.expression)
+            )
             atom = (
                 head if isinstance(head, fe.Expression)
                 else self.new_symbol()(*head)

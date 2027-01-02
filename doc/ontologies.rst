@@ -176,6 +176,12 @@ properties of the files, or of an ontology loaded before, with the same local
 name are named by their full IRI, with a warning.  An IRI keeps the name an
 earlier load gave it, also if the later load has another ``names``: after a load
 with ``names="prefixed"``, ``ex:Professor`` is still ``ex:Professor``.
+In a program, the full IRI and the name with the prefix of the files stand for
+that name, whatever ``names`` is, unless the program has a predicate of their
+own: ``<http://ex.org/Professor>(x)``, ``ex:Professor(x)`` and
+``rdf:type(x, 'ex:Professor')`` are read as ``Professor(x)``.  The local name and
+the name by label are read only with their own ``names``, as two IRIs can have
+the same.
 The name of a class is never an instance of it: the facts of the connector
 symbol ``connector('C', 'label')`` are the labels of the classes, and the
 rule ``C(x) :- connector(x, 'label'), ¬neurolang:class_label(x, 'label')``
