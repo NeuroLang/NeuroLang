@@ -2168,6 +2168,13 @@ def test_a_class_named_by_its_label_in_python(label, expected):
             assert set(nl.query((e.x,), body)) == expected | {("Ana",)}
 
 
+def test_the_class_that_a_later_rule_of_rdf_type_names():
+    assert _rows(
+        _labelled_deans(), TYPED_BY_LABEL + "h(x) :- rdf:type(x, k), sel(k)\n"
+        f"sel(k) :- {DEAN}\nans(x) :- h(x)"
+    ) == {(JUAN,), ("Ana",)}
+
+
 def test_the_class_that_rdf_type_names_is_counted():
     """It is a value as another, not the text of its IRI."""
     assert _rows(
