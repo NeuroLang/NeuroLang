@@ -906,7 +906,10 @@ def test_show_ra_analyze_shows_the_pushed_plan_with_its_rows(
         show_ra=ShowRAOptions(analyze=True),
     )
     assert any("DISTINCT" in s for s in endpoint.selects)
-    assert "‹1 row›" in capsys.readouterr().out
+    # the rows the endpoint gave for the join are named after it
+    assert f"from {endpoint.url} (name, worksFor) ‹1 row›" in (
+        capsys.readouterr().out
+    )
 
 
 def test_show_ra_logs_a_body_not_asked_in_one_query_as_the_query_does(
