@@ -1834,7 +1834,7 @@ def test_the_classes_of_two_labels_in_one_exists():
      "x, l", "professor"),
     ("rdfs:label(k, 'professor'), rdfs:subClassOf(j, k)", "x, j",
      "http://ex.org/Dean"),
-    # no atom names the class: each one is its own, as before
+    # no atom names the class: each one stated, and those above it
     ("rdfs:label(k, l)", "x, l", None),
 ])
 def test_the_label_of_a_class_beside_its_type(body, head, expected):
@@ -1844,7 +1844,8 @@ def test_the_label_of_a_class_beside_its_type(body, head, expected):
     rows = _rows(nl, TYPED_BY_LABEL + f"ans({head}) :- rdf:type(x, k), {body}")
     juan = "http://ex.org/Juan"
     if expected is None:
-        expected = {("Ana", "dean"), ("Luis", "professor"), (juan, "dean")}
+        expected = {("Ana", "dean"), ("Luis", "professor"), (juan, "dean"),
+                    ("Ana", "professor"), (juan, "professor")}
     else:
         expected = {(x, expected) for x in ("Ana", "Luis", juan)}
     assert rows == expected
@@ -2093,9 +2094,9 @@ def test_the_class_that_rdf_type_names_in_a_module(tmp_path):
     ("(rdf:type(x, k)) -: leads(x, k)\nans(x) :- leads(x, y)", PEOPLE),
     ("r(x) :- rdf:type(x, k)\nans(count(x)) :- r(x)", {(3,)}),
     ("ans((x, count(k))) :- rdf:type(x, k), staff(x, n)",
-     {(("Ana", 1),), (("Luis", 1),)}),
+     {(("Ana", 2),), (("Luis", 1),)}),
     ("ans(x, total(k)) :- rdf:type(x, k), staff(x, n)",
-     {("Ana", 1), ("Luis", 1)}),
+     {("Ana", 2), ("Luis", 1)}),
     ("ans(shout(k), count(x)) :- rdf:type(x, k)",
      {("http://ex.org/Professor!", 3)}),
 ])
@@ -3751,6 +3752,27 @@ def test_the_types_of_any_name_are_read_by_a_rule(names):
     ) == {("http://ex.org/ana",), ("http://ex.org/eve",)}
 
 
+@pytest.mark.parametrize("individuals", [False, True])
+@pytest.mark.parametrize("query", ["ans", "ans[a]"])
+def test_a_class_beside_its_label_in_a_relation(query, individuals):
+    """The rules that magic sets write have their types resolved: a class
+    that they read is not looked up again."""
+    dean, professor = "http://ex.org/Dean", "http://ex.org/Professor"
+    program = f"{query}(x, k) :- cl(k, l), rdf:type(x, k), new(x)"
+    if query == "ans[a]":
+        program += "\nans[b](k) :- cl(k, 'dean')"
+    nl, _ = _load_soundness(EX_TTL, {
+        "cl": [(dean, "dean"), (professor, "professor")], "new": [("zoe",)],
+    }, individuals=individuals)
+    nl.add_tuple_set([("zoe", dean)], name="rdf:type")
+    answer = nl.execute_datalog_program(program)
+    if query == "ans[a]":
+        answer = answer["a"]
+    assert set(answer) == {("zoe", dean)} | (
+        {("zoe", professor)} if individuals else set()
+    )
+
+
 @pytest.mark.parametrize("names", ["local", "prefixed", "label"])
 def test_the_types_added_from_python_with_their_prefixed_name(names):
     facts = {"rdf:type": [("zoe", "http://ex.org/Dean")]}
@@ -3806,6 +3828,67 @@ def test_a_predicate_of_the_program_keeps_a_name_with_a_prefix():
     }
     with pytest.raises(SymbolNotFoundError):
         nl.execute_datalog_program("ans(x) :- ex_professor(x)")
+
+
+HIERARCHY_TTL = (
+    "@prefix ex: <http://ex.org/> . "
+    ":Dean a owl:Class ; rdfs:subClassOf :Professor , _:some . "
+    ":Professor a owl:Class ; rdfs:subClassOf :Person . "
+    ":Person a owl:Class . :Course a owl:Class . "
+    ":A a owl:Class ; rdfs:subClassOf :B . "
+    ":B a owl:Class ; rdfs:subClassOf :A . "
+    "_:some a owl:Restriction ; owl:onProperty :heads ; "
+    "owl:someValuesFrom :Course . :heads a owl:ObjectProperty ; "
+    "rdfs:subPropertyOf :worksFor . :worksFor a owl:ObjectProperty ; "
+    "rdfs:subPropertyOf :knows . :knows a owl:ObjectProperty . "
+    ":juan a :Dean . :zoe a :Professor . :logic a :Course ."
+)
+
+
+@pytest.mark.parametrize("query, answer", [
+    # transitive and not reflexive, but in a cycle, as rdfs:subClassOf+
+    ("ans(k) :- rdfs:subClassOf(<http://ex.org/Dean>, k), "
+     "rdf:type(k, owl:Class)", {("Professor",), ("Person",)}),
+    ("ans(k) :- rdfs:subClassOf(k, <http://ex.org/Person>)",
+     {("Professor",), ("Dean",)}),
+    ("ans(k) :- rdfs:subClassOf(<http://ex.org/A>, k)", {("A",), ("B",)}),
+    ("ans(k) :- rdfs:subPropertyOf(<http://ex.org/heads>, k)",
+     {("worksFor",), ("knows",)}),
+    ("ans(k) :- rdf:type(<http://ex.org/juan>, k)",
+     {("Dean",), ("Professor",), ("Person",)}),
+    ("ans(x, k) :- rdf:type(x, k), (x == <http://ex.org/zoe>)",
+     {("zoe", "Professor"), ("zoe", "Person")}),
+    ("ans(x) :- rdf:type(<http://ex.org/zoe>, k), rdf:type(x, k)",
+     {("zoe",), ("juan",)}),
+    ("ans(x) :- rdf:type(x, <http://ex.org/Dean>), "
+     "~exists(k; rdf:type(x, k), rdfs:subClassOf(k, <http://ex.org/Person>))",
+     set()),
+    # the most specific
+    ("ans(k) :- rdf:type(<http://ex.org/juan>, k), ~exists(j; "
+     "rdf:type(<http://ex.org/juan>, j), rdfs:subClassOf(j, k))",
+     {("Dean",)}),
+])
+def test_the_superclasses_stated_and_implied(query, answer):
+    query = query.replace(
+        "owl:Class", "<http://www.w3.org/2002/07/owl#Class>"
+    )
+    assert _soundness_answers(
+        HIERARCHY_TTL, query, individuals=True, names="prefixed"
+    ) == {tuple(f"http://ex.org/{x}" for x in row) for row in answer}
+
+
+def test_the_superclasses_of_a_later_load_and_of_the_types_of_a_program():
+    ttls = (
+        ":Dean a owl:Class ; rdfs:subClassOf :Professor .",
+        ":Professor a owl:Class ; rdfs:subClassOf :Person .",
+    )
+    program = (
+        "rdf:type(x, <http://ex.org/Dean>) :- new(x)\n"
+        "ans(k) :- rdf:type(x, k), new(x)"
+    )
+    assert _soundness_answers(
+        ttls, program, {"new": [("ana",)]}, individuals=True, names="prefixed"
+    ) == {(f"http://ex.org/{x}",) for x in ("Dean", "Professor", "Person")}
 
 
 def test_the_version_iri_of_an_ontology_is_no_collision():

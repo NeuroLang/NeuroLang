@@ -64,14 +64,16 @@ class ResolveTypes(ExpressionWalker):
       disjunct only if there are other values.
 
     The disjuncts are *rules* of their own, by their disjunction. A class
-    that no l names stays a variable, of the types stated.
+    that no l names stays a variable, of the types stated and the classes
+    above them, *all_types* (rdfs9 of the RDF 1.1 Semantics).
     """
 
     def __init__(
-        self, type_predicate, class_names, symbol_table, values_of,
+        self, type_predicate, all_types, class_names, symbol_table, values_of,
         probabilistic=frozenset(),
     ):
         self.type_predicate = type_predicate
+        self.all_types = all_types
         self.class_names = class_names
         self.symbol_table = symbol_table
         self.probabilistic = probabilistic
@@ -134,11 +136,12 @@ class ResolveTypes(ExpressionWalker):
     @add_match(FunctionApplication(Symbol, (..., ...)))
     def atom(self, atom):
         x, k = atom.args
-        if (
-            atom.functor != self.type_predicate
-            or not isinstance(k, Constant)
-            or k.value not in self.class_names
-        ):
+        if atom.functor != self.type_predicate:
+            return atom
+        if isinstance(k, Symbol):
+            # a conjunct beside it would have named k
+            return self.all_types(x, k)
+        if not isinstance(k, Constant) or k.value not in self.class_names:
             return atom
         return Symbol(self.class_names[k.value])(x)
 
@@ -201,7 +204,7 @@ class ResolveTypes(ExpressionWalker):
     def cases(self, k, formulas, naming):
         """The conjuncts for the values of k in *naming* that are classes,
         of one or those of several as rules; none if no value is one."""
-        values = self.values_of(k, conjunct_if_needed(naming))
+        values = self.values_of(k, self.walk(conjunct_if_needed(naming)))
         classes = [Constant[str](iri) for iri in sorted(
             values & self.class_names.keys()
         )]
@@ -317,8 +320,14 @@ class ResolveTypesMixin(PatternWalker):
             return (rule,)
         loaded = self.symbol_table[LOADED_ONTOLOGIES]
         type_predicate = Symbol(loaded.value.type_predicate)
+        all_types = Symbol(f"{type_predicate.name}@all")
+        head = getattr(rule.consequent, "functor", None)
+        if head == all_types:
+            return (rule,)
+        if all_types not in self.symbol_table:
+            self.define_all_types(type_predicate, all_types)
         class_names = loaded.value.class_names
-        if getattr(rule.consequent, "functor", None) == type_predicate:
+        if head == type_predicate:
             # only those with instances that a constraint gives, which a
             # rule of rdf:type cannot read
             class_names = {
@@ -326,11 +335,23 @@ class ResolveTypesMixin(PatternWalker):
                 if name in self.categorized_constraints
             }
         resolver = ResolveTypes(
-            type_predicate, class_names, self.symbol_table, self.values_of,
-            random_predicate_symbols(self),
+            type_predicate, all_types, class_names, self.symbol_table,
+            self.values_of, random_predicate_symbols(self),
         )
         rule = resolver.walk(rule)
         return (*resolver.rules.values(), rule)
+
+    def define_all_types(self, types, all_types):
+        """The types of an individual and the named classes above them, the
+        first time that a rule reads them."""
+        x, j, k = Symbol.fresh(), Symbol.fresh(), Symbol.fresh()
+        above = Symbol(f"{types.name}@above")
+        self.walk(Union((
+            Implication(all_types(x, k), types(x, k)),
+            Implication(all_types(x, k), Conjunction(
+                (types(x, j), above(j, k))
+            )),
+        )))
 
 
 class OWLSugarMixin(OntologyNamesMixin, ResolveTypesMixin):
