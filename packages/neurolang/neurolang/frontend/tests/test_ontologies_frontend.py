@@ -2138,6 +2138,13 @@ def test_a_class_named_by_its_label_in_python(label, expected):
             assert set(nl.query((e.x,), body)) == expected | {("Ana",)}
 
 
+def test_the_class_that_a_later_rule_of_rdf_type_names():
+    assert _rows(
+        _labelled_deans(), TYPED_BY_LABEL + "h(x) :- rdf:type(x, k), sel(k)\n"
+        f"sel(k) :- {DEAN}\nans(x) :- h(x)"
+    ) == {(JUAN,), ("Ana",)}
+
+
 def test_the_class_that_rdf_type_names_is_counted():
     """It is a value as another, not the text of its IRI."""
     assert _rows(
@@ -2176,6 +2183,41 @@ def test_rdf_type_from_a_predicate_the_ontology_constrains_is_refused():
     with pytest.raises(NeuroLangException, match="ontology constrains"):
         _rows(nl, "rdf:type(x, <http://ex.org/Unit>) :- ex:Dean(x)\n"
                   "ans(x) :- ex:Unit(x)")
+
+
+@pytest.mark.parametrize("types", [
+    "rdf:type(x, <http://ex.org/Dean>) :- w(x, v)",
+    "rdf:type(x, k) :- w(x, v), (k == <http://ex.org/Dean>)",
+    "rdf:type(x, k) :- w(x, v), of(v, k)",
+])
+@pytest.mark.parametrize("query", [
+    "ans(x) :- ex:Professor(x)",
+    "ans(x) :- rdf:type(x, <http://ex.org/Professor>)",
+    "ans(x) :- rdf:type(x, k), rdfs:label(k, 'professor')",
+])
+def test_a_type_from_the_result_of_a_probability(types, query):
+    nl = _labelled_deans()
+    nl.add_probabilistic_facts_from_tuples([(.5, "Eva")], name="chosen")
+    nl.add_tuple_set([(.5, "http://ex.org/Dean")], name="of")
+    people = _rows(nl, query)
+    assert _rows(
+        nl, f"w(x, PROB) :- chosen(x)\n{types}\n{query}"
+    ) == people | {("Eva",)}
+
+
+@pytest.mark.parametrize("program, more", [
+    ("rdf:type(x, <http://ex.org/Dean>) :- staff(x, n), ~ex:Lone(x)",
+     {("Ana",), ("Luis",)}),
+    ("rdf:type(x, <http://ex.org/Dean>) :- ex:Lone(x)",
+     {("http://ex.org/Zoe",)}),
+    # another class has a type from a relation that is not there yet
+    ("rdf:type(x, <http://ex.org/Lone>) :- later(x)", set()),
+])
+def test_a_type_beside_a_class_without_axioms(program, more):
+    nl = _labelled_deans(":Lone a owl:Class . :Zoe a :Lone .")
+    query = "ans(x) :- ex:Professor(x)"
+    people = _rows(nl, query)
+    assert _rows(nl, f"{program}\n{query}") == people | more
 
 
 def test_a_type_stated_between_two_queries_is_seen():

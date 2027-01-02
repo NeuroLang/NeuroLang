@@ -66,8 +66,8 @@ from nl_core.datalog.expression_processing import (
     is_symb_to_const_equality,
 )
 from nl_core.datalog.magic_sets import (
-    edb_with_prob_symbols, magic_rewrite, random_predicate_symbols,
-    symbols_depending_on,
+    edb_with_prob_symbols, magic_rewrite, order_rules_definitions_first,
+    random_predicate_symbols, symbols_depending_on,
 )
 from nl_core.datalog.transitive_closure import on_demand_closures
 from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
@@ -683,9 +683,13 @@ class NeurolangPDL(QueryBuilderDatalog):
             }
             if reached & constrained:
                 return None
-            solution = self.chase_class(
-                self.program_ir, rules=rules
-            ).build_chase_solution()
+            # the classes without axioms, of the types the files state
+            self.program_ir.walk(Union(tuple(
+                self._stated_bridge(iri, name)
+                for iri, name in self._class_names.items()
+                if name in reached - self.program_ir.symbol_table.keys()
+            )))
+            solution = self._solve_strata(rule)
             relation = solution.get(fresh)
             if relation is None:
                 return set()
@@ -693,6 +697,13 @@ class NeurolangPDL(QueryBuilderDatalog):
                 tuple(row)
                 for row in relation.value.unwrap()
             }
+
+    def _stated_bridge(self, iri, name):
+        x = Symbol.fresh()
+        return Implication(
+            Symbol(name)(x),
+            Symbol(f"{self._type_predicate}@files")(x, Constant[str](iri)),
+        )
 
     def _type_bridges(self, bodies):
         """
@@ -713,7 +724,6 @@ class NeurolangPDL(QueryBuilderDatalog):
             or "__constraints__" not in self.symbol_table
         ):
             return ()
-        x = Symbol.fresh()
         stated = Symbol(f"{self._type_predicate}@files")
         read = set().union(*(e._symbols for e in (*bodies, *(
             rules for rules in self.program_ir.intensional_database().values()
@@ -742,9 +752,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         }
         stated_classes = {iri for _, iri in self._stated_types}
         bridges = [
-            Implication(
-                Symbol(classes[iri])(x), stated(x, Constant[str](iri)),
-            )
+            self._stated_bridge(iri, classes[iri])
             for iri in sorted(classes)
             if iri in stated_classes or classes[iri] not in defined
         ]
@@ -755,6 +763,8 @@ class NeurolangPDL(QueryBuilderDatalog):
             if stated in rule.antecedent._symbols:
                 continue
             instance, iri_term = rule.consequent.args
+            if isinstance(iri_term, Constant) and iri_term.value not in classes:
+                continue
             rows = self._closed_world_rows(
                 rule.antecedent, tuple(
                     a for a in (instance, iri_term) if isinstance(a, Symbol)
@@ -801,7 +811,12 @@ class NeurolangPDL(QueryBuilderDatalog):
                 if rule not in resolved and not isinstance(rule, ir.Query)
             )
             # the queries last: they read all the rules
-            for rule in sorted(typed, key=lambda r: isinstance(r, ir.Query)):
+            for rule in (
+                *order_rules_definitions_first(
+                    r for r in typed if not isinstance(r, ir.Query)
+                ),
+                *(r for r in typed if isinstance(r, ir.Query)),
+            ):
                 resolver = ResolveTypes(
                     type_predicate, self._classes_named_in(rule),
                     self.symbol_table, self._values_of,
