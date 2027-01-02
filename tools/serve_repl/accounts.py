@@ -9,6 +9,7 @@ import os
 import secrets
 import sys
 import threading
+import time
 from pathlib import Path
 
 from . import orcid
@@ -75,6 +76,47 @@ def check_password(users: dict, user: str, password: bytes) -> bool:
         return False
     _checked.add(seen)
     return True
+
+
+class Attempts:
+    """The failed sign-ins of each key (a name, an address) in the last
+    *seconds*: a key with *most* of them (0: never) is refused another."""
+
+    def __init__(self, most: int, seconds: float):
+        self.most, self.seconds = most, seconds
+        self.made = {}
+        self.lock = threading.Lock()
+
+    @staticmethod
+    def _digest(key: str) -> bytes:
+        """What is kept of *key*: a name may be as long as a request."""
+        return hashlib.sha256(key.encode("utf-8", "surrogatepass")).digest()
+
+    def take(self, key: str) -> bool:
+        """Count an attempt of *key*, before it is checked, so that those
+        made at once count too; False if it may make none."""
+        if not self.most:
+            return True
+        key = self._digest(key)
+        now = time.monotonic()
+        with self.lock:
+            for other, times in list(self.made.items()):
+                if not times or times[-1] <= now - self.seconds:
+                    del self.made[other]
+            times = [t for t in self.made.get(key, ())
+                     if t > now - self.seconds]
+            if len(times) >= self.most:
+                return False
+            self.made[key] = times + [now]
+        return True
+
+    def give_back(self, key: str) -> None:
+        """Uncount the last attempt of *key*, which succeeded or was
+        not made."""
+        key = self._digest(key)
+        with self.lock:
+            if self.made.get(key):
+                self.made[key].pop()
 
 
 def _env(path, owner, env) -> dict:

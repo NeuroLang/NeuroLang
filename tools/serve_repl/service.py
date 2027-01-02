@@ -260,7 +260,10 @@ def service_command(args) -> list:
             command += ["--max-running", str(args.max_running)]
     if args.secure_cookie:
         command += ["--secure-cookie"]
-    command += ["--hsts-seconds", str(args.hsts_seconds)]
+    command += ["--hsts-seconds", str(args.hsts_seconds),
+                "--login-attempts", str(args.login_attempts),
+                "--address-login-attempts", str(args.address_login_attempts),
+                "--login-window-minutes", str(args.login_window_minutes)]
     if args.dashboard:
         command += ["--dashboard"]
     if args.unconfined:

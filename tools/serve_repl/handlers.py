@@ -6,6 +6,7 @@ import getpass
 import hashlib
 import hmac
 import http.server
+import ipaddress
 import json
 import os
 import queue
@@ -32,6 +33,7 @@ from .config import (
 from .assistant import (
     _used, _over_budget, _asks, _month_start, _default_name, _providers)
 from .sessions import sign_login, check_login
+from .accounts import Attempts
 from .service import CHECKOUT, update_check, update
 
 
@@ -43,6 +45,13 @@ def local_page(target: str) -> str:
         return "/"
     parts = urllib.parse.urlsplit(target)
     return urllib.parse.urlunsplit(("", "", parts.path, parts.query, ""))
+
+
+def is_loopback(address: str) -> bool:
+    """Whether *address* is one of this machine's own: that of a reverse
+    proxy here, which every visitor comes from."""
+    ip = ipaddress.ip_address(address)
+    return (getattr(ip, "ipv4_mapped", None) or ip).is_loopback
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -318,7 +327,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if not orcid.is_orcid(self.user):
                 return self._reply_json({"error": "Your account is not one "
                                          "of ORCID"}, 403)
-            if not self.users.check(into, password):
+            good = self._attempt(
+                lambda: self.users.check(into, password), into)
+            if good is None:
+                return self._too_many_attempts()
+            if not good:
                 return self._reply_json(
                     {"error": "That name and password are not a user's"}, 403)
             self.users.merge_orcid(self.user, into)
@@ -335,7 +348,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self._reply_json(
                     {"error": "You sign in with ORCID: you have no "
                      "password to change"}, 403)
-            if not self.users.check(self.user, current):
+            good = self._attempt(
+                lambda: self.users.check(self.user, current), self.user)
+            if good is None:
+                return self._too_many_attempts()
+            if not good:
                 return self._reply_json(
                     {"error": "The current password is not that one"}, 403)
             if len(new) < SHORTEST_PASSWORD:
@@ -803,7 +820,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return
         name = str(body.get("name", ""))
         password = str(body.get("password", "")).encode()
-        if not self.users.check(name, password):
+        good = self._attempt(lambda: self.users.check(name, password), name)
+        if good is None:
+            return self._too_many_attempts()
+        if not good:
             return self._reply_json(
                 {"error": "That name and password are not a user's"}, 403)
         return self._reply_json({"ok": True}, 200, [
@@ -899,9 +919,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 str(query.get("state", [""])[0]), str(started.get("s"))):
             return self._reply(303, b"", "text/plain", [forget, (
                 "Location", "/login?orcid=expired")])
-        try:
+        try:  # each failure asks ORCID: as limited as a password
+            if not self._take_address():
+                raise orcid.OrcidError("too many failed sign-ins")
             orcid_id, name = self.orcid.exchange(
                 str(query.get("code", [""])[0]), self._redirect_uri())
+            self._give_back_address()
         except orcid.OrcidError:
             return self._reply(303, b"", "text/plain", [forget, (
                 "Location", "/login?orcid=failed")])
@@ -996,6 +1019,45 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return (f"{LOGIN_COOKIE}={value}; Path=/; Max-Age={seconds}; "
                 "HttpOnly; SameSite=Lax" + ("; Secure" if self.secure else ""))
 
+    #: The failed sign-ins of each name and of each address (none
+    #: refused, unless the server is given limits).
+    name_attempts = Attempts(0, 0)
+    address_attempts = Attempts(0, 0)
+
+    def _take_address(self) -> bool:
+        """Count a sign-in of the request's address, unless a loopback one;
+        False if it may make none."""
+        address = self.client_address[0]
+        return is_loopback(address) or self.address_attempts.take(address)
+
+    def _give_back_address(self) -> None:
+        """Uncount what :meth:`_take_address` counted."""
+        address = self.client_address[0]
+        if not is_loopback(address):
+            self.address_attempts.give_back(address)
+
+    def _too_many_attempts(self):
+        """Answer a sign-in not checked, for the failures before it."""
+        self._reply_json(
+            {"error": "Too many failed sign-ins: try again later"}, 429,
+            [("Retry-After", str(int(self.name_attempts.seconds)))])
+
+    def _attempt(self, check, name=None):
+        """Whether *check* passes, a sign-in of *name* (none: of the
+        server's password) from the address of the request; None, not
+        checked, if either has failed too often."""
+        if not self._take_address():
+            return None
+        if name is not None and not self.name_attempts.take(name):
+            self._give_back_address()
+            return None
+        good = check()
+        if good:
+            self._give_back_address()
+            if name is not None:
+                self.name_attempts.give_back(name)
+        return good
+
     def _authorised(self) -> bool:
         if self.users is not None:
             # Each login cookie, read by hand: another cookie of the host
@@ -1020,12 +1082,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return False
         name, _, given = credentials.partition(b":")
         if self.users is None:
-            return hmac.compare_digest(given, self.password)
+            return bool(self._attempt(
+                lambda: hmac.compare_digest(given, self.password)))
         try:
             self.user = name.decode()
         except UnicodeDecodeError:
             return False
-        return self.users.check(self.user, given)
+        return bool(self._attempt(
+            lambda: self.users.check(self.user, given), self.user))
 
     def _bytes(self, most: int) -> bytes:
         """Return the bytes of the request's body, b"" if it has none;
@@ -1398,7 +1462,9 @@ def make_server(site: Path, host: str, port: int, backend=None,
                 orcid_client=None, dashboard=None, engines=None,
                 mcp_results=None, guest_questions: int = 0, notify=None,
                 max_all_guest_sessions: int = 100, endpoints=None,
-                hsts_seconds: int = 0):
+                hsts_seconds: int = 0, login_attempts: int = 0,
+                address_login_attempts: int = 0,
+                login_window_minutes: float = 0):
     """Return the HTTP server of *site* on *host*:*port*, answering the
     page with the REPL of *backend* if given, over HTTPS with the TLS
     context *tls* if given, to the requests giving the *password* (a str)
@@ -1427,6 +1493,9 @@ def make_server(site: Path, host: str, port: int, backend=None,
         "login_secret": os.urandom(32) if users is not None else None,
         "secure": tls is not None or secure_cookie, "logged_out": {},
         "hsts_seconds": hsts_seconds,
+        "name_attempts": Attempts(login_attempts, 60 * login_window_minutes),
+        "address_attempts": Attempts(
+            address_login_attempts, 60 * login_window_minutes),
         "guests": guests, "max_guest_sessions": max_guest_sessions,
         "max_all_guest_sessions": max_all_guest_sessions,
         "guest_questions": guest_questions, "notify": None if notify is None

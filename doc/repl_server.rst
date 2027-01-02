@@ -236,6 +236,18 @@ Who may use it
    31536000, is the recommended value; 0, the default, not said).  It
    covers all the ports of the name, and browsers keep it until it expires:
    a server rolled back to HTTP does not undo it.
+``--login-attempts N``, ``--address-login-attempts N``
+   Refuse the password of a name after N failed sign-ins of it (10; 0,
+   never), and of an address after N of its (30; 0, never), each failure
+   counting for ``--login-window-minutes M`` (15), as `OWASP advises
+   <https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html>`_.
+   Whoever knows a name can so keep it from signing in with its password;
+   those logged in by a cookie stay so, and ORCID still signs in.  A refused
+   address signs in with neither a password nor ORCID, its HTTP Basic
+   clients included.  A loopback address is not counted: behind a reverse
+   proxy on this machine every request comes from one, so limit there.
+   Behind a proxy on another host, every request comes from its address:
+   limit there, and give ``--address-login-attempts 0``.
 ``--secure-cookie``
    With ``--users`` behind a reverse proxy of HTTPS (no ``--cert``): the
    login cookie goes over HTTPS only, as it does with ``--cert``.
@@ -1295,8 +1307,8 @@ Security
   so that another site cannot make a logged-in browser change anything.
 - Its pages open in no frame of another site (``frame-ancestors``), and
   browsers take each file as the type it says (``nosniff``).
-- There is no limit on the attempts to log in: give long passwords, or put
-  the server behind a reverse proxy that limits them.
+- Failed sign-ins are limited (``--login-attempts``), not forbidden: give
+  long passwords.
 - Keep the users file, ``--env-file``, the key and the feedback database
   readable by the service's user only.
 
