@@ -1,7 +1,9 @@
 """The update of the checkout the REPL server runs from, and its service
 (systemd, launchd)."""
 
+import argparse
 import getpass
+import json
 import os
 import plistlib
 import re
@@ -13,7 +15,8 @@ import threading
 import time
 from pathlib import Path
 
-from .config import HEALTH_PATH
+from .config import (
+    HEALTH_PATH, DEFAULTS, DEFAULT_SITE, DEFAULT_UPLOADS, DEFAULT_MCP_RESULTS)
 
 
 # The checkout the server runs from, which the console's update brings to
@@ -75,6 +78,26 @@ STARTS = ("import sys, serve_repl, neurolang_apps.utils.tui.sessions; "
           "serve_repl.parse_args(sys.argv[1:])")
 
 
+def find_uv() -> str:
+    """Return the path of uv, or None: in the PATH, else where it installs
+    itself (``~/.local/bin``, ``~/.cargo/bin``) for the user running the
+    server and the owner of the checkout, else in /usr/local/bin or
+    Homebrew's. A service has a short PATH (systemd's, or sudo's), which
+    lacks the one the user's shell has."""
+    import pwd
+
+    homes = [Path.home()]
+    try:
+        homes.append(Path(pwd.getpwuid(CHECKOUT.stat().st_uid).pw_dir))
+    except (KeyError, OSError):
+        pass
+    places = [home / sub for home in homes
+              for sub in (".local/bin", ".cargo/bin")]
+    places += [Path("/usr/local/bin"), Path("/opt/homebrew/bin")]
+    return shutil.which("uv") or shutil.which(
+        "uv", path=os.pathsep.join(map(str, places)))
+
+
 def update() -> dict:
     """Bring the checkout to its upstream, if it moved, by a fast-forward,
     and the server's environment to the lock, with the extras it has;
@@ -89,10 +112,12 @@ def update() -> dict:
         if check["changed"]:
             raise ValueError("The checkout has changes of its own: update "
                              "it by hand")
-        uv = shutil.which("uv")
+        uv = find_uv()
         if uv is None:
             raise ValueError("The update needs uv, which the server's PATH "
-                             "lacks")
+                             "lacks, as do the places it installs to: put "
+                             "it in the PATH of the service (--daemon "
+                             "reinstall, with uv in the PATH)")
         env = dict(os.environ)
         if sys.prefix != sys.base_prefix:  # the server's, wherever it is
             env["UV_PROJECT_ENVIRONMENT"] = sys.prefix
@@ -159,15 +184,21 @@ def _give_back(directory: Path) -> None:
 
 
 # The service running the server, of this user: a unit of systemd's user
-# manager, or a launchd agent on macOS.
+# manager, or a launchd agent on macOS; or, run as another user
+# (--service-user), a unit of the system.
 SERVICE = "neurolang-repl"
 
 
 LAUNCHD_LABEL = "org.neurolang.repl"
 
 
-def service_file() -> Path:
-    """Return the file of the service of this user."""
+SYSTEM_UNITS = Path("/etc/systemd/system")
+
+
+def service_file(system: bool = False) -> Path:
+    """Return the file of the service of this user, or of the *system*."""
+    if system:
+        return SYSTEM_UNITS / f"{SERVICE}.service"
     if sys.platform == "darwin":
         return (Path.home() / "Library" / "LaunchAgents"
                 / f"{LAUNCHD_LABEL}.plist")
@@ -256,9 +287,14 @@ def service_command(args) -> list:
 
 def service_environment(python: str) -> dict:
     """Return the variables of the service's environment: the PATH of the
-    one installing it, so that it finds the same programs, and the
-    virtual environment of *python*, if it is one's."""
-    environment = {"PATH": os.environ.get("PATH", os.defpath)}
+    one installing it, so that it finds the same programs and uv (the
+    update needs it), and the virtual environment of *python*, if it is
+    one's."""
+    path = os.environ.get("PATH", os.defpath)
+    uv = find_uv()  # which the update runs: kept in the PATH it has
+    if uv and str(Path(uv).parent) not in path.split(os.pathsep):
+        path += os.pathsep + str(Path(uv).parent)
+    environment = {"PATH": path}
     venv = Path(python).parent.parent
     if (venv / "pyvenv.cfg").is_file():
         environment["VIRTUAL_ENV"] = str(venv)
@@ -275,30 +311,40 @@ def systemd_quote(word: str, dollar: str = "$$") -> str:
     return f'"{word}"'
 
 
-def systemd_unit(command: list, directory: Path) -> str:
-    """Return the systemd unit running *command* in *directory*."""
+def systemd_unit(command: list, directory: Path, user: str = None) -> str:
+    """Return the systemd unit running *command* in *directory*: of the
+    user manager, or, as *user*, of the system, which may bind a port
+    below 1024 (443) and nothing more of root's."""
     run = " ".join(map(systemd_quote, command))
     environment = "".join(
         f"Environment={systemd_quote(f'{name}={value}', '$')}\n"
         for name, value in service_environment(command[0]).items()
     )
     directory = str(directory).replace("%", "%%")
+    as_user = (
+        f"User={user}\n"
+        "AmbientCapabilities=CAP_NET_BIND_SERVICE\n"
+        "CapabilityBoundingSet=CAP_NET_BIND_SERVICE\n"
+        "NoNewPrivileges=yes\n"
+    ) if user else ""
     # A process killed for memory (a session's query, the builder) does not
     # stop the server, as systemd's default (OOMPolicy=stop) would: the
     # server tells the session, and the others go on.
     return (
         "[Unit]\n"
         "Description=The NeuroLang REPL (neurolang-repl-serve)\n"
+        f"{'Wants=network-online.target' + chr(10) if user else ''}"
         "After=network-online.target\n\n"
         "[Service]\n"
         f"ExecStart={run}\n"
         f"WorkingDirectory={directory}\n"
+        f"{as_user}"
         f"{environment}"
         "Restart=on-failure\n"
         "RestartSec=5\n"
         "OOMPolicy=continue\n\n"
         "[Install]\n"
-        "WantedBy=default.target\n"
+        f"WantedBy={'multi-user' if user else 'default'}.target\n"
     )
 
 
@@ -314,19 +360,27 @@ def launchd_plist(command: list, directory: Path) -> bytes:
     })
 
 
-def manager() -> list:
-    """Return the command of the service manager, systemctl --user, or
-    launchctl on macOS; stop, telling why, if this machine lacks it."""
+def manager(system: bool = False) -> list:
+    """Return the command of the service manager, systemctl --user (of
+    the *system*: systemctl), or launchctl on macOS; stop, telling why,
+    if this machine lacks it."""
     command = (["launchctl"] if sys.platform == "darwin"
-               else ["systemctl", "--user"])
+               else ["systemctl"] if system else ["systemctl", "--user"])
     if shutil.which(command[0]) is None:
         sys.exit(f"--daemon needs {command[0]}, which this machine lacks")
     return command
 
 
-def service_manager(*args, check=True):
-    """Run the service manager with *args*."""
-    subprocess.run([*manager(), *args], check=check)
+def service_manager(*args, check=True, system: bool = False):
+    """Run the service manager (of the *system*) with *args*."""
+    subprocess.run([*manager(system), *args], check=check)
+
+
+def installed_services() -> list:
+    """Return which services of the REPL are installed: False for this
+    user's, True for the system's."""
+    return [system for system in (False, True)
+            if service_file(system).exists()]
 
 
 # What the service imports, and the extras of the workspace that have it.
@@ -342,34 +396,123 @@ LOCAL_EXTRAS = "--extra apps --extra tui --extra llm"
 DASHBOARD_IMPORTS = "datasette, datasette_vega"
 
 
-def check_service_python(command: list, dashboard: bool = False) -> None:
+def run_as(user: str = None) -> dict:
+    """Return the options of :func:`subprocess.run` that run a process as
+    *user*, with their groups and none of root's; none if *user* is None."""
+    if user is None:
+        return {}
+    import pwd
+
+    gid = pwd.getpwnam(user).pw_gid
+    return {"user": user, "group": gid,
+            "extra_groups": os.getgrouplist(user, gid)}
+
+
+def args_of_user(args, home: str):
+    """Return *args* as the service of a user of home *home* reads them:
+    a default under ``~``, which was expanded for the one installing, is
+    under *home*."""
+    moved = argparse.Namespace(**vars(args))
+    for name, default in (("site", DEFAULT_SITE),
+                          ("uploads_dir", DEFAULT_UPLOADS),
+                          ("mcp_results_dir", DEFAULT_MCP_RESULTS)):
+        if getattr(args, name) is default:  # not one that was given
+            under = DEFAULTS[name].partition("/")[2]
+            setattr(moved, name, Path(home) / under)
+    return moved
+
+
+def check_service_python(command: list, dashboard: bool = False,
+                         user: str = None) -> None:
     """Stop, telling which extras to install with, if the Python of the
     service *command* cannot import what it serves with (its *dashboard*'s
-    too)."""
+    too), run as the service's *user* if given."""
     modules = f"{SERVICE_IMPORTS}, {LOCAL_IMPORTS}" + \
         (f", {DASHBOARD_IMPORTS}" if dashboard else "")
     extras = LOCAL_EXTRAS + (" --extra dashboard" if dashboard else "")
     result = subprocess.run(
         [command[0], "-c", f"import {modules}"], capture_output=True,
         text=True, env=service_environment(command[0]), cwd="/",
+        **run_as(user),
     )
     if result.returncode:
         error = (result.stderr.strip().splitlines() or ["?"])[-1]
         sys.exit(
-            f"The Python of the service, {command[0]}, cannot serve: "
+            f"The Python of the service, {command[0]}, cannot serve"
+            f"{f' as {user}' if user else ''}: "
             f"{error}. Install it from the environment that has what it "
             f"needs: uv run {extras} "
             "neurolang-repl-serve --daemon install ..."
         )
 
 
-def install_service(command: list) -> None:
-    """Install the service running *command*, start it and enable it at
-    login; if the service manager fails, remove it and stop, telling so."""
-    path = service_file()
+def service_paths(args) -> list:
+    """Return what the server reads (``r``: its files and its working
+    directory) and writes (``w``: the folders of the users file, rewritten
+    whole, and its requests; the databases and their folders; the site,
+    the uploads', the MCP results' and the data's), as (path, ``r`` or
+    ``w``)."""
+    read = [args.config, args.cert, args.key, args.key_password_file,
+            args.password_file, args.env_file, args.orcid, args.secrets,
+            args.users]
+    written = [args.users, args.feedback_db, args.activity_db]
+    paths = [(Path(p).resolve(), "r") for p in read if p is not None]
+    paths += [(Path(p).resolve().parent, "w") for p in written
+              if p is not None]
+    paths += [(Path(p).resolve(), "w")
+              for p in (args.feedback_db, args.activity_db)
+              if p is not None and Path(p).exists()]
+    paths.append((Path.cwd(), "r"))
+    for folder in (args.site, args.uploads_dir if args.users else None,
+                   args.mcp_results_dir if args.mcp else None,
+                   args.data_dir):
+        if folder is not None:  # or the folder it will be made in
+            folder = Path(folder).resolve()
+            while not folder.exists() and folder != folder.parent:
+                folder = folder.parent
+            paths.append((folder, "w"))
+    return paths
+
+
+def check_service_files(python: str, args, user: str) -> None:
+    """Stop, telling which, if the service's *user* cannot read a file of
+    the server or write in one of its folders (:func:`service_paths`)."""
+    paths = [[str(path), mode] for path, mode in service_paths(args)]
+    script = (
+        "import json, os, sys\n"
+        "for path, mode in json.loads(sys.argv[1]):\n"
+        "    need = os.R_OK | (os.W_OK if mode == 'w' else 0)\n"
+        "    need |= os.X_OK if os.path.isdir(path) else 0\n"
+        "    if not os.access(path, need):\n"
+        "        print(f'{path} ({\"write in\" if mode == \"w\" else"
+        " \"read\"})')\n"
+    )
+    result = subprocess.run([python, "-I", "-c", script, json.dumps(paths)],
+                            capture_output=True, text=True, cwd="/",
+                            **run_as(user))
+    lacking = result.stdout.split("\n")[:-1] or (
+        [result.stderr.strip()] if result.returncode else [])
+    if lacking:
+        sys.exit(f"The service's user {user} cannot: "
+                 + "; ".join(lacking) + ". Give them to it (chown, chmod) "
+                 "and install again")
+
+
+def install_service(command: list, user: str = None) -> None:
+    """Install the service running *command* (as *user*, a service of the
+    system), start it and enable it at login (at boot); if the service
+    manager fails, remove it and stop, telling so."""
+    system = user is not None
+    path = service_file(system)
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
-        if sys.platform == "darwin":
+        if system:
+            path.write_text(systemd_unit(command, Path.cwd(), user))
+            service_manager("daemon-reload", system=True)
+            service_manager("enable", "--now", SERVICE, system=True)
+            where = (f"journalctl -u {SERVICE} shows its log; it runs as "
+                     f"{user} from boot")
+        elif sys.platform == "darwin":
             path.write_bytes(launchd_plist(command, Path.cwd()))
             # The bootout of a reinstall ends after it returns: until then
             # the bootstrap fails (error 5).
@@ -391,37 +534,41 @@ def install_service(command: list) -> None:
                      "stops at logout unless: loginctl enable-linger "
                      f"{getpass.getuser()}")
     except subprocess.CalledProcessError as error:
-        remove_service()
+        remove_service(system)
         sys.exit(f"{shlex.join(error.cmd)} failed (exit status "
                  f"{error.returncode}): the service is not installed")
     print(f"Installed {path}, running {command[0]}: the REPL serves at "
           f"login; {where}", flush=True)
 
 
-def remove_service() -> None:
-    """Stop the service, disable it and remove its file, if installed."""
-    path = service_file()
+def remove_service(system: bool = False) -> None:
+    """Stop the service (of the *system*), disable it and remove its file,
+    if installed."""
+    path = service_file(system)
     if not path.exists():
         print("No service of the REPL is installed", flush=True)
         return
-    if sys.platform == "darwin":
+    if sys.platform == "darwin" and not system:
         service_manager("bootout", f"gui/{os.getuid()}/{LAUNCHD_LABEL}",
                         check=False)
         path.unlink()
     else:
-        service_manager("disable", "--now", SERVICE, check=False)
+        service_manager("disable", "--now", SERVICE, check=False,
+                        system=system)
         path.unlink()
-        service_manager("daemon-reload", check=False)
+        service_manager("daemon-reload", check=False, system=system)
     print(f"Removed {path}", flush=True)
 
 
 def service_status() -> None:
     """Tell whether the service runs, since when, how often it restarted
     and how its last run ended, as its service manager says."""
-    if not service_file().exists():
+    installed = installed_services()
+    if not installed:
         print("No service of the REPL is installed", flush=True)
         return
-    if sys.platform == "darwin":
+    system = installed[-1]  # the system's, if both
+    if sys.platform == "darwin" and not system:
         result = subprocess.run(
             [*manager(), "print", f"gui/{os.getuid()}/{LAUNCHD_LABEL}"],
             capture_output=True, text=True)
@@ -431,12 +578,12 @@ def service_status() -> None:
         log = f"~/Library/Logs/{SERVICE}.log"
     else:
         result = subprocess.run(
-            [*manager(), "show", SERVICE, "--property", "ActiveState,"
+            [*manager(system), "show", SERVICE, "--property", "ActiveState,"
              "SubState,ActiveEnterTimestamp,NRestarts,MainPID,"
-             "ExecMainStatus,Result"],
+             "ExecMainStatus,Result,User"],
             capture_output=True, text=True)
         lines = result.stdout.strip().splitlines()
-        log = f"journalctl --user -u {SERVICE} -n 80"
+        log = f"journalctl {'' if system else '--user '}-u {SERVICE} -n 80"
     for line in lines or [result.stderr.strip() or "no answer"]:
         print(line, flush=True)
     print(f"Its log: {log}; whether it serves: GET {HEALTH_PATH}",
