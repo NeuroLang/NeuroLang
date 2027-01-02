@@ -3759,7 +3759,8 @@ def test_the_defaults_of_the_options_are_those_of_their_file(serve):
     assert f"({defaults['guest_questions']}; 0, never)" in server
     assert f"HOST ({defaults['smtp_host']})" in server
     assert f"PORT ({defaults['smtp_port']})" in server
-    assert f"({defaults['hsts_seconds']}, a year; 0, do not)" in server
+    assert "a year, 31536000, is the recommended value; " \
+        f"{defaults['hsts_seconds']}, the default, not said" in server
     assert f"of it ({defaults['login_attempts']}; 0," in server
     assert f"of its ({defaults['address_login_attempts']}; 0," in server
     window = defaults["login_window_minutes"]

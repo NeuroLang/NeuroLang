@@ -22,7 +22,7 @@ guest_questions: 3            # --guests --orcid: questions to the assistant aft
 smtp_host: localhost          # --notify-email: the mail server
 smtp_port: 25                 # --notify-email: its port
 uploads_dir: ~/.cache/neurolang/repl-uploads  # --users: a folder per session, removed when it ends
-hsts_seconds: 31536000        # over HTTPS: how long browsers use nothing else (0: not said)
+hsts_seconds: 0               # over HTTPS: how long browsers use nothing else (0: not said)
 login_attempts: 10            # failed sign-ins of a name before it is refused (0: never)
 address_login_attempts: 30    # the same, of an address (0: never)
 login_window_minutes: 15      # how long a failed sign-in counts
