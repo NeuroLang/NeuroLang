@@ -12,6 +12,8 @@ import argparse
 import os
 from pathlib import Path
 
+ATLASES = ("schaefer400", "schaefer400_tian")  # voxel_functional.ATLASES
+
 
 def main(argv=None) -> None:
     parser = argparse.ArgumentParser(prog="python -m hcp_connectivity",
@@ -64,10 +66,14 @@ def main(argv=None) -> None:
                   "STAGING into OUT", "work", "staging", "out"), False)
     tasks(command("functional", "a task of the functional connectivity of "
                   "the HCP_DIR subjects into OUT", "work", "hcp", "out"), True)
-    tasks(command("voxel-functional", "a task of the partial functional "
-                  "connectivity of the cortical voxels of the HCP_DIR "
-                  "subjects with Schaefer's parcels into OUT", "work", "hcp",
-                  "out"), True)
+    sub = command("voxel-functional", "a task of the partial functional "
+                  "connectivity of the voxels of the HCP_DIR subjects with "
+                  "the parcels of an atlas into OUT", "work", "hcp", "out")
+    tasks(sub, True)
+    sub.add_argument("--atlas", choices=ATLASES, default="schaefer400",
+                     help="schaefer400: the cortical voxels and parcels; "
+                     "schaefer400_tian: also Tian's 32 subcortical regions, "
+                     "as voxels and as parcels")
     command("volume-atlas", "the atlas in MNI space, for tractography "
             "(WORK/atlases; needs the internet)", "work")
     sub = command("tractography", "a task of the tractography of the HCP_DIR "
@@ -86,6 +92,8 @@ def main(argv=None) -> None:
                                       "tractography", "voxel-functional"])
     for path in ("work", "parts", "dataset"):
         sub.add_argument(path, type=Path)
+    sub.add_argument("--atlas", choices=ATLASES, default="schaefer400",
+                     help="voxel-functional: the atlas of the parts")
     sub.add_argument("--threshold", type=float, default=0.01,
                      help="voxel-functional: the engine table keeps the "
                      "pairs whose |r| is above it (the counts at some "
@@ -133,7 +141,7 @@ def main(argv=None) -> None:
         run(args.work, args.hcp, args.out, args.task, args.tasks)
     elif args.command == "voxel-functional":
         from .voxel_functional import run
-        run(args.work, args.hcp, args.out, args.task, args.tasks)
+        run(args.work, args.hcp, args.out, args.task, args.tasks, args.atlas)
     elif args.command == "volume-atlas":
         from .tractography import volume_atlas
         volume_atlas(args.work / "atlases")
@@ -149,7 +157,7 @@ def main(argv=None) -> None:
             combine.tractography(args.work, args.parts, args.dataset)
         elif args.kind == "voxel-functional":
             combine.voxel_functional(args.work, args.parts, args.dataset,
-                                     args.threshold)
+                                     args.threshold, args.atlas)
         else:
             from .atlases import tian_names
             combine.functional(args.work, tian_names(args.work / "atlases"),
