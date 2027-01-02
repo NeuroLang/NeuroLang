@@ -5,6 +5,7 @@ from nl_expr.exceptions import (
     ForbiddenExpressionError,
     NeuroLangException,
 )
+from nl_core.probabilistic.exceptions import ForbiddenConditionalQueryNoProb
 
 from ...frontend import NeurolangDL
 from ...frontend.probabilistic_frontend import NeurolangPDL
@@ -289,6 +290,16 @@ class TestProbabilistic:
             ForbiddenExpressionError, match="Missing probabilistic term"
         ):
             pdl.execute_datalog_program(program)
+
+    @pytest.mark.parametrize("head", ["q(x)", "q(x) :: 0.5"])
+    def test_a_conditional_rule_without_prob_is_refused(self, pdl, head):
+        with pytest.raises(
+            ForbiddenConditionalQueryNoProb, match="PROB in the head"
+        ):
+            pdl.execute_datalog_program(f"""
+                {head} :- P(x) // edge(x, y)
+                ans(x) :- edge(x, y)
+            """)
 
     def test_a_query_on_a_probabilistic_predicate_is_refused(self, pdl):
         from nl_expr.exceptions import UnsupportedQueryError

@@ -126,9 +126,9 @@ Unreleased
 
 **Bug fixes:**
 
-- A query, ``ans(x) :- a(x) // b(x)``, without ``PROB`` in its head, is
-  refused with *Missing probabilistic term*, also when it reads ``rdf:type``:
-  it failed with an internal or an unrelated error.
+- A query or a rule with ``//`` and without ``PROB`` in its head, as
+  ``ans(x) :- a(x) // b(x)``, is refused saying that ``PROB`` is missing: it
+  failed with an internal or an unrelated error.
 - Among several queries, one without ``PROB`` on a conjunction, disjunction or
   negation with a probabilistic predicate is refused, as it is alone: it
   returned no rows.

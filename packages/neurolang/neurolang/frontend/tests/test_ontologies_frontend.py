@@ -11,7 +11,6 @@ from nl_core.datalog.wrapped_collections import WrappedRelationalAlgebraSet
 from nl_expr.logic import Conjunction, Implication, Union
 
 from nl_expr.exceptions import (
-    ForbiddenExpressionError,
     UnsupportedProgramError,
     NegativeFormulaNotSafeRangeException,
     NeuroLangException,
@@ -20,7 +19,10 @@ from nl_expr.exceptions import (
 from nl_core.datalog.ontologies_rewriter import CutRewritingWarning
 from nl_expr.config import config
 from nl_expr.expressions import Constant, Symbol
-from nl_core.probabilistic.exceptions import UnsupportedQueryError
+from nl_core.probabilistic.exceptions import (
+    ForbiddenConditionalQueryNoProb,
+    UnsupportedQueryError,
+)
 from nl_core.datalog.ontologies_parser import (
     NAME_COLLISION, NOT_IMPLEMENTED_DATATYPE_FILLER, NOT_IMPLEMENTED_HAS_KEY,
     NOT_IMPLEMENTED_SAME_AS,
@@ -3749,7 +3751,7 @@ TYPED_CONDITION = (
 def test_a_conditional_query_on_rdf_type_without_prob_is_refused(program):
     nl = _labelled_deans()
     with pytest.raises(
-        ForbiddenExpressionError, match="Missing probabilistic term"
+        ForbiddenConditionalQueryNoProb, match="PROB in the head"
     ):
         nl.execute_datalog_program(TYPED_BY_LABEL + program)
 
