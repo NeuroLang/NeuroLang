@@ -14,10 +14,15 @@ from nl_core.datalog.expression_processing import (
     session_values,
 )
 from nl_core.datalog.horn_clauses import convert_to_srnf, is_safe_range
+from nl_core.datalog.magic_sets import (
+    order_rules_definitions_first,
+    random_predicate_symbols,
+)
 from nl_core.datalog.range_restriction import binds_its_variables
 from nl_core.probabilistic.expressions import PROB, Condition, EventStatistic
 from nl_expr.expression_walker import (
     ExpressionWalker,
+    PatternWalker,
     add_match,
     expression_iterator,
 )
@@ -27,7 +32,7 @@ from nl_expr.expressions import (
     Query,
     Symbol,
 )
-from nl_expr.logic import Conjunction, Disjunction, Implication
+from nl_expr.logic import Conjunction, Disjunction, Implication, Union
 from nl_expr.logic.expression_processing import (
     extract_conjuncts,
     extract_logic_atoms,
@@ -36,6 +41,10 @@ from nl_expr.logic.expression_processing import (
 from nl_expr.logic.transformations import ReplaceFreeSymbolWalker
 
 NE = Constant(ne)
+
+
+# In the symbol table: what the ontologies loaded, by scope.
+LOADED_ONTOLOGIES = Symbol("__loaded_ontologies__")
 
 
 class ResolveTypes(ExpressionWalker):
@@ -54,10 +63,14 @@ class ResolveTypes(ExpressionWalker):
     that no l names stays a variable, of the types stated.
     """
 
-    def __init__(self, type_predicate, class_names, symbol_table, values_of):
+    def __init__(
+        self, type_predicate, class_names, symbol_table, values_of,
+        probabilistic=frozenset(),
+    ):
         self.type_predicate = type_predicate
         self.class_names = class_names
         self.symbol_table = symbol_table
+        self.probabilistic = probabilistic
         self.rules = {}
         # the cases of a class ask again for those of the next one
         self.values_of = lru_cache(maxsize=None)(values_of)
@@ -155,13 +168,30 @@ class ResolveTypes(ExpressionWalker):
 
     def naming(self, k, formulas):
         """l(k), none if it does not bind k: a type stated, as type('a', k),
-        names the class only if nothing else does."""
+        names the class only if nothing else does, and a probabilistic atom,
+        which has no values, never. In l(k, v) ∧ (v = 'a' ∨ v = 'b'), v is
+        known."""
+        values = tuple(
+            f for f in formulas
+            if k not in f._symbols
+            and len(extract_logic_free_variables(f)) == 1 and all(
+                getattr(equality, "functor", None) == EQ
+                for equality in getattr(f, "formulas", (f,))
+            )
+        )
+        known = extract_logic_free_variables(Conjunction(values))
         alone = tuple(
-            f for f in formulas if extract_logic_free_variables(f) == {k}
+            f for f in formulas
+            if extract_logic_free_variables(f) - known == {k}
+            and not f._symbols & self.probabilistic
         )
         naming = tuple(
             f for f in alone if self.type_predicate not in f._symbols
         ) or alone
+        naming = naming and (*naming, *(
+            f for f in values if extract_logic_free_variables(f)
+            & extract_logic_free_variables(Conjunction(naming))
+        ))
         return naming if binds_its_variables(Conjunction(naming)) else ()
 
     def cases(self, k, formulas, naming):
@@ -202,3 +232,52 @@ class ResolveTypes(ExpressionWalker):
                 Implication(case, f) for f in disjunction.formulas
             )
         return self.rules[disjunction][0].consequent
+
+
+class OWLSugarMixin(PatternWalker):
+    """`ResolveTypes` on the rules and constraints added to a program, with
+    the ontologies of its symbol table and *values_of*, which the frontend
+    that solves the program gives."""
+
+    def walk(self, expression):
+        # not a pattern: a guard does not see the symbol table
+        if isinstance(expression, Union) and self.reads_types(expression):
+            # as those of a module: the rules of what names a class first
+            expression = Union(order_rules_definitions_first(
+                expression.formulas, last=self.reads_types
+            ))
+        if not isinstance(expression, (Implication, RightImplication)):
+            return super().walk(expression)
+        *cases, rule = self.with_classes(expression)
+        for case in cases:
+            self.walk(case)
+        return super().walk(rule)
+
+    def reads_types(self, expression):
+        """Whether *expression* has the ``rdf:type`` of the ontologies."""
+        loaded = self.symbol_table.get(LOADED_ONTOLOGIES)
+        return loaded is not None and (
+            loaded.value.type_predicate in expression._symbols
+        )
+
+    def with_classes(self, rule):
+        """The rules of the cases of *rule*, and *rule*, as `ResolveTypes`
+        gives them."""
+        if not self.reads_types(rule.antecedent):
+            return (rule,)
+        loaded = self.symbol_table[LOADED_ONTOLOGIES]
+        type_predicate = Symbol(loaded.value.type_predicate)
+        class_names = loaded.value.class_names
+        if getattr(rule.consequent, "functor", None) == type_predicate:
+            # only those with instances that a constraint gives, which a
+            # rule of rdf:type cannot read
+            class_names = {
+                iri: name for iri, name in class_names.items()
+                if name in self.categorized_constraints
+            }
+        resolver = ResolveTypes(
+            type_predicate, class_names, self.symbol_table, self.values_of,
+            random_predicate_symbols(self),
+        )
+        rule = resolver.walk(rule)
+        return (*resolver.rules.values(), rule)

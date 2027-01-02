@@ -1023,7 +1023,7 @@ def unfold_restrictions(rules, datalog, goal):
     )
 
 
-def order_rules_definitions_first(rules):
+def order_rules_definitions_first(rules, last=lambda rule: False):
     """
     Order ``rules`` so that predicates are defined before they are used.
 
@@ -1031,7 +1031,8 @@ def order_rules_definitions_first(rules):
     and in a recursion after a rule of each of them where one can be
     taken first; the rules of a predicate that is not recursive keep
     their order. Walking the rules in this order, the types of the
-    predicates of a rule body are known when the rule is walked.
+    predicates of a rule body are known when the rule is walked. Those
+    for which *last* is true come after the others of their recursion.
     Unlike :func:`.expression_processing.stratify`, the predicates of
     the bodies not defined in ``rules``, such as probabilistic ones, are
     taken as known, and the rules after a recursive one are still
@@ -1048,7 +1049,7 @@ def order_rules_definitions_first(rules):
     component = strongly_connected_components(depends_on)
 
     def number(rule):
-        return component[rule.consequent.functor]
+        return component[rule.consequent.functor], last(rule)
 
     ordered = []
     for _, waiting in groupby(sorted(rules, key=number), key=number):

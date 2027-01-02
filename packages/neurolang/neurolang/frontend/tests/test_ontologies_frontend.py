@@ -14,6 +14,7 @@ from nl_expr.exceptions import (
     UnsupportedProgramError,
     NegativeFormulaNotSafeRangeException,
     NeuroLangException,
+    SymbolNotFoundError,
 )
 from nl_core.datalog.ontologies_rewriter import CutRewritingWarning
 from nl_expr.config import config
@@ -2005,6 +2006,21 @@ PEOPLE = {(JUAN,), ("Ana",), ("Luis",)}
     (f"{PROFESSOR}, (rdfs:label(k, n) | staff(x, n))", PEOPLE),
     (f"(({PROFESSOR}) | staff(x, 'dean'))", PEOPLE),
     ("(rdf:type(x, k) | staff(x, k)), rdfs:label(k, 'professor')", PEOPLE),
+    # a comparison gives the label, and nothing more
+    ("rdf:type(x, k), rdfs:label(k, l), (l == 'professor')", PEOPLE),
+    ("exists(l; rdfs:label(k, l), rdf:type(x, k), ('professor' == l))",
+     PEOPLE),
+    ("rdf:type(x, k), rdfs:label(k, l), (l == 'course')", set()),
+    ("rdf:type(x, k), rdfs:label(k, l), (l == 'course' | l == 'professor')",
+     PEOPLE),
+    ("rdf:type(x, k), rdfs:label(k, l), (l == n), staff(x, n)",
+     {("Ana",), ("Luis",)}),
+    ("exists(l, k; rdf:type(x, k), rdfs:label(k, l), "
+     "(l == 'professor'), (l == 'dean'))", set()),
+    ("exists(k; rdf:type(x, k), rdfs:label(k, l)), (l == 'professor')",
+     PEOPLE),
+    ("rdf:type(x, k), (k == <http://ex.org/Professor>), (x == 'Ana')",
+     {("Ana",)}),
     ("rdf:type(x, k), rdfs:label(k, 'course')", set()),
     ("rdf:type(x, k), rdfs:label(k, 'nothing')", set()),
     (f"staff(x, n), ~exists(k; {PROFESSOR})", set()),
@@ -2032,6 +2048,35 @@ def test_the_class_that_rdf_type_names_in_a_body(body, expected):
     nl = _labelled_deans(COURSE)
     for program in (f"ans(x) :- {body}", f"r(x) :- {body}\nans(x) :- r(x)"):
         assert _rows(nl, TYPED_BY_LABEL + program) == expected
+
+
+@pytest.mark.parametrize("rules", [
+    "sel(k) :- rdfs:label(k, 'professor'), r(y)",
+    "sel(k) :- rdfs:label(k, 'dean')\n"
+    "sel(k) :- rdfs:label(k, 'professor'), r(y)",
+])
+def test_a_class_that_its_own_members_name_is_refused(rules):
+    """Its name is not known before them."""
+    with pytest.raises(SymbolNotFoundError, match="r$"):
+        _rows(_labelled_deans(), f"{TYPED_BY_LABEL}{rules}\n"
+              "r(x) :- rdf:type(x, k), sel(k)\nans(x) :- r(x)")
+
+
+def test_the_class_that_rdf_type_names_in_a_module(tmp_path):
+    (tmp_path / "module.dl").write_text(
+        "r(x) :- rdf:type(x, k), sel(k)\nsel(k) :- rdfs:label(k, 'professor')"
+    )
+    nl = _labelled_deans()
+    nl.execute_datalog_program(TYPED_BY_LABEL)
+    nl.import_datalog_module(tmp_path / "module.dl")
+    assert _rows(nl, "ans(x) :- r(x)") == PEOPLE
+    (tmp_path / "own.dl").write_text(
+        "sel(k) :- rdfs:label(k, 'dean')\n"
+        "sel(k) :- rdfs:label(k, 'professor'), s(y)\n"
+        "s(x) :- rdf:type(x, k), sel(k)"
+    )
+    with pytest.raises(NeuroLangException, match="not found s$"):
+        nl.import_datalog_module(tmp_path / "own.dl")
 
 
 @pytest.mark.parametrize("program, expected", [
@@ -2078,6 +2123,7 @@ SURE = {(JUAN, 1.), ("Ana", 1.), ("Luis", 1.)}
     (f"ans(w) :- PROB[exists(x, k; fund(x), {PROFESSOR})] = w", {(.76,)}),
     (f"ans(w) :- EXPECT[COUNT(x; fund(x), {PROFESSOR})] = w", {(1.1,)}),
     (f"ans(x, PROB) :- fund(x) // ({PROFESSOR})", FUNDED),
+    (f"ans(x, PROB) :- fund(x), (ex:Unit(x) | ({PROFESSOR}))", FUNDED),
     (f"ans(x, PROB) :- ({PROFESSOR}) // fund(x)", SURE),
     (f"f(x) :: 1. :- {PROFESSOR}\nans(x, PROB) :- f(x)", SURE),
     (f"f(x) :: w :- {PROFESSOR}, (w == 1.)\nans(x, PROB) :- f(x)", SURE),
@@ -2109,6 +2155,17 @@ def test_the_class_that_rdf_type_names_beside_a_probabilistic_atom():
         )
 
 
+@pytest.mark.parametrize("guess", ["guess(k, v), (v == 'a')", "guess(k, 'a')"])
+def test_the_class_that_its_label_names_beside_a_probabilistic_atom(guess):
+    nl = _labelled_deans()
+    nl.add_probabilistic_facts_from_tuples(
+        [(.5, "http://ex.org/Professor", "a")], name="guess"
+    )
+    assert _rows(nl, TYPED_BY_LABEL + (
+        f"ans(x, PROB) :- {PROFESSOR}, {guess}"
+    )) == {(x, .5) for x, in PEOPLE}
+
+
 def test_the_class_that_rdf_type_names_in_a_constraint():
     assert _rows(
         _labelled_deans(), TYPED_BY_LABEL + f"({PROFESSOR}) -: leads(x)\n"
@@ -2136,6 +2193,23 @@ def test_a_class_named_by_its_label_in_python(label, expected):
         # the variables of a disjunct alone are not of the query
         for body in (body | e.funds(e.x, e.y), e.funds(e.x, e.y) | body):
             assert set(nl.query((e.x,), body)) == expected | {("Ana",)}
+
+
+def test_a_class_named_by_a_comparison_in_python():
+    nl = _labelled_deans()
+    nl.execute_datalog_program(TYPED_BY_LABEL)
+    with nl.environment as e:
+        body = e["rdf:type"](e.x, e.k) & e["rdfs:label"](e.k, e.l) & (
+            e.l == "professor"
+        )
+        assert set(nl.query((e.x,), body)) == PEOPLE
+        assert set(nl.query(e.out(e.x), body).value) == PEOPLE
+
+
+def test_a_class_read_by_its_type_has_no_warning():
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert _rows(_labelled_deans(), f"ans(x) :- {DEAN}") == {(JUAN,)}
 
 
 def test_the_class_that_a_later_rule_of_rdf_type_names():
@@ -2183,6 +2257,16 @@ def test_rdf_type_from_a_predicate_the_ontology_constrains_is_refused():
     with pytest.raises(NeuroLangException, match="ontology constrains"):
         _rows(nl, "rdf:type(x, <http://ex.org/Unit>) :- ex:Dean(x)\n"
                   "ans(x) :- ex:Unit(x)")
+
+
+def test_rdf_type_from_a_class_that_a_later_constraint_derives_is_refused():
+    nl = _labelled_deans()
+    nl.execute_datalog_program(
+        "rdf:type(x, <http://ex.org/Unit>) :- rdf:type(x, <http://ex.org/Dean>)"
+    )
+    assert _rows(nl, "ans(x) :- ex:Unit(x)") == {(JUAN,)}
+    with pytest.raises(NeuroLangException, match="ontology constrains"):
+        _rows(nl, "(staff(x, n)) -: ex:Dean(x)\nans(x) :- ex:Unit(x)")
 
 
 @pytest.mark.parametrize("types", [

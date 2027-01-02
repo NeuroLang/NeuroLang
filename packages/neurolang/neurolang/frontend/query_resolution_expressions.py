@@ -33,6 +33,7 @@ from nl_expr.expression_walker import (
 from nl_expr.logic.expression_processing import extract_logic_free_variables
 from nl_expr.type_system import is_leq_informative, Unknown
 from nl_core.utils.relational_algebra_set import RelationalAlgebraFrozenSet
+from .datalog.quantified_names import warn_reused_quantified_names
 from .datalog.sugar.tuples import tuple_term
 
 
@@ -168,8 +169,8 @@ class Expression(object):
         if self.query_builder.logic_programming:
             if not isinstance(key, tuple):
                 key = (key,)
-            self.query_builder._declare_implication(
-                self(*key), value, resolve_types=True
+            warn_reused_quantified_names(
+                self.query_builder._declare_implication(self(*key), value)
             )
         else:
             super().__setitem__(key, value)

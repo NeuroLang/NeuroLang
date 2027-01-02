@@ -553,8 +553,10 @@ def fol_query_to_datalog_program(head, exp, symbol_table=None):
     program in datalog. Throw a NeuroLangTranslateToHornClauseException
     otherwise. The functions of *symbol_table* do not restrict variables.
     """
+    # an empty scope has the symbols of the enclosing ones
+    symbol_table = {} if symbol_table is None else symbol_table
     # a quantified variable is not the session symbol of its name
-    exp = FreshenVariablesWhenQuantified(set(symbol_table or ())).walk(exp)
+    exp = FreshenVariablesWhenQuantified(set(symbol_table)).walk(exp)
     # P(x) ← φ(x, y) ≡ P(x) ← ∃y φ(x, y): written, the quantifier is pushed
     # into the disjuncts, and y need be bound only in those that have it.
     # An aggregate reads a value once per y, so there y is not quantified.
@@ -570,7 +572,7 @@ def fol_query_to_datalog_program(head, exp, symbol_table=None):
         for variable in local_variables:
             exp = ExistentialPredicate(variable, exp)
     exp = convert_to_srnf(exp)
-    _check_local_variables(exp, local_variables, symbol_table or {})
+    _check_local_variables(exp, local_variables, symbol_table)
     horn_clauses = convert_srnf_to_horn_clauses(head, exp, symbol_table)
     program = translate_horn_clauses_to_datalog(horn_clauses)
     return program
