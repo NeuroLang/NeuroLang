@@ -3477,6 +3477,8 @@ SOUNDNESS_PREFIXES = """
 @prefix : <http://ex.org/> .
 """
 
+LOCAL_TYPE = "22-rdf-syntax-ns:type"
+
 
 def _load_soundness(ttls, facts=None, **kwargs):
     """A frontend with the ontologies *ttls*, loaded one after the other,
@@ -3594,8 +3596,8 @@ def test_an_iri_keeps_the_name_an_earlier_load_gave_it():
 
 @pytest.mark.parametrize("styles, name, type_name", [
     (("prefixed", "local"), "ex:Professor", "rdf:type"),
-    (("local", "prefixed"), "Professor", "`22-rdf-syntax-ns:type`"),
-    (("local", "label"), "Professor", "`22-rdf-syntax-ns:type`"),
+    (("local", "prefixed"), "Professor", f"`{LOCAL_TYPE}`"),
+    (("local", "label"), "Professor", f"`{LOCAL_TYPE}`"),
     (("label", "local"), "ex_professor", "rdf_type"),
 ])
 def test_an_iri_keeps_its_name_in_a_later_load_of_another_style(
@@ -3620,6 +3622,53 @@ def test_an_iri_keeps_its_name_in_a_later_load_of_another_style(
     assert set(nl.execute_datalog_program(
         f"ans(x) :- {type_name}(x, 'http://ex.org/Professor')"
     )) == everyone
+
+
+def test_the_types_of_a_class_the_files_only_use_in_an_axiom():
+    ttl = ":Dept a owl:Class ; rdfs:subClassOf :Unit . :mind a :Dept ."
+    nl, _ = _load_soundness(ttl, individuals=True)
+    unit = "http://ex.org/Unit"
+    for query in (
+        "ans(x) :- `{t}`(x, '{c}')", "ans(x) :- `{t}`(x, k), (k == '{c}')"
+    ):
+        assert set(nl.execute_datalog_program(
+            query.format(t=LOCAL_TYPE, c=unit)
+        )) == {("http://ex.org/mind",)}
+    assert unit not in nl.ontology_names[0]
+
+
+TYPED_TTL = (
+    ":Dean a owl:Class ; rdfs:subClassOf :Professor . "
+    ":Professor a owl:Class . :Empty a owl:Class . :juan a :Dean ."
+)
+
+
+@pytest.mark.parametrize("individuals", [False, True])
+@pytest.mark.parametrize("program", [
+    "ans(x) :- Professor(x)",
+    f"ans(x) :- `{LOCAL_TYPE}`(x, 'http://ex.org/Professor')",
+])
+@pytest.mark.parametrize("name", [LOCAL_TYPE, "mine"])
+def test_types_of_a_relation_or_a_rule(name, program, individuals):
+    """``rdf:type`` of a relation added from Python, or of a rule, with or
+    without the individuals of the files."""
+    rows = {name: [("zoe", "http://ex.org/Dean")]}
+    if name == "mine":
+        program = f"`{LOCAL_TYPE}`(x, k) :- mine(x, k)\n{program}"
+    juan = {("http://ex.org/juan",)} if individuals else set()
+    assert _soundness_answers(
+        TYPED_TTL, program, rows, individuals=individuals
+    ) == {("zoe",)} | juan
+
+
+@pytest.mark.parametrize("individuals", [False, True])
+def test_a_probabilistic_relation_of_the_types_is_refused(individuals):
+    nl, _ = _load_soundness(TYPED_TTL, individuals=individuals)
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, "zoe", "http://ex.org/Dean")], name=LOCAL_TYPE
+    )
+    with pytest.raises(UnsupportedProgramError, match=LOCAL_TYPE):
+        nl.execute_datalog_program("ans(x, PROB) :- Professor(x)")
 
 
 def test_the_version_iri_of_an_ontology_is_no_collision():

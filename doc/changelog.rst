@@ -275,6 +275,10 @@ Unreleased
 - A class of two ontologies loaded with a different ``names=`` keeps the name
   that the first load gave it; it had a name for each, and a query on one
   lacked the rows of the other.
+- A class has the instances of an ``rdf:type`` that is a relation added from
+  Python, or a rule in a program whose ontology is loaded without its
+  individuals, and ``rdf:type(x, C)`` has those of a class that the files only
+  name in an axiom. They were missing.
 - ``why`` explains a row of a predicate with an aggregate and other rules
   by a rule that gives this row, not by the aggregate when it does not.
 - ``exists`` in the body of a rule with a computed probability,

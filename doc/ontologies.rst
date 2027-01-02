@@ -1059,7 +1059,10 @@ Types
 
 ``rdf:type(x, C)`` makes ``x`` an instance of ``C``, whether a file states
 it, ``ex:our_experiment a cogat:CAO_00872``, or a rule of the program,
-``rdf:type(e, t) :- our_experiment(e, n), cogat_term(t, n)``.  The facts
+``rdf:type(e, t) :- our_experiment(e, n), cogat_term(t, n)``, or a relation
+``rdf:type`` added from Python, also for an ontology loaded without
+``individuals=True``.  ``C`` is a class that the files declare, or only name in
+an axiom, as ``:Dept rdfs:subClassOf :C``.  The facts
 of ``rdf:type`` the files state are kept in a relation of their own, which
 a rule of ``rdf:type`` reads, so that the rules of a program can add
 types.  At each query, NeuroLang finds the classes of which ``rdf:type``
