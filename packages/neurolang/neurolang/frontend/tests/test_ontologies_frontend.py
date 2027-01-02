@@ -3980,6 +3980,52 @@ def test_a_rule_adds_labels_to_those_of_the_classes(program, names):
     )) >= {("mia", "dean"), ("mia", "boss")}
 
 
+@pytest.mark.parametrize("programs, answer", [
+    # a label rule that reads a type that is no class of the files
+    (["rdfs:label(k, l) :- rdf:type(k, <http://www.w3.org/2002/07/owl#Class>)"
+      ", nick(k, l)", "ans(x, k) :- rdf:type(x, k)"],
+     {("mia", "http://ex.org/Dean")}),
+    # a label rule after the rule that reads the labels
+    (["q(x, l) :- rdf:type(x, k), rdfs:label(k, l)",
+      "rdfs:label(k, l) :- nick(k, l)", "ans(x, l) :- q(x, l)"],
+     {("mia", "dean"), ("mia", "boss")}),
+    # the k of the exists is another one
+    (["ans(k, l) :- new(k), rdfs:label(k, l),"
+      " (exists(k; rdf:type(x, k), x == 'mia') | nick(k, l))"],
+     {("mia", "dean")}),
+])
+def test_the_labels_of_the_classes_in_other_rules(programs, answer):
+    nl = NeurolangPDL()
+    nl.load_ontology(
+        io.StringIO(SOUNDNESS_PREFIXES + LABELLED_TTL), format="turtle",
+    )
+    nl.add_tuple_set([("mia",)], name="new")
+    nl.add_tuple_set([("http://ex.org/Dean", "boss")], name="nick")
+    nl.execute_datalog_program("rdf:type(x, <http://ex.org/Dean>) :- new(x)")
+    for program in programs:
+        result = nl.execute_datalog_program(program)
+    assert set(result) >= answer
+
+
+@pytest.mark.parametrize("files", [
+    [":Dean a owl:Class ; rdfs:label 'dean' ; rdfs:subClassOf :Unit . "
+     ":Unit rdfs:label 'unit' ."],
+    [":Dean a owl:Class ; rdfs:label 'dean' ; rdfs:subClassOf :Unit .",
+     ":Unit rdfs:label 'unit' ."],
+])
+def test_the_label_of_a_class_that_its_file_does_not_declare(files):
+    nl = NeurolangPDL()
+    for ttl in files:
+        nl.load_ontology(
+            io.StringIO(SOUNDNESS_PREFIXES + ttl), format="turtle",
+        )
+    nl.add_tuple_set([("mia",)], name="new")
+    assert set(nl.execute_datalog_program(
+        "rdf:type(x, <http://ex.org/Dean>) :- new(x)\n"
+        "ans(x) :- rdf:type(x, k), rdfs:label(k, 'unit')"
+    )) == {("mia",)}
+
+
 def test_the_label_of_a_class_is_kept_by_a_load_without_individuals():
     """Also that of a class that the files do not declare."""
     nl = NeurolangPDL()

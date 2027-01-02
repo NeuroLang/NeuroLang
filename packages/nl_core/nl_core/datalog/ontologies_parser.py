@@ -410,11 +410,15 @@ class OntologyParser:
         }
 
     def class_labels(self):
-        """The IRI of each class with each of its labels."""
+        """The IRI of each class with each of its labels, and those without
+        a type: another file can declare the class, or only an axiom name
+        it."""
+        classes = set(self._get_all_classes())
         return {
             (str(iri), self._value_name(label))
-            for iri in self._get_all_classes()
-            for label in self.rdfGraph.objects(iri, RDFS.label)
+            for iri, label in self.rdfGraph.subject_objects(RDFS.label)
+            if iri in classes or not isinstance(iri, BNode)
+            and (iri, RDF.type, None) not in self.rdfGraph
         }
 
     def property_names(self):

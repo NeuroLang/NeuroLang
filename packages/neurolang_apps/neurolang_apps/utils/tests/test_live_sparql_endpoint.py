@@ -1049,11 +1049,16 @@ def test_a_class_with_a_label_is_made_live(endpoint, tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("names", ["local", "prefixed", "label"])
-def test_a_live_class_is_named_by_its_label(endpoint, tmp_path, names):
+@pytest.mark.parametrize("declared", [
+    "", f'<{RDFS}label> <{RDF}type> <{OWL}AnnotationProperty> .\n'
+])
+def test_a_live_class_is_named_by_its_label(
+    endpoint, tmp_path, names, declared
+):
     """By the labels of the load: the endpoint is asked for its instances
     alone."""
     endpoint.tbox = TBOX + (
-        f'<{EX}Manager> <{RDFS}label> "manager" .\n'
+        f'<{EX}Manager> <{RDFS}label> "manager" .\n' + declared
     ).encode()
     nl = NeurolangPDL()
     engine_registry.load_ontology_entry(nl, {
