@@ -3746,6 +3746,44 @@ def test_the_types_of_any_name_are_read_by_a_rule(names):
     ) == {("http://ex.org/ana",), ("http://ex.org/eve",)}
 
 
+@pytest.mark.parametrize("names", ["local", "prefixed", "label"])
+def test_the_types_added_from_python_with_their_prefixed_name(names):
+    facts = {"rdf:type": [("zoe", "http://ex.org/Dean")]}
+    for program in (
+        "ans(x) :- ex:Professor(x)", "ans(x) :- rdf:type(x, 'ex:Professor')"
+    ):
+        assert _soundness_answers(EX_TTL, program, facts, names=names) == {
+            ("zoe",)
+        }
+
+
+@pytest.mark.parametrize("program", [
+    "rdf:type(x, 'ex:Dean') :- new(x)\nans(k) :- rdf:type('zoe', k)",
+    "rdf:type(x, 'ex:Empty') :- new(x)\n"
+    "rdf:type(x, 'ex:Dean') :- rdf:type(x, 'ex:Empty')\n"
+    "ans(k) :- rdf:type('zoe', k), (k != <http://ex.org/Empty>)",
+    "rdf:type(x, <http://ex.org/Dean>) :- new(x)\n"
+    "ans(k) :- rdf:type('zoe', k)",
+])
+def test_a_type_stated_with_a_prefix_is_that_of_its_iri(program):
+    assert _soundness_answers(EX_TTL, program, {"new": [("zoe",)]}) == {
+        ("http://ex.org/Dean",)
+    }
+
+
+@pytest.mark.parametrize("names", ["local", "prefixed", "label"])
+def test_a_module_names_the_class_in_a_later_rule(names, tmp_path):
+    module = tmp_path / "types.nl"
+    module.write_text(
+        "dean(x) :- rdf:type(x, k), named(k)\nnamed(k) :- term(k, 'dean')\n"
+    )
+    assert _soundness_answers(
+        EX_TTL, f".import('{module}')\nans(x) :- dean(x)",
+        {"term": [("http://ex.org/Dean", "dean")]},
+        individuals=True, names=names,
+    ) == {("http://ex.org/juan",)}
+
+
 def test_a_query_written_in_python_names_a_class_with_its_prefix():
     nl, _ = _load_soundness(EX_TTL, individuals=True)
     x, professor, dean = (
