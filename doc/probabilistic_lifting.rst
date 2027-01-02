@@ -154,6 +154,136 @@ plans`_, its proof.
    where the denominator is more than ``min_condition_probability``: the sum
    is 0 only up to rounding when what is known is impossible.
 
+Comparing two counts
+--------------------
+
+``PROB[COUNT(x; a) θ COUNT(y; b) // c] = p``, :math:`\theta` any of ``>=``,
+``>``, ``==``, ``!=``, ``<``, ``<=``, is, for each group :math:`g`,
+
+.. math::
+
+    p = \frac{P[N_a \,\theta\, N_b \wedge c]}{P[c]}, \qquad
+    N_a = \big|\{x : \exists \bar y\, a(g, x, \bar y)\}\big|, \quad
+    N_b = \big|\{y : \exists \bar z\, b(g, y, \bar z)\}\big|,
+
+:math:`p = P[N_a \,\theta\, N_b]` without ``//``. The two counts are of the
+same possible world, and may use the same facts. As with one count, a
+projected variable of ``a`` or ``b`` that :math:`c` has too is one: that
+count is then of the event and :math:`c` together.
+
+**Rewrite.** Each event becomes a rule of its own, and a last rule names
+them (``CountNodeRules``):
+
+.. code-block:: prolog
+
+    a1(g, x) :- a.
+    b1(g, y) :- b.
+    q(g, PROB(g)) :- a1(g, x), b1(g, y), θ(x, y) // c.
+
+The first two are equivalences: a tuple of ``a1`` holds in a world when ``a``
+holds for some value of its other variables, so :math:`N_a = \sum_v I_v`,
+:math:`I_v` the indicator of ``a1(g, v)``, and likewise for ``b``. The last
+rule is a conditional query as any other, solved as the ratio of the queries
+of ``(a1, b1, θ, c)`` and of ``c``, with its tolerance and warnings. Its
+``θ(x, y)`` is a ``CountComparison`` expression, which marks that the body is
+not read as a conjunction. Magic sets bind the atoms of such a rule from its
+head only, as the tuples of one count restrict neither the groups nor the
+numbers of the other. The rule goes through the solvers in their order: the
+small dichotomy solver declines it, the Dalvi–Suciu solver solves independent
+events, and weighted model counting the rest. A tuple of probability 0 does
+not exist: it counts in no world and gives no group. Below, ``d`` is what
+else the rule asks to hold: ``c``, and the atoms of magic sets, which are
+certain.
+
+**Independent events** (``solve_independent_counts``). *Hypotheses:* the
+counted variable of each count separates its event, that is, every
+probabilistic atom of the flattened event has it, at a common position for
+two atoms of a relation, and none is of a probabilistic choice; two atoms of
+a relation, one of each event, have different constants at some position; and
+``d`` has no probabilistic atom. Then, within a group, no fact is in two
+tuples of ``a1`` and ``b1``, so the events :math:`I_v` are independent, each of a probability
+:math:`p_v` that the lifted solver computes for ``a1`` and ``b1`` on their
+own, and :math:`d` only gives the groups. The counts are two independent
+Poisson-binomial variables, and
+
+.. math::
+
+    P[N_a \,\theta\, N_b] = \sum_k P[N_b = k] \sum_{j \,\theta\, k}
+    P[N_a = j],
+
+computed as the convolution of the Bernoulli differences, :math:`+1` with
+probability :math:`p_v` for ``a1`` and :math:`-1` for ``b1``, in
+:math:`O(n^2)` time for :math:`n` tuples in a group. If a hypothesis fails,
+or an event cannot be lifted, the solver declines.
+
+**Blocks** (weighted model counting). The provenance of all the tuples of
+``a1``, ``b1`` and ``d`` is built on one circuit and compiled into SDDs of
+one manager, so that a fact has one variable wherever it is used. The tuples
+of a group are split into blocks, the connected components of the relation
+"the two SDDs have a variable in common".
+
+*Hypotheses.* The variables are independent random variables: one for each
+probabilistic fact, and, for a probabilistic choice, the independent
+variables of its chain, where that of an option is used by the options after
+it, so that the options of one choice are in one block. A function depends
+only on the variables of its SDD. Functions of disjoint sets of independent
+variables are independent. Hence the differences that the blocks add to
+:math:`N_a - N_b` are independent, and the distribution of the difference is
+their convolution. The independence is read from the facts that each tuple
+uses, in the data, not from the shape of the rules.
+
+**Distribution of a block.** Let :math:`S_d` be the worlds where the events
+of the block taken so far add :math:`d` to the difference. A further event
+:math:`e`, of sign :math:`s = 1` for ``a`` and :math:`-1` for ``b``, gives
+
+.. math::
+
+    S'_d = (S_d \wedge \lnot e) \vee (S_{d - s} \wedge e),
+
+the two disjuncts being disjoint, and the :math:`S_d` of two sets of events
+combine as :math:`\bigvee_{d_1 + d_2 = d} S_{d_1} \wedge S'_{d_2}`, by
+which the events are merged in pairs. The probability of each :math:`S_d` is
+its weighted model count. ``d`` is one event of the group, conjoined to every
+:math:`S_d` of its block: the masses are then
+:math:`P[N_a - N_b = m \wedge d]` for the differences :math:`m`, and
+
+.. math::
+
+    P[N_a \,\theta\, N_b \wedge d] =
+    \sum_{m \,\theta\, 0} P[N_a - N_b = m \wedge d].
+
+A result of 0 has no row.
+
+**Events sharing facts.** A block of several events is solved by model
+counting, exactly, in a time which can be exponential in the size of the
+block, as model counting is. Blocks are still convolved: pairs of events of
+``a`` and ``b`` sharing a fact of their own cost little more than independent
+ones. A condition that joins the tuples of the two counts, as ``exists(z;
+a(z), b(z))``, makes one block too, and so does one fact that every tuple
+uses: about 0.4 s for 50 tuples per count, 3 s for 100 and 65 s for 200.
+
+**Groups.** In what follows, the tuples of ``a1``, ``b1`` and ``c`` are those
+of positive probability. Let :math:`G_a` and :math:`G_b` be the variables of
+each count that occur elsewhere in the rule. The groups of the counts are
+
+* the values of :math:`G_a` in the tuples of ``a1`` or of ``b1``, when
+  :math:`G_a = G_b`;
+* the values of :math:`G_a` in the tuples of ``a1`` alone, when
+  :math:`G_b \subset G_a`, and conversely: ``b`` then counts the same in
+  every group that agrees on :math:`G_b`;
+* otherwise, the join of the values of :math:`G_a` in ``a1`` with those of
+  :math:`G_b` in ``b1`` (their product if they have no common variable).
+
+These are joined with the tuples of ``c``, which only removes groups or adds
+the variables that neither count has. Without a variable in :math:`G_a` or
+:math:`G_b` there is one group, also if both events are empty. A count with
+no tuple in a group counts 0, but not every group where a count is 0 is
+listed. With ``a(g, x)`` and ``b(g, h, y)``, the groups are the
+:math:`(g, h)` of ``b``: a :math:`g` that only ``a`` has gets no row. With
+``r(g, h, x)`` and ``q(h, k, y)``, they are the :math:`(g, h, k)` with
+:math:`(g, h)` in ``r`` and :math:`(h, k)` in ``q``: a pair of one with no
+match in the other gets no row.
+
 Solvers and their order
 -----------------------
 
@@ -1983,7 +2113,7 @@ Answer variables as constants
    It applies when the events of different values of :math:`y` have
    different tuples (``_partition_plan``): :math:`y` is a separator
    variable of the branch :math:`\{x\}, \{y\}` once renamed
-   (``_is_separator_variable``), and every atom of :math:`Q` has :math:`y`
+   (``is_separator_variable``), and every atom of :math:`Q` has :math:`y`
    at a position where the atoms of the branch :math:`\{x, y\}`, of the
    same relation, have :math:`x` (``are_different_tuples_when_different``).
    The chain :math:`\exists y, z\, R(x, y) \land R(y, z)` fails the
@@ -2211,7 +2341,7 @@ Projection on a variable
    when :math:`K` is an atom :math:`R(\bar u)` whose only variable of
    :math:`X` is :math:`v`, or when :math:`v` separates :math:`\exists Y\,
    K`, its events for different values of :math:`v` having different
-   tuples (``_separates``): in
+   tuples (``separates``): in
    :math:`R(x) \land S(x, y) \land T(z) \land y < z`, :math:`y` is not
    taken, :math:`R(x)` being in :math:`K` for every value of :math:`y`,
    and the projection is on the greatest :math:`z` of :math:`T(z)`; in
@@ -2587,7 +2717,7 @@ The probabilistic model
    variables but the rule "answer variables as constants" of `Extensions
    of the Dalvi–Suciu algorithm`_, for two variables: the rules whose
    proofs reason on the term at a position of an atom
-   (``are_different_tuples_when_different``, ``_separates``,
+   (``are_different_tuples_when_different``, ``separates``,
    ``find_separator_variables``) require the same variable at that
    position in the atoms they compare, and do not take two different free
    variables to be different values.
@@ -2791,7 +2921,7 @@ Free-variable shattering
    :math:`L = A \land \lnot\psi(x)`. The rule checks that
 
    * :math:`t` is a separator variable of :math:`\psi`
-     (``_is_separator_variable``): every probabilistic atom of
+     (``is_separator_variable``): every probabilistic atom of
      :math:`\psi` has :math:`t`, and any two atoms of the same relation
      have :math:`t` at a common position (``find_separator_variables``).
      A tuple of :math:`\psi(a)` through one of them and a tuple of
@@ -3644,7 +3774,7 @@ Projection on a variable
 
    *Independent projection.* Every probabilistic atom of :math:`\psi` has
    :math:`v`, and any two atoms of a relation have it at a common position
-   (``_separates``); the query being standardised apart, these atoms
+   (``separates``); the query being standardised apart, these atoms
    depend on :math:`v`. For :math:`a \neq b`, the tuples of
    :math:`\psi[a/v]` and :math:`\psi[b/v]` thus differ at that position, and
    none is of a probabilistic choice (also checked): the events are
@@ -3699,7 +3829,7 @@ Projection on a variable
    holds). These are all the conjuncts of :math:`\varphi`, which then
    holds with the added conjunct. The converse is immediate, so both
    queries have the same worlds; the greatest value is symmetric. The
-   choice of :math:`v` by ``_separates`` only selects a query that the
+   choice of :math:`v` by ``separates`` only selects a query that the
    rules lift, and plays no part in this proof. The query rewritten is
    then projected exclusively, proved above.
 
@@ -3734,7 +3864,7 @@ Projection on a variable
    Lemma 1, the events :math:`A` and :math:`|V| \ge k` are independent: the
    probability is the product. The separator :math:`x` is in every
    probabilistic atom of :math:`\exists Y\, \psi`, at a common position for the
-   atoms of a relation, and none is of a choice (``_separates``), so the atoms for
+   atoms of a relation, and none is of a choice (``separates``), so the atoms for
    two values :math:`a \neq b` of :math:`x` are different tuples of
    tuple-independent relations: the events :math:`\exists Y\, \psi(a, Y)`,
    :math:`\exists Y\, \psi(b, Y)`, ... are independent (Lemma 1), with
@@ -3811,7 +3941,7 @@ Projection on a variable
 
    *Different values.* :math:`z` is in every probabilistic atom of the
    clauses, at a common position for the atoms of a relation, and none is
-   of a choice (``_separates``, applied to the disjunction of the clauses,
+   of a choice (``separates``, applied to the disjunction of the clauses,
    or to :math:`\psi`, for which the atoms of all the values of :math:`x`
    have :math:`z` at the same positions). The atoms of :math:`C(a),
    \theta_1(a), \dots, \theta_n(a)` and those of :math:`C(b),

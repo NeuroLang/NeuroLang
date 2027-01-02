@@ -115,7 +115,7 @@ from nl_core.probabilistic import (
 )
 from nl_core.probabilistic.cplogic.program import CPLogicMixin
 from nl_core.probabilistic.expressions import (
-    PROB, Condition, Probability, ProbabilityOfCount, RelativeRisk,
+    PROB, Probability, ProbabilityOfCount, RelativeRisk,
     contains_expectation, contains_probability, expectation,
 )
 from .datalog.keywords import COUNT
@@ -1007,23 +1007,19 @@ class NeurolangPDL(QueryBuilderDatalog):
                 head, predicate, show_rewritten=show_rewritten,
                 dry_run=dry_run, show_ra=show_ra,
             )
-        if not isinstance(predicate, Condition) and self._reads_types(
-            predicate.expression
-        ):
+        if self._reads_types(predicate.expression):
             # only a rule reads the classes it names
             return (
                 self._execute_query_computing_terms if _computes_terms(head)
                 else self._execute_query_through_rule
             )(head, predicate, show_rewritten, dry_run, show_ra)
-        # a conditional body is solved through a rule, rewritten then
-        with self._bridged(
-            self._query_bodies(predicate)
-        ), self._open_world_scope(
-            () if isinstance(predicate, Condition) else tuple(
+        bodies = (predicate.expression,)
+        with self._bridged(bodies), self._open_world_scope(
+            tuple(
                 Implication(atom, TRUE)
                 for atom in extract_logic_atoms(predicate.expression)
             ),
-            self._query_bodies(predicate),
+            bodies,
         ):
             return self._execute_rewritten_query(
                 head, predicate, show_rewritten, dry_run, show_ra
@@ -1347,17 +1343,6 @@ class NeurolangPDL(QueryBuilderDatalog):
                 return None
             return self._solve(query), query.consequent.functor
 
-    @staticmethod
-    def _check_query_head(head, predicate) -> None:
-        """
-        See :meth:`QueryBuilderDatalog._check_query_head`; a conditional
-        body, a Condition of front-end expressions, is checked as the
-        rule body '//' builds of it.
-        """
-        if isinstance(predicate, Condition):
-            predicate = predicate.conditioned // predicate.conditioning
-        QueryBuilderDatalog._check_query_head(head, predicate)
-
     def _execute_probabilistic_head_query(self, head, predicate, **options):
         """
         Answer a query whose head has a probability, as ``ans(x, PROB(x))``.
@@ -1367,10 +1352,6 @@ class NeurolangPDL(QueryBuilderDatalog):
         in a scope closed on return, and whose columns are named after
         the query's head.
         """
-        if isinstance(predicate, Condition):
-            # a conditional body reaches the query as a Condition of
-            # front-end expressions; '//' builds it as a rule body
-            predicate = predicate.conditioned // predicate.conditioning
         variables = tuple(self.new_symbol() for _ in head)
         with self.scope:
             rule_symbol = self.new_symbol()
@@ -1400,9 +1381,17 @@ class NeurolangPDL(QueryBuilderDatalog):
         with self.scope:
             prepared = []
             for head, body in queries:
-                self._check_not_probabilistic(body.expression)
                 fresh = self.new_symbol()
-                self._declare_query(fresh(*head), body)
+                if _has_probability(head):
+                    # declared as the rule of a query alone, '//' included
+                    self._declare_implication(fresh(*head), body)
+                else:
+                    self._check_not_probabilistic(body.expression)
+                    self._declare_query(fresh(*head), body)
+                    # refused, as alone, if what it reads is probabilistic
+                    self._check_not_probabilistic(
+                        self._declare_fresh_rule(body, head)[0]
+                    )
                 variables = tuple(self.new_symbol() for _ in head)
                 rule = self.program_ir.symbol_table[
                     fresh.expression
