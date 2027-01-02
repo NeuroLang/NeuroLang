@@ -5393,6 +5393,25 @@ def test_closed_negations(solver, body, expected):
     _assert_same_rows(result, set() if expected is None else {(expected,)})
 
 
+@pytest.mark.parametrize("head, expected", [
+    ("s(z, 1)", {(1, 1.), (2, .58)}), ("s(z, z)", {(1, 1.), (2, 1.)}),
+])
+def test_prob_over_an_equality_under_an_exists(head, expected):
+    """The first rule gives ``exists(w; w == 1)``, which has no atom."""
+    nl = NeurolangPDL()
+    nl.add_tuple_set([(1,), (2,)], name="b")
+    nl.add_probabilistic_facts_from_tuples(
+        [(.3, 1, 2), (.4, 2, 2), (.5, 3, 1)], name="q"
+    )
+
+    res = nl.execute_datalog_program(
+        f"{head} :- b(z)\ns(x, y) :- q(x, y)\n"
+        "ans(y, PROB) :- s(x, y), s(1, w)"
+    )
+
+    _assert_same_rows(res, expected)
+
+
 def test_count_over_a_disjunction_guarded_by_another_variable():
     """The rule of the disjunction has a variable, ``u``, that its head
     does not have, renamed apart in each copy that COUNT makes."""

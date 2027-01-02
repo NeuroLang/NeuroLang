@@ -256,6 +256,9 @@ Unreleased
 - A negation of several atoms of which one has no variable, beside a
   disjunction, as ``(d(x) | e(x)), ~(f(x) & g('a'))``, is computed; it was
   refused with *the variable x of the head does not occur in the body*.
+- The probability of a rule where only an equality is left under an ``exists``,
+  as a rule ``s(z, 1) :- b(z)`` leaves in ``s(x, y), s(1, w)``, is computed; it
+  was an *AttributeError*.
 - ``EXPECT[...]`` can stand beside ``rdf:type(x, k)`` in a body, as
   ``PROB[...]`` does; it was refused with *No match for EXPECT*.
 - ``contains(roi, v)`` with a region of the session can be used in a rule with
