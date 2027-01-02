@@ -268,8 +268,11 @@ def _lift_flat_query(
             deterministic_relations=deterministic_relations,
             bounded=partly_merged
         )
-        planned = _non_repeating_query_plan(
-            flat_query, cpl_program, deterministic_relations
+        # A query above the bound is planned from one copy only.
+        planned = (
+            too_large is None and _non_repeating_query_plan(
+                flat_query, cpl_program, deterministic_relations
+            )
         ) or counted_disjunction_plan(flat_query, lift)
         if planned is not None:
             ra_query, symbol_table, shattered_query = planned

@@ -4153,7 +4153,6 @@ def test_sdd_minimization_does_not_change_the_probabilities(monkeypatch):
             probabilities[minimize] = [tuple(row) for row in result]
     finally:
         config.set("PROBABILISTIC_SOLVER", "sdd_minimization", previous)
-    # one manager for each query
     assert created == [False, True]
     assert probabilities["True"] == [
         pytest.approx(row) for row in probabilities["False"]

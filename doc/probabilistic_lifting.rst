@@ -577,7 +577,8 @@ rule evaluates ``left and not right`` and the ``Negation`` rule declines its
 second formula as if the semiring had no ``monus``. And an instance is not
 reused between queries.
 
-The default SDDs of recursive predicates number the choice facts first, in the order of their first
+The default SDDs of recursive predicates number the choice facts first, in
+the order of their first
 evaluation, in a manager whose vtree is nearly balanced over them, and each
 other fact by ``add_var_after_last`` in the order of its first evaluation,
 a right-linear layout. This layout is NeuroLang's: ProbLog 2.3 creates the
@@ -1357,7 +1358,12 @@ Deterministic builtins
    :math:`W` on different tuples, the numerator of :math:`P[B \land \lnot
    N \land \lnot W \mid` exactly one of them :math:`]` is lifted as
    :math:`B \land \lnot N \land \lnot W`; kept whole beside :math:`B`,
-   the condition unfolds into 48 conjunctions.
+   the condition unfolds into 48 conjunctions. A negated ground atom
+   conjunct decides its atom as false, :math:`\lnot A(\bar a) \land
+   \varphi \equiv \lnot A(\bar a) \land \varphi[\bot / A(\bar a)]`: an
+   event that repeats :math:`\lnot A(\bar a)` is true, and a disjunct
+   that asserts :math:`A(\bar a)`, with a negated existential that the
+   normal forms would expand before declining the query, is dropped.
 
    An atom :math:`C(\bar v)` within a negated existential of a
    conjunction which asserts :math:`C(\bar u)` is made :math:`C(\bar u)`,
@@ -3349,7 +3355,15 @@ Rewriting of the choices
    equivalents), and the two sides of the rewriting are equivalent in
    every world. :math:`\top \lor \psi \equiv \top`, and the simplifications
    of the truth values, hold in every interpretation. The rewriting only
-   needs at most one tuple of :math:`C` true.
+   needs at most one tuple of :math:`C` true. Likewise for a negated
+   ground conjunct :math:`\lnot A(\bar a)`: in a world where
+   :math:`A(\bar a)` is true, both sides are false; in a world where it
+   is false, it is false under every assignment, having no variables, and
+   so is replaced by :math:`\bot`. Each conjunct is decided by the other
+   conjuncts only, so that :math:`\lnot A(\bar a)` is kept, and
+   :math:`A(\bar a) \land \lnot A(\bar a)` is false; a ground conjunct
+   :math:`C(\bar t)` is itself decided by another, :math:`C(\bar a)`,
+   and :math:`C(\bar a) \land C(\bar t)` is false by the argument above.
 
    Within a negation, in every world and for every answer where
    :math:`C(\bar u)` holds, :math:`C(\bar v)` holds exactly when

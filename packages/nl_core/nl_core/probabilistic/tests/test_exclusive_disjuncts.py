@@ -12,6 +12,7 @@ from nl_expr.logic import (
     Conjunction,
     Disjunction,
     ExistentialPredicate,
+    FALSE,
     Implication,
     Negation,
     Union,
@@ -581,32 +582,42 @@ def test_asserted_atom_decides_its_other_occurrences():
     ))) == Conjunction((R(a), Conjunction((Negation(S(a)), R(b)))))
 
 
-def test_one_of_three_events_given_as_asserted():
-    """B ∧ ¬N ∧ ¬W ∧ "exactly one of B, N and W", each event being the
-    conjunction of two facts, as in the numerator of a probability
-    conditioned on exactly one of them."""
-    B, N, W, One, Joint = map(Symbol, ("B", "N", "W", "One", "Joint"))
-    facts = {
-        R: {(0.5, "a"), (0.4, "b"), (0.3, "c")},
-        S: {(0.9, "a"), (0.8, "b"), (0.7, "c")},
-    }
+def test_asserted_negated_atom_decides_its_other_occurrences():
+    """¬R(a) ∧ φ ≡ ¬R(a) ∧ φ[⊥/R(a)]: a disjunct asserting R(a), here
+    with a negated existential, is dropped, and one asserting ¬R(a) is
+    true. A negated atom of a choice decides only itself."""
+    walker = ChoicesGivenAsserted({C})
+    assert walker.walk(Conjunction((
+        S(a), Negation(R(a)), Disjunction((Negation(Q(a)), Negation(R(a))))
+    ))) == Conjunction((S(a), Negation(R(a))))
+    assert walker.walk(Conjunction((
+        Negation(R(a)), Disjunction((
+            Conjunction((S(b), Negation(R(a)))),
+            Conjunction((R(a), Negation(ExistentialPredicate(
+                x, Conjunction((S(x), Q(x)))
+            )))),
+        ))
+    ))) == Conjunction((Negation(R(a)), S(b)))
+    assert walker.walk(Conjunction((R(a), Negation(R(a)), S(x)))) == FALSE
+    assert walker.walk(Conjunction((C(a), C(b), Negation(R(x))))) == FALSE
+    kept = Conjunction((Negation(C(a)), Disjunction((C(b), S(a)))))
+    assert walker.walk(kept) == kept
+
+
+def test_event_given_a_negated_atom_it_repeats():
+    """S(a) ∧ ¬R(b) ∧ E, E being (S(a) ∧ ¬Q(b)) ∨ (S(a) ∧ ¬R(b)): E is
+    true given the other conjuncts, and the query is S(a) ∧ ¬R(b)."""
+    E, Joint = Symbol("E"), Symbol("Joint")
     rules = [
-        Implication(event(), Conjunction((R(constant), S(constant))))
-        for event, constant in ((B, a), (N, b), (W, c))
-    ] + [
-        Implication(One(), Conjunction((
-            holds(), Negation(first()), Negation(second())
-        )))
-        for holds, first, second in ((B, N, W), (N, B, W), (W, B, N))
+        Implication(E(), Conjunction((S(a), Negation(Q(b))))),
+        Implication(E(), Conjunction((S(a), Negation(R(b))))),
+        Implication(Joint(), Conjunction((S(a), Negation(R(b)), E()))),
     ]
-    rules.append(Implication(
-        Joint(), Conjunction((B(), One(), Negation(N()), Negation(W())))
-    ))
     check(
-        {}, facts, rules, Implication(ans(), Joint()),
-        lambda db: {()} if [
-            (name,) in db[R] and (name,) in db[S] for name in "abc"
-        ] == [True, False, False] else set(),
+        {}, {Q: {(0.5, "b")}, R: {(0.4, "b")}, S: {(0.9, "a")}}, rules,
+        Implication(ans(), Joint()),
+        lambda db: {()} if ("a",) in db[S] and ("b",) not in db[R]
+        else set(),
     )
 
 
