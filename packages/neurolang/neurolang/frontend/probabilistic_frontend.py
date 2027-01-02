@@ -66,8 +66,8 @@ from nl_core.datalog.expression_processing import (
     is_symb_to_const_equality,
 )
 from nl_core.datalog.magic_sets import (
-    edb_with_prob_symbols, magic_rewrite, random_predicate_symbols,
-    symbols_depending_on,
+    edb_with_prob_symbols, magic_rewrite, order_rules_definitions_first,
+    random_predicate_symbols, symbols_depending_on,
 )
 from nl_core.datalog.transitive_closure import on_demand_closures
 from nl_core.datalog.pretty_printer import DatalogPrettyPrinter
@@ -811,7 +811,12 @@ class NeurolangPDL(QueryBuilderDatalog):
                 if rule not in resolved and not isinstance(rule, ir.Query)
             )
             # the queries last: they read all the rules
-            for rule in sorted(typed, key=lambda r: isinstance(r, ir.Query)):
+            for rule in (
+                *order_rules_definitions_first(
+                    r for r in typed if not isinstance(r, ir.Query)
+                ),
+                *(r for r in typed if isinstance(r, ir.Query)),
+            ):
                 resolver = ResolveTypes(
                     type_predicate, self._classes_named_in(rule),
                     self.symbol_table, self._values_of,
