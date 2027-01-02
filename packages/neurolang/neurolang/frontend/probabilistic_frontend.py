@@ -29,7 +29,7 @@ from types import MappingProxyType
 from uuid import uuid1
 
 import pandas as pd
-from rdflib import RDFS
+from rdflib import OWL, RDFS
 from nl_expr.type_system import get_args, replace_type_variable_fix_python36_37
 
 from nl_expr import expressions as ir
@@ -574,6 +574,11 @@ class NeurolangPDL(QueryBuilderDatalog):
             (a, c) for a, c in self._close_relation(RDFS.subClassOf)
             if c in self._class_names
         }, name=f"{self._type_predicate}@above")
+        # those that make their instances an owl:Thing
+        self.add_tuple_set(
+            {*self._class_names, str(OWL.NamedIndividual)},
+            name=f"{self._type_predicate}@classes",
+        )
         return self.connector_symbol
 
     def _close_relation(self, iri):
@@ -752,8 +757,12 @@ class NeurolangPDL(QueryBuilderDatalog):
         return self._type_bridge(stated, iri, name)
 
     def _type_bridge(self, types, iri, name):
-        x = Symbol.fresh()
-        return Implication(Symbol(name)(x), types(x, Constant[str](iri)))
+        x, k = Symbol.fresh(), Symbol.fresh()
+        body = types(x, Constant[str](iri))
+        if iri == str(OWL.Thing):
+            classes = Symbol(f"{self._type_predicate}@classes")
+            body = Conjunction((types(x, k), classes(k)))
+        return Implication(Symbol(name)(x), body)
 
     def _type_bridges(self, bodies):
         """
@@ -802,12 +811,16 @@ class NeurolangPDL(QueryBuilderDatalog):
             *self.program_ir.symbol_table,
             *self.program_ir.constraints()._symbols,
         }
-        stated_classes = {iri for _, iri in self._stated_types}
+        # each individual is an owl:Thing
+        thing = str(OWL.Thing)
+        stated_classes = {thing, *(iri for _, iri in self._stated_types)}
         bridges = [
             self._stated_bridge(iri, classes[iri])
             for iri in sorted(classes)
             if iri in stated_classes or classes[iri] not in defined
         ]
+        if thing in classes:
+            bridges.append(self._type_bridge(types, thing, classes[thing]))
         rules = self.program_ir.symbol_table.get(types)
         if isinstance(rules, Constant):  # a relation added from Python
             self._check_constraints()

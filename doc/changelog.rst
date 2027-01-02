@@ -288,6 +288,9 @@ Unreleased
   the types of ``x`` and the classes above them, as RDF says; they had only the
   pairs and the types written in the files. ``neurolang:subClassOf`` still has the
   pairs of the files.
+- ``rdf:type(x, owl:Thing)``, with the IRI of ``owl:Thing``, gives the individuals
+  with a type, and those declared ``owl:NamedIndividual``; it gave only those
+  that the files state to be a thing.
 - ``why`` explains a row of a predicate with an aggregate and other rules
   by a rule that gives this row, not by the aggregate when it does not.
 - ``exists`` in the body of a rule with a computed probability,

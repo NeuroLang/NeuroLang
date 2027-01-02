@@ -1105,6 +1105,13 @@ once, when the files are loaded.  They are SPARQL's ``rdfs:subClassOf+``
 - ``owl:Thing``, which is above each class, is listed only where the files state
   it.
 
+``rdf:type(x, owl:Thing)``, with the IRI of ``owl:Thing``, and ``owl:Thing(x)``
+give the individuals with a type: an instance of a named class, in the files or
+by a rule of ``rdf:type``, or an ``owl:NamedIndividual``.  In OWL every
+individual is a thing; those with no type of their own, as a ``b`` known only
+from ``p(a, b)``, or an instance that only a constraint gives to a class, are not
+listed.
+
 The class nearest to an individual is the one with no other below it::
 
    ans(e, t) :- rdf:type(e, t),
