@@ -85,6 +85,9 @@ def comparison_groups(query, events, rows):
     for names, keys, event_rows in zip(variables, by_key, rows):
         for row, item in event_rows:
             keys[_key(row, names)].append(item)
+    for names, keys in zip(variables[:2], by_key):
+        if not names:  # the one group of a count, also if it is empty
+            keys[()]
     return [
         (
             tuple(values[v] for v in group),
@@ -167,7 +170,7 @@ def _groups_of_events(variables, by_key):
     groups, bound = [{}], ()
     for source in sources:
         names = source[0][0]
-        keys = {frozenset()} if not names else {
+        keys = {
             frozenset(zip(event_variables, key))
             for event_variables, rows in source
             for key in rows

@@ -6,7 +6,7 @@ import logging
 import operator as op
 from collections import Counter
 from functools import lru_cache, reduce
-from itertools import product
+from itertools import product, zip_longest
 from typing import AbstractSet
 
 import numpy as np
@@ -843,11 +843,7 @@ def solve_count_comparison(query, cpl_program):
     for _, nodes_of_events in groups:
         events_of_group = []
         for nodes, sign in zip(nodes_of_events, signs):
-            if sign is None:
-                false = semiring.manager.false()
-                events_of_group.append((reduce(op.or_, nodes, false), sign))
-            else:
-                events_of_group += [(node, sign) for node in nodes]
+            events_of_group += [(node, sign) for node in nodes]
         blocks.append([
             _difference_distribution(block, semiring)
             for block in _independent_blocks(events_of_group, supports)
@@ -950,11 +946,12 @@ def _difference_distribution(block, semiring):
     ] or [{0: semiring.manager.true()}]
     # by pairs, so that each SDD has few variables but the last ones
     while len(parts) > 1:
-        odd = parts[len(parts) - len(parts) % 2:]
         parts = [
             _add_differences(first, second, semiring)
-            for first, second in zip(parts[::2], parts[1::2])
-        ] + odd
+            for first, second in zip_longest(
+                parts[::2], parts[1::2], fillvalue={0: semiring.manager.true()}
+            )
+        ]
     states = parts[0]
     for node, sign in block:
         if sign is None:

@@ -230,18 +230,11 @@ class DatalogPrettyPrinter(PatternWalker):
             f" ({self.walk(expr.body)})"
         )
 
-    @add_match(Condition(FunctionApplication(
-        Constant,
-        (FunctionApplication(BuiltinAggregationMixin.constant_count, ...),
-         Condition(..., ...))
-    ), ...))
-    def format_compared_counts(self, expr: Condition) -> str:
-        count, other = expr.conditioned.args
-        return "{} {} {}".format(
-            self._format_count_over(count, expr.conditioning),
-            OPERATOR_STRING[expr.conditioned.functor.value],
-            self._format_count_over(*other.unapply()),
-        )
+    @add_match(Condition(
+        FunctionApplication(BuiltinAggregationMixin.constant_count, ...), ...
+    ))
+    def format_count_of_event(self, expr: Condition) -> str:
+        return self._format_count_over(*expr.unapply())
 
     @add_match(Condition(FunctionApplication(
         Constant,

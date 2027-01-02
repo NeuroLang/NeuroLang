@@ -53,7 +53,6 @@ from ..probabilistic_ra_utils import (
     NonLiftable,
     extract_deterministic_symbols,
     generate_probabilistic_symbol_table_for_query,
-    is_atom_a_deterministic_relation,
     is_atom_a_probabilistic_choice_relation,
 )
 from ..non_repeating_lift import select_comparisons
@@ -73,7 +72,11 @@ from .query_checks import (
     _verify_that_the_query_has_one_quantifier,
     _verify_that_the_query_is_unate,
 )
-from .separators import _is_separator_variable, _separates
+from .separators import (
+    _is_separator_variable,
+    _separates,
+    probabilistic_atoms,
+)
 
 
 # For an order comparison, the comparison `w ⊲ v` of `_extremum_conjunct`
@@ -422,10 +425,6 @@ def solve_independent_counts(query, cpl_program, succ_solver):
             for p in probabilities
         ])
         for values, of_events in comparison_groups(query, events, rows)
-        # a group where the certain event does not hold has no row
-        if all(
-            held for held, sign in zip(of_events, signs) if sign is None
-        )
     ]
     return comparison_result(query, groups)
 
@@ -449,11 +448,7 @@ def _events_are_independent(events, cpl_program):
             event.consequent.args[-1], formula, symbol_table
         ):
             return False
-        tuples.append([
-            atom for atom in extract_logic_atoms(formula)
-            if isinstance(atom.functor, Symbol) and
-            not is_atom_a_deterministic_relation(atom, symbol_table)
-        ])
+        tuples.append(probabilistic_atoms(formula, symbol_table))
     first, second, *rest = tuples
     return not any(rest) and all(
         any(

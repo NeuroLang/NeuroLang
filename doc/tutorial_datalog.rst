@@ -653,7 +653,8 @@ time, the first succeeds in more trials with probability 0.5:
     ans(p) :- PROB[COUNT(t; succeeds('x', t)) > COUNT(t; succeeds('y', t))] = p
 
 This is not the probability that ``x`` succeeds and ``y`` does not, which is
-0.375 here. Each count has its own counted and projected variables, and the
+0.375 here. Each count has its own counted and projected variables, except
+that a projected variable that what is known has too is one, as above, and the
 variables of the counts that occur elsewhere in the rule group the answer.
 The counts may use the same facts, which are then the same in both: nothing
 is assumed independent. What is known after ``//`` is an event, not a count.

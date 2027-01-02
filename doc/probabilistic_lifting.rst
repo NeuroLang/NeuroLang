@@ -167,7 +167,9 @@ Comparing two counts
     N_b = \big|\{y : \exists \bar z\, b(g, y, \bar z)\}\big|,
 
 :math:`p = P[N_a \,\theta\, N_b]` without ``//``. The two counts are of the
-same possible world, and may use the same facts.
+same possible world, and may use the same facts. As with one count, a
+projected variable of ``a`` or ``b`` that :math:`c` has too is one: that
+count is then of the event and :math:`c` together.
 
 **Rewrite.** Each event becomes a rule of its own, and a last rule names
 them (``count_comparison_rules``):
@@ -198,8 +200,8 @@ counted variable of each count separates its event, that is, every
 probabilistic atom of the flattened event has it, at a common position for
 two atoms of a relation, and none is of a probabilistic choice; two atoms of
 a relation, one of each event, have different constants at some position; and
-``d`` has no probabilistic atom. Then no fact is in two tuples of ``a1`` and
-``b1``, so the events :math:`I_v` are independent, each of a probability
+``d`` has no probabilistic atom. Then, within a group, no fact is in two
+tuples of ``a1`` and ``b1``, so the events :math:`I_v` are independent, each of a probability
 :math:`p_v` that the lifted solver computes for ``a1`` and ``b1`` on their
 own, and :math:`d` only gives the groups. The counts are two independent
 Poisson-binomial variables, and
@@ -256,8 +258,9 @@ A result of 0 has no row.
 counting, exactly, in a time which can be exponential in the size of the
 block, as model counting is. Blocks are still convolved: pairs of events of
 ``a`` and ``b`` sharing a fact of their own cost little more than independent
-ones. One fact that every tuple uses makes one block of the whole group:
-about 0.4 s for 50 tuples per count, 3 s for 100 and 65 s for 200.
+ones. A condition that joins the tuples of the two counts, as ``exists(z;
+a(z), b(z))``, makes one block too, and so does one fact that every tuple
+uses: about 0.4 s for 50 tuples per count, 3 s for 100 and 65 s for 200.
 
 **Groups.** In what follows, the tuples of ``a1``, ``b1`` and ``c`` are those
 of positive probability. Let :math:`G_a` and :math:`G_b` be the variables of

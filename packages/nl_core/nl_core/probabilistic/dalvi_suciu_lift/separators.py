@@ -41,6 +41,16 @@ from .. import dalvi_suciu_lift as _package
 from .helpers import PQD
 
 
+def probabilistic_atoms(formula, symbol_table):
+    """The atoms of relations of `formula`, within its negations and
+    existentials too, that are not deterministic ones."""
+    return [
+        atom for atom in extract_logic_atoms(formula)
+        if isinstance(atom.functor, Symbol) and
+        not is_atom_a_deterministic_relation(atom, symbol_table)
+    ]
+
+
 def _separates(variable, formula, symbol_table):
     """Whether the events of `formula` for different values of `variable`
     have different tuples: every probabilistic atom of `formula`, within
@@ -48,11 +58,7 @@ def _separates(variable, formula, symbol_table):
     position for any two atoms of a relation, and none is of a
     probabilistic choice, whose tuples are not independent. Comparisons
     and deterministic relations do not count."""
-    atoms = [
-        atom for atom in extract_logic_atoms(formula)
-        if isinstance(atom.functor, Symbol) and
-        not is_atom_a_deterministic_relation(atom, symbol_table)
-    ]
+    atoms = probabilistic_atoms(formula, symbol_table)
     if any(
         variable not in atom.args or
         is_atom_a_probabilistic_choice_relation(atom, symbol_table)

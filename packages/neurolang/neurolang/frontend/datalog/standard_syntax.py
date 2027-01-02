@@ -184,8 +184,7 @@ prob_body_predicate : "PROB" "[" bracketed_conjunction "]"
                     | "PROB" "[" bracketed_conjunction PROB_SEP bracketed_conjunction "]"
                     | "PROB" "[" bracketed_conjunction PROB_SEP counted_event "]" -> count_after_event
                     | "PROB" "[" counted_event [PROB_SEP (bracketed_conjunction | counted_event)] "]" -> count_body_predicate
-counted_event : count_over COMPARISON_OPERATOR argument
-              | count_over COMPARISON_OPERATOR count_over -> compared_counts
+counted_event : count_over COMPARISON_OPERATOR (argument | count_over)
               | argument COMPARISON_OPERATOR count_over -> swapped_counted_event
               | count_without_event COMPARISON_OPERATOR argument [_event_outside]
               | argument COMPARISON_OPERATOR count_without_event [_event_outside]
@@ -672,14 +671,6 @@ class DatalogTransformer(Transformer):
         counted, comparison, k = ast
         count, event = counted.unapply()
         return Condition(Constant(OPERATOR[comparison.value])(count, k), event)
-
-    def compared_counts(self, ast):
-        # COUNT(x; a) θ COUNT(y; b) → [θ(COUNT(x), COUNT(y) // b) // a]
-        counted, comparison, other = ast
-        count, event = counted.unapply()
-        return Condition(
-            Constant(OPERATOR[comparison.value])(count, other), event
-        )
 
     def swapped_counted_event(self, ast):
         # k θ COUNT(x; event) → [k, θ, COUNT(x) // event]
