@@ -226,7 +226,8 @@ def service_command(args) -> list:
     python = str(Path(python).absolute())
     if args.config:  # the file says it all, as it will when it changes
         return [python, "-m", "serve_repl", "--no-browser", "--config",
-                str(args.config.resolve())]
+                str(args.config.resolve()),
+                *(["--allow-root"] if args.allow_root else [])]
     command = [
         python, "-m", "serve_repl", "--no-browser",
         "--host", args.host, "--port", str(args.port),
@@ -258,6 +259,7 @@ def service_command(args) -> list:
                         str(args.mcp_results_dir.resolve())]
         if args.max_running:
             command += ["--max-running", str(args.max_running)]
+    command += ["--allow-root"] if args.allow_root else []
     if args.secure_cookie:
         command += ["--secure-cookie"]
     command += ["--hsts-seconds", str(args.hsts_seconds),

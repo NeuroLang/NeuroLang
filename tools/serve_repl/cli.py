@@ -156,6 +156,10 @@ def parse_args(argv=None):
         help="the minutes a failed sign-in counts (default: %(default)s)",
     )
     parser.add_argument(
+        "--allow-root", action="store_true",
+        help="serve as root, which is refused otherwise",
+    )
+    parser.add_argument(
         "--max-guest-sessions", type=int,
         default=DEFAULTS["max_guest_sessions"], metavar="N",
         help="with --guests, the sessions each guest has at most at once, "
@@ -755,6 +759,12 @@ def main(argv=None) -> None:
             or args.approve_request or args.decline_request
             or args.merge_orcid or args.separate_orcid):
         return manage_users(args)
+    # Whoever takes a server of root's over is root.
+    if hasattr(os, "geteuid") and os.geteuid() == 0 \
+            and not (args.allow_root or args.service_user):
+        sys.exit("neurolang-repl-serve does not serve as root: run it as a "
+                 "user of its own (--daemon install --service-user USER may "
+                 "bind port 443), or give --allow-root")
     # A certificate, a password or a key that cannot serve fails now, not
     # in the service.
     secret = args.secret

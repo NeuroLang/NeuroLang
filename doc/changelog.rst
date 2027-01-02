@@ -65,6 +65,9 @@ Unreleased
 
 **Breaking changes:**
 
+- ``neurolang-repl-serve`` does not serve as root without ``--allow-root``.
+  A service installed as root without ``--service-user`` stops at its next
+  start: reinstall it with ``--service-user``.
 - A variable cannot be named like a function, of the engine or registered
   with ``add_symbol``, as ``count``, ``sum`` or ``exp``: a Datalog program,
   or an imported module, with such a rule, query or constraint is refused,
