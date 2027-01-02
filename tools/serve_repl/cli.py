@@ -518,7 +518,31 @@ def parse_args(argv=None):
             password or args.users):
         parser.error("--env-file is the key of those who log in: with "
                      "--password-file or --users")
+    # Whoever takes a server of root's over is root. Refused here, which the
+    # updated server's start (service.STARTS) runs too.
+    if serves(args) and hasattr(os, "geteuid") and os.geteuid() == 0 \
+            and not (args.allow_root or args.service_user):
+        sys.exit("neurolang-repl-serve does not serve as root: run it as a "
+                 "user of its own (--daemon install --service-user USER may "
+                 "bind port 443), or give --allow-root")
     return args
+
+
+def manages_users(args) -> bool:
+    """Whether *args* only read or change the users of ``--users``."""
+    return bool(args.list_users or args.add_user or args.set_password
+                or args.set_groups or args.set_key or args.set_group_key
+                or args.set_llm or args.set_group_llm or args.own_key
+                or args.claude_code or args.default_llm or args.copy_llm
+                or args.remove_user or args.list_requests
+                or args.approve_request or args.decline_request
+                or args.merge_orcid or args.separate_orcid)
+
+
+def serves(args) -> bool:
+    """Whether *args* are those of a server, run now or by a service."""
+    return not (args.hash_password or args.daemon in ("remove", "status")
+                or manages_users(args))
 
 
 def require_root_for_system_service() -> None:
@@ -753,20 +777,8 @@ def main(argv=None) -> None:
         return
     if args.daemon == "status":
         return service_status()
-    if (args.list_users or args.add_user or args.set_password
-            or args.set_groups or args.set_key or args.set_group_key
-            or args.set_llm or args.set_group_llm or args.own_key
-            or args.claude_code or args.default_llm or args.copy_llm
-            or args.remove_user or args.list_requests
-            or args.approve_request or args.decline_request
-            or args.merge_orcid or args.separate_orcid):
+    if manages_users(args):
         return manage_users(args)
-    # Whoever takes a server of root's over is root.
-    if hasattr(os, "geteuid") and os.geteuid() == 0 \
-            and not (args.allow_root or args.service_user):
-        sys.exit("neurolang-repl-serve does not serve as root: run it as a "
-                 "user of its own (--daemon install --service-user USER may "
-                 "bind port 443), or give --allow-root")
     # A certificate, a password or a key that cannot serve fails now, not
     # in the service.
     secret = args.secret
