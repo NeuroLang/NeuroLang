@@ -25,6 +25,7 @@ from ..transformations import (
     LogicExpressionWalker,
     PushExistentialsDown,
     PushUniversalsDown,
+    RemoveTrivialOperations,
     ReplaceFreeSymbolWalker,
     SimplifyTruthValuesMixin,
     standardise_apart
@@ -548,3 +549,19 @@ def test_freshen_variables_when_quantified():
     assert inner.head != X
     assert inner.body == Q(inner.head)
     assert walker.free_variables == {Z}
+
+
+def test_remove_empty_disjunctions():
+    """⊥ ∨ φ ≡ φ, the empty disjunction being false."""
+    walker = RemoveTrivialOperations()
+    empty = Disjunction(())
+    true = Conjunction(())
+
+    assert walker.walk(Disjunction((empty, P(X)))) == P(X)
+    assert walker.walk(
+        Disjunction((P(X), empty, Q(X)))
+    ) == Disjunction((P(X), Q(X)))
+    assert walker.walk(Disjunction((empty, Disjunction((empty,))))) == empty
+    assert walker.walk(
+        Disjunction((true, P(X)))
+    ) == Disjunction((true, P(X)))

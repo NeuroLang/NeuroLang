@@ -189,3 +189,13 @@ def test_a_constant_is_not_a_separator_variable():
         Negation(S(Constant("a"))), {S: ProbabilisticFactSet(S, "p")}
     )
     assert variables == set()
+
+
+def test_an_empty_disjunct_does_not_prevent_lifting():
+    """⊥ ∨ A(1) is A(1)."""
+    A = Symbol("A")
+    plan = dalvi_suciu_lift.dalvi_suciu_lift(
+        Disjunction((Disjunction(()), A(Constant(1)))),
+        {A: ProbabilisticFactSet(A, "p")},
+    )
+    assert dalvi_suciu_lift.is_pure_lifted_plan(plan)
