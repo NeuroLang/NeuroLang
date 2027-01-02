@@ -43,6 +43,8 @@ Unreleased
 - The server's pages open in no frame of another site, are taken as the type
   they say (``nosniff``), and over HTTPS tell browsers to use HTTPS only
   (``--hsts-seconds``).
+- Failed sign-ins are limited, by name and by address (``--login-attempts``,
+  ``--address-login-attempts``, ``--login-window-minutes``).
 
 **Restored (merged before, but never reached master):**
 

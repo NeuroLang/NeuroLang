@@ -23,6 +23,9 @@ smtp_host: localhost          # --notify-email: the mail server
 smtp_port: 25                 # --notify-email: its port
 uploads_dir: ~/.cache/neurolang/repl-uploads  # --users: a folder per session, removed when it ends
 hsts_seconds: 31536000        # over HTTPS: how long browsers use nothing else (0: not said)
+login_attempts: 10            # failed sign-ins of a name before it is refused (0: never)
+address_login_attempts: 30    # the same, of an address (0: never)
+login_window_minutes: 15      # how long a failed sign-in counts
 mcp: false                    # --users: answer MCP clients at /mcp, with the users' tokens
 mcp_results_dir: ~/.cache/neurolang/repl-mcp  # --mcp: the files of the MCP answers, a folder per session
 max_upload_mb: 50             # a file a page uploads, at most

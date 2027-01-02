@@ -32,6 +32,7 @@ from .config import (
 from .assistant import (
     _used, _over_budget, _asks, _month_start, _default_name, _providers)
 from .sessions import sign_login, check_login
+from .accounts import Attempts
 from .service import CHECKOUT, update_check, update
 
 
@@ -803,7 +804,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return
         name = str(body.get("name", ""))
         password = str(body.get("password", "")).encode()
-        if not self.users.check(name, password):
+        good = self._attempt(lambda: self.users.check(name, password), name)
+        if good is None:
+            return self._reply_json(
+                {"error": "Too many failed sign-ins: try again later"}, 429,
+                [("Retry-After", str(int(self.name_attempts.seconds)))])
+        if not good:
             return self._reply_json(
                 {"error": "That name and password are not a user's"}, 403)
         return self._reply_json({"ok": True}, 200, [
@@ -899,9 +905,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 str(query.get("state", [""])[0]), str(started.get("s"))):
             return self._reply(303, b"", "text/plain", [forget, (
                 "Location", "/login?orcid=expired")])
-        try:
+        address = self.client_address[0]
+        try:  # each failure asks ORCID: as limited as a password
+            if not self.address_attempts.take(address):
+                raise orcid.OrcidError("too many failed sign-ins")
             orcid_id, name = self.orcid.exchange(
                 str(query.get("code", [""])[0]), self._redirect_uri())
+            self.address_attempts.give_back(address)
         except orcid.OrcidError:
             return self._reply(303, b"", "text/plain", [forget, (
                 "Location", "/login?orcid=failed")])
@@ -996,6 +1006,26 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return (f"{LOGIN_COOKIE}={value}; Path=/; Max-Age={seconds}; "
                 "HttpOnly; SameSite=Lax" + ("; Secure" if self.secure else ""))
 
+    #: The failed sign-ins of each name and of each address (none
+    #: refused, unless the server is given limits).
+    name_attempts = Attempts(0, 0)
+    address_attempts = Attempts(0, 0)
+
+    def _attempt(self, check, name=None):
+        """Whether *check* passes, a sign-in of *name* (none: of the
+        server's password) from the address of the request; None, not
+        checked, if either has failed too often."""
+        address = self.client_address[0]
+        if not self.address_attempts.take(address) or (
+                name is not None and not self.name_attempts.take(name)):
+            return None
+        good = check()
+        if good:
+            self.address_attempts.give_back(address)
+            if name is not None:
+                self.name_attempts.give_back(name)
+        return good
+
     def _authorised(self) -> bool:
         if self.users is not None:
             # Each login cookie, read by hand: another cookie of the host
@@ -1020,12 +1050,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return False
         name, _, given = credentials.partition(b":")
         if self.users is None:
-            return hmac.compare_digest(given, self.password)
+            return bool(self._attempt(
+                lambda: hmac.compare_digest(given, self.password)))
         try:
             self.user = name.decode()
         except UnicodeDecodeError:
             return False
-        return self.users.check(self.user, given)
+        return bool(self._attempt(
+            lambda: self.users.check(self.user, given), self.user))
 
     def _bytes(self, most: int) -> bytes:
         """Return the bytes of the request's body, b"" if it has none;
@@ -1398,7 +1430,9 @@ def make_server(site: Path, host: str, port: int, backend=None,
                 orcid_client=None, dashboard=None, engines=None,
                 mcp_results=None, guest_questions: int = 0, notify=None,
                 max_all_guest_sessions: int = 100, endpoints=None,
-                hsts_seconds: int = 0):
+                hsts_seconds: int = 0, login_attempts: int = 0,
+                address_login_attempts: int = 0,
+                login_window_minutes: float = 0):
     """Return the HTTP server of *site* on *host*:*port*, answering the
     page with the REPL of *backend* if given, over HTTPS with the TLS
     context *tls* if given, to the requests giving the *password* (a str)
@@ -1427,6 +1461,9 @@ def make_server(site: Path, host: str, port: int, backend=None,
         "login_secret": os.urandom(32) if users is not None else None,
         "secure": tls is not None or secure_cookie, "logged_out": {},
         "hsts_seconds": hsts_seconds,
+        "name_attempts": Attempts(login_attempts, 60 * login_window_minutes),
+        "address_attempts": Attempts(
+            address_login_attempts, 60 * login_window_minutes),
         "guests": guests, "max_guest_sessions": max_guest_sessions,
         "max_all_guest_sessions": max_all_guest_sessions,
         "guest_questions": guest_questions, "notify": None if notify is None

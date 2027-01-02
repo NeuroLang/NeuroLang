@@ -234,6 +234,15 @@ Who may use it
    `Strict-Transport-Security <https://www.rfc-editor.org/rfc/rfc6797>`_,
    to reach the server's name over HTTPS only for N seconds (31536000, a
    year; 0, do not).
+``--login-attempts N``, ``--address-login-attempts N``
+   Refuse the password of a name after N failed sign-ins of it (10; 0,
+   never), and of an address after N of its (30; 0, never), each failure
+   counting for ``--login-window-minutes M`` (15), as `OWASP advises
+   <https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html>`_.
+   Whoever knows a name can so keep it from signing in with its password;
+   those logged in stay so, and ORCID still signs in.  Behind a reverse
+   proxy every request comes from its address: limit there, and give
+   ``--address-login-attempts 0``.
 ``--secure-cookie``
    With ``--users`` behind a reverse proxy of HTTPS (no ``--cert``): the
    login cookie goes over HTTPS only, as it does with ``--cert``.
@@ -1293,8 +1302,8 @@ Security
   so that another site cannot make a logged-in browser change anything.
 - Its pages open in no frame of another site (``frame-ancestors``), and
   browsers take each file as the type it says (``nosniff``).
-- There is no limit on the attempts to log in: give long passwords, or put
-  the server behind a reverse proxy that limits them.
+- Failed sign-ins are limited (``--login-attempts``), not forbidden: give
+  long passwords.
 - Keep the users file, ``--env-file``, the key and the feedback database
   readable by the service's user only.
 

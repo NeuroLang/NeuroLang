@@ -139,6 +139,23 @@ def parse_args(argv=None):
         "%(default)s)",
     )
     parser.add_argument(
+        "--login-attempts", type=int, default=DEFAULTS["login_attempts"],
+        metavar="N",
+        help="the failed sign-ins of a name after which it is refused for "
+        "--login-window-minutes (0: never; default: %(default)s)",
+    )
+    parser.add_argument(
+        "--address-login-attempts", type=int,
+        default=DEFAULTS["address_login_attempts"], metavar="N",
+        help="the same, of an address; behind a reverse proxy all come from "
+        "the proxy's (0: never; default: %(default)s)",
+    )
+    parser.add_argument(
+        "--login-window-minutes", type=float,
+        default=DEFAULTS["login_window_minutes"], metavar="M",
+        help="the minutes a failed sign-in counts (default: %(default)s)",
+    )
+    parser.add_argument(
         "--max-guest-sessions", type=int,
         default=DEFAULTS["max_guest_sessions"], metavar="N",
         help="with --guests, the sessions each guest has at most at once, "
@@ -473,6 +490,10 @@ def parse_args(argv=None):
         parser.error("--guests needs --users")
     if args.hsts_seconds < 0:
         parser.error("--hsts-seconds is 0 or more")
+    if min(args.login_attempts, args.address_login_attempts) < 0 or \
+            not args.login_window_minutes > 0:
+        parser.error("--login-attempts and --address-login-attempts are 0 "
+                     "or more, --login-window-minutes above 0")
     if args.guest_questions < 0:
         parser.error("--guest-questions is 0 or more")
     if args.notify_email and not (args.orcid or "orcid" in args.secret):
@@ -891,7 +912,9 @@ def main(argv=None) -> None:
                              args.smtp_port, args.notify_email)
                          if args.notify_email else None,
                          args.max_all_guest_sessions, endpoints,
-                         args.hsts_seconds)
+                         args.hsts_seconds, args.login_attempts,
+                         args.address_login_attempts,
+                         args.login_window_minutes)
     host = "localhost" if args.host in ("127.0.0.1", "0.0.0.0") else args.host
     scheme = "https" if tls else "http"
     url = (f"{scheme}://{host}:{server.server_address[1]}/"

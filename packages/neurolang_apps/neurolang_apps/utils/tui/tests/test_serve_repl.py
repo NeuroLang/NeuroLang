@@ -2895,6 +2895,37 @@ def test_the_headers_of_the_pages(serve, tmp_path, secure):
         "max-age=60" if secure else None)
 
 
+@pytest.mark.parametrize("limits,other", [
+    ({"login_attempts": 2}, 200),  # of the name: another may sign in
+    ({"address_login_attempts": 2}, 429),  # of the address: no one may
+])
+def test_failed_sign_ins_are_limited(serve, tmp_path, limits, other):
+    users = _users(serve, tmp_path, ann=("ann-pw", ["admin"]),
+                   bob=("bob-pw", ["lab"]))
+    server = serve.make_server(tmp_path, "127.0.0.1", 0, users=users,
+                               login_window_minutes=5, **limits)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    port = server.server_address[1]
+
+    def sign_in(name, password):
+        return _http(port, "POST", "/login",
+                     body={"name": name, "password": password})
+
+    basic = base64.b64encode(b"ann:ann-pw").decode()
+    try:
+        for _ in range(3):  # the good ones count for nothing
+            assert sign_in("ann", "ann-pw")[0] == 200
+        assert [sign_in("ann", "no")[0] for _ in range(2)] == [403, 403]
+        status, headers = sign_in("ann", "ann-pw")
+        assert status == 429 and headers["Retry-After"] == "300"
+        assert _http(port, "GET", "/account",
+                     {"Authorization": f"Basic {basic}"})[0] == 401
+        assert sign_in("bob", "bob-pw")[0] == other
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 def _json_at(port, method, path, headers=None, body=None):
     request = urllib.request.Request(
         f"http://127.0.0.1:{port}{path}", method=method,
@@ -3729,6 +3760,10 @@ def test_the_defaults_of_the_options_are_those_of_their_file(serve):
     assert f"HOST ({defaults['smtp_host']})" in server
     assert f"PORT ({defaults['smtp_port']})" in server
     assert f"({defaults['hsts_seconds']}, a year; 0, do not)" in server
+    assert f"of it ({defaults['login_attempts']}; 0," in server
+    assert f"of its ({defaults['address_login_attempts']}; 0," in server
+    assert f"``--login-window-minutes M`` ({defaults['login_window_minutes']})" \
+        in server
     assert "``--session-memory-mb MB``" in server
     assert f"in DIR (``{defaults['uploads_dir']}``)" in server
     assert f"at most MB megabytes ({defaults['max_upload_mb']})" in server
