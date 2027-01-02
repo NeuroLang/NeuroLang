@@ -54,6 +54,70 @@ def test_the_reference_conditions_on_the_chosen_element(given, c):
     assert answer == pytest.approx(_of_the_chosen(c))
 
 
+@pytest.mark.parametrize("shown, program, answer", [
+    (
+        "ans(a) :- author(a, _), ~exists(b; author(a, b), "
+        "tagged(b, 'poetry'))",
+        "{}", {("c",)},
+    ),
+    (
+        "(x, y) != ('a', 'b')",
+        "ans(x, y) :- author(x, y), {}", {("c", "d")},
+    ),
+    (
+        "ans(c) :- city(c), PROB[rainy(c)] > PROB[snowy(c)]",
+        "{}", {("Rome",)},
+    ),
+    (
+        "ans(c, w) :- forecast(c, w), (w > threshold)",
+        "threshold := 0.25\n{}", {("Rome", 0.9)},
+    ),
+    (
+        "ans(city, PROB) :- rainy(city)",
+        "{}", {("Rome", 0.9), ("Oslo", 0.1), ("Lima", 0.5)},
+    ),
+    (
+        "wet(c) :: w :- forecast(c, w)",
+        "{}\nans(PROB) :- wet(c)", {(0.91,)},
+    ),
+    (
+        "wet(c) ^ w :- forecast(c, w)",
+        "{}\nans(PROB) :- wet(c)", {(1.0,)},
+    ),
+    (
+        "Several rules with the same head are a union, and a rule may be "
+        "recursive, but not `ans`, which has one rule. `%` starts a comment.",
+        "% {}\n"
+        "reach(x, y) :- link(x, y)  % a union of two rules\n"
+        "reach(x, y) :- reach(x, z), link(z, y)\n"
+        "ans(x, y) :- reach(x, y)",
+        {("a", "b"), ("b", "c"), ("c", "d"), ("a", "c"), ("b", "d"),
+         ("a", "d")},
+    ),
+])
+def test_the_examples_of_the_reference_run(shown, program, answer):
+    from neurolang.frontend import NeurolangPDL
+
+    assert shown in " ".join(datalog_reference().split())
+    nl = NeurolangPDL()
+    nl.add_tuple_set([("a", "b"), ("c", "d")], name="author")
+    nl.add_tuple_set([("b", "poetry")], name="tagged")
+    nl.add_tuple_set([("a", "b"), ("b", "c"), ("c", "d")], name="link")
+    nl.add_tuple_set([("Rome",), ("Oslo",), ("Lima",)], name="city")
+    nl.add_tuple_set([("Rome", 0.9), ("Oslo", 0.1)], name="forecast")
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.9, "Rome"), (0.1, "Oslo"), (0.5, "Lima")], name="rainy"
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, "Rome"), (0.5, "Oslo")], name="snowy"
+    )
+    rows = nl.execute_datalog_program(program.format(shown))
+    assert {
+        tuple(round(v, 6) if isinstance(v, float) else v for v in row)
+        for row in rows
+    } == answer
+
+
 def test_the_comparisons_of_counts_of_the_reference_run():
     from neurolang.frontend import NeurolangPDL
 
