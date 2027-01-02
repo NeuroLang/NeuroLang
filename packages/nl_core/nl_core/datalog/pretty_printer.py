@@ -230,6 +230,12 @@ class DatalogPrettyPrinter(PatternWalker):
             f" ({self.walk(expr.body)})"
         )
 
+    @add_match(Condition(
+        FunctionApplication(BuiltinAggregationMixin.constant_count, ...), ...
+    ))
+    def format_count_of_event(self, expr: Condition) -> str:
+        return self._format_count_over(*expr.unapply())
+
     @add_match(Condition(FunctionApplication(
         Constant,
         (FunctionApplication(BuiltinAggregationMixin.constant_count, ...), ...)
