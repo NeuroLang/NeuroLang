@@ -169,36 +169,40 @@ Comparing two counts
 :math:`p = P[N_a \,\theta\, N_b]` without ``//``. The two counts are of the
 same possible world, and may use the same facts.
 
-**Rewrite.** Each event, and what is known, becomes a rule of its own, and a
-last rule names them (``count_comparison_rules``):
+**Rewrite.** Each event becomes a rule of its own, and a last rule names
+them (``count_comparison_rules``):
 
 .. code-block:: prolog
 
     a1(g, x) :- a.
     b1(g, y) :- b.
-    c1(g, z) :- c, z == 0.
-    q(g, PROB(g)) :- a1(g, x), b1(g, y), c1(g, z), θ(x, y).
+    q(g, PROB(g)) :- a1(g, x), b1(g, y), θ(x, y) // c.
 
-The first three are equivalences: a tuple of ``a1`` holds in a world when
-``a`` holds for some value of its other variables, so :math:`N_a = \sum_v
-I_v`, :math:`I_v` the indicator of ``a1(g, v)``, and likewise for ``b``. The
-last conjunct is a ``CountComparison`` expression: it marks the rule, whose
-body is not read as a conjunction. Magic sets bind the atoms of such a rule
-from its head only, as the tuples of one count restrict neither the groups
-nor the numbers of the other. The rule goes through the solvers in their
-order: the small dichotomy solver declines it, the Dalvi–Suciu solver
-solves independent events, and weighted model counting the rest. A tuple of
-probability 0 does not exist: it counts in no world and gives no group.
+The first two are equivalences: a tuple of ``a1`` holds in a world when ``a``
+holds for some value of its other variables, so :math:`N_a = \sum_v I_v`,
+:math:`I_v` the indicator of ``a1(g, v)``, and likewise for ``b``. The last
+rule is a conditional query as any other, solved as the ratio of the queries
+of ``(a1, b1, θ, c)`` and of ``c``, with its tolerance and warnings. Its
+``θ(x, y)`` is a ``CountComparison`` expression, which marks that the body is
+not read as a conjunction. Magic sets bind the atoms of such a rule from its
+head only, as the tuples of one count restrict neither the groups nor the
+numbers of the other. The rule goes through the solvers in their order: the
+small dichotomy solver declines it, the Dalvi–Suciu solver solves independent
+events, and weighted model counting the rest. A tuple of probability 0 does
+not exist: it counts in no world and gives no group. Below, ``d`` is what
+else the rule asks to hold: ``c``, and the atoms of magic sets, which are
+certain.
 
-**Independent events** (``solve_independent_counts``). *Hypotheses:* there
-is no ``//``; the counted variable of each count separates its event, that
-is, every probabilistic atom of the flattened event has it, at a common
-position for two atoms of a relation, and none is of a probabilistic choice;
-and two atoms of a relation, one of each event, have different constants at
-some position. Then no fact is in two tuples of ``a1`` and ``b1``, so the
-events :math:`I_v` are independent, each of a probability :math:`p_v` that
-the lifted solver computes for ``a1`` and ``b1`` on their own. The counts are
-two independent Poisson-binomial variables, and
+**Independent events** (``solve_independent_counts``). *Hypotheses:* the
+counted variable of each count separates its event, that is, every
+probabilistic atom of the flattened event has it, at a common position for
+two atoms of a relation, and none is of a probabilistic choice; two atoms of
+a relation, one of each event, have different constants at some position; and
+``d`` has no probabilistic atom. Then no fact is in two tuples of ``a1`` and
+``b1``, so the events :math:`I_v` are independent, each of a probability
+:math:`p_v` that the lifted solver computes for ``a1`` and ``b1`` on their
+own, and :math:`d` only gives the groups. The counts are two independent
+Poisson-binomial variables, and
 
 .. math::
 
@@ -210,11 +214,11 @@ probability :math:`p_v` for ``a1`` and :math:`-1` for ``b1``, in
 :math:`O(n^2)` time for :math:`n` tuples in a group. If a hypothesis fails,
 or an event cannot be lifted, the solver declines.
 
-**Blocks** (weighted model counting). The provenance of all the tuples of ``a1``, ``b1`` and ``c1`` is
-built on one circuit and compiled into SDDs of one manager,
-so that a fact has one variable wherever it is used. The tuples of a group
-are split into blocks, the connected components of the relation "the two
-SDDs have a variable in common".
+**Blocks** (weighted model counting). The provenance of all the tuples of
+``a1``, ``b1`` and ``d`` is built on one circuit and compiled into SDDs of
+one manager, so that a fact has one variable wherever it is used. The tuples
+of a group are split into blocks, the connected components of the relation
+"the two SDDs have a variable in common".
 
 *Hypotheses.* The variables are independent random variables: one for each
 probabilistic fact, and, for a probabilistic choice, the independent
@@ -237,15 +241,16 @@ of the block taken so far add :math:`d` to the difference. A further event
 the two disjuncts being disjoint, and the :math:`S_d` of two sets of events
 combine as :math:`\bigvee_{d_1 + d_2 = d} S_{d_1} \wedge S'_{d_2}`, by
 which the events are merged in pairs. The probability of each :math:`S_d` is
-its weighted model count. With ``//``, ``c`` is one event of the group,
-conjoined to every :math:`S_d` of its block: the masses are then
-:math:`P[N_a - N_b = d \wedge c]`, and add up to :math:`P[c]`. A group with
-:math:`P[c]` at most ``min_condition_probability`` (``config.ini``), or a
-result of 0, has no row. Then
+its weighted model count. ``d`` is one event of the group, conjoined to every
+:math:`S_d` of its block: the masses are then
+:math:`P[N_a - N_b = m \wedge d]` for the differences :math:`m`, and
 
 .. math::
 
-    P[N_a \,\theta\, N_b] = \sum_{d \,\theta\, 0} P[N_a - N_b = d].
+    P[N_a \,\theta\, N_b \wedge d] =
+    \sum_{m \,\theta\, 0} P[N_a - N_b = m \wedge d].
+
+A result of 0 has no row.
 
 **Events sharing facts.** A block of several events is solved by model
 counting, exactly, in a time which can be exponential in the size of the
@@ -254,9 +259,9 @@ block, as model counting is. Blocks are still convolved: pairs of events of
 ones. One fact that every tuple uses makes one block of the whole group:
 about 0.4 s for 50 tuples per count, 3 s for 100 and 65 s for 200.
 
-**Groups.** In what follows, the tuples of ``a1``, ``b1`` and ``c1`` are
-those of positive probability. Let :math:`G_a` and :math:`G_b` be the
-variables of each count that occur elsewhere in the rule. The groups of the counts are
+**Groups.** In what follows, the tuples of ``a1``, ``b1`` and ``c`` are those
+of positive probability. Let :math:`G_a` and :math:`G_b` be the variables of
+each count that occur elsewhere in the rule. The groups of the counts are
 
 * the values of :math:`G_a` in the tuples of ``a1`` or of ``b1``, when
   :math:`G_a = G_b`;
@@ -266,7 +271,7 @@ variables of each count that occur elsewhere in the rule. The groups of the coun
 * otherwise, the join of the values of :math:`G_a` in ``a1`` with those of
   :math:`G_b` in ``b1`` (their product if they have no common variable).
 
-These are joined with the tuples of ``c1``, which only removes groups or adds
+These are joined with the tuples of ``c``, which only removes groups or adds
 the variables that neither count has. Without a variable in :math:`G_a` or
 :math:`G_b` there is one group, also if both events are empty. A count with
 no tuple in a group counts 0, but not every group where a count is 0 is

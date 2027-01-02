@@ -10,7 +10,7 @@ from math import comb
 
 import pytest
 
-from nl_core.probabilistic import dalvi_suciu_lift
+from nl_core.probabilistic import dalvi_suciu_lift, weighted_model_counting
 from nl_expr.exceptions import (
     ForbiddenExpressionError,
     NeuroLangException,
@@ -477,3 +477,47 @@ def test_a_tuple_of_probability_zero_gives_no_group(program):
     })
     found = nl.execute_datalog_program(f"ans(g, p) :- PROB[{program}] = p")
     assert [g for g, _ in found] == ["g1"]
+
+
+@pytest.mark.parametrize("program", [
+    "cmp(g, p) :- PROB[COUNT(x; a(g, x)) > COUNT(y; b(g, y))] = p\n"
+    "ans(p) :- cmp('g2', p)",
+    "ans(p) :- PROB[COUNT(x; a(g, x)) > COUNT(y; b(g, y))] = p, sel(g)",
+    "ans(p) :- sel(g), PROB[COUNT(x; a(g, x)) > COUNT(y; b(g, y))] = p",
+    "ans(p) :- PROB[COUNT(x; a('g2', x)) > COUNT(y; b('g2', y)) "
+    "// sel('g2')] = p",
+])
+def test_a_bound_group_is_lifted(program):
+    nl = lifted_only(a=[("g1", 0), ("g2", 0)], b=[("g2", 0)])
+    nl.add_tuple_set([("g2",)], name="sel")
+    assert probabilities(nl, program) == pytest.approx([0.25])
+
+
+@pytest.mark.parametrize("known, answer", [
+    ("rare(1)", [0.75]),
+    ("~rare(1)", [0.75]),
+])
+def test_what_is_known_is_conditioned_on_as_by_prob(known, answer):
+    """As ``PROB[a(x) // c]``, however improbable ``c`` is."""
+    nl = engine({
+        "a": {(0,): 0.75}, "b": {(0,): 0.0}, "rare": {(1,): 1e-13},
+    })
+    found = probabilities(nl, (
+        f"ans(p) :- PROB[COUNT(x; a(x)) > COUNT(y; b(y)) // {known}] = p"
+    ))
+    assert found == pytest.approx(answer)
+
+
+def test_solvers_that_translate_the_query_refuse_the_comparison():
+    nl = NeurolangPDL(
+        probabilistic_solvers=(
+            weighted_model_counting.solve_succ_query_boolean_diagram,
+        ),
+        probabilistic_marg_solvers=(
+            weighted_model_counting.solve_marg_query,
+        ),
+    )
+    nl.add_probabilistic_facts_from_tuples([(0.5, 0)], name="a")
+    nl.add_probabilistic_facts_from_tuples([(0.5, 0)], name="b")
+    with pytest.raises(UnsupportedSolverError, match="two counts"):
+        nl.execute_datalog_program(f"ans(p) :- {COMPARISON}")

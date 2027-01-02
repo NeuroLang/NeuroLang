@@ -1037,21 +1037,21 @@ def count_comparison_rules(probability, outside):
     knowing ``c``, of the worlds where the number of values of ``x`` for
     which ``a`` holds compares to that of ``y`` for which ``b`` does.
 
-    Each event, and what is known, is a rule of its own, and the last one
-    compares them::
+    Each event is a rule of its own, and the last one compares them::
 
-        a'(g_a, x) :- a       b'(g_b, y) :- b       c'(g_c, z) :- c, z == 0
-        p(g, PROB(g)) :- a'(g_a, x), b'(g_b, y), c'(g_c, z), θ(x, y)
+        a'(g_a, x) :- a       b'(g_b, y) :- b
+        p(g, PROB(g)) :- a'(g_a, x), b'(g_b, y), θ(x, y) // c
 
-    ``g_a``, ``g_b`` and ``g_c`` being the variables of each that occur
-    *outside*, ``g`` all of them. The last conjunct, a
-    :class:`~nl_core.probabilistic.expressions.CountComparison`, is what
-    the solvers read: the body is not a conjunction of events, but names
-    them (:mod:`nl_core.probabilistic.count_comparison`). Projecting the
-    other variables of an event is the definition of a count of distinct
-    values. As with one count, a projected variable of ``a`` that ``c`` has
-    too is one: ``a`` is then ``a, c``, knowing ``c``. Returns the rules and
-    the atom ``p(g, result_var)``.
+    ``g_a`` and ``g_b`` being the variables of each that occur *outside*,
+    ``g`` those and the ones of ``c``. The last rule is a conditional query
+    as any other, whose event has a
+    :class:`~nl_core.probabilistic.expressions.CountComparison`: the solvers
+    read it, the body is not a conjunction of events, but names them
+    (:mod:`nl_core.probabilistic.count_comparison`). Projecting the other
+    variables of an event is the definition of a count of distinct values.
+    As with one count, a projected variable of ``a`` that ``c`` has too is
+    one: ``a`` is then ``a, c``, knowing ``c``. Returns the rules and the
+    atom ``p(g, result_var)``.
     """
     first, second = probability.count.args
     second, second_event = second.unapply()
@@ -1061,40 +1061,28 @@ def count_comparison_rules(probability, outside):
             "a comparison of two counts knows no count after //, but an "
             "event, as in PROB[COUNT(x; a(x)) > COUNT(y; b(y)) // c(z)] = p"
         )
-    known = None if known == TRUE else known
-    events = []
+    group = set(extract_logic_free_variables(known)) & outside
+    rules, atoms, values = [], [], []
     for count, event in ((first, probability.event), (second, second_event)):
         (x,) = count.args
-        if known is not None:
-            # *known* keeps its names, for the other count and its own rule
+        if known != TRUE:
+            # *known* keeps its names, for the other count and its own part
             event, _ = join_known_to_counted(x, event, known, outside)
-        group, _ = count_groups(x, event, None, outside)
-        events.append((group, x, event))
-    if known is not None:
-        z = Symbol.fresh()
-        group = tuple(sorted(
-            extract_logic_free_variables(known) & outside,
-            key=lambda v: v.name
-        ))
-        events.append((group, z, Conjunction(
-            extract_conjuncts(known) + (Constant(eq)(z, Constant(0)),)
-        )))
-
-    # each atom ends with a variable of its own, that the comparison names
-    rules, atoms, values = [], [], []
-    for group, x, event in events:
+        of_event, _ = count_groups(x, event, None, outside)
+        group |= set(of_event)
+        # each atom ends with a variable of its own, that θ names
         predicate, value = Symbol.fresh(), Symbol.fresh()
-        rules.append(Implication(predicate(*group, x), event))
-        atoms.append(predicate(*group, value))
+        rules.append(Implication(predicate(*of_event, x), event))
+        atoms.append(predicate(*of_event, value))
         values.append(value)
-    comparison = CountComparison(
-        probability.count.functor, tuple(values[:2])
+    atoms.append(
+        CountComparison(probability.count.functor, tuple(values))
     )
-    group = tuple(sorted(
-        set().union(*(group for group, _, _ in events)), key=lambda v: v.name
-    ))
-    p, rule = probability_rule(group, Conjunction((*atoms, comparison)))
-    return rules + [rule], p(*group, probability.result)
+    p, rule = probability_rule(
+        tuple(sorted(group, key=lambda v: v.name)),
+        Conjunction(tuple(atoms)), known
+    )
+    return rules + [rule], p(*rule.consequent.args[:-1], probability.result)
 
 
 def relative_risk_rules(relative_risk, outside):

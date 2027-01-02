@@ -130,9 +130,13 @@ class CountComparison(FunctionApplication):
     ``θ(x, y)`` in the query of ``PROB[COUNT(x; a) θ COUNT(y; b) // c]``,
     ``x`` and ``y`` being the last variables of the atoms of the two counted
     events: it compares, in each world, the numbers of values of the two
-    events, not the values. An atom of the query whose last variable is
-    neither is what is known. The solvers of the probabilities read it.
+    events, not the values. The other atoms of the query must hold, as what
+    is known. The solvers of the probabilities read it.
     """
+
+    def __repr__(self):
+        x, y = self.args
+        return f"CountComparison[{self.functor}](COUNT({x}), COUNT({y}))"
 
 
 def count_comparison(query):

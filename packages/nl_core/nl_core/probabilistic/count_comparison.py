@@ -1,14 +1,15 @@
 """
 What the solvers of ``PROB[COUNT(x; a) θ COUNT(y; b) // c]`` share.
 
-Its query is ``p(g, PROB(g)) :- a'(g_a, x), b'(g_b, y), c'(g_c, z), θ(x, y)``,
-``c'`` only when there is a ``// c``, and ``θ(x, y)`` a
-:class:`~.expressions.CountComparison`: the atoms are the events, each row of
-theirs one, and ``θ`` compares the numbers of those of ``a'`` and of ``b'``
-that hold in a world. A solver gives the distribution of the difference of
-these numbers by independent blocks of events, which
-:func:`comparison_result` convolves, see "Comparing two counts" in
-``doc/probabilistic_lifting.rst``.
+Its query is ``p(g, PROB(g)) :- a'(g_a, x), b'(g_b, y), θ(x, y), d``,
+``θ(x, y)`` a :class:`~.expressions.CountComparison` and ``d`` what else
+must hold: ``c``, as in any conditional query, whose solution divides by
+``P(c)``, and the atoms of magic sets. The atoms ``a'`` and ``b'`` are the
+events counted, each row of theirs one, and ``θ`` compares the numbers of
+those of ``a'`` and of ``b'`` that hold in a world. A solver gives the
+distribution of the difference of these numbers, ``d`` holding, by
+independent blocks of events, which :func:`comparison_result` convolves,
+see "Comparing two counts" in ``doc/probabilistic_lifting.rst``.
 """
 
 from collections import defaultdict
@@ -17,9 +18,13 @@ from typing import AbstractSet
 import numpy as np
 import pandas as pd
 
-from nl_expr.config import config
 from nl_expr.exceptions import NeuroLangException
-from nl_expr.expressions import Constant, Symbol
+from nl_expr.expressions import Constant, FunctionApplication, Symbol
+from nl_expr.logic import Conjunction, Implication
+from nl_expr.logic.expression_processing import (
+    extract_conjuncts,
+    extract_logic_free_variables,
+)
 
 from ..relational_algebra import str2columnstr_constant
 from ..relational_algebra_provenance import ProvenanceAlgebraSet
@@ -37,18 +42,32 @@ def refuse_plan(run_relational_algebra_solver):
 
 def comparison_events(query):
     """
-    The atoms of the events of *query*, those of the two counts in the order
-    of the comparison and then that of what is known, and the sign of the
-    events of each in the difference of the counts, None for what is known.
+    The events of *query* as rules, those of the two counts in the order of
+    the comparison and then, if there is any, that of what else must hold,
+    and the sign of the events of each in the difference of the counts,
+    None for the latter.
     """
     comparison = count_comparison(query)
-    atoms = [f for f in query.antecedent.formulas if f != comparison]
-    counted = [
-        next(atom for atom in atoms if atom.args[-1] == value)
+    rest = tuple(
+        f for f in extract_conjuncts(query.antecedent) if f != comparison
+    )
+    counted = tuple(
+        next(
+            f for f in rest
+            if isinstance(f, FunctionApplication) and f.args[-1:] == (value,)
+        )
         for value in comparison.args
-    ]
-    known = [atom for atom in atoms if atom not in counted]
-    return tuple(counted + known), (1, -1) + (None,) * len(known)
+    )
+    events = tuple(
+        Implication(Symbol.fresh()(*atom.args), atom) for atom in counted
+    )
+    rest = tuple(f for f in rest if f not in counted)
+    if not rest:
+        return events, (1, -1)
+    rest = Conjunction(rest)
+    free = extract_logic_free_variables(rest)
+    head = Symbol.fresh()(*(v for v in _group_variables(query) if v in free))
+    return events + (Implication(head, rest),), (1, -1, None)
 
 
 def comparison_groups(query, events, rows):
@@ -59,7 +78,7 @@ def comparison_groups(query, events, rows):
     """
     group = _group_variables(query)
     variables = tuple(
-        tuple(arg for arg in event.args[:-1] if arg in group)
+        tuple(arg for arg in event.consequent.args if arg in group)
         for event in events
     )
     by_key = tuple(defaultdict(list) for _ in events)
@@ -78,38 +97,28 @@ def comparison_groups(query, events, rows):
     ]
 
 
-def comparison_result(query, groups, conditional):
+def comparison_result(query, groups):
     """
     The provenance set of the probabilities of the comparison of *query*.
 
     *groups* has, for each group, its values and its independent blocks,
     each the pair of the lowest difference of the counts in it and of the
-    masses of that difference and the following ones. The masses of a
-    *conditional* query are those of the worlds where what is known holds,
-    and add up to its probability. Groups of probability 0, and those
-    where what is known is not more probable than
-    ``min_condition_probability``, have no row.
+    masses of that difference and the following ones, those of the worlds
+    where what else must hold does. Groups of probability 0 have no row.
     """
     holds = count_comparison(query).functor.value
-    minimum = config.getfloat(
-        "PROBABILISTIC_SOLVER", "min_condition_probability"
-    ) if conditional else 0.
     result = []
     for values, blocks in groups:
         distribution, lowest = np.ones(1), 0
         for first, masses in blocks:
             distribution = np.convolve(distribution, masses)
             lowest += first
-        total = distribution.sum()
-        if total <= minimum:
-            continue
         mass = sum(
             p for difference, p in enumerate(distribution, lowest)
             if holds(difference, 0)
         )
         if mass > 0:
-            probability = mass / total if conditional else mass
-            result.append(values + (min(probability, 1.),))
+            result.append(values + (min(mass, 1.),))
 
     column = Symbol.fresh().name
     columns = tuple(v.name for v in _group_variables(query)) + (column,)
@@ -143,9 +152,9 @@ def _groups_of_events(variables, by_key):
     """
     The groups, as mappings of each group variable to its value, that the
     events with these `variables` and rows `by_key` give: those of the counts
-    with the most variables, joined, then joined with those of what is known,
-    the third. Events with fewer variables count the same in each group that
-    agrees on theirs.
+    with the most variables, joined, then joined with those of what else
+    must hold, the third. Events with fewer variables count the same in each
+    group that agrees on theirs.
     """
     counts = list(zip(variables[:2], by_key[:2]))
     names = {frozenset(v) for v, _ in counts}
@@ -155,17 +164,24 @@ def _groups_of_events(variables, by_key):
         if not any(maximal < other for other in names)
     ]
     sources += [[known] for known in zip(variables[2:], by_key[2:])]
-    groups = [{}]
+    groups, bound = [{}], ()
     for source in sources:
-        keys = {frozenset()} if not source[0][0] else {
+        names = source[0][0]
+        keys = {frozenset()} if not names else {
             frozenset(zip(event_variables, key))
             for event_variables, rows in source
             for key in rows
         }
-        # compared as tuples, by identity first, so that NaN matches itself
+        # a hash join on the variables already bound, whose tuples compare
+        # by identity first, so that NaN matches itself
+        shared = tuple(v for v in bound if v in names)
+        matches = defaultdict(list)
+        for key in map(dict, keys):
+            matches[tuple(key[v] for v in shared)].append(key)
         groups = [
-            {**group, **dict(key)}
-            for group in groups for key in keys
-            if all((group.get(v, value),) == (value,) for v, value in key)
+            {**group, **key}
+            for group in groups
+            for key in matches.get(tuple(group[v] for v in shared), ())
         ]
+        bound += tuple(v for v in names if v not in bound)
     return groups

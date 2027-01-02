@@ -4,7 +4,7 @@
 """
 import logging
 import operator as op
-from collections import Counter, defaultdict
+from collections import Counter
 from functools import lru_cache, reduce
 from itertools import product
 from typing import AbstractSet
@@ -825,14 +825,11 @@ def solve_count_comparison(query, cpl_program):
     where the difference is ``d``, an event ``e`` of sign ``s`` has
     ``S_0 = not e`` and ``S_s = e``, and two sets of events have the
     difference ``d`` where theirs are ``d1`` and ``d2`` with ``d1 + d2 = d``.
-    The condition ``c`` is conjoined to every ``S_d`` of its block, so that
-    the masses add up to ``P(c)``.
+    What else must hold, ``d``, is conjoined to every ``S_d`` of its block:
+    the masses are those of the worlds where ``d`` holds.
     """
     events, signs = comparison_events(query)
-    rows, semiring = _event_rows(
-        tuple(Implication(Symbol.fresh()(*e.args), e) for e in events),
-        cpl_program
-    )
+    rows, semiring = _event_rows(events, cpl_program)
     # a tuple of probability 0 does not exist: it gives no group
     probabilities = iter(semiring.finalize(pd.Series([
         node for event_rows in rows for _, node in event_rows
@@ -872,7 +869,7 @@ def solve_count_comparison(query, cpl_program):
                 distribution[difference - first] = next(masses)
             distributions.append((first, distribution))
         found.append((values, distributions))
-    return comparison_result(query, found, None in signs)
+    return comparison_result(query, found)
 
 
 def _event_rows(queries, cpl_program):
@@ -946,17 +943,18 @@ def _support(node, supports):
 
 def _difference_distribution(block, semiring):
     """The SDD of the worlds of each value of the difference of the counts
-    of the events of `block`, pairs of an SDD and a sign (None for a
-    condition, which every SDD is conjoined with)."""
+    of the events of `block`, pairs of an SDD and a sign (None for what
+    else must hold, which every SDD is conjoined with)."""
     parts = [
         {0: ~node, sign: node} for node, sign in block if sign is not None
     ] or [{0: semiring.manager.true()}]
     # by pairs, so that each SDD has few variables but the last ones
     while len(parts) > 1:
+        odd = parts[len(parts) - len(parts) % 2:]
         parts = [
-            _add_differences(*parts[i:i + 2], semiring=semiring)
-            for i in range(0, len(parts), 2)
-        ]
+            _add_differences(first, second, semiring)
+            for first, second in zip(parts[::2], parts[1::2])
+        ] + odd
     states = parts[0]
     for node, sign in block:
         if sign is None:
@@ -964,10 +962,8 @@ def _difference_distribution(block, semiring):
     return states
 
 
-def _add_differences(first, second=None, semiring=None):
+def _add_differences(first, second, semiring):
     """The worlds of each value of the sum of two differences."""
-    if second is None:
-        return first
     added = {}
     for (d, state), (e, other) in product(first.items(), second.items()):
         previous = added.get(d + e, semiring.manager.false())
@@ -1442,6 +1438,11 @@ def evaluate_circuit(provenance_set, program, semiring):
 def prepare_and_translate_query(
     query_predicate, cpl_program, opaque=frozenset()
 ):
+    if count_comparison(query_predicate) is not None:
+        # translated, the comparison of two counts would be that of values
+        raise UnsupportedSolverError(
+            "This solver does not solve the comparison of two counts"
+        )
     with log_performance(LOG, 'Preparing query'):
         conjunctive_query, variables_to_project = prepare_initial_query(
             query_predicate

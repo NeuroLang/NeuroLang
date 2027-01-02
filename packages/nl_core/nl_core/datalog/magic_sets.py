@@ -25,8 +25,8 @@ from nl_expr.logic import FALSE, Negation
 from nl_expr.logic.expression_processing import extract_conjuncts
 from nl_expr.logic.transformations import ReplaceFreeSymbolWalker
 from ..probabilistic.expressions import (
-    CountComparison,
     ProbabilisticQuery,
+    count_comparison,
 )
 from . import extract_logic_predicates, DatalogProgram
 from .exceptions import (
@@ -304,7 +304,7 @@ class SIPS(ABC):
         # The events of a comparison of counts are counted apart: the
         # tuples of one restrict neither the groups nor the counts of the
         # others, and only the head binds them.
-        apart = any(isinstance(p, CountComparison) for p in predicates)
+        apart = count_comparison(rule) is not None
         for predicate in predicates:
             predicate_number = checked_predicates.get(predicate, 0)
             checked_predicates[predicate] = predicate_number + 1

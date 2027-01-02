@@ -393,20 +393,19 @@ def solve_independent_counts(query, cpl_program, succ_solver):
     separates ``a`` and ``y`` separates ``b``, and no tuple is of both.
     Each event is then lifted on its own, by ``succ_solver``, and the
     distribution of the difference of the counts is the convolution of
-    those of the events. Raises ``UnsupportedSolverError`` otherwise, and
-    with a ``// c``.
+    those of the events. What else must hold, as the atoms of magic sets,
+    is deterministic: it gives the groups. Raises ``UnsupportedSolverError``
+    otherwise.
     """
     events, signs = comparison_events(query)
-    if None in signs or not _events_are_independent(events, cpl_program):
+    if not _events_are_independent(events, cpl_program):
         raise NonLiftableException(
             "The comparison of two counts is lifted only when the events "
-            "counted are independent, with nothing known"
+            "counted are independent, and what else is known certain"
         )
     rows = []
     for event in events:
-        solution = succ_solver(
-            Implication(Symbol.fresh()(*event.args), event), cpl_program
-        )
+        solution = succ_solver(event, cpl_program)
         column = solution.provenance_column.value
         frame = solution.relation.value.as_pandas_dataframe()
         # a tuple of probability 0 does not exist: it gives no group
@@ -419,37 +418,44 @@ def solve_independent_counts(query, cpl_program, succ_solver):
             # the differences 0 and 1 of an event of the first count, -1
             # and 0 of one of the second
             (min(sign, 0), (1 - p, p) if sign > 0 else (p, 1 - p))
-            for probabilities, sign in zip(of_events, signs)
+            for probabilities, sign in zip(of_events, signs[:2])
             for p in probabilities
         ])
         for values, of_events in comparison_groups(query, events, rows)
+        # a group where the certain event does not hold has no row
+        if all(
+            held for held, sign in zip(of_events, signs) if sign is None
+        )
     ]
-    return comparison_result(query, groups, False)
+    return comparison_result(query, groups)
 
 
 def _events_are_independent(events, cpl_program):
-    """Whether the rows of the atoms of *events*, the last argument of each
-    being the counted value, are independent events: those of one atom have
-    tuples of their own for each value, and no two atoms of a relation, one
-    of each event, can be the same tuple."""
+    """Whether the rows of the two rules of *events* of the counts, the last
+    argument of each head being the counted value, are independent events:
+    those of one have tuples of their own for each value, and no two atoms
+    of a relation, one of each, can be the same tuple. Those of a third one
+    must be certain."""
     tuples = []
-    for event in events:
-        formula = flatten_query(event, cpl_program)
+    for i, event in enumerate(events):
+        formula = flatten_query(event.antecedent, cpl_program)
         if formula == FALSE:
             tuples.append(())
             continue
         symbol_table = generate_probabilistic_symbol_table_for_query(
             cpl_program, formula
         )
-        if not _separates(event.args[-1], formula, symbol_table):
+        if i < 2 and not _separates(
+            event.consequent.args[-1], formula, symbol_table
+        ):
             return False
         tuples.append([
             atom for atom in extract_logic_atoms(formula)
             if isinstance(atom.functor, Symbol) and
             not is_atom_a_deterministic_relation(atom, symbol_table)
         ])
-    first, second = tuples
-    return all(
+    first, second, *rest = tuples
+    return not any(rest) and all(
         any(
             isinstance(s, Constant) and isinstance(t, Constant)
             and s.value != t.value
