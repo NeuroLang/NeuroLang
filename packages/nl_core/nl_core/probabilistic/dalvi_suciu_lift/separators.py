@@ -198,7 +198,7 @@ def extract_probabilistic_root_variables(formulas, symbol_table):
     clauses = []
     for formula in formulas:
         matrix = ExtractExistentialPrefix().walk(
-            convert_to_pnf_with_dnf_matrix(formula)
+            formula.computed_once(convert_to_pnf_with_dnf_matrix)
         )[1]
         clauses += (
             matrix.formulas if isinstance(matrix, Disjunction) else (matrix,)

@@ -161,3 +161,22 @@ def test_the_relations_of_a_clause_are_extracted_once(monkeypatch):
         {symbol: ProbabilisticFactSet(symbol, "p") for symbol in (R, S)}
     )
     assert len(extracted) == 1
+
+
+def test_a_query_is_put_in_prenex_form_once(monkeypatch):
+    """∃x, y R(x, y) ∧ R(y, x) ∧ S(x, y), unchanged by the unification of
+    its existentials: its root variables read the same prenex form."""
+    query = _closed(Conjunction((R(x, y), R(y, x), S(x, y))))
+    converted = []
+    convert = transforms.convert_to_pnf_with_dnf_matrix
+    counting = (
+        lambda formula: converted.append(formula) or convert(formula)
+    )
+    monkeypatch.setattr(transforms, "convert_to_pnf_with_dnf_matrix", counting)
+    monkeypatch.setattr(separators, "convert_to_pnf_with_dnf_matrix", counting)
+    assert unify_existential_variables(query) is query
+    separators.extract_probabilistic_root_variables(
+        [query],
+        {symbol: ProbabilisticFactSet(symbol, "p") for symbol in (R, S)}
+    )
+    assert converted.count(query) == 1
