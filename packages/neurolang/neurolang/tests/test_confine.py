@@ -1,4 +1,6 @@
 """Tests of the confinement of the statements of a session to its data."""
+import json
+
 import pandas as pd
 import pytest
 
@@ -14,7 +16,7 @@ from neurolang.confine import (
     is_url,
     lifted,
 )
-from neurolang.frontend import NeurolangDL
+from neurolang.frontend import NeurolangDL, NeurolangPDL
 
 
 @pytest.fixture
@@ -93,6 +95,22 @@ def test_a_module_of_a_package_stays_in_the_package(confined, tmp_path):
     for name in (f"neurolang:{secret}", f"neurolang:{up}{secret}"):
         with pytest.raises(DatalogModuleError, match="reads no"):
             nl.execute_datalog_program(f'.import("{name}")')
+
+
+def test_the_context_a_jsonld_file_names_is_checked(confined, tmp_path):
+    """rdflib reads the contexts a JSON-LD file names: a confined session
+    loads the context written in the file, not one it names."""
+    secret = tmp_path / "secret.json"
+    secret.write_text('{"@context": {"p": "http://example.org/secret"}}')
+    ontology = confined / "o.jsonld"
+    for context in (secret.as_uri(), "http://127.0.0.1:9/context"):
+        ontology.write_text(json.dumps({"@context": context, "@id": "urn:a"}))
+        with pytest.raises(ConfinedError, match="fetches no address"):
+            NeurolangPDL().load_ontology(str(ontology))
+    ontology.write_text(json.dumps(
+        {"@context": {"p": "urn:p"}, "@id": "urn:a", "p": "x"}
+    ))
+    NeurolangPDL().load_ontology(str(ontology))
 
 
 def test_the_links_of_the_data_are_the_servers(confined, tmp_path):
