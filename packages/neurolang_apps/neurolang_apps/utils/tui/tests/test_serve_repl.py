@@ -3728,7 +3728,8 @@ def test_the_defaults_of_the_options_are_those_of_their_file(serve):
     assert f"({defaults['guest_questions']}; 0, never)" in server
     assert f"HOST ({defaults['smtp_host']})" in server
     assert f"PORT ({defaults['smtp_port']})" in server
-    assert f"({defaults['hsts_seconds']}, a year; 0, do not)" in server
+    assert "a year, 31536000, is the recommended value; " \
+        f"{defaults['hsts_seconds']}, the default, not said" in server
     assert "``--session-memory-mb MB``" in server
     assert f"in DIR (``{defaults['uploads_dir']}``)" in server
     assert f"at most MB megabytes ({defaults['max_upload_mb']})" in server

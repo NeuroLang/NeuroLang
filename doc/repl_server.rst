@@ -232,8 +232,10 @@ Who may use it
 ``--hsts-seconds N``
    Over HTTPS (``--cert`` or ``--secure-cookie``): tell browsers, with
    `Strict-Transport-Security <https://www.rfc-editor.org/rfc/rfc6797>`_,
-   to reach the server's name over HTTPS only for N seconds (31536000, a
-   year; 0, do not).
+   to reach the server's name over HTTPS only for N seconds (a year,
+   31536000, is the recommended value; 0, the default, not said).  It
+   covers all the ports of the name, and browsers keep it until it expires:
+   a server rolled back to HTTP does not undo it.
 ``--secure-cookie``
    With ``--users`` behind a reverse proxy of HTTPS (no ``--cert``): the
    login cookie goes over HTTPS only, as it does with ``--cert``.
