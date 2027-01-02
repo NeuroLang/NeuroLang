@@ -1923,42 +1923,6 @@ Clauses of the conjunctive normal form
    as a clause is not a disjunction, and is the difference of a
    conjunction.
 
-   A negation of a conjunction, quantified or not, that binds its variables
-   as written is replaced by an atom of a fresh relation on its free
-   variables while the normal form is computed, and put back afterwards
-   (``OpaqueNegations``), the normal form thus taking it as an atom. A
-   deterministic atom inside a negation, usually the magic sets guard of a
-   ``PROB[...] = p`` query, would otherwise be split from it: in
-   :math:`C(s) \land \exists r\, A(s, r) \land \lnot (C(s) \land \exists
-   t\, B(s, t))`, the clause :math:`\lnot C(s) \lor \lnot \exists t\, B(s,
-   t)`, judged as a disjunction, is not safe range, and the normal form was
-   not used. A negation that does not bind them stays, and the negations
-   inside it are replaced by the same rule. When no negation shares a
-   relation with the rest of a conjunction, the rules of `Negations and
-   comparisons sharing relations`_ also keep these negations whole while
-   they move the other negations to the atoms.
-
-   *Correctness.* The normal form and its minimisation by containment are
-   equivalences for every interpretation of the relations, so for the fresh
-   one interpreted as the negation. Whether a negation binds its variables
-   is judged on it with the inner negations put back: the atom that replaced
-   one of them would seem to bind them. A negation that is replaced thus has
-   no fresh relation inside, and one replacement puts them all back. No step
-   renames a variable, so every atom of a fresh relation is replaced by its
-   negation, and the result is equivalent to the query in every possible world. Independence is judged
-   afterwards, on the formula with the negations and their relations in it.
-
-   *Termination.* The replacement only goes into smaller formulas, and walks
-   a formula it has rebuilt once more, where it gives each negation the same
-   verdict and finds nothing left to replace. A negation comes out as it
-   went in, and is lifted from the formula it negates, which is smaller.
-   This is an argument, not a proof.
-
-   *Limit.* Two negations that differ only in the names of their variables
-   get two different relations, so the normal form does not see that they
-   are the same, and a redundant one can remain. The answer stays correct,
-   but the query may be declined.
-
 Answer variables as constants
    Dalvi and Suciu lift a query for each answer, its free variables being
    constants [Dalvi2012]_. Two atoms of a tuple-independent relation with
@@ -2087,8 +2051,9 @@ Negations and comparisons sharing relations
 
 :func:`~neurolang.probabilistic.dalvi_suciu_lift.lift_with_dependent_negations`
 extends the algorithm to conjunctions :math:`A \land \lnot N` in which the
-negated conjunct :math:`N` shares probabilistic relations with :math:`A`,
-and to existential conjuncts with comparisons such as :math:`t \neq x`.
+negated conjunct :math:`N` shares probabilistic relations with :math:`A`
+or is itself a conjunction, and to existential conjuncts with comparisons
+such as :math:`t \neq x`.
 Such conjunctions fall outside unions of conjunctive queries, so the
 completeness result above does not apply to them.
 The rules below are tried in turn when the relations shared are
@@ -2161,7 +2126,13 @@ Negation by subtraction
       P[A \land \lnot N] = P[A] - P[A \land N],
 
    computed with ``Subtraction`` when both :math:`A` and :math:`A \land N`
-   are liftable.
+   are liftable. It lifts a negated conjunction that magic sets restricted
+   with a deterministic atom :math:`M(x)`, as in :math:`A \land
+   \lnot(M(x) \land \exists t\, B(x, t))`, sharing no relation with
+   :math:`A`. The normal forms would make of it the clause :math:`\lnot
+   M(x) \lor \lnot\exists t\, B(x, t)`, which is not safe range (see
+   `Clauses of the conjunctive normal form`_), while :math:`A \land N`
+   keeps :math:`M(x)` beside the atoms of :math:`A` that bind :math:`x`.
 
 Existential shattering
    For a positive existential conjunct :math:`A \land \exists t\,\psi(t)`

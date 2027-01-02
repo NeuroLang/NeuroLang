@@ -55,7 +55,6 @@ from .. import dalvi_suciu_lift as _package
 from .at_least import _at_least_copies
 from .choices import _materialised_atom
 from .connected_components import (
-    OpaqueNegations,
     args_co_occurence_graph,
     connected_components,
     symbol_connected_components,
@@ -168,10 +167,7 @@ def _lift_with_dependent_negations(rule, symbol_table, check):
             plan = _independent_disjunction_plan(rule, symbol_table)
             if plan is not None:
                 return plan
-        opaque = OpaqueNegations()
-        ucq_rule = opaque.restore(MNTA.walk(opaque.walk(
-            MQU.walk(convert_rule_to_ucq(rule))
-        )))
+        ucq_rule = MNTA.walk(MQU.walk(convert_rule_to_ucq(rule)))
         plan = _package.dalvi_suciu_lift(ucq_rule, symbol_table)
         if not _package.is_pure_lifted_plan(plan):
             shattered_plan = existential_shattering_plan(
@@ -1063,8 +1059,8 @@ def _split_comparison_conjunct(antecedent):
 
 def _split_dependent_conjunct(antecedent, conjunct_class, symbol_table):
     """Find a conjunct of class `conjunct_class` sharing probabilistic
-    symbols with the rest of the conjunction, and whose free variables
-    are among those of the rest.
+    symbols with the rest of the conjunction, or negating a conjunction,
+    and whose free variables are among those of the rest.
 
     Returns
     -------
@@ -1086,8 +1082,14 @@ def _split_dependent_conjunct(antecedent, conjunct_class, symbol_table):
         if (
             extract_logic_free_variables(formula) <=
             extract_logic_free_variables(remainder) and
-            (extract_functors(formula) & extract_functors(remainder)) -
-            deterministic_symbols
+            (
+                (extract_functors(formula) & extract_functors(remainder)) -
+                deterministic_symbols or
+                # ¬(N ∧ c(x)), with c certain as a magic sets guard, has no
+                # safe range normal form, being ¬N ∨ ¬c(x)
+                isinstance(formula, Negation) and
+                isinstance(formula.formula, Conjunction)
+            )
         ):
             return remainder, formula
     return None

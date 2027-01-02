@@ -1383,34 +1383,6 @@ def test_normal_form_beyond_the_bound_is_declined():
     ) == 100
 
 
-@pytest.mark.parametrize("quantified", (False, True))
-@pytest.mark.parametrize("transformation", ("CNF", "DNF"))
-def test_a_negation_that_binds_its_variables_stays_whole(
-    transformation, quantified
-):
-    s, t = Symbol("s"), Symbol("t")
-    a, b, c = Symbol("A"), Symbol("B"), Symbol("C")
-    if quantified:
-        guarded = ExistentialPredicate(t, Conjunction((c(s), b(s, t))))
-    else:
-        guarded = Conjunction((c(s), b(s, s)))
-    negation = Negation(guarded)
-
-    res = dalvi_suciu_lift.convert_ucq_to_ccq(
-        Conjunction((a(s), negation)), transformation=transformation
-    )
-
-    negations = []
-    pending = [res]
-    while pending:
-        formula = pending.pop()
-        if isinstance(formula, Negation):
-            negations.append(formula)
-        else:
-            pending.extend(getattr(formula, "formulas", ()))
-    assert negations == [negation]
-
-
 @pytest.mark.parametrize("negated", (False, True))
 def test_dnf_beyond_the_bound_is_declined(negated):
     """The ranking of the atoms declines a query with a disjunctive
