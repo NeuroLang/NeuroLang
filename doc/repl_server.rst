@@ -133,6 +133,9 @@ Serving
    for the network.  A port below 1024 needs root, which the service of a
    user does not have: use a port above, a reverse proxy, or
    ``--service-user``.
+``--allow-root``
+   Serve as root, which is refused otherwise: whoever takes the server over
+   is then root.
 ``--service-user USER``
    With ``--daemon install`` or ``reinstall``, as root on Linux: a service
    of the system running as USER, not root, which may bind a port below

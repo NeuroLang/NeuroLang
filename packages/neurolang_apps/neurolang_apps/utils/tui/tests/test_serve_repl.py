@@ -42,6 +42,13 @@ def unconfined():
         os.environ["NEUROLANG_CONFINE"] = before
 
 
+@pytest.fixture(autouse=True)
+def not_root(monkeypatch):
+    """The server refuses to serve as root, as which the tests may run (in
+    a container): those that need root patch this again."""
+    monkeypatch.setattr(os, "geteuid", lambda: 1000, raising=False)
+
+
 def _forget_serve_repl():
     for name in [n for n in sys.modules
                  if n == "serve_repl" or n.startswith("serve_repl.")]:
@@ -606,6 +613,41 @@ def test_the_service_is_installed_reinstalled_and_removed(
             "bootstrap", "bootout", "bootstrap", "bootout"]
 
 
+@pytest.mark.parametrize("how", [
+    [], ["--daemon", "install"],
+])
+def test_it_does_not_serve_as_root(serve, tmp_path, monkeypatch, how):
+    monkeypatch.setattr(serve.os, "geteuid", lambda: 0, raising=False)
+    with pytest.raises(SystemExit, match="does not serve as root"):
+        serve.main([*how, "--site", str(tmp_path / "site")])
+
+
+def test_the_options_of_a_server_of_root_are_refused(serve, tmp_path,
+                                                     monkeypatch):
+    """Those the updated server's start reads (``STARTS``) too; what serves
+    nothing is not refused."""
+    monkeypatch.setattr(serve.os, "geteuid", lambda: 0, raising=False)
+    for argv in ([], ["--daemon", "install"], ["--daemon", "reinstall"]):
+        with pytest.raises(SystemExit, match="does not serve as root"):
+            serve.parse_args(argv)
+    users = ["--users", str(tmp_path / "users.yaml")]
+    for argv in (["--allow-root"], ["--hash-password"],
+                 ["--daemon", "remove"], ["--daemon", "status"],
+                 [*users, "--list-users"], [*users, "--add-user", "ann"]):
+        serve.parse_args(argv)
+    if sys.platform != "darwin":
+        serve.parse_args(["--daemon", "install", "--service-user", "repl"])
+
+
+def test_a_service_of_root_allowed_to_be_keeps_saying_so(serve, tmp_path):
+    config = tmp_path / "server.yaml"
+    config.write_text("port: 8000\n")
+    for options in ([], ["--config", str(config)]):
+        command = serve.service_command(serve.parse_args(
+            ["--daemon", "install", "--allow-root", *options]))
+        assert "--allow-root" in command
+
+
 def _fake_user(monkeypatch, home, uid=1000):
     """Make every user name that of one of home *home*."""
     pwd = pytest.importorskip("pwd")
@@ -627,7 +669,8 @@ def test_a_service_of_the_system_runs_as_its_user(
         return
     monkeypatch.setattr(serve.os, "geteuid", lambda: 0)
     _fake_user(monkeypatch, tmp_path)
-    serve.main(["--daemon", "install", "--site", str(tmp_path / "site")])
+    serve.main(["--daemon", "install", "--allow-root",
+                "--site", str(tmp_path / "site")])
     users = tmp_path / "users.yaml"
     users.write_text(f"ann: {{password: '{serve.hash_password('a')}'}}\n")
     serve.main(["--daemon", "reinstall", "--local", "--users", str(users),
