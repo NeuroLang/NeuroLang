@@ -293,7 +293,7 @@ def test_an_undefined_name_in_an_equality_gives_one_warning(
     assert _undefined_names(program, engine()) == [
         "ww has no value and is only in equalities of the rule, as "
         f"`{equality}`: it is a variable. "
-        "Define it, or write a text in quotes."
+        "If a value is meant, define it, or write a text in quotes."
     ]
 
 
