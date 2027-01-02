@@ -51,7 +51,7 @@ from .dependent_negations import (
     bind_negations,
 )
 from .helpers import RTO
-from .separators import _is_separator_variable
+from .separators import is_separator_variable
 
 
 def different_free_variables_plan(rule, symbol_table):
@@ -170,7 +170,7 @@ def _partition_plan(query, functor, i, blocks, bound, symbol_table):
     renamed_query = ReplaceExpressionWalker(renaming).walk(same.antecedent)
     if any(
         y in representatives and
-        not _is_separator_variable(y, renamed_query, symbol_table)
+        not is_separator_variable(y, renamed_query, symbol_table)
         for y in bound
     ):
         return None
