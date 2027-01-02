@@ -870,7 +870,9 @@ Ranking
 Base cases
    A single atom is read from its relation; a subquery whose atoms are all
    deterministic is computed by ordinary relational algebra, with
-   probability 1.
+   probability 1. The empty conjunction, true, as a conjunct
+   :math:`\top \vee \psi` once minimised, is the empty tuple with
+   probability 1, true in every world.
 
 Minimisation
    Redundant atoms and disjuncts are removed with the containment test of
@@ -923,8 +925,10 @@ Plans of many components
 Separator variable
    A variable :math:`z` is a separator variable of :math:`\exists z\,Q(z)`
    if it occurs in every atom and, for each relation, in the same position
-   of all of its atoms. The events :math:`Q(a)` for different values
-   :math:`a` then concern different tuples and are independent:
+   of all of its atoms; a constant is not one, as :math:`a` in
+   :math:`\neg S(a)`, which would be lifted again as it is. The events
+   :math:`Q(a)` for different values :math:`a` then concern different
+   tuples and are independent:
 
    .. math::
 
@@ -1814,7 +1818,7 @@ Exclusive disjuncts
    :math:`B` of parent :math:`A`, inclusion–exclusion meeting
    :math:`A(t) \lor A(f)`. Two disjuncts are *exclusive* when each has,
    as a conjunct, an atom of the same choice, the two atoms having
-   different constants at a position (``_are_exclusive``): they are
+   different constants at a position (``are_exclusive``): they are
    different tuples of the choice, at most one of which is true (Lemma 2
    in `Correctness of the plans`_). The disjuncts are grouped into the
    connected components of the graph of their pairs that are not
@@ -1837,8 +1841,22 @@ Exclusive disjuncts
    the normal forms of a union can be much larger than it: the
    conjunctive normal form of :math:`n` disjuncts of :math:`k` atoms has
    up to :math:`k^n` clauses; when a group is not lifted, the other rules
-   are tried on the union as it is. The proof is in `Correctness of the
-   plans`_.
+   are tried on the union as it is.
+
+   A union in a conjunction, as in :math:`A \land \exists x\, ((C(1)
+   \land B(x) \lor C(2) \land D(x)) \land E(x))`, which the negation of a
+   negated predicate leaves, is multiplied out first: the rule applies to
+   the disjunctive normal form of the conjunction, here :math:`(A \land
+   C(1) \land \exists x\, (B(x) \land E(x))) \lor (A \land C(2) \land
+   \exists x\, (D(x) \land E(x)))`. The clauses of its conjunctive normal
+   form take an atom of each disjunct, up to :math:`2^n` of them for
+   :math:`n` outcomes, and inclusion–exclusion the subsets of the clauses.
+   Independent conjuncts, when none is a negation, are planned apart
+   instead, as in *Independent components apart*, so that their outcomes
+   are not multiplied, and a false disjunct, with two different tuples of
+   a choice or with a conjunct and its negation, is dropped. This is tried
+   only when two atoms of a relation differ by a constant. The proof is in
+   `Correctness of the plans`_.
 
    Two disjuncts are exclusive too when one has a conjunct
    :math:`\lnot N`, with no variable but answer ones, and conjuncts of the
@@ -3146,6 +3164,23 @@ Exclusive disjuncts
    Let :math:`Q = Q_1 \lor \dots \lor Q_n`, its quantifiers pushed into
    the disjuncts, and :math:`\theta` values of its free variables.
 
+   *A union in a conjunction.* :math:`Q` is then the minimised disjunctive
+   normal form of the query, equivalent to it: :math:`(\varphi \lor \psi)
+   \land \chi \equiv (\varphi \land \chi) \lor (\psi \land \chi)`,
+   :math:`\exists x\, (\varphi \lor \psi) \equiv \exists x\, \varphi \lor
+   \exists x\, \psi`, and a disjunct contained in another is redundant.
+   Every disjunct must have every free variable, as below. The rest of
+   the proof is on :math:`Q`, whose disjuncts may share conjuncts,
+   as :math:`A`: nothing below asks that they be independent.
+
+   *Independent conjuncts.* Conjuncts without a probabilistic relation in
+   common are, whatever their form, events of disjoint sets of independent
+   random variables, so by Lemma 1 the probability of their conjunction is
+   the product of theirs, which the join of their plans computes. A
+   conjunct that does not bind its free variables has no plan alone: a
+   negation, a universal of a negation being one, is not tried, the rules
+   decline the others, and :math:`Q` is used instead.
+
    *Exclusivity.* Let :math:`Q_i` and :math:`Q_j` be exclusive: the body
    of :math:`Q_i`, below its existential prefix, has the conjunct
    :math:`C(\bar u)`, that of :math:`Q_j` the conjunct :math:`C(\bar w)`,
@@ -3155,10 +3190,13 @@ Exclusive disjuncts
    quantified variables, and one satisfying :math:`Q_j\theta` satisfies
    :math:`C(\bar w)\theta\gamma` for some :math:`\gamma`. The two tuples
    differ at position :math:`k` whatever :math:`\beta` and
-   :math:`\gamma`, so no world satisfies both (Lemma 2). Only the
-   positive conjuncts are looked at (``ExtractConjunctAtoms`` of
-   ``_existential_variables_and_body``): an atom within a negation, a
-   quantifier or a disjunction is not implied by the disjunct.
+   :math:`\gamma`, so no world satisfies both (Lemma 2). One such pair of
+   atoms is enough. Only the positive conjuncts are looked at
+   (``ExtractConjunctAtoms`` of ``existential_variables_and_body``): an
+   atom within a negation, a quantifier or a disjunction is not implied by
+   the disjunct. In the same way, a disjunct with two such atoms, or a
+   conjunct and its negation (``is_contradiction``), holds in no world:
+   :math:`Q` is equivalent to the union of the others.
 
    For a conjunct :math:`\lnot N` of :math:`Q_i`, :math:`N` has only
    answer variables, so :math:`N\theta` does not depend on the values of
@@ -3178,7 +3216,8 @@ Exclusive disjuncts
    *Plan.* The plan of a group gives each answer :math:`\theta` its
    probability, an answer without a row having probability 0. Every
    disjunct has every free variable of :math:`Q`
-   (``_union_has_the_same_columns``), so the plans have the same columns,
+   (``union_has_the_same_columns``, without which the rule does not
+   apply), so the plans have the same columns,
    and the tag column, a constant different for each group, makes the
    rows of the union of the tagged plans pairwise different: ``Union``,
    which combines only equal rows, keeps each row with its probability.
@@ -3186,7 +3225,13 @@ Exclusive disjuncts
    answer, the groups without a row adding nothing.
 
    *Termination.* With at least two groups, each group is a union of a
-   proper subset of the disjuncts of :math:`Q`, smaller than :math:`Q`.
+   proper subset of the disjuncts of :math:`Q`, smaller than :math:`Q`. It
+   is its own normal form, so it is split again only after another rule
+   has replaced it by a formula with fewer components or fewer quantified
+   variables. Without the disjuncts that are false :math:`Q` has fewer
+   disjuncts, and each of its independent conjuncts is smaller than it.
+   When all are false none is dropped: the other rules then apply to it,
+   as to :math:`A \land \neg A` alone, which they decline.
 
 Exclusive views
    Let :math:`V` be a view of the query :math:`Q`, :math:`\mathcal R_V`

@@ -124,6 +124,16 @@ class RemoveTrivialOperationsMixin(PatternWalker):
     def remove_single(self, expression):
         return self.walk(expression.formulas[0])
 
+    @add_match(
+        Disjunction,
+        lambda disjunction: Disjunction(()) in disjunction.formulas
+    )
+    def empty_disjunct(self, disjunction):
+        formulas = tuple(
+            f for f in disjunction.formulas if f != Disjunction(())
+        )
+        return self.walk(Disjunction(formulas))
+
     @add_match(Negation(Negation(...)))
     def remove_double_negation(self, expression):
         return self.walk(expression.formula.formula)

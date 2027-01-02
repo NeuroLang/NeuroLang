@@ -1608,6 +1608,81 @@ def test_a_choice_behind_two_negations(rules, event, expected):
     assert found == pytest.approx(expected)
 
 
+@pytest.mark.parametrize("virus, expected", [
+    ([(.7, "flu"), (.3, "covid")], .7 + .3 * (1 - .8 * .6)),
+    (
+        [(.5, "flu"), (.3, "covid"), (.2, "noro")],
+        .5 + .3 * (1 - .8 * .6) + .2 * .6
+    ),
+])
+@pytest.mark.parametrize("event, evidence", [
+    ("~clear(), contact('ann')", .5), ("~clear() // contact('ann')", 1)
+])
+def test_a_rule_per_outcome_of_a_choice(
+    monkeypatch, virus, expected, event, evidence
+):
+    """
+    The union of the rules, in the conjunction with ``staff(x)``, is split
+    by outcome: inclusion-exclusion has only the two events that share
+    ``contact``, not the clauses, exponential in the number of outcomes.
+    """
+    from .. import NeurolangPDL
+
+    clauses = []
+    inclusion_exclusion = dalvi_suciu_lift.inclusion_exclusion_conjunction
+
+    def spy(expression, symbol_table):
+        clauses.append(len(expression.formulas))
+        return inclusion_exclusion(expression, symbol_table)
+
+    monkeypatch.setattr(
+        dalvi_suciu_lift, "inclusion_exclusion_conjunction", spy
+    )
+    nl = NeurolangPDL(**LIFTED_ONLY)
+    nl.add_probabilistic_choice_from_tuples(virus, name="virus")
+    for name, rows in (
+        ("contact", [(.5, "ann"), (.3, "bob")]),
+        ("travelled", [(.2, "ann"), (.4, "bob")]),
+        ("swam", [(.6, "bob")]),
+    ):
+        nl.add_probabilistic_facts_from_tuples(rows, name=name)
+    nl.add_tuple_set([("ann",), ("bob",)], name="staff")
+    [(found,)] = [tuple(row) for row in nl.execute_datalog_program(
+        "".join(
+            f"ill(x) :- virus('{outcome}'), {cause}(x)\n"
+            for (_, outcome), cause in zip(
+                virus, ("contact", "travelled", "swam")
+            )
+        ) +
+        "clear() :- ~exists(x; ill(x), staff(x))\n"
+        f"ans(p) :- PROB[{event}] = p"
+    )]
+    assert found == pytest.approx(expected * evidence)
+    assert set(clauses) <= {2}
+
+
+def test_a_deterministic_subquery_not_safe_range_is_declined():
+    """A part ¬(d(z) ∧ n(z)) of the plan, all certain, does not bind z: the
+    lifted solver declines the query and the next one answers it."""
+    from .. import NeurolangPDL
+
+    nl = NeurolangPDL()
+    nl.add_probabilistic_choice_from_tuples([(.4, 1), (.6, 2)], name="h")
+    nl.add_probabilistic_choice_from_tuples([(.5, 1), (.5, 2)], name="g")
+    nl.add_probabilistic_facts_from_tuples([(.55, 1)], name="q")
+    nl.add_probabilistic_facts_from_tuples([(.3, 1)], name="s")
+    nl.add_tuple_set([(1,), (2,)], name="d")
+    nl.add_tuple_set([(3,)], name="n")
+    [(found,)] = [tuple(row) for row in nl.execute_datalog_program(
+        "u() :- h(1), q(1)\n"
+        "u() :- h(2), s(1)\n"
+        "c(z) :- g(1), d(z), n(z)\n"
+        "c(z) :- g(2), n(z)\n"
+        "ans(p) :- PROB[u(), ~exists(z; c(z))] = p"
+    )]
+    assert found == pytest.approx((.4 * .55 + .6 * .3) * .5)
+
+
 @pytest.mark.parametrize("answer, expected", [
     ("ans(p) :- PROB[~w(), ~a(1)] = p", []),
     ("ans(p) :- PROB[~w(), ~a(2)] = p", [(.8 * .37 * .7,)]),

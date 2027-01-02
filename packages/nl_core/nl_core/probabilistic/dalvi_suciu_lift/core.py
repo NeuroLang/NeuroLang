@@ -51,6 +51,7 @@ from ..expression_processing import (
     ChoicesGivenAsserted,
     NegatedChoicesAsOtherTuples,
     UnifyChoicesInNegations,
+    are_exclusive,
     lift_optimization_for_choice_predicates,
 )
 from ..probabilistic_ra_utils import (
@@ -109,7 +110,7 @@ from .dependent_negations import (
     lift_with_dependent_negations,
 )
 from .disjoint_separator import disjoint_separator
-from .helpers import AACN, PQD, RTO
+from .helpers import AACN, GC, PQD, RTO, RUP
 from .query_checks import (
     _clauses_are_range_restricted,
     _fails_the_checks,
@@ -534,25 +535,48 @@ def dalvi_suciu_lift(rule, symbol_table):
     '''
     #  rule = RemoveUniversalPredicates().walk(rule)
     rule = RTO.walk(rule)
+    if rule == Conjunction(()):
+        # True, as a minimised ⊤ ∨ ψ: the empty tuple of probability 1.
+        return certain_succ_answer()
 
     has_safe_plan, res = symbol_or_deterministic_plan(rule, symbol_table)
     if has_safe_plan:
         return res
 
-    # Before the normal forms, which can be much larger than a union.
-    disjunction = PQD.walk(rule)
-    if isinstance(disjunction, Disjunction):
-        plan = _exclusive_disjuncts_plan(disjunction, symbol_table)
-        # Otherwise the rules below are tried on the query as it is.
-        if plan is not None and _package.is_pure_lifted_plan(plan):
-            return plan
-
     deterministic_symbols = extract_deterministic_symbols(rule, symbol_table)
+    atoms = extract_logic_atoms(rule)
+    rule_dnf = parts_plan = None
+    if are_exclusive(atoms, atoms):
+        # Otherwise the rules below are tried on the query as it is.
+        with suppress(NonLiftableException):
+            # A universal of a negation is seen as a negation.
+            disjunction = RUP.walk(PQD.walk(rule))
+            # The normal form can be much larger than a union: it is only
+            # for one in a conjunction, ∃x ((C(1) ∧ B ∨ C(2) ∧ D) ∧ E).
+            if not isinstance(disjunction, Disjunction):
+                # Its independent conjuncts apart: the normal form would
+                # multiply their outcomes.
+                parts = symbol_connected_components(
+                    GC.walk(disjunction), ignore_symbols=deterministic_symbols
+                )
+                if len(parts) > 1 and not any(map(is_negation, parts)):
+                    parts_plan = components_plan(
+                        parts, rap.NaturalJoin, symbol_table
+                    )
+                    if _package.is_pure_lifted_plan(parts_plan):
+                        return parts_plan
+                disjunction = rule_dnf = convert_ucq_to_ccq(
+                    rule, transformation='DNF'
+                )
+            plan = _exclusive_disjuncts_plan(disjunction, symbol_table)
+            if plan is not None and _package.is_pure_lifted_plan(plan):
+                return plan
+
     rule_cnf = convert_ucq_to_ccq(rule, transformation='CNF')
     # The clauses of the conjunctive normal form are lifted apart.
     cnf_is_usable = _clauses_are_range_restricted(rule_cnf)
     if cnf_is_usable and (
-        len(extract_logic_atoms(rule_cnf)) < len(extract_logic_atoms(rule))
+        len(extract_logic_atoms(rule_cnf)) < len(atoms)
     ):
         # Minimisation removed redundant atoms: the base cases
         # might apply to the minimised rule.
@@ -565,7 +589,11 @@ def dalvi_suciu_lift(rule, symbol_table):
         and len(connected_components) > 1
         and not all(map(is_negation, connected_components))
     ):
-        plan = components_plan(
+        # Those of the clauses that are the conjuncts planned apart above
+        # have their plan.
+        plan = parts_plan if (
+            parts_plan is not None and connected_components == parts
+        ) else components_plan(
             connected_components, rap.NaturalJoin, symbol_table,
             negative_operation=rap.Difference
         )
@@ -590,7 +618,8 @@ def dalvi_suciu_lift(rule, symbol_table):
                 negative_operation=rap.Difference
             )
 
-    rule_dnf = convert_ucq_to_ccq(rule, transformation='DNF')
+    if rule_dnf is None:
+        rule_dnf = convert_ucq_to_ccq(rule, transformation='DNF')
     connected_components = symbol_connected_components(
         rule_dnf, ignore_symbols=deterministic_symbols
     )

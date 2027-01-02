@@ -198,6 +198,16 @@ Unreleased
 - An event that asserts an atom and its negation, ``PROB[v(), ~s(1)]`` with
   ``v() :- s(1), ...``, has no row at once; a lifted solver could take long, or
   decline it. A query that cannot be lifted is declined sooner.
+- ``PROB[~clear() // contact('ann')]`` with ``clear() :- ~exists(x; ill(x),
+  staff(x))`` and a rule of ``ill`` per outcome of a choice, as ``ill(x) :-
+  virus('flu'), contact(x)``, is lifted as a sum over the outcomes. It took
+  several seconds with two outcomes, and from three on was left to weighted
+  model counting.
+- The search for the variables that separate a query stops when there is none,
+  before it rewrites the query. ``PROB[nc(), u()]``, with ``u()`` a union of
+  three facts, ``nc() :- ~exists(z; c(z), r(z))`` and two rules of ``c`` over
+  two outcomes of a choice, took 94 s to be left to weighted model counting,
+  and now takes 2 s.
 - A recursive predicate with a rule whose condition is only a negated
   probabilistic event, ``~exists(z; s(z), p('a'))``, has its rows; it gave
   none.

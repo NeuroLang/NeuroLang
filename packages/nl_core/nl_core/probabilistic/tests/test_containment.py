@@ -11,6 +11,7 @@ from nl_expr.logic import (
     Implication,
     Negation,
 )
+from .. import containment
 from ..containment import is_contained, is_contained_rule
 
 
@@ -299,3 +300,18 @@ def test_random_positive_containments_hold_on_every_database(seed):
         for s_bits in range(0, 2 ** len(pairs), 7):
             s = {p for i, p in enumerate(pairs) if s_bits >> i & 1}
             assert not holds(atoms2, r, s) or holds(atoms1, r, s)
+
+
+def test_a_rule_with_the_head_it_is_tested_with_is_not_copied(monkeypatch):
+    """What is computed once for a rule is kept with it."""
+    R, S, x, y = map(Symbol, "RSxy")
+    tested = []
+    monkeypatch.setattr(
+        containment, "is_contained_rule",
+        lambda q1, q2: tested.append(q2) or is_contained_rule(q1, q2)
+    )
+    query = ExistentialPredicate(y, R(x, y))
+    assert not is_contained(S(x), query)
+    assert is_contained(query, query)
+    first, second = tested
+    assert first is second
