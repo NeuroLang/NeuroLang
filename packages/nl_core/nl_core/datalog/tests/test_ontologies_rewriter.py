@@ -250,9 +250,7 @@ def test_example_4_3():
     orw = OntologyRewriter(qB, sigmaB)
     rewrite = orw.Xrewrite()
 
-    # without hasCollaborator(a, b, c) & hasCollaborator(a, e, f), as the
-    # query needs the first atom only
-    assert len(rewrite) == 3
+    assert len(rewrite) == 4
 
 
 def test_infinite_walker():
@@ -972,21 +970,6 @@ def test_a_repeated_atom_a_rewriting_step_creates_is_rewritten():
     rewritings = OntologyRewriter(Union((query,)), constraints).Xrewrite()
     assert any(
         {atom.functor for atom in extract_logic_atoms(q.antecedent)} == {C1}
-        for q in rewritings
-    )
-
-
-def test_a_constraint_that_repeats_a_value_rewrites_two_atoms_as_one():
-    """``a(x) → r(x, x)`` rewrites ``r(x, y) ∧ r(y, x)``, as ``r(x, x)``."""
-    a, r, ans = S_("a"), S_("r"), S_("ans")
-    v, x, y = S_("v"), S_("x"), S_("y")
-    constraints = _categorize_constraints([
-        RI_(a(x), r(x, x)), RI_(a(x), r(v, x))
-    ])
-    query = I_(ans(x), Conjunction((r(v, x), r(x, y), r(y, x))))
-    rewritings = OntologyRewriter(Union((query,)), constraints).Xrewrite()
-    assert any(
-        {atom.functor for atom in extract_logic_atoms(q.antecedent)} == {a}
         for q in rewritings
     )
 

@@ -265,25 +265,25 @@ in the positions of the same existential, as ``y`` of ``t(x, y, y)`` for
 ``d(x) → t(x, z, z)``, and is not in the head.  Each atom is tested alone:
 ``r(v, 8)`` in ``r(x, y), r(v, 8)`` does not prevent the step on the other
 one, except with a constraint whose rewritings never end.  A *factorisation*
-step first unifies atoms that share that variable.  An atom that the
-constraints derive is left out of a query or a rewriting that has the same
-answers without it.  A step that gives no new query goes on with the same
-constraint: ``a(x) → r(x, x)`` rewrites the two atoms of ``r(x, y), r(y, x)``
-in turn.  On (I), the rewriting of the query is the union of seven rules,
-among which
+step first unifies atoms that share that variable.  A step whose query is
+contained in one found before, and so is left out, goes on with the same
+constraint, without which answers can be lost [Konig2013]_: ``a(x) → m(x)``
+rewrites one atom of ``m(x), m(u)``, then the other.  On (I), the rewriting
+of the query is the union of eight rules, among which
 
 .. code-block:: neurolang
 
    ans(x) :- headOf(x, y), Unit(y)
    ans(x) :- headOf(x, y), Dept(y)
    ans(x) :- aux(x, y), Dept(y)
+   ans(x) :- aux(x, y), aux(z, y)
    ans(x) :- aux(x, y)
    ans(x) :- Dean(x)
 
-``Unit(y)`` becomes ``Dept(y)``, then ``aux(z, y)`` by the full constraint
-``aux(z, y) → Dept(y)``; this atom is not needed beside ``aux(x, y)``, so
-``y`` occurs once, and the existential constraint rewrites ``aux(x, y)`` into
-``Dean(x)``.  The rules over
+``Unit(y)`` becomes ``Dept(y)``, then ``aux(z, y)`` by the
+full constraint ``aux(z, y) → Dept(y)``; the two ``aux`` atoms are factorised
+into ``aux(x, y)``, where ``y`` occurs once; finally, the existential
+constraint rewrites ``aux(x, y)`` into ``Dean(x)``.  The rules over
 ``aux``, which has no values, are dropped before evaluation.
 
 **Dead rewritings.**  Some rewritings are dropped as soon as they appear,
@@ -297,8 +297,7 @@ keeps ``t``, at the positions of the constraint's variable it unifies with,
 since a full constraint has all its head's variables in its body and an
 existential one applies to ``t`` in its existential position only if ``t``
 occurs once.  Hence ``t`` leaves the other atoms only by becoming the term
-in position ``i`` of an atom over ``P`` that is factorised with this one, or
-not needed beside it.
+in position ``i`` of an atom over ``P`` that is factorised with this one.
 NeuroLang follows, for each occurrence of ``t``, the predicates and
 positions the rewriting steps that keep it can move it to, a position of the
 same existential in a constraint counting as position ``i``; if one
@@ -1175,6 +1174,10 @@ ends.
    optimization for ontological databases*. ACM Transactions on Database
    Systems, 39(3), 1–46, 2014. doi:10.1145/2638546
    https://arxiv.org/abs/1405.2848 (https://www.alphaxiv.org/abs/1405.2848)
+
+.. [Konig2013] M. König, M. Leclère, M.-L. Mugnier and M. Thomazo. *Sound,
+   complete and minimal UCQ-rewriting for existential rules*. 2013.
+   https://arxiv.org/abs/1311.3198
 
 .. [Kontchakov2011] R. Kontchakov, C. Lutz, D. Toman, F. Wolter and
    M. Zakharyaschev. *The combined approach to ontology-based data access*.

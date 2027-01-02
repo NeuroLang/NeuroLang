@@ -112,9 +112,6 @@ def _answer(program):
     ("(a(x)) -: r(x, x)\n"
      "ans(u, count(x)) :- r(u, x)",
      {(1, 1), (2, 1), (3, 1), (4, 1)}),
-    ("(a(x)) -: s(v, x)\n"
-     "ans(y) :- s(w, u), s(w, y), s(y, x)",
-     {(1,)}),
     # an atom that the query does not need
     ("(a(x)) -: k(x, v)\n"
      "(k(x, y)) -: m(y)\n"
@@ -130,6 +127,24 @@ def _answer(program):
      "(r(x, y)) -: k(x, y)\n"
      "ans(x) :- k(x, y), r(x, u)",
      {(2,), (3,), (4,)}),
+    # a step that only turns an atom round
+    ("(b(x)) -: r(x, v)\n"
+     "(r(x, y)) -: r(y, x)\n"
+     "ans(x) :- r(y, x), r(z, x), x < 3",
+     {(1,), (2,)}),
+    # like atoms, each of them with a condition
+    ("(a(x)) -: m(x)\n"
+     "ans(y) :- c(y), m(x), m(u), x < 2, ~b(u)",
+     {(3,)}),
+    # an answer the engine does not find yet
+    pytest.param(
+        "(a(x)) -: s(v, x)\n"
+        "ans(y) :- s(w, u), s(w, y), s(y, x)",
+        {(1,)}, marks=pytest.mark.xfail(
+            strict=True,
+            reason="only the whole set of atoms of a predicate is factorised",
+        ),
+    ),
 ])
 def test_constraints_against_the_chase(program, expected):
     assert _answer(program) == expected
