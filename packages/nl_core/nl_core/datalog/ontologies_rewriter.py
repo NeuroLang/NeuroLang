@@ -26,6 +26,7 @@ from nl_expr.logic.expression_processing import (
 from nl_expr.logic.transformations import (
     CollapseConjunctions,
     LogicExpressionWalker,
+    RemoveDuplicatedConjunctsDisjuncts,
 )
 from nl_expr.logic.unification import apply_substitution, most_general_unifier
 from .expression_processing import (
@@ -977,6 +978,8 @@ class OntologyRewriter:
             ReplaceExpressionWalker({S: sigma.antecedent}).walk(q.antecedent),
         ))
         return Implication(
-            q.consequent, CollapseConjunctions().walk(q.antecedent)
+            q.consequent, RemoveDuplicatedConjunctsDisjuncts().walk(
+                CollapseConjunctions().walk(q.antecedent)
+            )
         )
 
