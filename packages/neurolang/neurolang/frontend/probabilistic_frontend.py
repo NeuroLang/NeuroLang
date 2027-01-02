@@ -777,7 +777,8 @@ class NeurolangPDL(QueryBuilderDatalog):
                     a for a in (instance, iri_term) if isinstance(a, Symbol)
                 ),
             )
-            if rows is None:
+            # a constraint added after the rule can give a class it reads
+            if rows is None or self.program_ir.with_classes(rule)[-1] != rule:
                 raise NeuroLangException(
                     f"{self._type_predicate} is defined from a predicate the "
                     "ontology constrains: the types of the program must "

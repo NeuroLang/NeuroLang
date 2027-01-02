@@ -39,6 +39,8 @@ from nl_expr.type_system import (
     unify_types,
 )
 
+from .datalog.sugar.rdf_types import LOADED_ONTOLOGIES
+
 
 def _is_adorned(functor) -> bool:
     """
@@ -119,6 +121,12 @@ class TypeResolutionMixin(PatternWalker):
 
             entry = self.symbol_table.get(pred.functor)
             if entry is None:
+                ontologies = self.symbol_table.get(LOADED_ONTOLOGIES)
+                if (
+                    ontologies is not None
+                    and pred.functor in ontologies.value.class_names.values()
+                ):
+                    continue  # its instances are added to solve a query
                 warnings.warn(
                     f"Symbol {predicate_identity(pred.functor)} used in rule body "
                     f"has no entry in the symbol table. Types cannot "
