@@ -138,9 +138,8 @@ Unreleased
 - A query with ``PROB`` which is certain once its equalities are unified,
   as ``ans(y, PROB) :- u(y)`` with ``u(2) :- d(2), (q(2) | d(2))``, is
   answered by the lifted solvers: they failed with an internal error.
-  So is one whose body is reduced to comparisons, as
-  ``ans(y, PROB) :- y == 2``, which the small dichotomy solver now leaves
-  to the next one.
+  One whose body is reduced to comparisons, as ``ans(y, PROB) :- y == 2``,
+  failed too: the small dichotomy solver now leaves it to the next ones.
 - A module sees the values that the program importing it names below the
   import: with ``h(x) :- d(x), (x == w)`` in a module, ``.import("m.dl")``
   followed by ``w := 2`` gave all of ``d``.  A variable of the module with
