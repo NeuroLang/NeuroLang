@@ -39,7 +39,7 @@ from nl_expr.type_system import (
     unify_types,
 )
 
-from .datalog.sugar.rdf_types import LOADED_ONTOLOGIES
+from .datalog.sugar.owl import LOADED_ONTOLOGIES
 
 
 def _is_adorned(functor) -> bool:
