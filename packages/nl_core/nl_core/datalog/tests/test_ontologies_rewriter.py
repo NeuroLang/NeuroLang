@@ -883,22 +883,27 @@ def test_a_rewriting_that_does_not_end_is_cut():
     )
 
 
-def test_a_negated_atom_is_not_rewritten_with_the_same_atom():
+@pytest.mark.parametrize("negated", [
+    lambda a, b, c: a,
+    lambda a, b, c: Conjunction((a, c)),
+    lambda a, b, c: Conjunction((b, a)),
+])
+def test_the_atoms_repeated_within_a_negation_are_removed(negated):
     """``a(x) ∧ c(x) → b(x)`` gives ``a(x)`` beside ``¬a(x)``: the step on
-    it with ``b(x) → a(x)`` was made in the negation too, without end."""
+    it with ``b(x) → a(x)`` is made in the negation too, and ended only
+    without the repeated atoms there."""
     a, b, c, r, ans = S_("a"), S_("b"), S_("c"), S_("r"), S_("ans")
     x, y = S_("x"), S_("y")
-    others = {r(x, y), Negation(a(x))}
-    query = I_(ans(y), Conjunction((b(x), *others)))
+    negation = Negation(negated(a(x), b(x), c(x)))
+    query = I_(ans(y), Conjunction((b(x), r(x, y), negation)))
     constraints = _categorize_constraints([
         RI_(Conjunction((a(x), c(x))), b(x)), RI_(b(x), a(x))
     ])
     with pytest.MonkeyPatch.context() as patch:
         patch.setitem(config["ONTOLOGIES"], "max_rewritings", "20")
         rewriter = OntologyRewriter(Union((query,)), constraints)
-        rewritings = rewriter.Xrewrite()
+        rewriter.Xrewrite()
     assert rewriter.cut_warning is None
-    assert all(others < set(q.antecedent.formulas) for q in rewritings)
 
 
 def test_a_repeated_atom_is_rewritten_by_an_existential_constraint():

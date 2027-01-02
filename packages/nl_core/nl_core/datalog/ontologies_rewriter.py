@@ -25,6 +25,7 @@ from nl_expr.logic.expression_processing import (
 from nl_expr.logic.transformations import (
     CollapseConjunctions,
     LogicExpressionWalker,
+    RemoveDuplicatedConjunctsDisjuncts,
 )
 from nl_expr.logic.unification import apply_substitution, most_general_unifier
 from .expression_processing import (
@@ -972,13 +973,11 @@ class OntologyRewriter:
             substitution[symbol.name] = value
         q = ReplaceSymbolWalker(substitution).walk(Implication(
             q.consequent,
-            ReplaceExpressionWalker({
-                # an equal atom within another formula, as a negation, stays
-                **{f: f for f in extract_conjuncts(q.antecedent)},
-                S: sigma.antecedent
-            }).walk(q.antecedent),
+            ReplaceExpressionWalker({S: sigma.antecedent}).walk(q.antecedent),
         ))
         return Implication(
-            q.consequent, CollapseConjunctions().walk(q.antecedent)
+            q.consequent, RemoveDuplicatedConjunctsDisjuncts().walk(
+                CollapseConjunctions().walk(q.antecedent)
+            )
         )
 
