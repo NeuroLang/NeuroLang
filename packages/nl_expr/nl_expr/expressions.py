@@ -964,7 +964,6 @@ class Query(Definition):
     ):
         self.head = head
         self.body = body
-        self._symbols = head._symbols | body._symbols
 
     def reflect(self):
         return self.body

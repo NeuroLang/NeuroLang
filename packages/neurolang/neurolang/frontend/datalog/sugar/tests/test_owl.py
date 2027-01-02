@@ -9,7 +9,7 @@ from nl_expr.logic import (
     Negation,
 )
 
-from ..owl import NameOntologyTerms, ResolveTypes
+from ..owl import ResolveTypes
 from ..tuples import EQ
 
 typ, label, knows, C, D, x, k, l = map(
@@ -36,22 +36,6 @@ def resolve(formula, *values):
 def test_the_type_of_a_class_is_its_atom(atom, expected):
     assert resolve(atom) == expected
     assert resolve(Negation(atom)) == Negation(expected)
-
-
-@pytest.mark.parametrize("atom, expected", [
-    (Symbol("ex:D")(x), D(x)), (D(x), D(x)),
-    (Symbol("rdf:type")(x, Constant("ex:C")), typ(x, c)),
-    (typ(x, Constant("C")), typ(x, Constant("C"))),
-    (knows(x, Constant("ex:C")), knows(x, Constant("ex:C"))),
-])
-def test_an_ontology_term_has_its_name_in_the_program(atom, expected):
-    walker = NameOntologyTerms(
-        {"ex:D": D, "rdf:type": typ}, "type", {"ex:C": "iri:C", "ex:D": "iri:D"}
-    )
-    assert walker.walk(atom) == expected
-    assert walker.walk(Implication(k(x), Negation(atom))) == Implication(
-        k(x), Negation(expected)
-    )
 
 
 def test_a_class_with_several_values_is_a_case_for_each():
