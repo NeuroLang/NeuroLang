@@ -3,6 +3,7 @@
 import gzip
 import io
 import re
+import warnings
 
 import pytest
 
@@ -13,6 +14,7 @@ from rich.console import Console  # noqa: E402
 
 from nl_expr.expressions import Symbol  # noqa: E402
 from neurolang.frontend import NeurolangPDL  # noqa: E402
+from neurolang_apps.utils import engine_registry  # noqa: E402
 from neurolang_apps.utils.tui import (  # noqa: E402
     InteractiveTuiApp,
     TuiSettings,
@@ -903,6 +905,30 @@ def test_ontology_loads_a_file_into_the_session(app, ontology):
     assert "Employee" not in _output(app)[before:]
 
 
+def test_ontology_prints_the_warnings_of_each_load(app, ontology):
+    ontology.write_text(ONTOLOGY + """
+ex:Member a owl:Class ; rdfs:subClassOf [ a owl:Class ;
+    owl:unionOf ( ex:Employee ex:Guest ) ] .
+""")
+    for _ in range(2):
+        before = len(_output(app))
+        app._handle_dot_command(f".ontology {ontology}")
+        assert "note: Not implemented yet: unionOf" in _output(app)[before:]
+        app._handle_dot_command(".clear")
+
+
+def test_ontology_prints_the_warnings_of_a_load_that_fails(
+    app, ontology, monkeypatch
+):
+    def fail(*args, **kwargs):
+        warnings.warn("left out")
+        raise ValueError("no")
+
+    monkeypatch.setattr(engine_registry, "load_ontology_entry", fail)
+    app._handle_dot_command(f".ontology {ontology}")
+    assert "note: left out" in _output(app)
+
+
 def test_an_uploaded_ontology_is_listed_as_the_ontology_it_is(app, ontology):
     """Not as a relation, which .rename and .drop would not find: the
     uploads say it is an ontology, with its predicates, until .clear."""
@@ -942,8 +968,6 @@ def test_the_assistant_is_told_the_ontologies_of_the_session(app, ontology):
     assert f"- ontology {ontology} (loaded in the session): 2 predicates" in (
         summary
     )
-    from neurolang_apps.utils import engine_registry
-
     source = engine_registry.engine_ontology_sources("neurosynth")[0]
     assert f"- ontology {source} (loaded by the engine)" in summary
 
