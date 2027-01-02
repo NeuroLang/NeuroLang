@@ -3718,6 +3718,62 @@ def test_types_of_a_relation_or_a_rule(name, program, individuals):
     ) == {("zoe",)} | juan
 
 
+@pytest.mark.parametrize("individuals", [False, True])
+@pytest.mark.parametrize("program", [
+    "ans(x) :- Empty(x)",
+    f"ans(x) :- `{LOCAL_TYPE}`(x, 'http://ex.org/Empty')",
+    f"(new(x)) -: Empty2(x)\nans(x) :- `{LOCAL_TYPE}`(x, k),"
+    " (k == 'http://ex.org/Empty')",
+])
+def test_a_class_with_no_instance_has_no_row(program, individuals):
+    """It was an unknown symbol without the individuals."""
+    assert _soundness_answers(
+        TYPED_TTL, program, {"new": ["zoe"]}, individuals=individuals
+    ) == set()
+
+
+@pytest.mark.parametrize("individuals", [False, True])
+def test_a_class_has_no_row_where_the_files_type_nothing(individuals):
+    """Not even a class, in these files."""
+    assert _soundness_answers(
+        ":A owl:disjointWith :B . :x :p :y .", "ans(x) :- A(x)",
+        individuals=individuals
+    ) == set()
+
+
+def test_a_rule_of_the_types_denies_a_class_with_no_instance():
+    """The class has no instance in the files, which were loaded."""
+    assert _soundness_answers(
+        ":Dean a owl:Class ; rdfs:subClassOf :Professor . :Solo a owl:Class .",
+        f"`{LOCAL_TYPE}`(x, 'http://ex.org/Dean') :- new(x), ~Solo(x)\n"
+        "ans(x) :- Professor(x)",
+        {"new": ["zoe"]}, individuals=True
+    ) == {("zoe",)}
+
+
+def test_types_added_before_a_load_without_the_individuals():
+    nl = NeurolangPDL()
+    nl.add_tuple_set([("zoe", "http://ex.org/Dean")], name=LOCAL_TYPE)
+    nl.load_ontology(
+        io.StringIO(SOUNDNESS_PREFIXES + TYPED_TTL), format="turtle"
+    )
+    program = (
+        f"`{LOCAL_TYPE}`('bob', 'http://ex.org/Dean')\n"
+        "ans(x) :- Professor(x)"
+    )
+    assert set(nl.execute_datalog_program(program)) == {("zoe",), ("bob",)}
+
+
+@pytest.mark.parametrize("atom", [
+    f"`{LOCAL_TYPE}`(x, k)", f"`{LOCAL_TYPE}`(x, 'http://ex.org/Emty')",
+    f"`{LOCAL_TYPE}`(x, 'http://www.w3.org/2002/07/owl#Thing')",
+])
+def test_types_that_are_not_loaded_are_unknown(atom):
+    """They need the individuals, and ``Emty`` is no class."""
+    with pytest.raises(SymbolNotFoundError):
+        _soundness_answers(TYPED_TTL, f"ans(x) :- {atom}")
+
+
 def test_the_types_added_from_python_are_beside_those_of_the_files():
     """``rdf:type(x, k)`` lost those of the files."""
     nl, _ = _load_soundness(TYPED_TTL, individuals=True)
