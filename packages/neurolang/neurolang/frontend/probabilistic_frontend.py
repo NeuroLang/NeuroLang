@@ -683,6 +683,12 @@ class NeurolangPDL(QueryBuilderDatalog):
             }
             if reached & constrained:
                 return None
+            # the classes without axioms, of the types the files state
+            self.program_ir.walk(Union(tuple(
+                self._stated_bridge(iri, name)
+                for iri, name in self._class_names.items()
+                if name in reached - self.program_ir.symbol_table.keys()
+            )))
             solution = self._solve_strata(rule)
             relation = solution.get(fresh)
             if relation is None:
@@ -691,6 +697,13 @@ class NeurolangPDL(QueryBuilderDatalog):
                 tuple(row)
                 for row in relation.value.unwrap()
             }
+
+    def _stated_bridge(self, iri, name):
+        x = Symbol.fresh()
+        return Implication(
+            Symbol(name)(x),
+            Symbol(f"{self._type_predicate}@files")(x, Constant[str](iri)),
+        )
 
     def _type_bridges(self, bodies):
         """
@@ -711,7 +724,6 @@ class NeurolangPDL(QueryBuilderDatalog):
             or "__constraints__" not in self.symbol_table
         ):
             return ()
-        x = Symbol.fresh()
         stated = Symbol(f"{self._type_predicate}@files")
         read = set().union(*(e._symbols for e in (*bodies, *(
             rules for rules in self.program_ir.intensional_database().values()
@@ -740,9 +752,7 @@ class NeurolangPDL(QueryBuilderDatalog):
         }
         stated_classes = {iri for _, iri in self._stated_types}
         bridges = [
-            Implication(
-                Symbol(classes[iri])(x), stated(x, Constant[str](iri)),
-            )
+            self._stated_bridge(iri, classes[iri])
             for iri in sorted(classes)
             if iri in stated_classes or classes[iri] not in defined
         ]
@@ -753,6 +763,8 @@ class NeurolangPDL(QueryBuilderDatalog):
             if stated in rule.antecedent._symbols:
                 continue
             instance, iri_term = rule.consequent.args
+            if isinstance(iri_term, Constant) and iri_term.value not in classes:
+                continue
             rows = self._closed_world_rows(
                 rule.antecedent, tuple(
                     a for a in (instance, iri_term) if isinstance(a, Symbol)
@@ -1451,20 +1463,10 @@ class NeurolangPDL(QueryBuilderDatalog):
         return bool(idbs.get("probabilistic", Union(tuple())).formulas)
 
     def _check_not_probabilistic(self, atom):
-        """Raise the error of a query on a probabilistic predicate, as
-        rewritten with the ontology when there are probabilistic facts."""
+        """Raise the error of a query on a probabilistic predicate."""
         functor = getattr(atom, "functor", None)
-        program = self.program_ir
-        rules = tuple(iter_implications(program.symbol_table.get(functor)))
-        with (
-            self._rewritten_with_ontology(rules)
-            if rules and (
-                program.pfact_pred_symbs or program.pchoice_pred_symbs
-            )
-            else contextlib.nullcontext()
-        ):
-            if is_probabilistic_predicate_symbol(functor, program):
-                raise self._probabilistic_query_error(atom)
+        if is_probabilistic_predicate_symbol(functor, self.program_ir):
+            raise self._probabilistic_query_error(atom)
 
     def _probabilistic_query_error(self, atom):
         """
@@ -2171,7 +2173,12 @@ class NeurolangPDL(QueryBuilderDatalog):
                     carries
                 )
                 for written in deterministic_program.formulas
-                for rule in _split_probability(written, constraints)
+                # a probabilistic query is the only rule of its predicate
+                for rule in (
+                    TranslateProbabilisticQueryMixin.probability_apart(written)
+                    if written.consequent.functor in constraints
+                    and is_within_language_prob_query(written) else (written,)
+                )
             ), ())),
             constraints, chased=True, holds=holds, carries=carries,
         )
@@ -2820,26 +2827,6 @@ def _has_probability(head) -> bool:
     return isinstance(head, tuple) and any(
         getattr(getattr(h, "expression", None), "functor", None) == PROB
         for h in head
-    )
-
-
-def _split_probability(rule, constraints):
-    """``H(x, PROB(x)) :- B`` as ``F(x, PROB(x)) :- B`` and ``H(x, p) :-
-    F(x, p)`` when the ``constraints`` derive ``H`` too: a probabilistic
-    query is the only rule of its predicate."""
-    head = rule.consequent
-    if not (
-        head.functor in constraints and is_within_language_prob_query(rule)
-    ):
-        return (rule,)
-    query = ir.Symbol.fresh()
-    values = tuple(
-        ir.Symbol.fresh() if isinstance(arg, ir.FunctionApplication) else arg
-        for arg in head.args
-    )
-    return (
-        Implication(query(*head.args), rule.antecedent),
-        Implication(head.functor(*values), query(*values)),
     )
 
 
