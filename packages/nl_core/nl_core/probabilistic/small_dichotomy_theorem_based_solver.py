@@ -35,7 +35,7 @@ from ..datalog.translate_to_named_ra import TranslateToNamedRA
 from nl_expr.exceptions import UnsupportedSolverError
 from .transforms import check_lifting_budget
 from nl_expr.expression_walker import ReplaceExpressionWalker
-from nl_expr.expressions import Symbol
+from nl_expr.expressions import Constant, Symbol
 from nl_expr.logic import (
     FALSE,
     TRUE,
@@ -195,17 +195,11 @@ def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
         unified_query = UnifyVariableEqualities().walk(flat_query)
         if unified_query.antecedent == FALSE:
             return empty_succ_answer(query)
-        if unified_query.antecedent == TRUE:
-            # only the head's constants remain to be added to the answer
-            certain = certain_succ_answer()
-            return generate_provenance_query_solver(
-                {}, run_relational_algebra_solver,
-                needed_projections=(
-                    compute_projections_needed_to_reintroduce_head_terms(
-                        certain, flat_query, unified_query
-                    )
-                ),
-            ).walk(certain)
+        if unified_query.antecedent != TRUE and all(
+            isinstance(atom.functor, Constant)
+            for atom in extract_logic_atoms(unified_query.antecedent)
+        ):
+            raise UnsupportedSolverError("Query of comparisons only")
         _verify_fact_and_choice_e_quantification(symbol_table, unified_query)
         _verify_deterministic_e_quantification(symbol_table, unified_query)
         original_symbols = set(symbol_table)
@@ -256,13 +250,17 @@ def solve_succ_query(query, cpl_program, run_relational_algebra_solver=True):
         _verify_fact_and_choice_e_quantification(symbol_table, projected_query)
         _verify_deterministic_e_quantification(symbol_table, projected_query)
 
-        ra_query = TranslateToNamedRA().walk(shattered_query.antecedent)
-        replace_shattered_symbols = ReplaceExpressionWalker(
-            {k: symbol_table[k] for k in shattered_symbols}
-        )
-        ra_query = replace_shattered_symbols.walk(ra_query)
-        # project on query's head variables
-        ra_query = _project_on_query_head(ra_query, shattered_query)
+        if unified_query.antecedent == TRUE:
+            # only the head's constants remain to be added to the answer
+            ra_query = certain_succ_answer()
+        else:
+            ra_query = TranslateToNamedRA().walk(shattered_query.antecedent)
+            replace_shattered_symbols = ReplaceExpressionWalker(
+                {k: symbol_table[k] for k in shattered_symbols}
+            )
+            ra_query = replace_shattered_symbols.walk(ra_query)
+            # project on query's head variables
+            ra_query = _project_on_query_head(ra_query, shattered_query)
         # re-introduce head variables potentially removed by unification
         needed_projections = compute_projections_needed_to_reintroduce_head_terms(
             ra_query, flat_query, unified_query

@@ -5780,3 +5780,37 @@ def test_a_query_certain_once_its_equalities_are_unified(
 
     assert_almost_equal(res, expected)
     assert len(res) == len(expected)
+
+
+@pytest.mark.parametrize("query, expected", [
+    ("ans(y, z, PROB) :- u(y), z == 7", {(2, 7, 1.0)}),
+    ("ans(y, z, PROB) :- u(y), z == y + 1", {(2, 3, 1.0)}),
+    ("ans(y, PROB) :- y == 2", {(2, 1.0)}),
+])
+def test_a_query_reduced_to_comparisons(query, expected):
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples(
+        [(0.5, "g1", 2), (0.5, "g1", 3)], name="qb"
+    )
+    nl.add_tuple_set([("g1", 2)], name="d")
+    rule = "u(y) :- d('g1', y), (qb('g1', y) | d('g1', y)), y == 2"
+
+    res = nl.execute_datalog_program(f"{rule}\n{query}")
+
+    assert_almost_equal(res, expected)
+    assert len(res) == len(expected)
+
+
+@pytest.mark.parametrize("query, expected", [
+    ("ans(p) :- PROB[~exists(y; u(y))] = p", set()),
+    ("ans(y, z, PROB) :- q(z) // u(y)", {(2, 5, 0.25), (2, 6, 0.75)}),
+])
+def test_a_query_with_a_certain_condition_or_its_negation(query, expected):
+    nl = NeurolangPDL()
+    nl.add_probabilistic_facts_from_tuples([(0.25, 5), (0.75, 6)], name="q")
+    nl.add_tuple_set([(2,)], name="d")
+
+    res = nl.execute_datalog_program(f"u(2) :- d(2)\n{query}")
+
+    assert_almost_equal(res, expected)
+    assert len(res) == len(expected)

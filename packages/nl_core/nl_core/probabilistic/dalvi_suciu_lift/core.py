@@ -455,9 +455,6 @@ def _normal_form_plan(
     )
     if shattered_query.antecedent == FALSE:
         return None, symbol_table, shattered_query
-    # True once its equalities are unified: only the head's constants remain.
-    if shattered_query.antecedent == TRUE:
-        return certain_succ_answer(), symbol_table, shattered_query
     # The checks that a projection skipped are applied to each query lifted.
     ra_query = lift_with_dependent_negations(
         shattered_query, symbol_table,
@@ -541,7 +538,7 @@ def dalvi_suciu_lift(rule, symbol_table):
     '''
     #  rule = RemoveUniversalPredicates().walk(rule)
     rule = RTO.walk(rule)
-    if rule == Conjunction(()):
+    if rule in (TRUE, Conjunction(())):
         # True, as a minimised ⊤ ∨ ψ: the empty tuple of probability 1.
         return certain_succ_answer()
 
