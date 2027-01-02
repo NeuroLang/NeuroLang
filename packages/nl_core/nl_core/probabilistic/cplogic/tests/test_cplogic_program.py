@@ -380,6 +380,21 @@ def test_within_language_succ_query_no_disjunction():
         cpl.walk(q2)
 
 
+@pytest.mark.parametrize("prob_first", [True, False])
+def test_within_language_succ_query_is_the_only_rule(prob_first):
+    rules = [
+        Implication(
+            P(x, ProbabilisticQuery(PROB, (x,))), Conjunction((Z(x), Q(x)))
+        ),
+        Implication(P(x, y), Conjunction((Z(x), Y(y)))),
+    ]
+    cpl = CPLogicProgram()
+    first, second = rules if prob_first else reversed(rules)
+    cpl.walk(first)
+    with pytest.raises(ForbiddenDisjunctionError):
+        cpl.walk(second)
+
+
 def test_within_language_succ_query_invalid():
     q = Implication(
         P(x, y, ProbabilisticQuery(PROB, (x,))), Conjunction((Z(x), Q(y)))

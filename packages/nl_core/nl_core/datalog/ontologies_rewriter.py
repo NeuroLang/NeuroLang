@@ -1,4 +1,5 @@
 import warnings
+from functools import cached_property
 from itertools import permutations, product
 
 from nl_expr.config import config
@@ -34,9 +35,11 @@ from .expression_processing import (
     conjunct_if_needed,
     extract_logic_atoms,
     extract_logic_predicates,
+    recursive_components,
 )
 from ..probabilistic.containment import is_contained_rule
 from .constraints_representation import open_world_negations
+from .magic_sets import symbols_depending_on
 from .ontologies_parser import RightImplication
 
 
@@ -192,6 +195,10 @@ def _arguments(formula):
 
 
 def _existential_variables(sigma):
+    return sigma.computed_once(_free_variables_of_the_head)
+
+
+def _free_variables_of_the_head(sigma):
     return ExtractFreeVariablesRightImplicationWalker().walk(sigma)
 
 
@@ -246,13 +253,14 @@ def _numbered(q):
 def _chased_only(sigma):
     """Whether a rewriting with ``sigma`` never ends: its body has two
     atoms of its head's predicate, as ``p(x, y) ∧ p(y, z) → p(x, z)``, or
-    one with a variable out of the head, as ``S(x, y) ∧ U(y) → U(x)``,
-    which each rewriting step renews."""
+    another atom and one with a variable out of the head, as
+    ``S(x, y) ∧ U(y) → U(x)``, which each rewriting step renews. With a
+    body of one atom, as ``p(x, y) → ∃z p(y, z)``, no query grows."""
     same = [
         atom for atom in extract_logic_atoms(sigma.antecedent)
         if atom.functor == sigma.consequent.functor
     ]
-    return len(same) > 1 or any(
+    return len(same) > 1 or isinstance(sigma.antecedent, Conjunction) and any(
         set(atom.args) - set(sigma.consequent.args) for atom in same
     )
 
@@ -439,6 +447,11 @@ class OntologyRewriter:
         self.chased = chased
         self.holds = holds
         self.carries = carries or {}
+        sigmas = set().union(*union_of_constraints.values())
+        #: the predicates that can hold of an unnamed value
+        self._unnamed = symbols_depending_on(sigmas, {
+            s.consequent.functor for s in sigmas if _existential_variables(s)
+        })
         self._null_positions_cache = {}
         self._backward_cache = {}
         self._moves_cache = {}
@@ -497,9 +510,16 @@ class OntologyRewriter:
                 repeated = _repeated_functors(q0)
                 for sigma in selected_sigmas:
                     head = sigma.consequent.functor
-                    list_q0 = self.rewriting_step(q0, sigma, rename_count)
-                    for new_q0 in list_q0:
-                        left = id(sigma), _numbered(new_q0)
+                    # how many other atoms of q0 it may replace too
+                    others = len(
+                        self._get_term(q0.antecedent, sigma.consequent)
+                    ) - 1
+                    list_q0 = [
+                        (others, q) for q in
+                        self.rewriting_step(q0, sigma, rename_count)
+                    ]
+                    for others, new_q0 in list_q0:
+                        left = id(sigma), others, _numbered(new_q0)
                         if left in left_out:
                             continue
                         if (
@@ -512,16 +532,11 @@ class OntologyRewriter:
                             self._register(found, new_q0)
                             continue
                         left_out.add(left)
-                        if (
-                            head not in sigma.antecedent._symbols
-                            or extract_logic_free_variables(sigma.antecedent)
-                            <= set(sigma.consequent.args)
-                        ):
-                            # it may replace other atoms of q0 too; another
-                            # constraint may do so without end
-                            list_q0 += self.rewriting_step(
-                                new_q0, sigma, rename_count
-                            )
+                        if others:
+                            list_q0 += [
+                                (others - 1, q) for q in
+                                self.rewriting_step(new_q0, sigma, rename_count)
+                            ]
                     if head not in repeated:
                         # a factorization needs two atoms of sigma's head
                         continue
@@ -906,7 +921,9 @@ class OntologyRewriter:
     def _get_applicable(self, sigma, q):
         S = self._get_term(q.antecedent, sigma.consequent)
         if self.chased and not self._sigma(sigma)[0]:
-            if _chased_only(sigma):
+            if self._is_chased_only(sigma) or not (
+                self._unnamed & sigma.antecedent._symbols
+            ):
                 return []
             S = [
                 s for s in S if any(
@@ -915,13 +932,33 @@ class OntologyRewriter:
                     for arg in s.args
                 )
             ]
-        if not _chased_only(sigma):
+        if not self._is_chased_only(sigma):
             return [s for s in S if self._is_applicable(sigma, q, [s])]
         # its rewritings do not end: only if it applies to all the atoms
         if self._is_applicable(sigma, q, S):
             return S
 
         return []
+
+    @cached_property
+    def _cycles(self):
+        """The sets of predicates that depend on each other."""
+        return tuple(recursive_components(
+            set().union(*self.union_of_constraints.values())
+        ))
+
+    def _is_chased_only(self, sigma):
+        """`_chased_only`, also through other constraints for that of a body
+        ``φ(x, y) → b(x)`` of several atoms, which a rule of ``b`` gives to
+        the chase too."""
+        b, atoms = sigma.consequent.functor, extract_logic_atoms(
+            sigma.antecedent
+        )
+        return _chased_only(sigma) or b.is_fresh and len(atoms) > 1 and any(
+            b in cycle and atom.functor in cycle
+            and set(atom.args) - set(sigma.consequent.args)
+            for cycle in self._cycles for atom in atoms
+        )
 
     def _get_term(self, q, sigma_con):
         q_args = []

@@ -271,8 +271,14 @@ one, except with a constraint whose rewritings never end.  A *factorisation*
 step first unifies atoms that share that variable.  A step whose query is
 contained in one found before, and so is left out, goes on with the same
 constraint, without which answers can be lost [Konig2013]_: ``a(x) → m(x)``
-rewrites one atom of ``m(x), m(u)``, then the other.  On (I), the rewriting
-of the query is the union of eight rules, among which
+rewrites one atom of ``m(x), m(u)``, then the other.  Each query ``p`` found
+takes as many steps in a row as it has atoms of the predicate of the
+constraint's head, which is enough.  Let ``q`` be left out, as ``p`` contains
+it: a step on an atom of ``q`` that is the image of atoms of ``p`` gives a query
+contained in that of a step on each of these, and a step on another atom of
+``q`` gives one still contained in ``p``.  Hence these steps end also if the
+body of the constraint has an atom of that predicate.  On (I), the rewriting of
+the query is the union of eight rules, among which
 
 .. code-block:: neurolang
 
@@ -364,7 +370,10 @@ creates.  However, they rewrite only an atom with a variable out of the
 rule's head, the only kind of atom that can stand for an unnamed value.  An
 atom whose variables are all in the head, as ``Dean(x)`` above, stands for
 named values only, on which the chase has already applied every full
-constraint.  The rewritings left are evaluated, with the chased rules, by
+constraint.  In the same way, a full constraint rewrites nothing if none of
+the predicates of its body can hold of an unnamed value: none is in the head
+of a constraint with an existential variable, or depends on one that is.
+The rewritings left are evaluated, with the chased rules, by
 NeuroLang's Datalog engine.  Hence each full constraint reaches the named
 values through the chase, and the unnamed ones only through the atoms that
 can stand for them.
@@ -379,12 +388,30 @@ never creates.  NeuroLang rewrites such a constraint as the rule
 out of the head, and adds its rewritings, among which ``Manager(x) :-
 Dean(x)``, to the chased rules.  Hence ``Manager('Juan')`` is a named fact
 of the chase, and every full constraint applies to it.  Secondly,
-a constraint whose body has an atom of its head's predicate with a
-variable out of the head is applied by the chase only, as transitivity,
+a constraint whose body has several atoms, one of its head's predicate with
+a variable out of the head, is applied by the chase only, as transitivity,
 ``p(x, y) ∧ p(y, z) → p(x, z)``, or ``A(x) ∧ p(x, y) → A(y)`` of (II).  A
 rewriting step with it renews such an atom: with transitivity it replaces
 ``p(x, y)`` by ``p(x, w) ∧ p(w, y)``, whose two atoms it rewrites again,
-without end.
+without end.  With a body of one atom, as ``p(x, y) → ∃z p(y, z)``, a step
+replaces an atom by one, so that the queries, up to the names of their
+variables, are finitely many: these constraints are linear, for which
+XRewrite ends [Gottlob2014]_.
+
+A constraint written with ``-:`` whose body has several atoms and a variable
+out of the head, ``φ(x, y) → c(x)``, is split as ``b(x) → c(x)``, with ``b``
+a new predicate, which both derives: the rule ``b(x) :- φ(x, y)`` for the
+named ``x``, whose ``y`` may be unnamed, and the constraint ``φ(x, y) →
+b(x)`` for the unnamed ones.  The two say the same as the constraint, so the
+certain answers are those of the program as it is written.
+
+Where an atom of ``φ`` with a variable out of the head depends on ``b`` in
+turn, as ``c(y)`` in ``p(x, y) ∧ c(y) → c(x)``, the steps with ``φ(x, y) →
+b(x)`` renew that atom without end, as above; there the constraint is left to
+the chase, which has the rule, and an answer that needs an unnamed ``y`` can be
+missed.  Only the variables of the atoms of ``φ`` can be unnamed: with a
+negation, a comparison or an existential in ``φ`` the constraint is applied to
+the named values alone.
 
 Why split
 ---------
@@ -493,7 +520,8 @@ instances of ``A``.  In general, a transitive property makes a certain
 answer a question of reachability, which no union of conjunctive queries
 expresses, as (II) shows; OWL 2 QL, the profile designed for such
 rewritings, has no transitive properties.  A full constraint whose body
-has an atom of its head's predicate with a variable out of the head, as
+has several atoms, one of its head's predicate with a variable out of the
+head, as
 ``A ⊑ ∀p.A``, ``hasParent ∘ hasAncestor ⊑ hasAncestor`` or ``∃S.U ⊑ U``,
 is only chased, on named values.  With ``A ⊑ ∀p.A`` and ``A ⊑ ∃p.B``,
 ``ans(x) :- p(x, y), B(y), A(y)`` misses the instances of A.

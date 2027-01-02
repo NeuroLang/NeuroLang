@@ -126,6 +126,9 @@ Unreleased
 
 **Bug fixes:**
 
+- A query on an ontology with labels loaded without ``individuals=True`` no
+  longer computes the instances of each labelled class, only those of the
+  classes it reads: 0.05 s and not 2 s with 100 classes.
 - ``neurolang-repl-serve --dashboard`` waits until Datasette takes connections:
   a request just after the start could fail with *Connection refused*.
 - The lifted solvers answer a probability conditioned on exactly one of
@@ -174,15 +177,25 @@ Unreleased
 - A query with the negation of an atom that two constraints derive from each
   other ends: ``ans(y) :- b(x), r(x, y), ~a(x)`` with ``(b(x)) -: a(x)`` and
   ``(a(x), c(x)) -: b(x)`` did not, nor with ``~(a(x), c(x))``.
+- A constraint on the values of its own predicate, ``(k(x, y)) -: k(y, v)``,
+  applies to an atom beside another of the predicate: ``ans(u) :- k(u, y),
+  k(y, w)`` lacked the rows of ``d`` with ``(d(x)) -: k(x, v)``.
 - A constraint rewrites an atom of a query also when another atom of the same
   predicate cannot be: with ``(d(x)) -: r(x, z)``, the query
   ``ans(x) :- r(x, y), r(v, 8)`` lacked the rows of ``d``.
+- A constraint that reads its own predicate, ``(k(x, y), e(v)) -: k(y, x)``,
+  applies to two atoms of a query at once: ``ans(x) :- k(u, x), k(w, x), d(x)``
+  lacked rows with ``(d(y)) -: k(y, v)``.
 - Two atoms of a query that share an unnamed value are rewritten as one also
   beside another atom of their predicate, as in
   ``ans(x, u) :- r(x, y), r(u, y), r(v, 8)``, which lacked the rows of ``d``.
 - A query with an atom that it does not need, as the ``m(x)`` of
   ``ans(y) :- c(y), m(x), m(u)``, or that a constraint makes so, has all its
   rows: with ``(d(x)) -: k(x, v)`` and ``(k(x, y)) -: m(y)`` it lacked them.
+- A constraint whose body has several atoms holds of an unnamed value too:
+  with ``(c(x)) -: k(v, x)`` and ``(k(y, x), c(x)) -: m(y)``, the query
+  ``ans(u) :- m(y), d(u)`` had no row. One of them may have no rows, which
+  was a *Symbol not found* error.
 - A constraint with a repeated unnamed value, ``(d(x)) -: t(x, z, z)``,
   gives the rows of ``t(x, y, y)``; it gave none.
 - A rule with a tuple in its head, ``q((1, x)) :- r(z, y), d(x)``, reads
@@ -292,6 +305,9 @@ Unreleased
   a ``w`` that nothing defines, it is an unknown symbol, as in any rule.
 - A class that a query, a rule or a constraint written in Python names by its
   label has the instances of its subclasses, as in the text of a program.
+- A rule beside one with ``PROB`` in its head, ``h(x, PROB) :- p(x)`` and then
+  ``h(x, y) :- t(x, y)``, is refused as in the other order; ``solve_all()`` lacked
+  its rows. ``h(x, w) :- PROB[p(x)] = w`` can be beside others.
 - ``why`` explains a row of a predicate with an aggregate and other rules
   by a rule that gives this row, not by the aggregate when it does not.
 - ``exists`` in the body of a rule with a computed probability,
