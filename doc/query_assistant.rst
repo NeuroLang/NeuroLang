@@ -43,7 +43,9 @@ it is printed right after the query, in the terminal and in the page, and
 Enter on the query as it is shows it again, without running the query a
 second time. Any edit, or any other input first, runs the query as usual, and
 so does a result larger than 5 million cells, or ``.scope off``, which
-keeps a query's rules in the session. The ICL strategy does not run its query:
+keeps a query's rules in the session. The rows of the kept result are ranked
+by their last column of decimals, highest first; a query run as usual is
+unranked. The ICL strategy does not run its query:
 Enter runs it.
 
 From the command line, ``--ask`` prints the query, and ``--run`` also
@@ -577,7 +579,8 @@ given as argument or with ``--file`` runs first, in the session.
 ``repl``
     runs what is typed at the prompt, statements and dot-commands, and
     returns the output and the first rows of each result (50 by default,
-    500 at most), tab-separated. A query runs within the same limits of
+    500 at most), those ranked highest by the last column of decimals,
+    tab-separated. A query runs within the same limits of
     time and memory as the tools', in a process of its own, then is shown
     from the rows it gave. The relations and the rules it defines alone
     stay in the session (those given with a query are local to it, see

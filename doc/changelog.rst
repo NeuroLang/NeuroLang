@@ -558,6 +558,10 @@ Unreleased
 
 **New features:**
 
+- The query assistant's preview of a result, and the answer shown from it,
+  are ranked by their last column of decimals (a probability, a lift),
+  largest first, as on the MCP answers page; results of queries sent through
+  the MCP ``repl`` tool are ranked too, unless ``.scope off``.
 - A bracket is compared directly: ``PROB[a(x)] > 0.3`` is
   ``PROB[a(x)] = p, p > 0.3``, with any comparison, on either side and
   between two brackets, for ``PROB``, ``MARG``, ``EXPECT``, ``EXPECT_NORM``

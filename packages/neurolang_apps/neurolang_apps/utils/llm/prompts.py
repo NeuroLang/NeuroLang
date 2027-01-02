@@ -266,7 +266,7 @@ TOOLS = [
     {
         "name": "run_query",
         "description": "Run the query and show its number of rows and its "
-        "first rows.",
+        "first rows, ranked by their last column of decimals, highest first.",
         "parameters": {
             "type": "object",
             "properties": {"query": {"type": "string"}},

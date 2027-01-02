@@ -60,7 +60,7 @@ from neurolang_apps.utils.llm.comments import commented_query, split_rules
 from neurolang_apps.utils.llm.config import DEFAULTS, assistant, config_path
 from neurolang_apps.utils.llm.examples import load_examples, select_examples
 from neurolang_apps.utils.llm import validation
-from neurolang_apps.utils.llm.validation import run_preview
+from neurolang_apps.utils.llm.validation import ranking_column, run_preview
 from neurolang_apps.utils.tui import nifti, query_graph
 from neurolang_apps.utils.tui.app import AgentRun
 from neurolang_apps.utils.tui.assistant import (
@@ -658,7 +658,9 @@ class McpSession:
         what it gives."""
         app = repl.app
         before = repl.max_rows, app.agent_run
-        frames, orders = _by_value(tools.answer_frames)
+        frames = tools.answer_frames  # ranked by their preview
+        columns = [ranking_column(frame) for _, frame in frames or ()]
+        orders = ["" if column is None else str(column) for column in columns]
         if frames is not None:  # shown, not run again
             app.agent_run = AgentRun(commented, frames)
         repl.max_rows = self.limits["answer_rows"]
@@ -964,28 +966,6 @@ def index_page(answers) -> str:
         f"<p>{count}, the latest first.</p></header>"
         + "".join(cards) + "</main></body></html>"
     )
-
-
-def _by_value(frames):
-    """Return the result *frames*, ``(title, frame)``, each by its value,
-    highest first (its last column of numbers with decimals, a
-    probability, a lift...), and the column each is ordered by ("" for
-    none); None, () when there are no frames."""
-    if frames is None:
-        return None, ()
-    ordered, orders = [], []
-    for title, frame in frames:
-        values = [
-            column for column in frame.columns
-            if getattr(frame[column].dtype, "kind", "") == "f"
-        ]
-        if values:
-            frame = frame.sort_values(
-                values[-1], ascending=False, kind="stable"
-            ).reset_index(drop=True)
-        ordered.append((title, frame))
-        orders.append(str(values[-1]) if values else "")
-    return ordered, orders
 
 
 def _markdown_table(table: dict, order: str = "") -> str:
