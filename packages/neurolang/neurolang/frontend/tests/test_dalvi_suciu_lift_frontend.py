@@ -1,10 +1,14 @@
 """Lifted queries run through the frontend: the solver's tests are in
 ``neurolang/probabilistic/tests/test_dalvi_suciu_lift.py``."""
 
+import itertools
+import math
+
 import pytest
 
 from nl_core.probabilistic import dalvi_suciu_lift
 from nl_core.relational_algebra_provenance import DisjointProjection
+from nl_expr.exceptions import UnsupportedSolverError
 
 
 @pytest.mark.parametrize("rules, expected", [
@@ -1606,3 +1610,459 @@ def test_negated_conjunctions_beside_an_atom_are_declined_at_once():
         _negated_conjunctions(8, LIFTED_ONLY, "te('d5', 'z'), ")
     found, expected = _negated_conjunctions(8, {}, "te('d5', 'z'), ")
     assert found == pytest.approx(expected)
+
+
+EXCLUSIVE_OR_FACTS = {
+    "te": [(.5, "d1", "a"), (.4, "d2", "a"), (.6, "d2", "b"), (.7, "d3", "b")],
+    "rel": [(.9, "d1"), (.8, "d2"), (.7, "d3")],
+}
+GROUP_FACTS = {"a": [(.5, 1)], "b": [(.3, 1)], "c": [(.7, 1)]}
+
+
+def _about(world, topic):
+    return any((d, topic) in world["te"] for d, in world["rel"])
+
+
+@pytest.mark.parametrize("rules, facts, holds", [
+    pytest.param(
+        "a() :- te(d, 'a'), rel(d)\n"
+        "b() :- te(d, 'b'), rel(d)\n"
+        "v() :- a(), ~b()\n"
+        "v() :- b(), ~a()",
+        EXCLUSIVE_OR_FACTS,
+        lambda w: _about(w, "a") != _about(w, "b"),
+        id="exclusive or"
+    ),
+    pytest.param(
+        "v() :- a(1), b(1)\nv() :- a(1), c(1)\nv() :- b(1), ~a(1)",
+        GROUP_FACTS,
+        lambda w: bool(w["a"] and (w["b"] or w["c"])) or
+        bool(w["b"] and not w["a"]),
+        id="group of two disjuncts"
+    ),
+    pytest.param(
+        "n() :- b(1)\nn() :- c(1)\n"
+        "v() :- a(1), ~n()\nv() :- b(1), ~a(1)",
+        GROUP_FACTS,
+        lambda w: bool(w["a"] and not (w["b"] or w["c"])) or
+        bool(w["b"] and not w["a"]),
+        id="negated predicate of two rules"
+    ),
+])
+def test_a_union_of_exclusive_disjuncts(rules, facts, holds):
+    """Its probability is the sum of those of its groups of disjuncts, a
+    disjunct of one negating what a disjunct of another implies."""
+    [found] = _solve(
+        f"{rules}\nans(p) :- PROB[v()] = p", facts, {}, LIFTED_ONLY
+    )
+    assert found == pytest.approx(_by_enumeration(facts, holds))
+
+
+def test_rules_of_a_predicate_that_exclude_each_other():
+    """The disjuncts are exclusive for each value of the head variable."""
+    from .. import NeurolangPDL
+
+    nl = NeurolangPDL(**LIFTED_ONLY)
+    for name, rows in (
+        ("a", [(.5, 1), (.4, 2)]), ("b", [(.3, 1), (.9, 2)])
+    ):
+        nl.add_probabilistic_facts_from_tuples(rows, name=name)
+    found = nl.execute_datalog_program(
+        "one(x) :- a(x), ~b(x)\n"
+        "one(x) :- b(x), ~a(x)\n"
+        "ans(x, p) :- PROB[one(x)] = p"
+    )
+    assert dict(tuple(row) for row in found) == pytest.approx(
+        {1: .5 + .3 - 2 * .15, 2: .4 + .9 - 2 * .36}
+    )
+
+
+def test_disjuncts_negating_a_quantified_variable_are_not_exclusive():
+    """`∃x (a(x) ∧ ¬b(x))` and `∃x (b(x) ∧ ¬a(x))` can both hold, at two
+    values of `x`: a negation with a variable which is not an answer one
+    does not split the union, which is declined."""
+    from .. import NeurolangPDL
+
+    nl = NeurolangPDL(**LIFTED_ONLY)
+    for name, rows in (
+        ("a", [(.5, 1), (.4, 2), (.7, 3)]),
+        ("b", [(.3, 1), (.9, 2), (.6, 3)]),
+    ):
+        nl.add_probabilistic_facts_from_tuples(rows, name=name)
+    with pytest.raises(UnsupportedSolverError):
+        nl.execute_datalog_program(
+            "one(x) :- a(x), ~b(x)\n"
+            "one(x) :- b(x), ~a(x)\n"
+            "ans(p) :- PROB[one(x)] = p"
+        )
+
+
+@pytest.mark.timeout(20)
+def test_an_exclusivity_over_the_bound_leaves_the_others_to_be_tried():
+    """The rules of `v` are exclusive through `~b(1)`: that `~n()`, too
+    large to be compared, does not show it too is no reason to decline."""
+    k = 12
+    names = ["z", "w", "b"] + [f"{p}{i}" for p in "ad" for i in range(k)]
+    rules = [f"c{i}() :- {p}{i}(1)" for i in range(k) for p in "ad"]
+    rules += [
+        "n() :- " + ", ".join(f"c{i}()" for i in range(k)),
+        "v() :- z(1), ~b(1), ~n()",
+        "v() :- b(1), w(1)",
+        "ans(p) :- PROB[v()] = p",
+    ]
+    [found] = _solve(
+        "\n".join(rules), {name: [(.5, 1)] for name in names}, {},
+        LIFTED_ONLY
+    )
+    assert found == pytest.approx(.25 * (1 - .75 ** k) + .25)
+
+
+@pytest.mark.timeout(20)
+def test_nested_exclusive_or_is_declined_at_once():
+    """The negated formulas and their premises have negations, whose
+    containment is not tested: its expansion is exponential."""
+    from .. import NeurolangPDL
+
+    depth = 6
+    nl = NeurolangPDL(**LIFTED_ONLY)
+    for i in range(depth + 1):
+        nl.add_probabilistic_facts_from_tuples(
+            [(.5, 1), (.4, 2)], name=f"a{i}"
+        )
+    rules = ["l0(x) :- a0(x)"]
+    for i in range(1, depth + 1):
+        rules += [
+            f"l{i}(x) :- l{i - 1}(x), ~a{i}(x)",
+            f"l{i}(x) :- a{i}(x), ~l{i - 1}(x)",
+        ]
+    rules += [f"e(x) :- l{depth}(x)", "ans(x, p) :- PROB[e(x)] = p"]
+    with pytest.raises(UnsupportedSolverError):
+        nl.execute_datalog_program("\n".join(rules))
+
+
+# The rows of ``gwas`` of each gene; ``g3`` has no causal fact.
+GWAS = [
+    ("g1", 1, "A-B"), ("g1", 2, "A"), ("g2", 1, "A"), ("g3", 1, "A"),
+    ("g4", 1, "C"),
+]
+CAUSAL = {"g1": .4, "g2": .7, "g4": .2}
+
+
+def _named_a(genes):
+    """The causal genes among `genes` with a row of ``gwas`` naming A."""
+    return len({g for g, _, names in GWAS if "A" in names} & genes)
+
+
+@pytest.mark.parametrize("event, holds", [
+    (
+        "COUNT(g; gwas(g, _, n), contains(n, 'A'), causal(g)) >= 2",
+        lambda genes: _named_a(genes) >= 2,
+    ),
+    (
+        "COUNT(g; gwas(g, _, n), contains(n, 'A'), causal(g)) == 1",
+        lambda genes: _named_a(genes) == 1,
+    ),
+    (
+        "causal('g4'), "
+        "~exists(g, i, n; gwas(g, i, n), contains(n, 'A'), causal(g))",
+        lambda genes: "g4" in genes and not _named_a(genes),
+    ),
+])
+def test_a_text_filter_in_a_counted_or_negated_event(event, holds):
+    """A function on the columns of a deterministic relation, in each copy
+    of the event that a count makes, or under a negation, is lifted."""
+    from .. import NeurolangPDL
+
+    def contains(text: str, part: str) -> bool:
+        return part in text
+
+    nl = NeurolangPDL(**LIFTED_ONLY)
+    nl.add_symbol(contains, name="contains")
+    nl.add_tuple_set(GWAS, name="gwas")
+    nl.add_probabilistic_facts_from_tuples(
+        [(p, g) for g, p in CAUSAL.items()], name="causal"
+    )
+    expected = 0.
+    for present in itertools.product((False, True), repeat=len(CAUSAL)):
+        genes = {g for g, here in zip(CAUSAL, present) if here}
+        if holds(genes):
+            expected += math.prod(
+                p if g in genes else 1 - p for g, p in CAUSAL.items()
+            )
+    [(found,)] = [tuple(row) for row in nl.execute_datalog_program(
+        f"ans(p) :- PROB[{event}] = p"
+    )]
+    assert found == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("comparison, holds", [
+    (">= 2", lambda count: count >= 2),
+    ("== 1", lambda count: count == 1),
+])
+def test_a_count_over_a_relation_with_many_other_columns(comparison, holds):
+    """A column of each copy that only one atom has needs no matching of
+    its variable with that of another copy."""
+    from .. import NeurolangPDL
+
+    causal = {"g1": .4, "g2": .7, "g3": .2}
+    nl = NeurolangPDL(**LIFTED_ONLY)
+    nl.add_tuple_set(
+        [(g, i, i, i, i, i, i) for i, g in enumerate(causal)], name="wide"
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(p, g) for g, p in causal.items()], name="causal"
+    )
+    expected = 0.
+    for present in itertools.product((False, True), repeat=len(causal)):
+        if holds(sum(present)):
+            expected += math.prod(
+                p if here else 1 - p
+                for p, here in zip(causal.values(), present)
+            )
+    [(found,)] = [tuple(row) for row in nl.execute_datalog_program(
+        "ans(p) :- PROB[COUNT(g; wide(g, _, _, _, _, _, _), causal(g)) "
+        f"{comparison}] = p"
+    )]
+    assert found == pytest.approx(expected)
+
+
+def test_a_count_with_many_variables_that_occur_twice_is_declined():
+    """Variables that two atoms name are matched by their permutations,
+    which ``max_copy_variables`` bounds."""
+    from .. import NeurolangPDL
+
+    nl = NeurolangPDL(**LIFTED_ONLY)
+    nl.add_tuple_set(
+        [(g, 0, 0, 0, 0, 0) for g in ("g1", "g2")], name="wide"
+    )
+    nl.add_tuple_set([(0,)], name="d")
+    nl.add_probabilistic_facts_from_tuples(
+        [(.4, "g1"), (.7, "g2")], name="causal"
+    )
+    with pytest.raises(UnsupportedSolverError):
+        nl.execute_datalog_program(
+            "ans(p) :- PROB[COUNT(g; causal(g), wide(g, y, z, u, v, r), "
+            "d(y), d(z), d(u), d(v), d(r)) >= 2] = p"
+        )
+
+
+def test_a_count_with_a_repeated_variable_among_many_columns():
+    """A variable in two columns of an atom is matched between the copies,
+    beside columns that only one of them has."""
+    from .. import NeurolangPDL
+
+    causal = {"g1": .4, "g2": .7, "g3": .2, "g4": .9}
+    nl = NeurolangPDL(**LIFTED_ONLY)
+    # ``g4`` has no row with equal second and last columns.
+    nl.add_tuple_set(
+        [
+            (g, i, i, i, i, i + (g == "g4"))
+            for i, g in enumerate(causal)
+        ],
+        name="wide",
+    )
+    nl.add_probabilistic_facts_from_tuples(
+        [(p, g) for g, p in causal.items()], name="causal"
+    )
+    probabilities = [causal[g] for g in ("g1", "g2", "g3")]
+    expected = sum(
+        math.prod(
+            p if here else 1 - p
+            for p, here in zip(probabilities, present)
+        )
+        for present in itertools.product(
+            (False, True), repeat=len(probabilities)
+        )
+        if sum(present) >= 2
+    )
+    [(found,)] = [tuple(row) for row in nl.execute_datalog_program(
+        "ans(p) :- PROB[COUNT(g; wide(g, y, _, _, _, y), causal(g)) >= 2] = p"
+    )]
+    assert found == pytest.approx(expected)
+
+
+# The probabilities of ``causal(s, disease)`` for each study and disease.
+BY_DISEASE = {
+    ("s1", "a"): .1, ("s1", "b"): .2, ("s2", "a"): .3, ("s2", "b"): .4,
+    ("s3", "a"): .5, ("s3", "b"): .6,
+}
+
+
+@pytest.mark.parametrize("event, holds", [
+    (
+        "COUNT(s; causal(s, 'a'), exists(t; causal(t, 'b'))) > 1",
+        lambda a, b: len(a) > 1 and bool(b),
+    ),
+    (
+        "COUNT(s; causal(s, 'a'), causal(t, 'b')) >= 2",
+        lambda a, b: len(a) >= 2 and bool(b),
+    ),
+    (
+        "COUNT(s; causal(s, 'a'), causal(t, 'b')) == 2",
+        lambda a, b: len(a) == 2 and bool(b),
+    ),
+    (
+        "COUNT(s; causal(s, 'a'), causal('s1', 'b')) >= 2",
+        lambda a, b: len(a) >= 2 and "s1" in b,
+    ),
+    (
+        "COUNT(s; causal(s, 'a'), causal(t, 'b'), causal('s1', 'b')) >= 3",
+        lambda a, b: len(a) >= 3 and "s1" in b,
+    ),
+])
+def test_a_count_of_an_event_with_a_condition_of_its_own(event, holds):
+    """A condition on none of the counted values, which each copy of the
+    event that a count makes repeats, is lifted once."""
+    from .. import NeurolangPDL
+
+    nl = NeurolangPDL(**LIFTED_ONLY)
+    nl.add_probabilistic_facts_from_tuples(
+        [(p, s, d) for (s, d), p in BY_DISEASE.items()], name="causal"
+    )
+    expected = 0.
+    for present in itertools.product((False, True), repeat=len(BY_DISEASE)):
+        world = [fact for fact, here in zip(BY_DISEASE, present) if here]
+        a, b = ({s for s, d in world if d == disease} for disease in "ab")
+        if holds(a, b):
+            expected += math.prod(
+                p if here else 1 - p
+                for p, here in zip(BY_DISEASE.values(), present)
+            )
+    [(found,)] = [tuple(row) for row in nl.execute_datalog_program(
+        f"ans(p) :- PROB[{event}] = p"
+    )]
+    assert found == pytest.approx(expected)
+
+
+def test_a_count_with_a_condition_on_the_counted_relation_is_declined():
+    """A condition that shares a relation with the counted event is not
+    independent of it."""
+    from .. import NeurolangPDL
+
+    causal = {"g1": .4, "g2": .7, "g3": .2}
+    program = "ans(p) :- PROB[COUNT(g; causal(g), causal(t)) >= 2] = p"
+    expected = sum(
+        math.prod(
+            p if here else 1 - p
+            for p, here in zip(causal.values(), present)
+        )
+        for present in itertools.product((False, True), repeat=len(causal))
+        if sum(present) >= 2
+    )
+    for solvers in ({}, LIFTED_ONLY):
+        nl = NeurolangPDL(**solvers)
+        nl.add_probabilistic_facts_from_tuples(
+            [(p, g) for g, p in causal.items()], name="causal"
+        )
+        if solvers:
+            with pytest.raises(UnsupportedSolverError):
+                nl.execute_datalog_program(program)
+        else:
+            [(found,)] = [
+                tuple(row) for row in nl.execute_datalog_program(program)
+            ]
+            assert found == pytest.approx(expected)
+
+
+# The probability of the fact ``test(gene, variant)`` of each pair.
+TESTS = {
+    (g, v): p for (g, v), p in zip(
+        itertools.product(
+            ("g1", "g2", "g3", "g4", "g5", "g6", "g7", "g8"), "ab"
+        ),
+        (
+            .1, .2, .3, .4, .5, .6, .7, .8, .9, .15, .25, .35, .45, .55,
+            .65, .75
+        ),
+    )
+}
+
+
+@pytest.mark.parametrize("rules, k", [
+    ("q(g) :- gene(g), (test(g, 'a') | test(g, 'b'))", 5),
+    ("q(g) :- gene(g), test(g, 'a')\nq(g) :- gene(g), test(g, 'b')", 5),
+    # 7 copies: the query as a whole is above the bound of the lifting.
+    ("q(g) :- gene(g), (test(g, 'a') | test(g, 'b'))", 7),
+])
+def test_a_count_of_an_event_with_a_disjunction(rules, k):
+    """The copies of the event that a count makes are lifted as one, as
+    the disjunctive normal form of all of them has 2 ** k conjunctions."""
+    from .. import NeurolangPDL
+
+    genes = sorted({g for g, _ in TESTS})
+    nl = NeurolangPDL(**LIFTED_ONLY)
+    nl.add_tuple_set([(g,) for g in genes], name="gene")
+    nl.add_probabilistic_facts_from_tuples(
+        [(p, g, v) for (g, v), p in TESTS.items()], name="test"
+    )
+    expected = 0.
+    for present in itertools.product((False, True), repeat=len(TESTS)):
+        world = {fact for fact, here in zip(TESTS, present) if here}
+        if len({g for g, _ in world}) >= k:
+            expected += math.prod(
+                p if fact in world else 1 - p for fact, p in TESTS.items()
+            )
+    [(found,)] = [tuple(row) for row in nl.execute_datalog_program(
+        f"{rules}\nans(p) :- PROB[COUNT(g; q(g)) >= {k}] = p"
+    )]
+    assert found == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("k", [2, 5])
+def test_counts_of_an_event_with_a_disjunction_by_group(k):
+    from .. import NeurolangPDL
+
+    nl = NeurolangPDL(**LIFTED_ONLY)
+    groups = {("t", f"g{i}") for i in range(1, 7)} | {
+        ("w", f"g{i}") for i in range(2, 7)
+    }
+    nl.add_tuple_set(sorted(groups), name="member")
+    nl.add_probabilistic_facts_from_tuples(
+        [(p, g, v) for (g, v), p in TESTS.items()], name="test"
+    )
+    expected = {}
+    for group in ("t", "w"):
+        # The events of the genes of the group are independent.
+        counts = [1.] + [0.] * 6
+        for gene in sorted(g for t, g in groups if t == group):
+            p = 1 - (1 - TESTS[gene, "a"]) * (1 - TESTS[gene, "b"])
+            counts = [
+                (1 - p) * c + (p * counts[i - 1] if i else 0)
+                for i, c in enumerate(counts)
+            ]
+        expected[group] = sum(counts[k:])
+    found = dict(
+        tuple(row) for row in nl.execute_datalog_program(
+            "q(lab, g) :- member(lab, g), (test(g, 'a') | test(g, 'b'))\n"
+            f"ans(lab, p) :- PROB[COUNT(g; q(lab, g)) >= {k}] = p"
+        )
+    )
+    assert found == pytest.approx(expected)
+
+
+def test_a_probability_conditioned_on_exactly_one_of_three_events():
+    """The atom that the query asserts is decided within the condition,
+    which kept whole beside it ended in a RecursionError."""
+    from .. import NeurolangPDL
+
+    nl = NeurolangPDL(**LIFTED_ONLY)
+    probs = (.1, .2, .3, .4, .5, .6)
+    for name, p in zip(("b1", "b2", "n1", "n2", "w1", "w2"), probs):
+        nl.add_probabilistic_facts_from_tuples([(p, "c")], name=name)
+    numerator, denominator = 0., 0.
+    for present in itertools.product((False, True), repeat=len(probs)):
+        b, n, w = (all(present[i:i + 2]) for i in (0, 2, 4))
+        if b + n + w == 1:
+            weight = math.prod(
+                p if here else 1 - p for p, here in zip(probs, present)
+            )
+            numerator += b * weight
+            denominator += weight
+    [(found,)] = [tuple(row) for row in nl.execute_datalog_program(
+        "b() :- b1('c'), b2('c')\n"
+        "n() :- n1('c'), n2('c')\n"
+        "w() :- w1('c'), w2('c')\n"
+        "ans(p) :- PROB[b, ~n, ~w // "
+        "((b, ~n, ~w) | (~b, n, ~w) | (~b, ~n, w))] = p"
+    )]
+    assert found == pytest.approx(numerator / denominator)

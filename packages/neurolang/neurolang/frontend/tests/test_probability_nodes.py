@@ -21,6 +21,7 @@ from nl_core.probabilistic.expressions import (
 from nl_expr.exceptions import (
     ForbiddenExpressionError,
     NeuroLangFrontendException,
+    NeuroLangWarning,
 )
 from ...frontend import NeurolangDL, NeurolangPDL
 from .test_count_threshold import LIFTED_ONLY
@@ -362,7 +363,9 @@ def shared_warnings(run):
         warnings.simplefilter("always")
         run()
     return [
-        str(w.message) for w in caught if "each its own" in str(w.message)
+        str(w.message) for w in caught
+        if issubclass(w.category, NeuroLangWarning)
+        and "each its own" in str(w.message)
     ]
 
 
