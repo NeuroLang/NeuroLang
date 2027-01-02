@@ -1,4 +1,5 @@
 import warnings
+from functools import cached_property
 from itertools import permutations, product
 
 from nl_expr.config import config
@@ -34,6 +35,7 @@ from .expression_processing import (
     conjunct_if_needed,
     extract_logic_atoms,
     extract_logic_predicates,
+    recursive_components,
 )
 from ..probabilistic.containment import is_contained_rule
 from .constraints_representation import open_world_negations
@@ -916,7 +918,7 @@ class OntologyRewriter:
     def _get_applicable(self, sigma, q):
         S = self._get_term(q.antecedent, sigma.consequent)
         if self.chased and not self._sigma(sigma)[0]:
-            if _chased_only(sigma) or not (
+            if self._is_chased_only(sigma) or not (
                 self._unnamed & sigma.antecedent._symbols
             ):
                 return []
@@ -927,13 +929,33 @@ class OntologyRewriter:
                     for arg in s.args
                 )
             ]
-        if not _chased_only(sigma):
+        if not self._is_chased_only(sigma):
             return [s for s in S if self._is_applicable(sigma, q, [s])]
         # its rewritings do not end: only if it applies to all the atoms
         if self._is_applicable(sigma, q, S):
             return S
 
         return []
+
+    @cached_property
+    def _cycles(self):
+        """The sets of predicates that depend on each other."""
+        return tuple(recursive_components(
+            set().union(*self.union_of_constraints.values())
+        ))
+
+    def _is_chased_only(self, sigma):
+        """`_chased_only`, also through other constraints for that of a body
+        ``φ(x, y) → b(x)`` of several atoms, which a rule of ``b`` gives to
+        the chase too."""
+        b, atoms = sigma.consequent.functor, extract_logic_atoms(
+            sigma.antecedent
+        )
+        return _chased_only(sigma) or b.is_fresh and len(atoms) > 1 and any(
+            b in cycle and atom.functor in cycle
+            and set(atom.args) - set(sigma.consequent.args)
+            for cycle in self._cycles for atom in atoms
+        )
 
     def _get_term(self, q, sigma_con):
         q_args = []

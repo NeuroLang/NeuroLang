@@ -4,8 +4,11 @@ without an unnamed value of the chase of ``FACTS`` with the constraints.  A
 probability sums those of the possible worlds of ``PROBABLE``.  No W3C case of
 ``test_w3c_owl_tests.py`` has two positive atoms of a predicate."""
 
+import warnings
+
 import pytest
 from nl_core.probabilistic.weighted_model_counting import solve_succ_query
+from nl_expr.config import config
 from nl_expr.exceptions import PredicateArityError
 
 from ...frontend import NeurolangPDL
@@ -180,6 +183,17 @@ def _answer(program, **solvers):
 ])
 def test_constraints_against_the_chase(program, expected):
     assert _answer(program) == expected
+
+
+def test_a_loop_through_the_parts_of_a_constraint_ends(monkeypatch):
+    """``a(y) → m(y) → b(y) → s(y, w), a(w)``, with ``b`` the body of the
+    first constraint, is left to the chase, as a loop of one constraint."""
+    monkeypatch.setitem(config["ONTOLOGIES"], "max_rewritings", "20")
+    with warnings.catch_warnings(action="error"):
+        assert _answer(
+            "(c(x)) -: s(x, v)\n(s(x, y), a(y)) -: m(x)\n(m(x)) -: a(x)\n"
+            "ans(x) :- s(x, y), a(y)"
+        ) == {(1,)}
 
 
 @pytest.mark.parametrize("program, expected", [

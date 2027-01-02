@@ -396,6 +396,14 @@ named ``x``, whose ``y`` may be unnamed, and the constraint ``φ(x, y) →
 b(x)`` for the unnamed ones.  The two say the same as the constraint, so the
 certain answers are those of the program as it is written.
 
+Where an atom of ``φ`` with a variable out of the head depends on ``b`` in
+turn, as ``c(y)`` in ``p(x, y) ∧ c(y) → c(x)``, the steps with ``φ(x, y) →
+b(x)`` renew that atom without end, as above; there the constraint is left to
+the chase, which has the rule, and an answer that needs an unnamed ``y`` can be
+missed.  Only the variables of the atoms of ``φ`` can be unnamed: with a
+negation, a comparison or an existential in ``φ`` the constraint is applied to
+the named values alone.
+
 Why split
 ---------
 
