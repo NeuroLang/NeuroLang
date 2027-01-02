@@ -83,6 +83,18 @@ def test_the_modules_an_engine_ships_are_imported(confined, tmp_path):
     assert nl.execute_datalog_program("ans(x) :- word(x)") is not None
 
 
+def test_a_module_of_a_package_stays_in_the_package(confined, tmp_path):
+    """``package:path`` reads the modules of the package, not any file the
+    path leads to, absolute or through ``..``."""
+    secret = tmp_path / "secret.dl"
+    secret.write_text("secret(1).\n")
+    up = "/".join([".."] * 40)
+    nl = NeurolangDL()
+    for name in (f"neurolang:{secret}", f"neurolang:{up}{secret}"):
+        with pytest.raises(DatalogModuleError, match="reads no"):
+            nl.execute_datalog_program(f'.import("{name}")')
+
+
 def test_the_links_of_the_data_are_the_servers(confined, tmp_path):
     shared = tmp_path / "cache"
     shared.mkdir()

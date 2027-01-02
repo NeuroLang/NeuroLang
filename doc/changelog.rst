@@ -33,6 +33,9 @@ Unreleased
   in the expression the backend evaluates, its backslashes escaped.
 - A confined ``.load_atlas`` or ``.load_tractogram`` downloads nothing and
   writes nothing outside the confined data.
+- A confined ``.import("package:path")`` reads the modules of the package,
+  not any file its path leads to, and ``.index_tracts(term_mapping=)`` checks
+  a path with no suffix too.
 
 **Restored (merged before, but never reached master):**
 
