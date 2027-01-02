@@ -80,20 +80,20 @@ def lift_with_dependent_negations(rule, symbol_table, check=False):
     """Lift a shattered rule whose negated conjuncts can share
     probabilistic symbols with the rest of the rule.
 
-    A negated conjunct `¬N` sharing no probabilistic symbol with the
-    rest `A` of the rule, `N` not being a conjunction that binds its
-    variables, is left to `dalvi_suciu_lift`, which lifts the query as
-    P[A] (1 - P[N]), as `A` and `N` are independent: the query is
-    liftable when `A` and `N` are, see Fink & Olteanu [1] for queries
-    with negation without repeated relations. Otherwise, if the shared
-    relations, if any, are tuple-independent,
-    `free_variable_shattering_plan` and `negation_subtraction_plan` are
-    tried in turn. They are sound but not known to be complete. Shared
-    probabilistic choices are not supported, as the queries these rules
-    build would conjoin atoms of the same choice relation, which the
-    choice optimisations applied before shattering expect to have
-    unified. Comparisons are supported within existential conjuncts,
-    possibly negated, by `comparison_conjunct_plan`.
+    A negated conjunct `¬N` sharing no probabilistic symbol with the rest
+    `A` of the rule is left to `dalvi_suciu_lift`, which lifts the
+    query as P[A] (1 - P[N]), as `A` and `N` are independent: the query
+    is liftable when `A` and `N` are, see Fink & Olteanu [1] for queries
+    with negation without repeated relations. Otherwise, or if `N` is a
+    conjunction that binds its variables, if the shared relations are
+    tuple-independent, `free_variable_shattering_plan`
+    and `negation_subtraction_plan` are tried in turn. They are sound
+    but not known to be complete. Shared probabilistic choices are not
+    supported, as the queries these rules build would conjoin atoms of
+    the same choice relation, which the choice optimisations applied
+    before shattering expect to have unified. Comparisons are supported
+    within existential conjuncts, possibly negated, by
+    `comparison_conjunct_plan`.
 
     [1] Fink, R. & Olteanu, D. Dichotomies for queries with negation in
     probabilistic databases. ACM TODS 41, 1–47 (2016).
