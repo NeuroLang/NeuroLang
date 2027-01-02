@@ -1,7 +1,11 @@
 """Programs of several queries, ``ans[name](...) :- ...``, solved together."""
 import pytest
 
-from nl_expr.exceptions import NeuroLangException
+from nl_expr.exceptions import (
+    ForbiddenExpressionError,
+    NeuroLangException,
+)
+from nl_core.probabilistic.exceptions import ForbiddenConditionalQueryNoProb
 
 from ...frontend import NeurolangDL
 from ...frontend.probabilistic_frontend import NeurolangPDL
@@ -261,6 +265,42 @@ class TestProbabilistic:
         assert rows(answers["p"]) == [(1, 0.3), (2, 0.6), (3, 0.9)]
         assert rows(answers["e"]) == [(2,)]
 
+    @pytest.mark.parametrize("body", [
+        "P(x)",
+        "P(x) // edge(x, y)",
+    ])
+    def test_the_probability_of_a_probabilistic_predicate(self, pdl, body):
+        answers = pdl.execute_datalog_program(f"""
+            ans[p](x, PROB) :- {body}
+            ans[e](x) :- edge(x, 3)
+        """)
+        assert rows(answers["p"]) == [(1, 0.3), (2, 0.6), (3, 0.9)]
+        assert rows(answers["e"]) == [(2,)]
+
+    @pytest.mark.parametrize("program", [
+        "ans(x) :- P(x) // edge(x, y)",
+        "ans() :- P(x) // edge(x, y)",
+        "ans(x) :- edge(x, y) // edge(y, z)",
+        "ans[a](x) :- P(x) // edge(x, y)\nans[b](x) :- edge(x, y)",
+    ])
+    def test_a_conditional_query_without_prob_is_refused(
+        self, pdl, program
+    ):
+        with pytest.raises(
+            ForbiddenExpressionError, match="Missing probabilistic term"
+        ):
+            pdl.execute_datalog_program(program)
+
+    @pytest.mark.parametrize("head", ["q(x)", "q(x) :: 0.5"])
+    def test_a_conditional_rule_without_prob_is_refused(self, pdl, head):
+        with pytest.raises(
+            ForbiddenConditionalQueryNoProb, match="PROB in the head"
+        ):
+            pdl.execute_datalog_program(f"""
+                {head} :- P(x) // edge(x, y)
+                ans(x) :- edge(x, y)
+            """)
+
     def test_a_query_on_a_probabilistic_predicate_is_refused(self, pdl):
         from nl_expr.exceptions import UnsupportedQueryError
 
@@ -268,6 +308,69 @@ class TestProbabilistic:
             pdl.execute_datalog_program(
                 "ans[a](x) :- P(x)\nans[b](x) :- edge(x, y)"
             )
+
+    @pytest.mark.parametrize("body", [
+        "P(x)",
+        "P(x), edge(x, y)",
+        "edge(x, y), P(y)",
+        "P(x) | edge(x, x)",
+        "edge(x, y), ~P(x)",
+        "edge(x, y), exists(z; P(z), edge(x, z))",
+        "D(x)",
+        "D(x), edge(x, y)",
+    ])
+    @pytest.mark.parametrize("names", [("a",), ("a", "z")])
+    def test_a_body_with_a_probabilistic_atom_is_refused(
+        self, pdl, body, names
+    ):
+        from nl_expr.exceptions import UnsupportedQueryError
+
+        queries = {"a": f"ans[a](x) :- {body}", "z": "ans[z](x) :- edge(x, y)"}
+        with pytest.raises(UnsupportedQueryError, match="probabilistic predicates"):
+            pdl.execute_datalog_program(
+                "D(x) :- P(x)\n" + "\n".join(queries[n] for n in names)
+            )
+
+    @pytest.mark.parametrize("body", [
+        "edge(x, y)",
+        "edge(x, y), ~edge(y, x)",
+        "edge(x, y) | edge(y, x)",
+        "exists(y; edge(x, y))",
+        "edge(x, y), PROB[P(x)] = p",
+        "edge(x, y), PROB[P(x), P(y)] = p",
+        "edge(x, y), EXPECT[1; P(x)] = p",
+        "Q(x, p)",
+        "Q(x, p), ~edge(x, x)",
+        "edge(x, y) | Q(x, p), edge(x, y)",
+        "Above(x)",
+        "edge(x, y), ~Above(x)",
+        "edge(x, y), ~exists(z; edge(y, z))",
+    ])
+    def test_a_named_query_as_alone(self, pdl, body):
+        rules = (
+            "Q(x, PROB(x)) :- P(x), edge(x, y)\n"
+            "Above(x) :- Q(x, p), (p > 0.5)\n"
+        )
+        alone = pdl.execute_datalog_program(rules + f"ans(x) :- {body}")
+        together = pdl.execute_datalog_program(
+            rules + f"ans[a](x) :- {body}\nans[z](x) :- edge(x, y)"
+        )
+        assert rows(together["a"]) == rows(alone)
+
+    @pytest.mark.parametrize("head, body", [
+        ("", "edge(x, 2)"),
+        ("", "edge(x, y) | edge(y, x)"),
+        ("count(y)", "edge(x, y)"),
+    ])
+    def test_a_named_head_without_variables_as_alone(self, pdl, head, body):
+        alone = pdl.execute_datalog_program(f"ans({head}) :- {body}")
+        together = pdl.execute_datalog_program(
+            f"ans[a]({head}) :- {body}\nans[z](x) :- edge(x, y)"
+        )
+        if head:
+            assert rows(together["a"]) == rows(alone)
+        else:
+            assert together["a"] is alone
 
 
 def test_a_variable_of_exists_named_as_a_session_constant(nl):

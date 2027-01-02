@@ -106,8 +106,24 @@ paths made absolute; the other variables of this shell (API keys...) it
 does not get. The service installed before is removed by ``reinstall``
 only once the new one's Python is checked to serve; if the
 service manager fails, the service is removed and the error told.
-``remove`` needs no other option. A port below 1024 needs a service of the
-system, which this does not install.
+``remove`` needs no other option.
+
+A port below 1024 (443) needs a service of the system. As root on Linux,
+``--service-user USER`` installs one (``/etc/systemd/system/``), running as
+USER rather than root: it may bind the port (``CAP_NET_BIND_SERVICE``) and
+gains no other privilege, nor do the sessions it forks, so that a statement
+escaping its confinement has USER's rights, not root's::
+
+    sudo -H XDG_RUNTIME_DIR=/run/user/0 .venv/bin/python -m serve_repl \\
+        --daemon reinstall --config server.yaml --service-user neurolang
+
+``reinstall`` removes the service of root's user manager too, if there is
+one (its ``XDG_RUNTIME_DIR`` lets it stop it). USER must be able to run the
+Python of the service, read the server's files (the configuration, the
+certificate and its key, the secrets, the users) and write in its folders
+(that of the users file, of the databases, the uploads, the data): the
+install checks it, as USER, and tells what is lacking. Its *Update and
+restart* then runs git and uv as USER, who should own the checkout.
 
 A connection that says nothing for a minute (its TLS handshake, its request)
 is closed, and the body of a request to ``/api/`` is a JSON object of 1 MB at
@@ -157,7 +173,8 @@ from .service import (  # noqa: F401
     interpreter, service_command, service_environment, systemd_quote,
     systemd_unit, launchd_plist, manager, service_manager, SERVICE_IMPORTS,
     LOCAL_IMPORTS, LOCAL_EXTRAS, DASHBOARD_IMPORTS, check_service_python,
-    install_service, remove_service, service_status)
+    install_service, remove_service, service_status, SYSTEM_UNITS,
+    installed_services, service_paths, check_service_files, find_uv)
 from .handlers import (  # noqa: F401
     Handler, TooLarge, LocalHandler, Server, tls_context, _tls_reason,
     LOCAL_NAMES, make_server, write_index, local_page, _since, _zone)
