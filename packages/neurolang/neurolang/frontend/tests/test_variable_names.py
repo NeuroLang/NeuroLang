@@ -259,6 +259,63 @@ def test_a_constant_in_a_rule_of_a_module_gives_one_warning(tmp_path):
     assert "in the rule for h," in message
 
 
+def _undefined_names(program, nl):
+    nl.add_tuple_set([(1, 1), (1, 2), (2, 1)], name="d")
+    nl.add_symbol(1, name="one")
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        nl.execute_datalog_program(program)
+    return [
+        str(w.message) for w in caught if "filters nothing" in str(w.message)
+    ]
+
+
+@pytest.mark.parametrize("engine, program, equality", [
+    *(
+        (engine, program, equality)
+        for engine in (NeurolangDL, NeurolangPDL)
+        for program, equality in [
+            ("ans(x) :- d(x, y), (x == ww)", "x = ww"),
+            ("ans(x) :- d(x, y), ww == y", "ww = y"),
+            ("ans(x) :- d(x, y), (ww == 2)", "ww = 2"),
+            ("h(x) :- d(x, y), (x == ww)\nans(x) :- h(x)", "x = ww"),
+            ("ans(x) :- d(x, y), (x == ww | y == 2)", "x = ww"),
+        ]
+    ),
+    (NeurolangPDL, "h(x) :: .5 :- d(x, y), (x == ww)", "x = ww"),
+    (NeurolangPDL, "(d(x, y), (x == ww)) -: h(x)\nans(x) :- h(x)",
+     "x = ww"),
+])
+def test_an_undefined_name_in_an_equality_gives_one_warning(
+    engine, program, equality
+):
+    assert _undefined_names(program, engine()) == [
+        f"The equality `{equality}` filters nothing: ww has no value and is "
+        "not in another atom of the rule. "
+        "Define it, or write a text in quotes."
+    ]
+
+
+@pytest.mark.parametrize("program", [
+    "ans(z) :- d(x, y), (z == x)",
+    "ans(x) :- d(x, y), (x == one)",
+    "ww := 1\nans(x) :- d(x, y), (x == ww)",
+    "ans(x) :- d(x, y), (x == ww)\nww := 1",
+    "ans(x) :- d(x, y), (z == x), d(z, y)",
+    "ans(x) :- d(x, y), exists(z; z == y)",
+    "ans(x, w) :- d(x, y), (w == y + 1)",
+])
+def test_no_warning_of_the_names_of_other_equalities(program):
+    assert not _undefined_names(program, NeurolangPDL())
+
+
+def test_an_undefined_name_in_a_module_gives_one_warning(tmp_path):
+    module = tmp_path / "module.dl"
+    module.write_text("h(x) :- d(x, y), (x == ww)")
+    message, = _undefined_names(f'.import("{module}")', NeurolangDL())
+    assert "`x = ww`" in message
+
+
 UNCERTAIN = {
     "q": {"a": 0.5, "c": 0.4},
     "q2": {"a": 0.3, "b": 0.6},

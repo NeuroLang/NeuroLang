@@ -6,7 +6,7 @@ as well as Region and Neurosynth capabilities
 """
 import re
 import warnings
-from collections import defaultdict
+from collections import Counter, defaultdict
 from nl_core.datalog.constant_restriction import restrict_to_constants_used
 from nl_core.datalog.magic_sets import (
     magic_rewrite,
@@ -61,6 +61,7 @@ from nl_core.datalog.exceptions import (
     NoConstantPredicateFoundError,
 )
 from nl_core.datalog.expression_processing import (
+    EQ,
     remove_conjunction_duplicates,
     session_values,
     stratify,
@@ -208,6 +209,37 @@ def warn_session_constants(rules, symbol_table):
                 "variable: use another name for a variable.",
                 NeuroLangWarning, stacklevel=3,
             )
+
+
+def warn_undefined_names(rules, symbol_table):
+    """
+    Warn of each name without a value that a rule or query of *rules* has
+    only in an equality, as ``x == ww``: a variable, which takes the value of
+    the other side.
+    """
+    for rule in rules:
+        if not isinstance(
+            rule, (logic.Implication, ir.Query, RightImplication)
+        ):
+            continue
+        terms = [term for _, term in ew.expression_iterator(rule)]
+        uses = Counter(t for t in terms if isinstance(t, ir.Symbol))
+        for equality in terms:
+            if getattr(equality, "functor", None) != EQ:
+                continue
+            names = ", ".join(
+                name.name for name in equality.args
+                if isinstance(name, ir.Symbol) and uses[name] == 1
+                and not name.is_fresh and name not in symbol_table
+            )
+            if names:
+                warnings.warn(
+                    f"The equality `{DatalogPrettyPrinter().walk(equality)}` "
+                    f"filters nothing: {names} has no value and is not in "
+                    "another atom of the rule. "
+                    "Define it, or write a text in quotes.",
+                    NeuroLangWarning, stacklevel=3,
+                )
 
 
 class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
@@ -528,6 +560,7 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
                 )
                 self._walk_program(commands)
         warn_session_constants(formulas, self.symbol_table)
+        warn_undefined_names(formulas, self.symbol_table)
         intermediate_representation = probabilities_as_rules(
             logic.Union(tuple(
                 f for f in formulas if not isinstance(f, first)

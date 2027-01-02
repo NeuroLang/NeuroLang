@@ -152,6 +152,9 @@ Unreleased
   aggregate or ``PROB``: with ``one`` = 1, ``ans(one, PROB) :- p(one)`` listed
   every row of ``p``. A rule or query of a program with such a name in its
   head and in its body gives a warning: it is no variable.
+- A name without a value that a rule has only in an equality,
+  ``ans(x) :- q(x), (x == ww)``, gives a warning: it is a variable, and the
+  equality filters nothing.
 - The name that an aggregate is applied to is a variable, also if it is that of
   a constant of the session, in ``percentile(one, 50)`` and in the probability
   ``h(x) :: max(one)`` as in ``max(one)``: with ``one`` = 1, both read only

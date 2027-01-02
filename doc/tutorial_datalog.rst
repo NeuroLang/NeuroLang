@@ -272,7 +272,9 @@ of the name uses that one.  A module does not see a value computed from what
 it defines itself.  The name is then no longer a
 variable of the rules, except as the ``x`` of ``count(x)`` or of another
 aggregate; a rule that names it in its head and in its body, as a variable
-would be, gives a warning.  An argument of a fact is a value, not a name.  A
+would be, gives a warning.  So does a name without a value in an equality alone,
+``region(x), (x == threshhold)``: it is a variable, and the equality filters
+nothing.  An argument of a fact is a value, not a name.  A
 name has one value in a program, and a predicate cannot be given one.  It can
 be the probability of a fact, ``threshold::p('a')``.
 
