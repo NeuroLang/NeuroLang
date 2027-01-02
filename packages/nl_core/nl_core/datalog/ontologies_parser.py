@@ -106,9 +106,10 @@ ALL_DISJOINT_AXIOMS = {
 CLASS_AXIOMS = (
     RDFS.subClassOf, OWL.equivalentClass, OWL.disjointWith, OWL.complementOf,
 )
-# The properties of an axiom whose value is a class.
+# The properties of an axiom whose value is a class, or a list of them.
 CLASS_VALUED = (
     RDFS.domain, RDFS.range, OWL.someValuesFrom, OWL.allValuesFrom,
+    OWL.intersectionOf / (RDF.rest * "*") / RDF.first,
 )
 # The types of the properties of an ontology.
 PROPERTY_TYPES = (
