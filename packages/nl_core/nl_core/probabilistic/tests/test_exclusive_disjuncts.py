@@ -11,6 +11,7 @@ from nl_expr.expressions import Constant, Symbol
 from nl_expr.logic import (
     Conjunction,
     Disjunction,
+    ExistentialPredicate,
     Implication,
     Negation,
     Union,
@@ -566,3 +567,55 @@ def test_random_unions_given_a_choice(seed):
         )
     except UnsupportedSolverError:
         pass
+
+
+def test_a_union_with_different_columns_is_not_split_by_outcome():
+    """C(a) ∨ (C(b) ∧ R(y)): the disjuncts do not have the same columns,
+    so their plans cannot be added."""
+    y = Symbol("y")
+    plan = dalvi_suciu_lift.dalvi_suciu_lift(
+        Disjunction((C(a), Conjunction((C(b), R(y))))),
+        symbol_table_of([C], [R])
+    )
+    assert not isinstance(plan, DisjointProjection)
+
+
+def test_a_union_of_false_disjuncts_is_left_to_the_other_rules():
+    """A(y) ∧ ((C(a) ∧ C(b) ∧ R(y)) ∨ (C(b) ∧ C(c) ∧ S(y))) ∧ T(y): every
+    disjunct is false, none is dropped."""
+    A, T, y = Symbol("A"), Symbol("T"), Symbol("y")
+    plan = dalvi_suciu_lift.dalvi_suciu_lift(
+        Conjunction((
+            A(y),
+            Disjunction((
+                Conjunction((C(a), C(b), R(y))),
+                Conjunction((C(b), C(c), S(y))),
+            )),
+            T(y),
+        )),
+        symbol_table_of([C], [A, R, S, T])
+    )
+    assert dalvi_suciu_lift.is_pure_lifted_plan(plan)
+
+
+def test_the_split_by_outcome_declined_leaves_the_other_rules(monkeypatch):
+    """A(y) ∧ ∃x (((C(a) ∧ R(x)) ∨ (C(b) ∧ S(x))) ∧ T(x)) is lifted by the
+    other rules when the split by outcome raises."""
+    from ..dalvi_suciu_lift import core
+
+    class Declined:
+        def walk(self, expression):
+            raise dalvi_suciu_lift.NonLiftableException("declined")
+
+    monkeypatch.setattr(core, "GC", Declined())
+    A, T, y = Symbol("A"), Symbol("T"), Symbol("y")
+    plan = dalvi_suciu_lift.dalvi_suciu_lift(
+        Conjunction((A(y), ExistentialPredicate(x, Conjunction((
+            Disjunction((
+                Conjunction((C(a), R(x))), Conjunction((C(b), S(x)))
+            )),
+            T(x),
+        ))))),
+        symbol_table_of([C], [A, R, S, T])
+    )
+    assert dalvi_suciu_lift.is_pure_lifted_plan(plan)
