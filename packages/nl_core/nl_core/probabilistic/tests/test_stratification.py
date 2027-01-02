@@ -8,7 +8,12 @@ from nl_expr.exceptions import (
 from nl_expr.expressions import Constant, Symbol
 from nl_expr.logic import TRUE, Conjunction, Implication, Union
 from ..cplogic.program import CPLogicProgram
-from ..expressions import PROB, ProbabilisticFact, ProbabilisticQuery
+from ..expressions import (
+    PROB,
+    ProbabilisticChoice,
+    ProbabilisticFact,
+    ProbabilisticQuery,
+)
 from ..query_resolution import QueryBasedProbFactToDetRule
 from .. import stratification
 from ..stratification import stratify_program
@@ -405,6 +410,29 @@ def test_cannot_stratify_qbased_probfact_with_prob_dependency():
     program.walk(code)
     query = Implication(Query(x), Q(x))
     with pytest.raises(UnsupportedProgramError):
+        stratify_program(query, program)
+
+
+@pytest.mark.parametrize("choice_body, rules", [
+    (P(x), ()),
+    (R(x), (Implication(R(x), P(x)),)),
+])
+def test_cannot_stratify_qbased_choice_with_prob_dependency(
+    choice_body, rules
+):
+    code = Union(
+        (
+            Implication(ProbabilisticFact(Constant(0.2), P(a)), TRUE),
+            Implication(
+                ProbabilisticChoice(Constant(0.6), Q(x)), choice_body
+            ),
+        )
+        + rules
+    )
+    program = CPLogicWithQueryBasedProbFactProgram()
+    program.walk(code)
+    query = Implication(Query(x), Q(x))
+    with pytest.raises(UnsupportedProgramError, match="cannot depend"):
         stratify_program(query, program)
 
 
