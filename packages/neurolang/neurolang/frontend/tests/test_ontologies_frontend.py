@@ -385,6 +385,24 @@ def test_entity_rules_inclusion():
 
 
 
+def test_a_query_has_the_label_rules_of_the_classes_it_reads():
+    nl, _ = _load_soundness(
+        ":A a owl:Class ; rdfs:label 'a' ; rdfs:subClassOf :B . "
+        ":B a owl:Class ; rdfs:label 'b' . :C a owl:Class ; rdfs:label 'c' .",
+        {"fact": [("x",)]}, connector_symbol_name="entity",
+    )
+    nl.add_tuple_set([("x", "a"), ("y", "b"), ("z", "c")], name="entity")
+    for query, answer, classes in [
+        ("ans(x) :- fact(x)", {("x",)}, set()),
+        ("ans(x) :- B(x)", {("x",), ("y",)}, {"A", "B"}),
+    ]:
+        assert set(nl.execute_datalog_program(query)) == answer
+        assert {
+            rule.consequent.functor.name
+            for rule in nl.current_program_rewritten.formulas
+        } & {"A", "B", "C"} == classes
+
+
 def test_connector_edb_populated_for_word_lower():
     """
     Regression test: loading an ontology should populate the connector

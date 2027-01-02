@@ -126,6 +126,9 @@ Unreleased
 
 **Bug fixes:**
 
+- A query on an ontology with labels loaded without ``individuals=True`` no
+  longer computes the instances of each labelled class, only those of the
+  classes it reads: 0.05 s and not 2 s with 100 classes.
 - A query or a rule with ``//`` and without ``PROB`` in its head, as
   ``ans(x) :- a(x) // b(x)``, is refused saying that ``PROB`` is missing: it
   failed with an internal or an unrelated error.
