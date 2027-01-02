@@ -863,10 +863,11 @@ def cmd_ontology(app, arg: str) -> None:
             engine_registry.load_ontology_entry(
                 app._nl, entry, data_dir, "ontologies", base_dir=Path.cwd()
             )
-        app._print_notes(caught)
     except Exception as exc:
         _load_failed(app, f"Cannot load the ontology {source}: {exc}", exc)
         return
+    finally:
+        app._print_notes(caught)
     added = sorted(
         (set(app._nl.ontology_predicates) - known)
         | (sparql_endpoint.live_relations(app._nl) - live)
