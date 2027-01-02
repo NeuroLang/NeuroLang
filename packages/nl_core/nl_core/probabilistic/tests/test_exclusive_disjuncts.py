@@ -427,6 +427,29 @@ def lifts_of(formula, symbol_table, monkeypatch):
     return lifted, counting_lift(formula, symbol_table)
 
 
+def test_conjuncts_planned_apart_are_not_planned_again(monkeypatch):
+    """The conjunctive normal form of ((C(a) ∧ A(x)) ∨ (C(b) ∧ B(x))) ∧
+    ∃y∃w R(y) ∧ S(y, w) ∧ T(w), which has no plan, as the rules recurse on
+    it: its clauses are the conjuncts planned apart, and no conjunction of
+    clauses is lifted twice (the outcomes of C lift the atoms and ∃y∃w ...
+    again)."""
+    A, B, T, y, w = map(Symbol, "ABTyw")
+    query = dalvi_suciu_lift.core.convert_ucq_to_ccq(Conjunction((
+        Disjunction((Conjunction((C(a), A(x))), Conjunction((C(b), B(x))))),
+        ExistentialPredicate(y, ExistentialPredicate(
+            w, Conjunction((R(y), S(y, w), T(w)))
+        ))
+    )), transformation='CNF')
+    lifted, plan = lifts_of(
+        query, symbol_table_of([C], [A, B, R, S, T]), monkeypatch
+    )
+    assert not dalvi_suciu_lift.is_pure_lifted_plan(plan)
+    assert all(
+        lifted.count(formula) == 1
+        for formula in lifted if isinstance(formula, Conjunction)
+    )
+
+
 def test_the_disjunctive_normal_form_is_made_once(monkeypatch):
     """((C(a) ∧ R(x)) ∨ (C(b) ∧ S(x))) ∧ ∃y∃w R(y) ∧ U(y, w) ∧ T(w), which
     has no plan: its disjunctive normal form, split by outcome, is the one
