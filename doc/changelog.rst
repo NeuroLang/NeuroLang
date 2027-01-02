@@ -114,6 +114,10 @@ Unreleased
 
 **Improvements:**
 
+- Query assistant: the syntax reference shows ``==`` and tuple comparisons,
+  ``_`` and ``exists`` for shared variables, the comparison of two ``PROB``
+  brackets, a ``:=`` constant, ``PROB`` in a head, and rules that define
+  probabilistic facts (``::``) and choices (``^``).
 - A rule or query that uses the name of an ``exists`` outside of it, as ``r``
   in ``PROB[exists(r; a(s, r)), b(r)]``, warns that the two are different
   variables, and shows the rule as it is read:

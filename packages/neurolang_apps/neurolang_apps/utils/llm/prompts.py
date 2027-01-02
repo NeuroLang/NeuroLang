@@ -24,6 +24,8 @@ per line; the query is the rule whose head is `ans(...)`.
   rows: `ans[cities](city) :- ...` and
   `ans[books](book, probability) :- ...`.
 - Variables are lower-case identifiers; numbers are written as is.
+- `threshold := 0.25`, a line of its own, names a constant for the whole
+  program: `ans(c, w) :- forecast(c, w), (w > threshold)`.
 - In a rule, a variable cannot have the name of one of its predicates:
   `ans(b) :- book(b)`, not `ans(book) :- book(book)`.
 - {strings}.
@@ -36,6 +38,11 @@ per line; the query is the rule whose head is `ans(...)`.
   positive atom of the body.
 - Comparisons and arithmetic are body atoms: `w > 0.1`, `c != 0`,
   `bf == a / b` binds bf. After `~` they go in parentheses: `~(w > 0.1)`.
+  Equality is `==`, never `=`, which only names the result of a bracket;
+  tuples compare too, `(x, y) != ('a', 'b')`.
+- `_` is a value that does not matter, as in `author(x, _)`; name the
+  variables that several atoms share under an `exists`:
+  `ans(a) :- author(a, _), ~exists(b; author(a, b), tagged(b, 'poetry'))`.
 - Functions are called as predicates: `startswith('the', n)`.
 - `.import('dir/module.dl')`, a line of its own, adds the rules of a
   Datalog module; `'package:module.dl'` is one of a Python package.
@@ -69,7 +76,15 @@ per line; the query is the rule whose head is `ans(...)`.
   `PROB[a(x) // b(x)] = p`; a probability can be compared like any value:
   `ans(tag, bf) :- bayes_factor(tag, bf), (bf > 3.16)`, and a bracket
   directly when its value is not asked: `ans(x) :- PROB[a(x)] > 0.3`; an x
-  that cannot happen has no row, in `PROB[a(x)] < 0.3` neither.
+  that cannot happen has no row, in `PROB[a(x)] < 0.3` neither. Two
+  brackets compare too, as "more likely to rain than to snow":
+  `ans(c) :- city(c), PROB[rainy(c)] > PROB[snowy(c)]`.
+- In the head of a rule, PROB is the probability of the body for each row
+  of the other head variables: `ans(city, PROB) :- rainy(city)`.
+- A rule can define a probabilistic relation: `wet(c) :: w :-
+  forecast(c, w)` makes each row a probabilistic fact of probability w,
+  independent of the others, and `wet(c) ^ w :- forecast(c, w)` a
+  probabilistic choice among them, the w summing to 1.
 - In PROB, MARG, EXPECT, EXPECT_NORM and REL_RISK, `//` always means
   "given", and COUNT holds the event it counts: `PROB[a // b]`,
   `MARG[a // b]`, `PROB[COUNT(x; a) >= k // b]`, `EXPECT[f; a // b]`,
