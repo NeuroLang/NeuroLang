@@ -315,3 +315,18 @@ def test_a_rule_with_the_head_it_is_tested_with_is_not_copied(monkeypatch):
     assert is_contained(query, query)
     first, second = tested
     assert first is second
+
+
+def test_a_negated_existential_is_not_expanded(monkeypatch):
+    """No containment is searched for it, as its disjunctive normal form is
+    exponential: that of 30 conjunctions of 2 atoms has 2^30 disjuncts."""
+    monkeypatch.setattr(
+        containment, "_datalog_rules", lambda query: pytest.fail("expanded")
+    )
+    x, r = Symbol("x"), Symbol("r")
+    negated = Negation(ExistentialPredicate(x, Disjunction(tuple(
+        Conjunction((Symbol(f"p{i}")(x), Symbol(f"q{i}")(x)))
+        for i in range(30)
+    ))))
+    assert not is_contained(Disjunction((r(x), negated)), r(x))
+    assert not is_contained(r(x), Disjunction((r(x), negated)))

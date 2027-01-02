@@ -2267,3 +2267,26 @@ def test_an_event_that_a_deterministic_fact_makes_certain(event, expected):
 def test_an_unsafe_deterministic_negation_alone(negated):
     with pytest.raises(NegativeFormulaNotSafeRangeException):
         _with_negations(f"c(x) :- g(1), ~({negated})\nans(p) :- PROB[c(x)] = p")
+
+
+@pytest.mark.parametrize("event, expected", [
+    ("z(1), ~exists(x; q(x), k(x))", .3464),
+    ("~exists(x; q(x), k(x)) // z(1)", .6928),
+])
+def test_an_atom_beside_a_negated_union_of_rules(event, expected):
+    """It was an error; the disjunctive normal form of the negated rules,
+    which inclusion-exclusion made, has hundreds of thousands of
+    conjunctions."""
+    from .. import NeurolangPDL
+
+    nl = NeurolangPDL()
+    for name, p in dict(q=.5, r=.5, s=.9, f=.2, z=.5).items():
+        nl.add_probabilistic_facts_from_tuples([(p, 1)], name=name)
+    nl.add_probabilistic_facts_from_tuples([(.7, 1, 1)], name="e")
+    nl.add_probabilistic_choice_from_tuples([(.4, "a"), (.6, "b")], name="h")
+    (probability,), = nl.execute_datalog_program(
+        "c(x) :- h('a'), r(x)\nc(x) :- h('b'), s(x)\n"
+        "k(x) :- e(x, y), c(y)\nk(x) :- f(x)\n"
+        f"ans(p) :- PROB[{event}] = p"
+    )
+    assert probability == pytest.approx(expected)

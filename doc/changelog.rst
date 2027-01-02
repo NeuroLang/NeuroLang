@@ -370,6 +370,9 @@ Unreleased
   ``COUNT(z; q(z), ~nc()) != 1`` with ``nc() :- ~exists(z; n(z))``, is computed,
   and an unsafe one is refused as *not safe range*; both were internal errors,
   some of them only with some orders of the names.
+- The probability of an atom beside, or conditioning, the negation of a
+  predicate of several rules, as ``z(1), ~exists(x; q(x), k(x))``, is computed;
+  it was the error *Not a Datalog function application*.
 - ``EXPECT[...]`` can stand beside ``rdf:type(x, k)`` in a body, as
   ``PROB[...]`` does; it was refused with *No match for EXPECT*.
 - ``contains(roi, v)`` with a region of the session can be used in a rule with

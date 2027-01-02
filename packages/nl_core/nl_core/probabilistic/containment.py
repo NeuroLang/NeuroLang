@@ -1,12 +1,14 @@
 import logging
 from functools import lru_cache
 
+from nl_expr.expression_walker import expression_iterator
 from nl_expr.expressions import Constant, Symbol
 from nl_expr.logic import (
     Conjunction,
     Disjunction,
     Implication,
     Negation,
+    UniversalPredicate,
 )
 from nl_expr.logic.expression_processing import (
     extract_logic_atoms,
@@ -17,6 +19,7 @@ from nl_expr.logic.transformations import (
     MakeExistentialsImplicit,
     PushExistentialsDown,
     RemoveUniversalPredicates,
+    convert_to_pnf,
     convert_to_pnf_with_dnf_matrix,
 )
 from nl_expr.logic.unification import (
@@ -190,7 +193,10 @@ def is_contained(q1, q2):
     d1 if the free variables of d1 are included in those of d2 and
     ∃(fv(d2) - fv(d1)) d2 implies d1. This test is sound, and complete
     when the queries have the same free variables in every disjunct.
+    No containment is searched for a query with a negated ∃.
     '''
+    if not all(q.computed_once(_is_existential) for q in (q1, q2)):
+        return False
     programs = [_datalog_rules(q1), _datalog_rules(q2)]
 
     for q2_ in programs[1]:
@@ -200,6 +206,15 @@ def is_contained(q1, q2):
         else:
             return False
     return True
+
+
+def _is_existential(query):
+    """Whether *query* has no negated ∃, whose rules can be exponential in
+    its size."""
+    return not any(
+        isinstance(formula, UniversalPredicate)
+        for _, formula in expression_iterator(convert_to_pnf(query))
+    )
 
 
 def _disjunct_implies(q2_, q1_):
