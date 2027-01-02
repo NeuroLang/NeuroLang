@@ -6,7 +6,10 @@ from itertools import chain
 from ... import relational_algebra_provenance as rap
 from ...datalog.range_restriction import binds_its_variables, bound_variables
 from nl_expr.config import config
-from nl_expr.exceptions import NonLiftableException
+from nl_expr.exceptions import (
+    NonLiftableException,
+    UnsupportedSolverError,
+)
 from nl_expr.expression_walker import (
     PatternWalker,
     ReplaceVariables,
@@ -299,8 +302,8 @@ def _at_least_plan(rule, symbol_table):
     """Plan for `∃x_1 … ∃x_k ∃Y_1 … ∃Y_k (A ∧ ψ(x_1, Y_1) ∧ … ∧
     ψ(x_k, Y_k) ∧ c)`, the copies `ψ(x_i, Y_i)` being the same conjuncts up
     to the renaming of `x` and of its own variables `Y`, `x` separating
-    `∃x ∃Y ψ(x, Y)`, `A` the conjuncts without quantified variables
-    sharing no relation with `ψ`, and `c` one strict comparison of each
+    `∃x ∃Y ψ(x, Y)`, `A` the closed conjuncts sharing no relation with
+    `ψ`, and `c` one strict comparison of each
     pair of the `x_i`, satisfied by some order of them: `A` holds and
     `∃Y ψ(a, Y)` holds for at least `k` values `a` of `x`, the events of
     different values being independent, so that the probability is that
@@ -321,6 +324,56 @@ def _at_least_plan(rule, symbol_table):
         )),
         symbol_table, functools.partial(rap.ThresholdProjection, k=len(xs)),
         {x}
+    )
+
+
+def counted_disjunction(head, formula):
+    """The variables `x_1, …, x_k` of `formula`, whose free variables
+    other than those of `head` are existential, and the variable and atoms
+    of one copy, if it is `_at_least_plan`'s query with no atom outside
+    the copies and a disjunction in each of them, or None."""
+    parsed = _at_least_copies(add_existentials_except(
+        formula,
+        {arg for arg in head.args if isinstance(arg, Symbol)}
+    ))
+    if parsed is None:
+        return None
+    xs, ((x, _, atoms), *_), outside = parsed
+    if outside or not any(isinstance(atom, Disjunction) for atom in atoms):
+        return None
+    return xs, x, Conjunction(atoms)
+
+
+def counted_disjunction_plan(query, lift):
+    """`_at_least_plan` of a `query` whose copies `ψ(x_i, Y_i)` have a
+    disjunction, before its normal forms, which multiply the disjunctions
+    of the copies: `lift` plans the one copy `∃Y ψ(x, Y)`, `x` free, with
+    its symbol table and the query planned, and `ThresholdProjection`
+    keeps at least `k` of the values of `x`. None if `query` is not such a
+    count, `x` does not separate `ψ`, or the copy is not lifted."""
+    counted = counted_disjunction(query.consequent, query.antecedent)
+    if counted is None:
+        return None
+    xs, x, event = counted
+    head = dict.fromkeys(
+        arg for arg in query.consequent.args if isinstance(arg, Symbol)
+    )
+    copy = Implication(Symbol.fresh()(*head, x), event)
+    try:
+        plan, symbol_table, planned = lift(copy)
+    except UnsupportedSolverError:
+        return None
+    if not (
+        plan is not None and _package.is_pure_lifted_plan(plan) and
+        planned.consequent == copy.consequent and
+        _separates(x, event, symbol_table)
+    ):
+        return None
+    columns = tuple(str2columnstr_constant(v.name) for v in head)
+    return (
+        rap.ThresholdProjection(plan, columns, len(xs)),
+        symbol_table,
+        Implication(query.consequent, planned.antecedent),
     )
 
 
