@@ -50,6 +50,11 @@ def _answer(program, **solvers):
     ("(r(x, y)) -: t(v, y, y)\n"
      "ans(x) :- t(x, w, u), t(y, u, u)",
      {(3,), (4,)}),
+    # applied to two atoms at once, as with one r(u, x) is still of the query
+    ("(r(x, y), b(v)) -: r(y, x)\n"
+     "(a(y)) -: r(y, v)\n"
+     "ans(x) :- r(u, x), r(w, x), a(x)",
+     {(1,), (2,)}),
     ("(a(y)) -: s(2, v)\n"
      "ans(x) :- s(1, x), s(x, y), ~r(x, x)",
      {(2,)}),

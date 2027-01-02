@@ -196,6 +196,9 @@ Unreleased
 - A constraint rewrites an atom of a query also when another atom of the same
   predicate cannot be: with ``(d(x)) -: r(x, z)``, the query
   ``ans(x) :- r(x, y), r(v, 8)`` lacked the rows of ``d``.
+- A constraint that reads its own predicate, ``(k(x, y), e(v)) -: k(y, x)``,
+  applies to two atoms of a query at once: ``ans(x) :- k(u, x), k(w, x), d(x)``
+  lacked rows with ``(d(y)) -: k(y, v)``.
 - Two atoms of a query that share an unnamed value are rewritten as one also
   beside another atom of their predicate, as in
   ``ans(x, u) :- r(x, y), r(u, y), r(v, 8)``, which lacked the rows of ``d``.
