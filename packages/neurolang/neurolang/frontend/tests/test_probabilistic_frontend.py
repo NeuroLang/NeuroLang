@@ -5814,3 +5814,16 @@ def test_function_of_single_values_in_the_head_of_a_probabilistic_rule():
 
     assert_almost_equal(res, {(1, 2, 0.5), (2, 3, 0.4)})
     assert len(res) == 2
+
+
+@pytest.mark.parametrize("op", ["::", "^", ":~:"])
+def test_a_probabilistic_rule_cannot_read_a_probabilistic_predicate(op):
+    nl = NeurolangPDL()
+    nl.add_tuple_set([("a", "sun")], name="forecast")
+    nl.add_probabilistic_facts_from_tuples([(0.5, "a")], name="rainy")
+
+    with pytest.raises(UnsupportedProgramError, match="cannot depend"):
+        nl.execute_datalog_program(f"""
+            wet(c) {op} w :- forecast(c, w), rainy(c)
+            ans(c, p) :- PROB[wet(c)] = p
+        """)
