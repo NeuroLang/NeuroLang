@@ -6,6 +6,7 @@ probability sums those of the possible worlds of ``PROBABLE``.  No W3C case of
 
 import pytest
 from nl_core.probabilistic.weighted_model_counting import solve_succ_query
+from nl_expr.exceptions import PredicateArityError
 
 from ...frontend import NeurolangPDL
 
@@ -210,3 +211,11 @@ def test_the_solver_gets_no_rule_contained_in_another():
         probabilistic_solvers=(solver,), probabilistic_marg_solvers=(None,),
     ) == {(1, 0.5), (3, 0.4)}
     assert len(rules) == 19  # 18 of the rewritings and the query
+
+
+def test_a_rule_of_the_program_contained_in_a_rewriting_is_checked():
+    with pytest.raises(PredicateArityError):
+        _answer(
+            "(a(x)) -: r(x, v, w)\n"
+            "ans(x, PROB) :- a(x), r(x, y, z), p(x)"
+        )

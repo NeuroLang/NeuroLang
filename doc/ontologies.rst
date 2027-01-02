@@ -290,11 +290,12 @@ constraint rewrites ``aux(x, y)`` into ``Dean(x)``.  The rules over
 factorisation is contained in the query it comes from.  If a homomorphism maps
 the body of a rule ``p``, a negated atom or a comparison to the same one, to
 atoms of the body of ``q``, and the head of ``p`` to that of ``q``, each row of
-``q`` is one of ``p`` (Chandra and Merlin), in every possible world too: without
-``q`` no answer and no probability changes.  When a rule of the program reads
-a probabilistic predicate, the rules that another one contains are dropped
-after the rewriting, and one of each group of equivalent ones is kept: the
-time of a probability can grow fast with the rules of its event.
+``q`` is one of ``p`` [Chandra1977]_, in every possible world too: without ``q``
+no answer and no probability changes.  When a rule of the program reads a
+probabilistic predicate, the rewritings that another rule contains are dropped,
+and one of each group of equivalent ones is kept: the time of a probability can
+grow fast with the rules of its event.  The rules of the program stay, so that
+their errors are still raised.
 
 **Dead rewritings.**  Some rewritings are dropped as soon as they appear,
 with all those they would give.  Let ``P`` be a predicate without facts or
@@ -1157,6 +1158,10 @@ ends.
    R. Rosati. *Data complexity of query answering in description logics*.
    Artificial Intelligence, 195, 335–360, 2013.
    doi:10.1016/j.artint.2012.10.003
+
+.. [Chandra1977] A. K. Chandra and P. M. Merlin. *Optimal implementation of
+   conjunctive queries in relational data bases*. STOC, 77–90, 1977.
+   doi:10.1145/800105.803397
 
 .. [Fagin2005] R. Fagin, P. G. Kolaitis, R. J. Miller and L. Popa. *Data
    exchange: semantics and query answering*. Theoretical Computer Science,
