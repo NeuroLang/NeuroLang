@@ -14,6 +14,7 @@ from nl_expr.exceptions import (
     UnsupportedProgramError,
     NegativeFormulaNotSafeRangeException,
     NeuroLangException,
+    SymbolNotFoundError,
 )
 from nl_core.datalog.ontologies_rewriter import CutRewritingWarning
 from nl_expr.config import config
@@ -1999,6 +2000,8 @@ PEOPLE = {(JUAN,), ("Ana",), ("Luis",)}
      {("Ana",), ("Luis",)}),
     ("exists(l, k; rdf:type(x, k), rdfs:label(k, l), "
      "(l == 'professor'), (l == 'dean'))", set()),
+    ("exists(k; rdf:type(x, k), rdfs:label(k, l)), (l == 'professor')",
+     PEOPLE),
     ("rdf:type(x, k), (k == <http://ex.org/Professor>), (x == 'Ana')",
      {("Ana",)}),
     ("rdf:type(x, k), rdfs:label(k, 'course')", set()),
@@ -2028,6 +2031,26 @@ def test_the_class_that_rdf_type_names_in_a_body(body, expected):
     nl = _labelled_deans(COURSE)
     for program in (f"ans(x) :- {body}", f"r(x) :- {body}\nans(x) :- r(x)"):
         assert _rows(nl, TYPED_BY_LABEL + program) == expected
+
+
+@pytest.mark.parametrize("rules", [
+    "sel(k) :- rdfs:label(k, 'professor'), r(y)",
+    "sel(k) :- rdfs:label(k, 'dean')\n"
+    "sel(k) :- rdfs:label(k, 'professor'), r(y)",
+])
+def test_a_class_that_its_own_members_name_is_refused(rules):
+    """Its name is not known before them."""
+    with pytest.raises(SymbolNotFoundError, match="r$"):
+        _rows(_labelled_deans(), f"{TYPED_BY_LABEL}{rules}\n"
+              "r(x) :- rdf:type(x, k), sel(k)\nans(x) :- r(x)")
+
+
+def test_the_class_that_rdf_type_names_in_a_module(tmp_path):
+    (tmp_path / "module.dl").write_text(f"r(x) :- {PROFESSOR}")
+    nl = _labelled_deans()
+    nl.execute_datalog_program(TYPED_BY_LABEL)
+    nl.import_datalog_module(tmp_path / "module.dl")
+    assert _rows(nl, "ans(x) :- r(x)") == PEOPLE
 
 
 @pytest.mark.parametrize("program, expected", [
@@ -2105,13 +2128,14 @@ def test_the_class_that_rdf_type_names_beside_a_probabilistic_atom():
         )
 
 
-def test_the_class_that_its_label_names_beside_a_probabilistic_atom():
+@pytest.mark.parametrize("guess", ["guess(k, v), (v == 'a')", "guess(k, 'a')"])
+def test_the_class_that_its_label_names_beside_a_probabilistic_atom(guess):
     nl = _labelled_deans()
     nl.add_probabilistic_facts_from_tuples(
         [(.5, "http://ex.org/Professor", "a")], name="guess"
     )
     assert _rows(nl, TYPED_BY_LABEL + (
-        f"ans(x, PROB) :- {PROFESSOR}, guess(k, v), (v == 'a')"
+        f"ans(x, PROB) :- {PROFESSOR}, {guess}"
     )) == {(x, .5) for x, in PEOPLE}
 
 

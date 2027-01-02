@@ -4,7 +4,6 @@ Query Builder Datalog
 Complements QueryBuilderBase with query capabilities,
 as well as Region and Neurosynth capabilities
 """
-import contextlib
 import re
 import warnings
 from collections import defaultdict
@@ -366,8 +365,7 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         return cp
 
     def _declare_implication(
-        self, consequent: fe.Expression, antecedent: fe.Expression,
-        resolve_types: bool = False,
+        self, consequent: fe.Expression, antecedent: fe.Expression
     ) -> fe.Expression:
         """
         Creates an implication of the consequent by the antecedent
@@ -382,10 +380,6 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         antecedent : fe.Expression
             see description, will be processed to a logic form before
             creating the implication rule
-
-        resolve_types : bool
-            whether its ``rdf:type`` atoms are still to be read, see
-            :meth:`_typed_rules`; those of a query to solve are not
 
         Returns
         -------
@@ -415,9 +409,7 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         rule = DesugarTuples(self.symbol_table).walk(
             datalog.Implication(consequent, antecedent)
         )
-        rules = self._typed_rules((rule,)) if resolve_types else (rule,)
-        for rule in rules:  # its own, the last
-            self.program_ir.walk(rule)
+        self.program_ir.walk(rule)
         return rule
 
     def add_constraint(
@@ -460,10 +452,8 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         antecedent = self.translate_expression_to_datalog.walk(
             antecedent.expression
         )
-        for rule in self._typed_rules(
-            (RightImplication(antecedent, consequent),)
-        ):  # its own, the last
-            self.program_ir.walk(rule)
+        rule = RightImplication(antecedent, consequent)
+        self.program_ir.walk(rule)
         return rule
 
     def execute_datalog_program(
@@ -534,9 +524,9 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
                 self._walk_program(commands)
         warn_session_constants(formulas, self.symbol_table)
         intermediate_representation = probabilities_as_rules(
-            logic.Union(tuple(self._typed_rules([
+            logic.Union(tuple(
                 f for f in formulas if not isinstance(f, first)
-            ]))), self.symbol_table
+            )), self.symbol_table
         )
         check_variable_names(
             intermediate_representation.formulas, self.program_ir
@@ -551,10 +541,13 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             return
         elif len(queries) == 1:
             # The query in Datalog, as the other rules: an exists(...) of
-            # its body becomes rules, which the program gets.
-            rule, helpers = rule_to_datalog(logic.Implication(
+            # its body becomes rules, which the program gets. One that reads
+            # rdf:type is added to the program as a rule.
+            rule, helpers = logic.Implication(
                 queries[0].head, queries[0].body
-            ), self.symbol_table)
+            ), ()
+            if not self._reads_types(rule):
+                rule, helpers = rule_to_datalog(rule, self.symbol_table)
             self._walk_program([
                 rule
                 for rule in intermediate_representation.formulas
@@ -563,11 +556,8 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             query = ir.Query(rule.consequent, rule.antecedent)
             self._walk_program(helpers)
             self._warn_added_rules(counts)
-            query = self.frontend_translator.walk(
-                self._expand_resamplings(query)
-            )
             return self._answer(
-                query.head.arguments, query.body,
+                *self._head_and_body(query),
                 show_rewritten=show_rewritten, dry_run=dry_run,
                 show_ra=show_ra,
             )[0]
@@ -607,12 +597,9 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             ]
         )
         self._warn_added_rules(counts)
-        queries = [
-            self.frontend_translator.walk(self._expand_resamplings(q))
-            for q in queries
-        ]
         heads_and_bodies = [
-            (self._head_terms(q.head.arguments), q.body) for q in queries
+            (self._head_terms(head), body)
+            for head, body in map(self._head_and_body, queries)
         ]
         for head, body in heads_and_bodies:
             self._check_query_head(head, body)
@@ -633,6 +620,20 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         if answers is None:
             return None
         return dict(zip(names, answers))
+
+    def _reads_types(self, expression):
+        """Whether *expression* has the ``rdf:type`` of the ontologies."""
+        return getattr(self, "_type_predicate", None) in expression._symbols
+
+    def _head_and_body(self, query):
+        """The arguments of the head of *query*, and its body, as front-end
+        expressions: one that reads rdf:type, which is solved as a rule, as
+        it is written."""
+        query = self._expand_resamplings(query)
+        walked = self.frontend_translator.walk(query)
+        if self._reads_types(query.body):
+            return walked.head.arguments, fe.Expression(self, query.body)
+        return walked.head.arguments, walked.body
 
     def _solve_queries(self, queries, show_rewritten=False, dry_run=False):
         """
@@ -725,11 +726,6 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
             for symbol, rules in self.program_ir.intensional_database().items()
         }
 
-    def _typed_rules(self, rules):
-        """The rules and queries of a program, those with ``rdf:type`` atoms
-        with the classes they name, in a frontend with ontologies."""
-        return rules
-
     def _warn_added_rules(self, counts):
         """
         Warn that a query's rules were added to predicates that had
@@ -757,11 +753,14 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         """
         # the types of a rule, and of the body of a constraint, are inferred
         # from the predicates of the body
+        implications = (logic.Implication, RightImplication)
         rules = [
             *order_rules_definitions_first(
-                r for r in rules if isinstance(r, logic.Implication)
+                (r for r in rules if isinstance(r, implications)),
+                # the rules of what names its class are all there
+                last=self._reads_types,
             ),
-            *(r for r in rules if not isinstance(r, logic.Implication)),
+            *(r for r in rules if not isinstance(r, implications)),
         ]
         later = {id(r) for r in rules if uses_resampling(r)}
         heads = set()
@@ -916,11 +915,10 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
                 head = (head,)
         else:
             raise ValueError("query takes 1 or 2 arguments")
-        with self._typed_body(head, predicate) as predicate:
-            answer, functor_orig = self._answer(
-                head, predicate, show_rewritten=show_rewritten,
-                dry_run=dry_run, show_ra=show_ra,
-            )
+        answer, functor_orig = self._answer(
+            head, predicate, show_rewritten=show_rewritten,
+            dry_run=dry_run, show_ra=show_ra,
+        )
         if isinstance(head, tuple):
             return answer
         out_symbol = ir.Symbol[answer.type](functor_orig.name)
@@ -940,11 +938,6 @@ class QueryBuilderDatalog(RegionMixin, NeuroSynthMixin, QueryBuilderBase):
         if isinstance(head, tuple) and len(head) == 0:
             answer = not (dry_run or show_ra) and len(answer) > 0
         return answer, functor_orig
-
-    def _typed_body(self, head, body):
-        """The *body* of a query of *head* as :meth:`_typed_rules` gives
-        it, within a scope with the rules it needs."""
-        return contextlib.nullcontext(body)
 
     def _head_terms(self, head):
         """Return the terms of the *head* of a query, a tuple, as front-end

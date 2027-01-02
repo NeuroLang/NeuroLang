@@ -197,6 +197,9 @@ Unreleased
   ``p(x) // ex:Dean(x)``, has no row; it was an unknown symbol.
 - ``rdf:type(x, k), rdfs:label(k, l), (l == 'work')`` has the instances of the
   subclasses, as with ``rdfs:label(k, 'work')``; it had only the types stated.
+  So has a class named in a module that ``.import`` reads.
+- In one of several queries, the variable of ``exists(k; r(x, k))`` is not the
+  constant of the session of its name.
 - A class named in ``rdf:type(x, k)`` by its label, or by its IRI in the atom,
   ``rdf:type(x, <http://ex.org/Dean>)``, has the instances of the subclasses
   also with several such atoms, in ``PROB[...]`` and the other brackets, on

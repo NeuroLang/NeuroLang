@@ -169,7 +169,7 @@ class Expression(object):
             if not isinstance(key, tuple):
                 key = (key,)
             self.query_builder._declare_implication(
-                self(*key), value, resolve_types=True
+                self(*key), value
             )
         else:
             super().__setitem__(key, value)
