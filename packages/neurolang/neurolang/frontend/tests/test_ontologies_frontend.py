@@ -2069,6 +2069,13 @@ def test_the_class_that_rdf_type_names_in_a_module(tmp_path):
     nl.execute_datalog_program(TYPED_BY_LABEL)
     nl.import_datalog_module(tmp_path / "module.dl")
     assert _rows(nl, "ans(x) :- r(x)") == PEOPLE
+    (tmp_path / "own.dl").write_text(
+        "sel(k) :- rdfs:label(k, 'dean')\n"
+        "sel(k) :- rdfs:label(k, 'professor'), s(y)\n"
+        "s(x) :- rdf:type(x, k), sel(k)"
+    )
+    with pytest.raises(NeuroLangException, match="not found s$"):
+        nl.import_datalog_module(tmp_path / "own.dl")
 
 
 @pytest.mark.parametrize("program, expected", [
